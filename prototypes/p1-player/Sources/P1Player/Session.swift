@@ -38,7 +38,14 @@ final class Session {
     private(set) var enqueuedAudio = 0
     private var reportedSampleError = false
 
-    init(path: String) throws {
+    let dolbyVisionMode: DolbyVisionMode
+    private(set) var dolbyVision: String?
+
+    init(path: String, dolbyVision mode: DolbyVisionMode = .auto) throws {
+        dolbyVisionMode = mode
+        guard tn_stream_info_size() == MemoryLayout<TNStreamInfo>.size else {
+            fatalError("tunnel.h and tunnel-capi disagree on TNStreamInfo's layout")
+        }
         var handle: OpaquePointer?
         let rc = tn_demuxer_open(path, &handle)
         guard rc == 0, let handle else { throw PlayerError.open(rc) }
@@ -49,8 +56,9 @@ final class Session {
             guard tn_demuxer_stream_info(handle, index, &info) == 0 else { continue }
             do {
                 if info.kind == 1, video == nil { // TN_KIND_VIDEO
-                    videoFormat = try makeVideoFormat(info)
+                    videoFormat = try makeVideoFormat(info, dolbyVision: mode)
                     video = info
+                    dolbyVision = dolbyVisionSummary(info, mode)
                 } else if info.kind == 2, audio == nil { // TN_KIND_AUDIO
                     audioFormat = try makeAudioFormat(info)
                     audio = info
@@ -245,7 +253,7 @@ final class Session {
             var hdr = "transfer \(v.color_transfer), primaries \(v.color_primaries), matrix \(v.color_matrix)"
             if v.has_mastering_display { hdr += String(format: ", mastering %.0f–%.4f nits", v.mastering_max_luminance, v.mastering_min_luminance) }
             if v.has_content_light { hdr += ", MaxCLL \(v.max_cll) MaxFALL \(v.max_fall)" }
-            if v.has_dolby_vision { hdr += ", Dolby Vision profile \(v.dv_profile)" }
+            if let dolbyVision { hdr += "\n  \(dolbyVision)" }
             lines.append("video: \(cString(v.codec_name)) \(v.width)x\(v.height) @ \(v.frame_rate_num)/\(v.frame_rate_den), \(hdr)")
         }
         if let a = audio {

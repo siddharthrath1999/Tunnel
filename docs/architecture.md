@@ -37,7 +37,8 @@ Status: draft, written for prototype 1 (December 2026). Background: [research re
 
 1. The engine opens the file and reports each stream: codec, time base, codec configuration (for example `hvcC`), colour tags, mastering display and content light level, and Dolby Vision configuration.
 2. The render layer builds a `CMFormatDescription` per stream.
-   - Video: codec type (`hvc1`, `avc1`, `av01`; `dvh1` for Dolby Vision in prototype 2), the configuration record as a sample-description extension atom, colour extensions (primaries, transfer function, matrix) and HDR extensions (mastering display colour volume, content light level).
+   - Video: codec type (`hvc1`, `avc1`, `av01`), the configuration record as a sample-description extension atom, colour extensions (primaries, transfer function, matrix) and HDR extensions (mastering display colour volume, content light level).
+   - Dolby Vision: the engine also serialises the container's Dolby Vision configuration as a 24-byte `dvcC`/`dvvC` record, added as a second atom. Profile 5 uses the `dvh1` codec type; profiles 8.x work as `hvc1` or `dvh1` (prototype 2). Apple then attaches the per-frame Dolby Vision metadata to each decoded frame, which is how the player tells that Dolby Vision is active.
    - Audio: an `AudioStreamBasicDescription` for formats Apple decodes (AAC, AC-3, E-AC-3, ALAC, FLAC, Opus, MP3). TrueHD and DTS are decoded to PCM by FFmpeg (prototype 4).
 3. The engine hands over packets with presentation and decode times, duration and a keyframe flag. The render layer wraps each in a `CMSampleBuffer` and enqueues it when its renderer asks for more data.
 4. The synchronizer is the master clock; the audio renderer drives its timebase.

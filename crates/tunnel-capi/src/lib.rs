@@ -45,6 +45,7 @@ pub struct TNStreamInfo {
     pub dv_rpu_present: u8,
     pub dv_el_present: u8,
     pub dv_bl_present: u8,
+    pub dv_md_compression: u8,
     pub mastering_primaries: [f64; 6],
     pub mastering_white_point: [f64; 2],
     pub mastering_min_luminance: f64,
@@ -56,6 +57,8 @@ pub struct TNStreamInfo {
     pub frame_size: i32,
     pub language: [c_char; 16],
     pub title: [c_char; 64],
+    pub dv_config_box: u32,
+    pub dv_config: [u8; 24],
     pub extradata: *const u8,
     pub extradata_size: i32,
 }
@@ -140,6 +143,7 @@ fn to_c(info: &StreamInfo) -> TNStreamInfo {
         dv_rpu_present: 0,
         dv_el_present: 0,
         dv_bl_present: 0,
+        dv_md_compression: 0,
         mastering_primaries: [0.0; 6],
         mastering_white_point: [0.0; 2],
         mastering_min_luminance: 0.0,
@@ -151,6 +155,8 @@ fn to_c(info: &StreamInfo) -> TNStreamInfo {
         frame_size: info.frame_size,
         language: [0; 16],
         title: [0; 64],
+        dv_config_box: 0,
+        dv_config: [0; 24],
         extradata: if info.extradata.is_empty() {
             ptr::null()
         } else {
@@ -185,6 +191,9 @@ fn to_c(info: &StreamInfo) -> TNStreamInfo {
         out.dv_rpu_present = dv.rpu_present as u8;
         out.dv_el_present = dv.el_present as u8;
         out.dv_bl_present = dv.bl_present as u8;
+        out.dv_md_compression = dv.md_compression;
+        out.dv_config_box = u32::from_be_bytes(dv.box_type());
+        out.dv_config = dv.config_record();
     }
     out
 }
@@ -311,4 +320,10 @@ pub unsafe extern "C" fn tn_error_string(code: i32, buffer: *mut c_char, size: i
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tn_ffmpeg_license(buffer: *mut c_char, size: i32) -> i32 {
     unsafe { copy_out(&tunnel_media::ffmpeg_license(), buffer, size) }
+}
+
+/// `size_of::<TNStreamInfo>()`, so the app can check both sides agree on the layout.
+#[unsafe(no_mangle)]
+pub extern "C" fn tn_stream_info_size() -> i32 {
+    std::mem::size_of::<TNStreamInfo>() as i32
 }

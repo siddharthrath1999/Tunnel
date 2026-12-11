@@ -96,3 +96,34 @@ fn sdr_h264_aac_mp4() {
     assert_eq!(audio.codec, Codec::Aac);
     assert!(!audio.extradata.is_empty(), "AudioSpecificConfig expected");
 }
+
+#[test]
+fn dolby_vision_clips() {
+    for (name, compat) in [
+        ("p2-dv81-1080p24.mkv", 1),
+        ("p2-dv81-1080p24.mp4", 1),
+        ("p2-dv84-1080p24.mkv", 4),
+    ] {
+        let Some(path) = clip(name) else { continue };
+        let demuxer = Demuxer::open(&path).expect("open");
+        let video = demuxer
+            .streams()
+            .iter()
+            .find(|s| s.kind == MediaKind::Video)
+            .expect("video");
+        let dv = video
+            .dolby_vision
+            .unwrap_or_else(|| panic!("{name}: no Dolby Vision record"));
+        assert_eq!(
+            (dv.profile, dv.bl_signal_compatibility_id),
+            (8, compat),
+            "{name}"
+        );
+        assert!(dv.rpu_present && dv.bl_present && !dv.el_present, "{name}");
+        assert_eq!(dv.box_type(), *b"dvvC", "{name}");
+    }
+    if let Some(path) = clip("p2-hdr10-1080p24.mkv") {
+        let demuxer = Demuxer::open(&path).expect("open");
+        assert!(demuxer.streams().iter().all(|s| s.dolby_vision.is_none()));
+    }
+}

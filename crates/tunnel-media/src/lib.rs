@@ -196,6 +196,40 @@ pub struct DolbyVision {
     pub el_present: bool,
     pub bl_present: bool,
     pub bl_signal_compatibility_id: u8,
+    pub md_compression: u8,
+}
+
+impl DolbyVision {
+    /// The ISO-BMFF box this record travels in: `dvcC` up to profile 7,
+    /// `dvvC` for profiles 8–10, `dvwC` above that.
+    pub fn box_type(&self) -> [u8; 4] {
+        match self.profile {
+            0..=7 => *b"dvcC",
+            8..=10 => *b"dvvC",
+            _ => *b"dvwC",
+        }
+    }
+
+    /// The 24-byte `DOVIDecoderConfigurationRecord`, as Apple expects it in a
+    /// format description's sample-description extension atoms.
+    pub fn config_record(&self) -> [u8; 24] {
+        let mut record = [0u8; 24];
+        record[0] = if self.version_major == 0 {
+            1
+        } else {
+            self.version_major
+        };
+        record[1] = self.version_minor;
+        let bits: u16 = (u16::from(self.profile & 0x7F) << 9)
+            | (u16::from(self.level & 0x3F) << 3)
+            | (u16::from(self.rpu_present) << 2)
+            | (u16::from(self.el_present) << 1)
+            | u16::from(self.bl_present);
+        record[2..4].copy_from_slice(&bits.to_be_bytes());
+        record[4] =
+            ((self.bl_signal_compatibility_id & 0x0F) << 4) | ((self.md_compression & 0x03) << 2);
+        record
+    }
 }
 
 /// Everything the app needs to describe one stream to Apple's renderers.
@@ -463,6 +497,7 @@ unsafe fn stream_info(st: &ff::AVStream, index: usize) -> StreamInfo {
                 el_present: r.el_present_flag != 0,
                 bl_present: r.bl_present_flag != 0,
                 bl_signal_compatibility_id: r.dv_bl_signal_compatibility_id,
+                md_compression: r.dv_md_compression,
             });
 
         StreamInfo {
@@ -495,5 +530,41 @@ unsafe fn stream_info(st: &ff::AVStream, index: usize) -> StreamInfo {
             language: dict_value(st.metadata, c"language"),
             title: dict_value(st.metadata, c"title"),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::DolbyVision;
+
+    fn record(profile: u8, level: u8, compat: u8) -> DolbyVision {
+        DolbyVision {
+            version_major: 1,
+            version_minor: 0,
+            profile,
+            level,
+            rpu_present: true,
+            el_present: false,
+            bl_present: true,
+            bl_signal_compatibility_id: compat,
+            md_compression: 0,
+        }
+    }
+
+    #[test]
+    fn profile_8_1_record_matches_the_spec_layout() {
+        let dv = record(8, 3, 1);
+        assert_eq!(dv.box_type(), *b"dvvC");
+        // profile 8 (0001000) level 3 (000011) rpu 1 el 0 bl 1 -> 0x10 0x1D; compat 1 -> 0x10
+        assert_eq!(dv.config_record()[..5], [0x01, 0x00, 0x10, 0x1D, 0x10]);
+        assert!(dv.config_record()[5..].iter().all(|&b| b == 0));
+    }
+
+    #[test]
+    fn profile_5_and_7_use_dvcc() {
+        assert_eq!(record(5, 6, 0).box_type(), *b"dvcC");
+        assert_eq!(record(7, 6, 6).box_type(), *b"dvcC");
+        // profile 5 (0000101) level 6 (000110) rpu 1 el 0 bl 1 -> 0x0A 0x35
+        assert_eq!(record(5, 6, 0).config_record()[2..4], [0x0A, 0x35]);
     }
 }

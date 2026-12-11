@@ -1,0 +1,213 @@
+// Turns the engine's stream descriptions into Core Media format descriptions.
+import AudioToolbox
+import CoreMedia
+import CTunnel
+import Foundation
+
+enum PlayerError: Error, CustomStringConvertible {
+    case open(Int32)
+    case unsupported(String)
+    case coreMedia(String, OSStatus)
+
+    var description: String {
+        switch self {
+        case .open(let code): return "couldn't open the file: \(engineErrorText(code))"
+        case .unsupported(let what): return "unsupported \(what)"
+        case .coreMedia(let call, let status): return "\(call) failed (\(status))"
+        }
+    }
+}
+
+func engineErrorText(_ code: Int32) -> String {
+    var buffer = [CChar](repeating: 0, count: 128)
+    _ = tn_error_string(code, &buffer, Int32(buffer.count))
+    return String(cString: buffer)
+}
+
+func fourCC(_ text: String) -> UInt32 {
+    text.utf8.reduce(0) { ($0 << 8) | UInt32($1) }
+}
+
+func fourCCString(_ code: UInt32) -> String {
+    String(decoding: [24, 16, 8, 0].map { UInt8((code >> UInt32($0)) & 0xFF) }, as: UTF8.self)
+}
+
+/// Reads a fixed-size C char array (imported as a tuple) as a String.
+func cString<T>(_ tuple: T) -> String {
+    withUnsafeBytes(of: tuple) { raw in
+        String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self)
+    }
+}
+
+/// Converts a time in a stream's time base to CMTime.
+func streamTime(_ ticks: Int64, _ info: TNStreamInfo) -> CMTime {
+    guard ticks != Int64.min, info.time_base_den > 0 else { return .invalid }
+    return CMTime(value: ticks * Int64(info.time_base_num), timescale: info.time_base_den)
+}
+
+// MARK: - Video
+
+private func colorPrimaries(_ code: Int32) -> CFString? {
+    switch code {
+    case 1: return kCMFormatDescriptionColorPrimaries_ITU_R_709_2
+    case 5: return kCMFormatDescriptionColorPrimaries_EBU_3213
+    case 6, 7: return kCMFormatDescriptionColorPrimaries_SMPTE_C
+    case 9: return kCMFormatDescriptionColorPrimaries_ITU_R_2020
+    case 11: return kCMFormatDescriptionColorPrimaries_DCI_P3
+    case 12: return kCMFormatDescriptionColorPrimaries_P3_D65
+    default: return nil
+    }
+}
+
+private func transferFunction(_ code: Int32) -> CFString? {
+    switch code {
+    case 1, 6, 14, 15: return kCMFormatDescriptionTransferFunction_ITU_R_709_2
+    case 7: return kCMFormatDescriptionTransferFunction_SMPTE_240M_1995
+    case 8: return kCMFormatDescriptionTransferFunction_Linear
+    case 16: return kCMFormatDescriptionTransferFunction_SMPTE_ST_2084_PQ
+    case 18: return kCMFormatDescriptionTransferFunction_ITU_R_2100_HLG
+    default: return nil
+    }
+}
+
+private func ycbcrMatrix(_ code: Int32) -> CFString? {
+    switch code {
+    case 1: return kCMFormatDescriptionYCbCrMatrix_ITU_R_709_2
+    case 5, 6: return kCMFormatDescriptionYCbCrMatrix_ITU_R_601_4
+    case 7: return kCMFormatDescriptionYCbCrMatrix_SMPTE_240M_1995
+    case 9, 10: return kCMFormatDescriptionYCbCrMatrix_ITU_R_2020
+    default: return nil
+    }
+}
+
+private func appendBigEndian<T: FixedWidthInteger>(_ value: T, to data: inout Data) {
+    withUnsafeBytes(of: value.bigEndian) { data.append(contentsOf: $0) }
+}
+
+/// SMPTE ST 2086 in the 24-byte 'mdcv' layout: primaries G, B, R, white point,
+/// then max and min luminance.
+private func masteringDisplayData(_ info: TNStreamInfo) -> Data {
+    var data = Data()
+    let p = info.mastering_primaries // Rx, Ry, Gx, Gy, Bx, By
+    for value in [p.2, p.3, p.4, p.5, p.0, p.1, info.mastering_white_point.0, info.mastering_white_point.1] {
+        appendBigEndian(UInt16(clamping: Int((value * 50_000).rounded())), to: &data)
+    }
+    appendBigEndian(UInt32(clamping: Int((info.mastering_max_luminance * 10_000).rounded())), to: &data)
+    appendBigEndian(UInt32(clamping: Int((info.mastering_min_luminance * 10_000).rounded())), to: &data)
+    return data
+}
+
+private func contentLightData(_ info: TNStreamInfo) -> Data {
+    var data = Data()
+    appendBigEndian(UInt16(clamping: info.max_cll), to: &data)
+    appendBigEndian(UInt16(clamping: info.max_fall), to: &data)
+    return data
+}
+
+func makeVideoFormat(_ info: TNStreamInfo) throws -> CMVideoFormatDescription {
+    let codecType: CMVideoCodecType
+    let atom: String
+    switch info.codec {
+    case fourCC("hvc1"): (codecType, atom) = (kCMVideoCodecType_HEVC, "hvcC")
+    case fourCC("avc1"): (codecType, atom) = (kCMVideoCodecType_H264, "avcC")
+    case fourCC("av01"): (codecType, atom) = (kCMVideoCodecType_AV1, "av1C")
+    default: throw PlayerError.unsupported("video codec \(cString(info.codec_name))")
+    }
+
+    var ext: [CFString: Any] = [:]
+    if info.extradata_size > 0, let bytes = info.extradata {
+        ext[kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms] =
+            [atom: Data(bytes: bytes, count: Int(info.extradata_size))]
+    }
+    if let v = colorPrimaries(info.color_primaries) { ext[kCMFormatDescriptionExtension_ColorPrimaries] = v }
+    if let v = transferFunction(info.color_transfer) { ext[kCMFormatDescriptionExtension_TransferFunction] = v }
+    if let v = ycbcrMatrix(info.color_matrix) { ext[kCMFormatDescriptionExtension_YCbCrMatrix] = v }
+    ext[kCMFormatDescriptionExtension_FullRangeVideo] = info.color_range == 2
+    if info.has_mastering_display {
+        ext[kCMFormatDescriptionExtension_MasteringDisplayColorVolume] = masteringDisplayData(info)
+    }
+    if info.has_content_light {
+        ext[kCMFormatDescriptionExtension_ContentLightLevelInfo] = contentLightData(info)
+    }
+    if info.sar_num > 0, info.sar_den > 0, info.sar_num != info.sar_den {
+        ext[kCMFormatDescriptionExtension_PixelAspectRatio] = [
+            kCMFormatDescriptionKey_PixelAspectRatioHorizontalSpacing: info.sar_num,
+            kCMFormatDescriptionKey_PixelAspectRatioVerticalSpacing: info.sar_den,
+        ]
+    }
+
+    var format: CMVideoFormatDescription?
+    let status = CMVideoFormatDescriptionCreate(
+        allocator: kCFAllocatorDefault, codecType: codecType,
+        width: info.width, height: info.height,
+        extensions: ext as CFDictionary, formatDescriptionOut: &format)
+    guard status == noErr, let format else { throw PlayerError.coreMedia("CMVideoFormatDescriptionCreate", status) }
+    return format
+}
+
+// MARK: - Audio
+
+/// Wraps an AAC AudioSpecificConfig in an MPEG-4 ES_Descriptor, the magic
+/// cookie Core Audio expects for AAC.
+func esdsCookie(audioSpecificConfig asc: Data) -> Data {
+    func descriptor(_ tag: UInt8, _ body: Data) -> Data {
+        let n = body.count
+        var d = Data([tag, UInt8(0x80 | (n >> 21) & 0x7F), UInt8(0x80 | (n >> 14) & 0x7F),
+                      UInt8(0x80 | (n >> 7) & 0x7F), UInt8(n & 0x7F)])
+        d.append(body)
+        return d
+    }
+    // objectType 0x40 (MPEG-4 audio), streamType 0x15, buffer size, max and average bitrate.
+    var decoderConfig = Data([0x40, 0x15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+    decoderConfig.append(descriptor(0x05, asc))
+    var es = Data([0x00, 0x00, 0x00]) // ES_ID and flags
+    es.append(descriptor(0x04, decoderConfig))
+    es.append(descriptor(0x06, Data([0x02])))
+    return descriptor(0x03, es)
+}
+
+func makeAudioFormat(_ info: TNStreamInfo) throws -> CMAudioFormatDescription {
+    var asbd = AudioStreamBasicDescription()
+    asbd.mSampleRate = Float64(info.sample_rate)
+    asbd.mChannelsPerFrame = UInt32(max(info.channels, 1))
+    var cookie = Data()
+    switch info.codec {
+    case fourCC("ec-3"):
+        asbd.mFormatID = kAudioFormatEnhancedAC3
+        asbd.mFramesPerPacket = 1536
+    case fourCC("ac-3"):
+        asbd.mFormatID = kAudioFormatAC3
+        asbd.mFramesPerPacket = 1536
+    case fourCC("aac "):
+        asbd.mFormatID = kAudioFormatMPEG4AAC
+        asbd.mFramesPerPacket = info.frame_size > 0 ? UInt32(info.frame_size) : 1024
+        if info.extradata_size > 0, let bytes = info.extradata {
+            cookie = esdsCookie(audioSpecificConfig: Data(bytes: bytes, count: Int(info.extradata_size)))
+        }
+    default:
+        throw PlayerError.unsupported("audio codec \(cString(info.codec_name)) (decoding to PCM comes in prototype 4)")
+    }
+
+    var format: CMAudioFormatDescription?
+    let status = cookie.withUnsafeBytes { raw in
+        CMAudioFormatDescriptionCreate(
+            allocator: kCFAllocatorDefault, asbd: &asbd, layoutSize: 0, layout: nil,
+            magicCookieSize: raw.count, magicCookie: raw.count > 0 ? raw.baseAddress : nil,
+            extensions: nil, formatDescriptionOut: &format)
+    }
+    guard status == noErr, let format else { throw PlayerError.coreMedia("CMAudioFormatDescriptionCreate", status) }
+    return format
+}
+
+/// Copies packet bytes into a new Core Media block buffer.
+func makeBlockBuffer(_ bytes: UnsafePointer<UInt8>, _ size: Int) -> CMBlockBuffer? {
+    var block: CMBlockBuffer?
+    guard CMBlockBufferCreateWithMemoryBlock(
+        allocator: kCFAllocatorDefault, memoryBlock: nil, blockLength: size,
+        blockAllocator: kCFAllocatorDefault, customBlockSource: nil, offsetToData: 0,
+        dataLength: size, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block) == noErr,
+        let block,
+        CMBlockBufferReplaceDataBytes(with: bytes, blockBuffer: block, offsetIntoDestination: 0, dataLength: size) == noErr
+    else { return nil }
+    return block
+}

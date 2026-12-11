@@ -1,0 +1,314 @@
+//! The C interface between Tunnel's Rust engine and its Swift app.
+//! The matching header is `include/tunnel.h`; keep the two in sync.
+
+use std::ffi::{CStr, OsStr, c_char};
+use std::os::unix::ffi::OsStrExt;
+use std::path::Path;
+use std::ptr;
+
+use tunnel_media::{Demuxer, Error, MediaKind, NO_TIMESTAMP, StreamInfo};
+
+/// An open file. Opaque to C.
+pub struct TNDemuxer {
+    inner: Demuxer,
+}
+
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct TNStreamInfo {
+    pub index: i32,
+    pub kind: i32,
+    pub codec: u32,
+    pub codec_name: [c_char; 32],
+    pub time_base_num: i32,
+    pub time_base_den: i32,
+    pub profile: i32,
+    pub level: i32,
+    pub width: i32,
+    pub height: i32,
+    pub sar_num: i32,
+    pub sar_den: i32,
+    pub frame_rate_num: i32,
+    pub frame_rate_den: i32,
+    pub color_primaries: i32,
+    pub color_transfer: i32,
+    pub color_matrix: i32,
+    pub color_range: i32,
+    pub has_mastering_display: bool,
+    pub has_content_light: bool,
+    pub has_dolby_vision: bool,
+    pub is_default: bool,
+    pub is_forced: bool,
+    pub dv_profile: u8,
+    pub dv_level: u8,
+    pub dv_bl_signal_compatibility_id: u8,
+    pub dv_rpu_present: u8,
+    pub dv_el_present: u8,
+    pub dv_bl_present: u8,
+    pub mastering_primaries: [f64; 6],
+    pub mastering_white_point: [f64; 2],
+    pub mastering_min_luminance: f64,
+    pub mastering_max_luminance: f64,
+    pub max_cll: u32,
+    pub max_fall: u32,
+    pub sample_rate: i32,
+    pub channels: i32,
+    pub frame_size: i32,
+    pub language: [c_char; 16],
+    pub title: [c_char; 64],
+    pub extradata: *const u8,
+    pub extradata_size: i32,
+}
+
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct TNPacket {
+    pub stream_index: i32,
+    pub keyframe: bool,
+    pub pts: i64,
+    pub dts: i64,
+    pub duration: i64,
+    pub data: *const u8,
+    pub size: i32,
+}
+
+const ERR_INVALID_ARGUMENT: i32 = -22; // -EINVAL
+
+fn code_of(error: &Error) -> i32 {
+    if error.code < 0 { error.code } else { -1 }
+}
+
+/// Copies `text` into a fixed C buffer, truncating and NUL-terminating it.
+fn fill<const N: usize>(dest: &mut [c_char; N], text: &str) {
+    let bytes = text.as_bytes();
+    let len = bytes.len().min(N - 1);
+    for (d, s) in dest.iter_mut().zip(&bytes[..len]) {
+        *d = *s as c_char;
+    }
+    dest[len] = 0;
+}
+
+/// Copies `text` into a caller-supplied buffer; returns the full length.
+///
+/// # Safety
+/// `buffer` must be null or point to at least `size` writable bytes.
+unsafe fn copy_out(text: &str, buffer: *mut c_char, size: i32) -> i32 {
+    if !buffer.is_null() && size > 0 {
+        let len = text.len().min(size as usize - 1);
+        // SAFETY: the caller guarantees `size` writable bytes.
+        unsafe {
+            ptr::copy_nonoverlapping(text.as_ptr() as *const c_char, buffer, len);
+            *buffer.add(len) = 0;
+        }
+    }
+    text.len() as i32
+}
+
+fn to_c(info: &StreamInfo) -> TNStreamInfo {
+    let mut out = TNStreamInfo {
+        index: info.index as i32,
+        kind: match info.kind {
+            MediaKind::Video => 1,
+            MediaKind::Audio => 2,
+            MediaKind::Subtitle => 3,
+            MediaKind::Other => 0,
+        },
+        codec: info.codec.fourcc(),
+        codec_name: [0; 32],
+        time_base_num: info.time_base.0,
+        time_base_den: info.time_base.1,
+        profile: info.profile,
+        level: info.level,
+        width: info.width,
+        height: info.height,
+        sar_num: info.sample_aspect_ratio.0,
+        sar_den: info.sample_aspect_ratio.1,
+        frame_rate_num: info.frame_rate.0,
+        frame_rate_den: info.frame_rate.1,
+        color_primaries: info.color_primaries,
+        color_transfer: info.color_transfer,
+        color_matrix: info.color_matrix,
+        color_range: info.color_range,
+        has_mastering_display: info.mastering_display.is_some(),
+        has_content_light: info.content_light.is_some(),
+        has_dolby_vision: info.dolby_vision.is_some(),
+        is_default: info.is_default,
+        is_forced: info.is_forced,
+        dv_profile: 0,
+        dv_level: 0,
+        dv_bl_signal_compatibility_id: 0,
+        dv_rpu_present: 0,
+        dv_el_present: 0,
+        dv_bl_present: 0,
+        mastering_primaries: [0.0; 6],
+        mastering_white_point: [0.0; 2],
+        mastering_min_luminance: 0.0,
+        mastering_max_luminance: 0.0,
+        max_cll: 0,
+        max_fall: 0,
+        sample_rate: info.sample_rate,
+        channels: info.channels,
+        frame_size: info.frame_size,
+        language: [0; 16],
+        title: [0; 64],
+        extradata: if info.extradata.is_empty() {
+            ptr::null()
+        } else {
+            info.extradata.as_ptr()
+        },
+        extradata_size: info.extradata.len() as i32,
+    };
+    fill(&mut out.codec_name, &info.codec_name);
+    fill(&mut out.language, info.language.as_deref().unwrap_or(""));
+    fill(&mut out.title, info.title.as_deref().unwrap_or(""));
+    if let Some(m) = info.mastering_display {
+        out.mastering_primaries = [
+            m.primaries[0][0],
+            m.primaries[0][1],
+            m.primaries[1][0],
+            m.primaries[1][1],
+            m.primaries[2][0],
+            m.primaries[2][1],
+        ];
+        out.mastering_white_point = m.white_point;
+        out.mastering_min_luminance = m.min_luminance;
+        out.mastering_max_luminance = m.max_luminance;
+    }
+    if let Some(c) = info.content_light {
+        out.max_cll = c.max_cll;
+        out.max_fall = c.max_fall;
+    }
+    if let Some(dv) = info.dolby_vision {
+        out.dv_profile = dv.profile;
+        out.dv_level = dv.level;
+        out.dv_bl_signal_compatibility_id = dv.bl_signal_compatibility_id;
+        out.dv_rpu_present = dv.rpu_present as u8;
+        out.dv_el_present = dv.el_present as u8;
+        out.dv_bl_present = dv.bl_present as u8;
+    }
+    out
+}
+
+/// # Safety
+/// `path` must be a NUL-terminated string; `out` must be a valid pointer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_demuxer_open(path: *const c_char, out: *mut *mut TNDemuxer) -> i32 {
+    if path.is_null() || out.is_null() {
+        return ERR_INVALID_ARGUMENT;
+    }
+    // SAFETY: checked non-null; the caller guarantees NUL termination.
+    let path = unsafe { CStr::from_ptr(path) };
+    let path = Path::new(OsStr::from_bytes(path.to_bytes()));
+    match Demuxer::open(path) {
+        Ok(inner) => {
+            // SAFETY: `out` is a valid pointer (checked above).
+            unsafe { *out = Box::into_raw(Box::new(TNDemuxer { inner })) };
+            0
+        }
+        Err(error) => code_of(&error),
+    }
+}
+
+/// # Safety
+/// `demuxer` must come from `tn_demuxer_open` and not be used afterwards.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_demuxer_close(demuxer: *mut TNDemuxer) {
+    if !demuxer.is_null() {
+        // SAFETY: created by Box::into_raw in tn_demuxer_open.
+        drop(unsafe { Box::from_raw(demuxer) });
+    }
+}
+
+/// # Safety
+/// `demuxer` must be a live demuxer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_demuxer_stream_count(demuxer: *const TNDemuxer) -> i32 {
+    match unsafe { demuxer.as_ref() } {
+        Some(d) => d.inner.streams().len() as i32,
+        None => 0,
+    }
+}
+
+/// # Safety
+/// `demuxer` must be a live demuxer; `out` must be a valid pointer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_demuxer_stream_info(
+    demuxer: *const TNDemuxer,
+    index: i32,
+    out: *mut TNStreamInfo,
+) -> i32 {
+    let (Some(d), false) = (unsafe { demuxer.as_ref() }, out.is_null()) else {
+        return ERR_INVALID_ARGUMENT;
+    };
+    match d.inner.streams().get(index as usize) {
+        Some(info) if index >= 0 => {
+            unsafe { *out = to_c(info) };
+            0
+        }
+        _ => ERR_INVALID_ARGUMENT,
+    }
+}
+
+/// # Safety
+/// `demuxer` must be a live demuxer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_demuxer_duration(demuxer: *const TNDemuxer) -> f64 {
+    unsafe { demuxer.as_ref() }.map_or(0.0, |d| d.inner.duration_seconds())
+}
+
+/// # Safety
+/// `demuxer` must be a live demuxer; `out` must be a valid pointer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_demuxer_read(demuxer: *mut TNDemuxer, out: *mut TNPacket) -> i32 {
+    let (Some(d), false) = (unsafe { demuxer.as_mut() }, out.is_null()) else {
+        return ERR_INVALID_ARGUMENT;
+    };
+    match d.inner.read() {
+        Ok(Some(p)) => {
+            let packet = TNPacket {
+                stream_index: p.stream_index as i32,
+                keyframe: p.keyframe,
+                pts: p.pts,
+                dts: p.dts,
+                duration: if p.duration == NO_TIMESTAMP {
+                    0
+                } else {
+                    p.duration
+                },
+                data: p.data.as_ptr(),
+                size: p.data.len() as i32,
+            };
+            unsafe { *out = packet };
+            0
+        }
+        Ok(None) => 1,
+        Err(error) => code_of(&error),
+    }
+}
+
+/// # Safety
+/// `demuxer` must be a live demuxer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_demuxer_seek(demuxer: *mut TNDemuxer, seconds: f64) -> i32 {
+    match unsafe { demuxer.as_mut() } {
+        Some(d) => match d.inner.seek(seconds) {
+            Ok(()) => 0,
+            Err(error) => code_of(&error),
+        },
+        None => ERR_INVALID_ARGUMENT,
+    }
+}
+
+/// # Safety
+/// `buffer` must be null or point to `size` writable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_error_string(code: i32, buffer: *mut c_char, size: i32) -> i32 {
+    unsafe { copy_out(&tunnel_media::error_string(code), buffer, size) }
+}
+
+/// # Safety
+/// `buffer` must be null or point to `size` writable bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_ffmpeg_license(buffer: *mut c_char, size: i32) -> i32 {
+    unsafe { copy_out(&tunnel_media::ffmpeg_license(), buffer, size) }
+}

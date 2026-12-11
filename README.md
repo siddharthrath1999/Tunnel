@@ -1,0 +1,45 @@
+# Tunnel
+
+A free, open-source video player for Apple Silicon Macs. It plays almost anything, correctly and efficiently, and gives your own films and shows the calm polish of a streaming service.
+
+> **Status: pre-alpha.** We're proving the playback core with small prototypes before building the app. There is nothing to download yet.
+
+## What Tunnel will be
+
+- **Plays almost anything.** MKV, MP4 and the rest; HEVC, AV1, H.264 and older formats; HDR10, HLG and Dolby Vision; Dolby Atmos, TrueHD and DTS. The Mac's own media hardware does the heavy lifting.
+- **A library that respects your drives.** Point it at folders on your Mac or on external drives. Unplug a drive and nothing is lost; Tunnel tells you which drive to connect.
+- **Skip Intro and Up Next** for your own shows, with markers you can see and adjust.
+- **Subtitle superpowers.** Find, auto-sync, generate on-device and translate subtitles; styled anime subtitles shown exactly as authored.
+- **Native and calm.** A real Mac app with no account, no ads and no tracking.
+
+## How it's built
+
+| Layer | Technology |
+| --- | --- |
+| App | Swift and SwiftUI, macOS 26 and later, Apple Silicon only |
+| Engine | Rust: reads files, keeps sound and picture in step, handles subtitles and the library |
+| File reading | FFmpeg, built LGPL-only |
+| Presentation | Apple's sample-buffer pipeline (display layer, audio renderer, synchronizer): hardware decoding, HDR and Dolby Vision mapping, picture-in-picture |
+| Styled subtitles | libass |
+
+Details: [docs/architecture.md](docs/architecture.md). Prototype plan: [docs/prototypes.md](docs/prototypes.md). Background research: [docs/research](docs/research/).
+
+## Building
+
+You need an Apple Silicon Mac with macOS 26 or later, Xcode 27 and a stable Rust toolchain.
+
+```bash
+scripts/build-ffmpeg.sh
+```
+
+This builds a minimal, LGPL-only FFmpeg into `third_party/ffmpeg`. More steps arrive with each prototype.
+
+## Contributing
+
+Tunnel isn't open to contributions yet; it will be once the first prototype works. [CONTRIBUTING.md](CONTRIBUTING.md) sets out the rules we'll follow. The most important one: no GPL code.
+
+## Licence
+
+Tunnel is licensed under the [Mozilla Public License 2.0](LICENSE). Third-party components and their licences are listed in [LEGAL.md](LEGAL.md).
+
+Dolby, Dolby Vision and Dolby Atmos are trademarks of Dolby Laboratories. Tunnel is not affiliated with, endorsed or certified by Dolby.

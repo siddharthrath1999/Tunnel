@@ -1,0 +1,13 @@
+[workspace]
+resolver = "3"
+members = ["crates/tunnel-ffmpeg-sys", "crates/tunnel-media", "crates/tunnel-capi"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+license = "MPL-2.0"
+repository = "https://github.com/siddharthrath1999/Tunnel"
+publish = false
+
+[profile.release]
+debug = "line-tables-only"

@@ -29,10 +29,12 @@ Details: [docs/architecture.md](docs/architecture.md). Prototype plan: [docs/pro
 You need an Apple Silicon Mac with macOS 26 or later, Xcode 27 and a stable Rust toolchain.
 
 ```bash
-scripts/build-ffmpeg.sh
+scripts/build-ffmpeg.sh                                   # minimal, LGPL-only FFmpeg into third_party/ffmpeg
+cargo test --release --workspace                          # the Rust engine
+swift build -c release --package-path prototypes/p1-player  # prototype 1 test player
 ```
 
-This builds a minimal, LGPL-only FFmpeg into `third_party/ffmpeg`. More steps arrive with each prototype.
+How to run the prototype and what it showed: [docs/prototypes.md](docs/prototypes.md).
 
 ## Contributing
 

@@ -1,0 +1,13 @@
+[package]
+name = "tunnel-capi"
+description = "The C interface between Tunnel's Rust engine and its Swift app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+tunnel-media = { path = "../tunnel-media" }

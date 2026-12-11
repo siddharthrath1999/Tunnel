@@ -1,0 +1,499 @@
+//! Opens media files with FFmpeg and hands out stream descriptions and
+//! compressed packets. Platform-neutral: no Apple APIs live here.
+
+use std::ffi::{CStr, CString, c_char, c_int};
+use std::fmt;
+use std::path::Path;
+use std::ptr;
+
+use tunnel_ffmpeg_sys as ff;
+
+/// FFmpeg's end-of-file error code: `-MKTAG('E','O','F',' ')`.
+pub const AVERROR_EOF: i32 = -0x2046_4F45;
+/// Marks a timestamp FFmpeg doesn't know.
+pub const NO_TIMESTAMP: i64 = i64::MIN;
+
+const AV_PKT_FLAG_KEY: c_int = 0x0001;
+const AV_DISPOSITION_DEFAULT: c_int = 1 << 0;
+const AV_DISPOSITION_FORCED: c_int = 1 << 6;
+const AV_TIME_BASE: f64 = 1_000_000.0;
+
+/// An error from FFmpeg or from Tunnel's own checks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Error {
+    /// The FFmpeg error code, or -1 for Tunnel's own errors.
+    pub code: i32,
+    pub message: String,
+}
+
+impl Error {
+    fn from_av(code: i32) -> Self {
+        Self {
+            code,
+            message: error_string(code),
+        }
+    }
+
+    fn other(message: impl Into<String>) -> Self {
+        Self {
+            code: -1,
+            message: message.into(),
+        }
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} ({})", self.message, self.code)
+    }
+}
+
+impl std::error::Error for Error {}
+
+/// Human-readable text for an FFmpeg error code.
+pub fn error_string(code: i32) -> String {
+    let mut buf = [0 as c_char; 128];
+    // SAFETY: the buffer and its length are valid; av_strerror always terminates it.
+    unsafe {
+        ff::av_strerror(code, buf.as_mut_ptr(), buf.len());
+        CStr::from_ptr(buf.as_ptr()).to_string_lossy().into_owned()
+    }
+}
+
+/// The licence the linked FFmpeg was built under, e.g. "LGPL version 2.1 or later".
+pub fn ffmpeg_license() -> String {
+    // SAFETY: avutil_license returns a static, NUL-terminated string.
+    unsafe {
+        CStr::from_ptr(ff::avutil_license())
+            .to_string_lossy()
+            .into_owned()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MediaKind {
+    Video,
+    Audio,
+    Subtitle,
+    Other,
+}
+
+/// The codecs Tunnel cares about by name; everything else is `Other`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Codec {
+    Hevc,
+    H264,
+    Av1,
+    Vp9,
+    Mpeg2,
+    Mpeg4,
+    Vc1,
+    Eac3,
+    Ac3,
+    Aac,
+    Alac,
+    Flac,
+    Opus,
+    Mp3,
+    TrueHd,
+    Dts,
+    Vorbis,
+    Ass,
+    Srt,
+    Pgs,
+    VobSub,
+    WebVtt,
+    Other,
+}
+
+impl Codec {
+    fn from_av(id: ff::AVCodecID) -> Self {
+        match id {
+            ff::AV_CODEC_ID_HEVC => Codec::Hevc,
+            ff::AV_CODEC_ID_H264 => Codec::H264,
+            ff::AV_CODEC_ID_AV1 => Codec::Av1,
+            ff::AV_CODEC_ID_VP9 => Codec::Vp9,
+            ff::AV_CODEC_ID_MPEG2VIDEO => Codec::Mpeg2,
+            ff::AV_CODEC_ID_MPEG4 => Codec::Mpeg4,
+            ff::AV_CODEC_ID_VC1 => Codec::Vc1,
+            ff::AV_CODEC_ID_EAC3 => Codec::Eac3,
+            ff::AV_CODEC_ID_AC3 => Codec::Ac3,
+            ff::AV_CODEC_ID_AAC => Codec::Aac,
+            ff::AV_CODEC_ID_ALAC => Codec::Alac,
+            ff::AV_CODEC_ID_FLAC => Codec::Flac,
+            ff::AV_CODEC_ID_OPUS => Codec::Opus,
+            ff::AV_CODEC_ID_MP3 => Codec::Mp3,
+            ff::AV_CODEC_ID_TRUEHD => Codec::TrueHd,
+            ff::AV_CODEC_ID_DTS => Codec::Dts,
+            ff::AV_CODEC_ID_VORBIS => Codec::Vorbis,
+            ff::AV_CODEC_ID_ASS | ff::AV_CODEC_ID_SSA => Codec::Ass,
+            ff::AV_CODEC_ID_SUBRIP => Codec::Srt,
+            ff::AV_CODEC_ID_HDMV_PGS_SUBTITLE => Codec::Pgs,
+            ff::AV_CODEC_ID_DVD_SUBTITLE => Codec::VobSub,
+            ff::AV_CODEC_ID_WEBVTT => Codec::WebVtt,
+            _ => Codec::Other,
+        }
+    }
+
+    /// A four-character code shared with the app layer. Audio codes match
+    /// Apple's `kAudioFormat…` values where Apple has one. Zero for `Other`.
+    pub fn fourcc(self) -> u32 {
+        let code: &[u8; 4] = match self {
+            Codec::Hevc => b"hvc1",
+            Codec::H264 => b"avc1",
+            Codec::Av1 => b"av01",
+            Codec::Vp9 => b"vp09",
+            Codec::Mpeg2 => b"mp2v",
+            Codec::Mpeg4 => b"mp4v",
+            Codec::Vc1 => b"vc-1",
+            Codec::Eac3 => b"ec-3",
+            Codec::Ac3 => b"ac-3",
+            Codec::Aac => b"aac ",
+            Codec::Alac => b"alac",
+            Codec::Flac => b"flac",
+            Codec::Opus => b"opus",
+            Codec::Mp3 => b".mp3",
+            Codec::TrueHd => b"mlpa",
+            Codec::Dts => b"dtsc",
+            Codec::Vorbis => b"vorb",
+            Codec::Ass => b"ass ",
+            Codec::Srt => b"srt ",
+            Codec::Pgs => b"pgs ",
+            Codec::VobSub => b"vobs",
+            Codec::WebVtt => b"wvtt",
+            Codec::Other => return 0,
+        };
+        u32::from_be_bytes(*code)
+    }
+}
+
+/// HDR mastering display colour volume (SMPTE ST 2086).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MasteringDisplay {
+    /// Red, green and blue primaries as CIE 1931 (x, y).
+    pub primaries: [[f64; 2]; 3],
+    pub white_point: [f64; 2],
+    /// In candela per square metre.
+    pub min_luminance: f64,
+    pub max_luminance: f64,
+}
+
+/// HDR content light level (MaxCLL and MaxFALL, in nits).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ContentLight {
+    pub max_cll: u32,
+    pub max_fall: u32,
+}
+
+/// The Dolby Vision configuration record from the container.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DolbyVision {
+    pub version_major: u8,
+    pub version_minor: u8,
+    pub profile: u8,
+    pub level: u8,
+    pub rpu_present: bool,
+    pub el_present: bool,
+    pub bl_present: bool,
+    pub bl_signal_compatibility_id: u8,
+}
+
+/// Everything the app needs to describe one stream to Apple's renderers.
+#[derive(Debug, Clone)]
+pub struct StreamInfo {
+    pub index: usize,
+    pub kind: MediaKind,
+    pub codec: Codec,
+    pub codec_name: String,
+    /// (numerator, denominator) of the stream's time base.
+    pub time_base: (i32, i32),
+    /// Codec configuration, e.g. the `hvcC` record for HEVC in MKV or MP4.
+    pub extradata: Vec<u8>,
+    pub profile: i32,
+    pub level: i32,
+    pub width: i32,
+    pub height: i32,
+    pub sample_aspect_ratio: (i32, i32),
+    pub frame_rate: (i32, i32),
+    /// ITU-T H.273 code points (FFmpeg's `AVCOL_*` values).
+    pub color_primaries: i32,
+    pub color_transfer: i32,
+    pub color_matrix: i32,
+    /// 0 unknown, 1 limited (TV), 2 full (PC).
+    pub color_range: i32,
+    pub mastering_display: Option<MasteringDisplay>,
+    pub content_light: Option<ContentLight>,
+    pub dolby_vision: Option<DolbyVision>,
+    pub sample_rate: i32,
+    pub channels: i32,
+    pub frame_size: i32,
+    pub is_default: bool,
+    pub is_forced: bool,
+    pub language: Option<String>,
+    pub title: Option<String>,
+}
+
+/// One compressed packet. Borrowed from the demuxer until the next read or seek.
+#[derive(Debug)]
+pub struct Packet<'a> {
+    pub stream_index: usize,
+    /// In the stream's time base; `NO_TIMESTAMP` when unknown.
+    pub pts: i64,
+    pub dts: i64,
+    pub duration: i64,
+    pub keyframe: bool,
+    pub data: &'a [u8],
+}
+
+/// An open media file.
+pub struct Demuxer {
+    ctx: *mut ff::AVFormatContext,
+    packet: *mut ff::AVPacket,
+    streams: Vec<StreamInfo>,
+}
+
+// SAFETY: the FFmpeg context is only used through `&self`/`&mut self`, so
+// moving the demuxer to another thread is fine; it is not `Sync`.
+unsafe impl Send for Demuxer {}
+
+impl Demuxer {
+    /// Opens a file and reads enough of it to describe every stream.
+    pub fn open(path: &Path) -> Result<Self, Error> {
+        let c_path = CString::new(path.as_os_str().as_encoded_bytes())
+            .map_err(|_| Error::other("path contains a NUL byte"))?;
+        let mut ctx: *mut ff::AVFormatContext = ptr::null_mut();
+        // SAFETY: `ctx` is a valid out-pointer and `c_path` outlives the call.
+        let rc = unsafe {
+            ff::avformat_open_input(&mut ctx, c_path.as_ptr(), ptr::null(), ptr::null_mut())
+        };
+        if rc < 0 {
+            return Err(Error::from_av(rc));
+        }
+        // SAFETY: `ctx` was just opened successfully.
+        let rc = unsafe { ff::avformat_find_stream_info(ctx, ptr::null_mut()) };
+        if rc < 0 {
+            unsafe { ff::avformat_close_input(&mut ctx) };
+            return Err(Error::from_av(rc));
+        }
+        let packet = unsafe { ff::av_packet_alloc() };
+        if packet.is_null() {
+            unsafe { ff::avformat_close_input(&mut ctx) };
+            return Err(Error::other("out of memory"));
+        }
+        // SAFETY: `ctx` is open and its streams are initialised.
+        let streams = unsafe { read_streams(ctx) };
+        Ok(Self {
+            ctx,
+            packet,
+            streams,
+        })
+    }
+
+    pub fn streams(&self) -> &[StreamInfo] {
+        &self.streams
+    }
+
+    /// The file's duration in seconds, or 0 when unknown.
+    pub fn duration_seconds(&self) -> f64 {
+        // SAFETY: `ctx` is valid for the demuxer's lifetime.
+        let duration = unsafe { (*self.ctx).duration };
+        if duration == NO_TIMESTAMP || duration <= 0 {
+            0.0
+        } else {
+            duration as f64 / AV_TIME_BASE
+        }
+    }
+
+    /// Reads the next packet, or `None` at the end of the file.
+    pub fn read(&mut self) -> Result<Option<Packet<'_>>, Error> {
+        // SAFETY: `ctx` and `packet` are valid; the returned slice borrows
+        // `self`, so it can't outlive the next unref.
+        unsafe {
+            ff::av_packet_unref(self.packet);
+            let rc = ff::av_read_frame(self.ctx, self.packet);
+            if rc == AVERROR_EOF {
+                return Ok(None);
+            }
+            if rc < 0 {
+                return Err(Error::from_av(rc));
+            }
+            let p = &*self.packet;
+            let data = if p.data.is_null() || p.size <= 0 {
+                &[][..]
+            } else {
+                std::slice::from_raw_parts(p.data, p.size as usize)
+            };
+            Ok(Some(Packet {
+                stream_index: p.stream_index as usize,
+                pts: p.pts,
+                dts: p.dts,
+                duration: p.duration,
+                keyframe: p.flags & AV_PKT_FLAG_KEY != 0,
+                data,
+            }))
+        }
+    }
+
+    /// Moves to the keyframe at or before `seconds`.
+    pub fn seek(&mut self, seconds: f64) -> Result<(), Error> {
+        let target = (seconds.max(0.0) * AV_TIME_BASE) as i64;
+        // SAFETY: `ctx` and `packet` are valid.
+        let rc = unsafe {
+            ff::av_packet_unref(self.packet);
+            ff::avformat_seek_file(self.ctx, -1, i64::MIN, target, target, 0)
+        };
+        if rc < 0 {
+            return Err(Error::from_av(rc));
+        }
+        Ok(())
+    }
+}
+
+impl Drop for Demuxer {
+    fn drop(&mut self) {
+        // SAFETY: both were allocated by FFmpeg and are freed exactly once.
+        unsafe {
+            ff::av_packet_free(&mut self.packet);
+            ff::avformat_close_input(&mut self.ctx);
+        }
+    }
+}
+
+fn rational(r: ff::AVRational) -> f64 {
+    if r.den == 0 {
+        0.0
+    } else {
+        r.num as f64 / r.den as f64
+    }
+}
+
+/// # Safety
+/// `ctx` must be an open format context.
+unsafe fn read_streams(ctx: *mut ff::AVFormatContext) -> Vec<StreamInfo> {
+    unsafe {
+        let ctx = &*ctx;
+        (0..ctx.nb_streams as usize)
+            .map(|i| stream_info(&**ctx.streams.add(i), i))
+            .collect()
+    }
+}
+
+/// # Safety
+/// `dict` must be null or a valid FFmpeg dictionary.
+unsafe fn dict_value(dict: *const ff::AVDictionary, key: &CStr) -> Option<String> {
+    unsafe {
+        let entry = ff::av_dict_get(dict, key.as_ptr(), ptr::null(), 0);
+        if entry.is_null() || (*entry).value.is_null() {
+            return None;
+        }
+        let value = CStr::from_ptr((*entry).value)
+            .to_string_lossy()
+            .trim()
+            .to_owned();
+        (!value.is_empty()).then_some(value)
+    }
+}
+
+/// # Safety
+/// `st` must be a stream of an open format context.
+unsafe fn stream_info(st: &ff::AVStream, index: usize) -> StreamInfo {
+    unsafe {
+        let par = &*st.codecpar;
+        let kind = match par.codec_type {
+            ff::AVMEDIA_TYPE_VIDEO => MediaKind::Video,
+            ff::AVMEDIA_TYPE_AUDIO => MediaKind::Audio,
+            ff::AVMEDIA_TYPE_SUBTITLE => MediaKind::Subtitle,
+            _ => MediaKind::Other,
+        };
+        let extradata = if par.extradata.is_null() || par.extradata_size <= 0 {
+            Vec::new()
+        } else {
+            std::slice::from_raw_parts(par.extradata, par.extradata_size as usize).to_vec()
+        };
+        let side_data = |kind: ff::AVPacketSideDataType| -> Option<&[u8]> {
+            let sd = ff::av_packet_side_data_get(par.coded_side_data, par.nb_coded_side_data, kind);
+            if sd.is_null() || (*sd).data.is_null() {
+                None
+            } else {
+                Some(std::slice::from_raw_parts((*sd).data, (*sd).size))
+            }
+        };
+
+        let mastering_display = side_data(ff::AV_PKT_DATA_MASTERING_DISPLAY_METADATA)
+            .filter(|d| d.len() >= size_of::<ff::AVMasteringDisplayMetadata>())
+            .map(|d| &*(d.as_ptr() as *const ff::AVMasteringDisplayMetadata))
+            .filter(|m| m.has_primaries != 0 && m.has_luminance != 0)
+            .map(|m| MasteringDisplay {
+                primaries: [
+                    [
+                        rational(m.display_primaries[0][0]),
+                        rational(m.display_primaries[0][1]),
+                    ],
+                    [
+                        rational(m.display_primaries[1][0]),
+                        rational(m.display_primaries[1][1]),
+                    ],
+                    [
+                        rational(m.display_primaries[2][0]),
+                        rational(m.display_primaries[2][1]),
+                    ],
+                ],
+                white_point: [rational(m.white_point[0]), rational(m.white_point[1])],
+                min_luminance: rational(m.min_luminance),
+                max_luminance: rational(m.max_luminance),
+            });
+
+        let content_light = side_data(ff::AV_PKT_DATA_CONTENT_LIGHT_LEVEL)
+            .filter(|d| d.len() >= size_of::<ff::AVContentLightMetadata>())
+            .map(|d| &*(d.as_ptr() as *const ff::AVContentLightMetadata))
+            .map(|c| ContentLight {
+                max_cll: c.MaxCLL,
+                max_fall: c.MaxFALL,
+            });
+
+        let dolby_vision = side_data(ff::AV_PKT_DATA_DOVI_CONF)
+            .filter(|d| d.len() >= size_of::<ff::AVDOVIDecoderConfigurationRecord>())
+            .map(|d| &*(d.as_ptr() as *const ff::AVDOVIDecoderConfigurationRecord))
+            .map(|r| DolbyVision {
+                version_major: r.dv_version_major,
+                version_minor: r.dv_version_minor,
+                profile: r.dv_profile,
+                level: r.dv_level,
+                rpu_present: r.rpu_present_flag != 0,
+                el_present: r.el_present_flag != 0,
+                bl_present: r.bl_present_flag != 0,
+                bl_signal_compatibility_id: r.dv_bl_signal_compatibility_id,
+            });
+
+        StreamInfo {
+            index,
+            kind,
+            codec: Codec::from_av(par.codec_id),
+            codec_name: CStr::from_ptr(ff::avcodec_get_name(par.codec_id))
+                .to_string_lossy()
+                .into_owned(),
+            time_base: (st.time_base.num, st.time_base.den),
+            extradata,
+            profile: par.profile,
+            level: par.level,
+            width: par.width,
+            height: par.height,
+            sample_aspect_ratio: (par.sample_aspect_ratio.num, par.sample_aspect_ratio.den),
+            frame_rate: (st.avg_frame_rate.num, st.avg_frame_rate.den),
+            color_primaries: par.color_primaries as i32,
+            color_transfer: par.color_trc as i32,
+            color_matrix: par.color_space as i32,
+            color_range: par.color_range as i32,
+            mastering_display,
+            content_light,
+            dolby_vision,
+            sample_rate: par.sample_rate,
+            channels: par.ch_layout.nb_channels,
+            frame_size: par.frame_size,
+            is_default: st.disposition & AV_DISPOSITION_DEFAULT != 0,
+            is_forced: st.disposition & AV_DISPOSITION_FORCED != 0,
+            language: dict_value(st.metadata, c"language"),
+            title: dict_value(st.metadata, c"title"),
+        }
+    }
+}

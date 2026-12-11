@@ -1,0 +1,279 @@
+// One playback session: the engine reads packets, Apple's renderers play them
+// under one synchronizer (the master clock). Everything below runs on `queue`.
+import AVFoundation
+import CoreMedia
+import CTunnel
+import Foundation
+import QuartzCore
+
+func log(_ text: String) {
+    let stamp = String(format: "%8.3f", CACurrentMediaTime().truncatingRemainder(dividingBy: 10_000))
+    print("[\(stamp)] \(text)")
+}
+
+final class Session {
+    let displayLayer = AVSampleBufferDisplayLayer()
+    let audioRenderer = AVSampleBufferAudioRenderer()
+    let synchronizer = AVSampleBufferRenderSynchronizer()
+    var videoRenderer: AVSampleBufferVideoRenderer { displayLayer.sampleBufferRenderer }
+
+    let duration: Double
+    private(set) var video: TNStreamInfo?
+    private(set) var audio: TNStreamInfo?
+    private(set) var notes: [String] = []
+
+    private let queue = DispatchQueue(label: "app.tunnel.p1.session", qos: .userInteractive)
+    private let demuxer: OpaquePointer
+    private var videoFormat: CMVideoFormatDescription?
+    private var audioFormat: CMAudioFormatDescription?
+    private var pendingVideo: [CMSampleBuffer] = []
+    private var pendingAudio: [CMSampleBuffer] = []
+    private let maxPending = 240
+    private var endOfFile = false
+    private var requestingVideo = false
+    private var requestingAudio = false
+    private var seekTarget: CMTime?
+    private var firstVideoTime: CMTime?
+    private(set) var enqueuedVideo = 0
+    private(set) var enqueuedAudio = 0
+    private var reportedSampleError = false
+
+    init(path: String) throws {
+        var handle: OpaquePointer?
+        let rc = tn_demuxer_open(path, &handle)
+        guard rc == 0, let handle else { throw PlayerError.open(rc) }
+        demuxer = handle
+        duration = tn_demuxer_duration(handle)
+        for index in 0..<tn_demuxer_stream_count(handle) {
+            var info = TNStreamInfo()
+            guard tn_demuxer_stream_info(handle, index, &info) == 0 else { continue }
+            do {
+                if info.kind == 1, video == nil { // TN_KIND_VIDEO
+                    videoFormat = try makeVideoFormat(info)
+                    video = info
+                } else if info.kind == 2, audio == nil { // TN_KIND_AUDIO
+                    audioFormat = try makeAudioFormat(info)
+                    audio = info
+                }
+            } catch {
+                notes.append("stream \(index): \(error)")
+            }
+        }
+        guard video != nil || audio != nil else {
+            tn_demuxer_close(handle)
+            throw PlayerError.unsupported("file: no stream Apple's renderers can play yet")
+        }
+        displayLayer.videoGravity = .resizeAspect
+        displayLayer.preventsDisplaySleepDuringVideoPlayback = true
+    }
+
+    deinit { tn_demuxer_close(demuxer) }
+
+    var currentTime: Double { synchronizer.currentTime().seconds }
+
+    // MARK: Playback control
+
+    func start() {
+        queue.async { [self] in
+            if video != nil { synchronizer.addRenderer(videoRenderer) }
+            if audio != nil { synchronizer.addRenderer(audioRenderer) }
+            requestData()
+            // Give both renderers a moment to fill before the clock starts.
+            queue.asyncAfter(deadline: .now() + 0.25) { [self] in
+                synchronizer.setRate(1, time: firstVideoTime ?? .zero)
+            }
+        }
+    }
+
+    func togglePause() {
+        queue.async { [self] in
+            if synchronizer.rate == 0 {
+                synchronizer.setRate(1, time: synchronizer.currentTime())
+            } else {
+                synchronizer.rate = 0
+            }
+        }
+    }
+
+    /// Seeks to `seconds`; reports how long the engine side took, in milliseconds.
+    func seek(to seconds: Double, completion: ((Double) -> Void)? = nil) {
+        queue.async { [self] in
+            let started = CACurrentMediaTime()
+            let target = CMTime(seconds: max(0, min(seconds, duration - 0.5)), preferredTimescale: 90_000)
+            synchronizer.rate = 0
+            if video != nil { videoRenderer.flush() }
+            if audio != nil { audioRenderer.flush() }
+            pendingVideo.removeAll()
+            pendingAudio.removeAll()
+            let rc = tn_demuxer_seek(demuxer, target.seconds)
+            if rc < 0 { log("seek failed: \(engineErrorText(rc))") }
+            endOfFile = false
+            seekTarget = target
+            requestData()
+            if video != nil { feed(video: true) }
+            if audio != nil { feed(video: false) }
+            synchronizer.setRate(1, time: target)
+            completion?((CACurrentMediaTime() - started) * 1000)
+        }
+    }
+
+    func seek(by delta: Double) { seek(to: currentTime + delta) }
+
+    // MARK: Feeding the renderers
+
+    private func requestData() {
+        if video != nil, !requestingVideo {
+            requestingVideo = true
+            videoRenderer.requestMediaDataWhenReady(on: queue) { [weak self] in self?.feed(video: true) }
+        }
+        if audio != nil, !requestingAudio {
+            requestingAudio = true
+            audioRenderer.requestMediaDataWhenReady(on: queue) { [weak self] in self?.feed(video: false) }
+        }
+    }
+
+    private func feed(video isVideo: Bool) {
+        let renderer: AVQueuedSampleBufferRendering = isVideo ? videoRenderer : audioRenderer
+        while renderer.isReadyForMoreMediaData {
+            guard let sample = nextSample(video: isVideo) else { break }
+            renderer.enqueue(sample)
+            if isVideo { enqueuedVideo += 1 } else { enqueuedAudio += 1 }
+        }
+        let drained = isVideo ? pendingVideo.isEmpty : pendingAudio.isEmpty
+        if endOfFile, drained {
+            renderer.stopRequestingMediaData()
+            if isVideo { requestingVideo = false } else { requestingAudio = false }
+        }
+        // Reading for one renderer may have queued packets for the other.
+        if isVideo, audio != nil, !pendingAudio.isEmpty, audioRenderer.isReadyForMoreMediaData {
+            queue.async { [weak self] in self?.feed(video: false) }
+        } else if !isVideo, video != nil, !pendingVideo.isEmpty, videoRenderer.isReadyForMoreMediaData {
+            queue.async { [weak self] in self?.feed(video: true) }
+        }
+    }
+
+    private func nextSample(video isVideo: Bool) -> CMSampleBuffer? {
+        if isVideo, !pendingVideo.isEmpty { return pendingVideo.removeFirst() }
+        if !isVideo, !pendingAudio.isEmpty { return pendingAudio.removeFirst() }
+        var packet = TNPacket()
+        while !endOfFile {
+            if pendingVideo.count >= maxPending || pendingAudio.count >= maxPending { return nil }
+            let rc = tn_demuxer_read(demuxer, &packet)
+            if rc != 0 {
+                endOfFile = true
+                if rc < 0 { log("read error: \(engineErrorText(rc))") }
+                break
+            }
+            if let info = video, packet.stream_index == info.index {
+                guard let sample = makeVideoSample(packet, info) else { continue }
+                if isVideo { return sample }
+                pendingVideo.append(sample)
+            } else if let info = audio, packet.stream_index == info.index {
+                guard let sample = makeAudioSample(packet, info) else { continue }
+                if !isVideo { return sample }
+                pendingAudio.append(sample)
+            }
+        }
+        return nil
+    }
+
+    private func makeVideoSample(_ packet: TNPacket, _ info: TNStreamInfo) -> CMSampleBuffer? {
+        guard let format = videoFormat, packet.size > 0, let bytes = packet.data,
+              let block = makeBlockBuffer(bytes, Int(packet.size)) else { return nil }
+        let pts = streamTime(packet.pts, info)
+        var timing = CMSampleTimingInfo(
+            duration: packet.duration > 0 ? streamTime(packet.duration, info) : .invalid,
+            presentationTimeStamp: pts,
+            decodeTimeStamp: streamTime(packet.dts, info))
+        var size = Int(packet.size)
+        var sample: CMSampleBuffer?
+        let status = CMSampleBufferCreateReady(
+            allocator: kCFAllocatorDefault, dataBuffer: block, formatDescription: format,
+            sampleCount: 1, sampleTimingEntryCount: 1, sampleTimingArray: &timing,
+            sampleSizeEntryCount: 1, sampleSizeArray: &size, sampleBufferOut: &sample)
+        guard status == noErr, let sample else { reportOnce("video sample: \(status)"); return nil }
+        if firstVideoTime == nil, pts.isValid { firstVideoTime = pts }
+
+        // Frames decoded only to reach a seek target are never shown.
+        let hide = seekTarget.map { pts.isValid && pts < $0 } ?? false
+        if !packet.keyframe || hide,
+           let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true),
+           CFArrayGetCount(attachments) > 0 {
+            let dict = unsafeBitCast(CFArrayGetValueAtIndex(attachments, 0), to: CFMutableDictionary.self)
+            if !packet.keyframe { setFlag(dict, kCMSampleAttachmentKey_NotSync) }
+            if hide { setFlag(dict, kCMSampleAttachmentKey_DoNotDisplay) }
+        }
+        return sample
+    }
+
+    private func makeAudioSample(_ packet: TNPacket, _ info: TNStreamInfo) -> CMSampleBuffer? {
+        guard let format = audioFormat, packet.size > 0, let bytes = packet.data else { return nil }
+        let pts = streamTime(packet.pts, info)
+        if let target = seekTarget, pts.isValid,
+           pts.seconds + streamTime(packet.duration, info).seconds < target.seconds {
+            return nil // audio before the seek target is dropped
+        }
+        guard let block = makeBlockBuffer(bytes, Int(packet.size)) else { return nil }
+        var description = AudioStreamPacketDescription(
+            mStartOffset: 0, mVariableFramesInPacket: 0, mDataByteSize: UInt32(packet.size))
+        var sample: CMSampleBuffer?
+        let status = CMAudioSampleBufferCreateReadyWithPacketDescriptions(
+            allocator: kCFAllocatorDefault, dataBuffer: block, formatDescription: format,
+            sampleCount: 1, presentationTimeStamp: pts, packetDescriptions: &description,
+            sampleBufferOut: &sample)
+        guard status == noErr, let sample else { reportOnce("audio sample: \(status)"); return nil }
+        return sample
+    }
+
+    private func setFlag(_ dict: CFMutableDictionary, _ key: CFString) {
+        CFDictionarySetValue(dict, Unmanaged.passUnretained(key).toOpaque(),
+                             Unmanaged.passUnretained(kCFBooleanTrue).toOpaque())
+    }
+
+    private func reportOnce(_ text: String) {
+        if !reportedSampleError { reportedSampleError = true; log("couldn't build \(text)") }
+    }
+
+    // MARK: Reporting
+
+    func describe() -> String {
+        var lines: [String] = []
+        var license = [CChar](repeating: 0, count: 64)
+        _ = tn_ffmpeg_license(&license, Int32(license.count))
+        lines.append("FFmpeg licence: \(String(cString: license)); duration \(String(format: "%.1f", duration)) s")
+        if let v = video {
+            var hdr = "transfer \(v.color_transfer), primaries \(v.color_primaries), matrix \(v.color_matrix)"
+            if v.has_mastering_display { hdr += String(format: ", mastering %.0f–%.4f nits", v.mastering_max_luminance, v.mastering_min_luminance) }
+            if v.has_content_light { hdr += ", MaxCLL \(v.max_cll) MaxFALL \(v.max_fall)" }
+            if v.has_dolby_vision { hdr += ", Dolby Vision profile \(v.dv_profile)" }
+            lines.append("video: \(cString(v.codec_name)) \(v.width)x\(v.height) @ \(v.frame_rate_num)/\(v.frame_rate_den), \(hdr)")
+        }
+        if let a = audio {
+            lines.append("audio: \(cString(a.codec_name)) \(a.channels) ch @ \(a.sample_rate) Hz")
+        }
+        lines.append(contentsOf: notes.map { "note: \($0)" })
+        return lines.joined(separator: "\n")
+    }
+
+    func status(_ completion: @escaping (String) -> Void) {
+        queue.async { [self] in
+            func name(_ s: AVQueuedSampleBufferRenderingStatus) -> String {
+                switch s {
+                case .rendering: return "rendering"
+                case .failed: return "FAILED"
+                default: return "waiting"
+                }
+            }
+            var parts = [
+                String(format: "clock %.2f s", currentTime),
+                "rate \(synchronizer.rate)",
+                "video \(video == nil ? "-" : name(videoRenderer.status))",
+                "audio \(audio == nil ? "-" : name(audioRenderer.status))",
+                "enqueued \(enqueuedVideo)v/\(enqueuedAudio)a",
+            ]
+            if let error = videoRenderer.error { parts.append("video error: \(error)") }
+            if let error = audioRenderer.error { parts.append("audio error: \(error)") }
+            completion(parts.joined(separator: " · "))
+        }
+    }
+}

@@ -1,0 +1,10 @@
+[package]
+name = "tunnel-media"
+description = "Opens media files with FFmpeg: stream descriptions and compressed packets"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+tunnel-ffmpeg-sys = { path = "../tunnel-ffmpeg-sys" }

@@ -1,0 +1,16 @@
+[package]
+name = "tunnel-ffmpeg-sys"
+description = "Raw bindings to Tunnel's LGPL-only FFmpeg build"
+version.workspace = true
+edition = "2021"
+license.workspace = true
+publish = false
+links = "ffmpeg"
+build = "build.rs"
+
+[lib]
+# The generated bindings carry FFmpeg's C examples in their doc comments.
+doctest = false
+
+[build-dependencies]
+bindgen = "0.73"

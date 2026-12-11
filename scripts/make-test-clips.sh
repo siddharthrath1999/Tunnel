@@ -19,7 +19,7 @@ beep="if(lt(mod(t\,2)\,0.04)\,0.5*sin(2*PI*1000*t)\,0)"
 
 # 1. 4K HDR10 (PQ, BT.2020) 10-bit HEVC with 5.1 E-AC-3, in MKV.
 "$FFMPEG" -hide_banner -loglevel error -y \
-  -f lavfi -i "testsrc2=size=3840x2160:rate=24000/1001,$flash,format=p010le" \
+  -f lavfi -i "testsrc2=size=3840x2160:rate=24000/1001,$flash,setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc:range=tv,format=p010le" \
   -f lavfi -i "aevalsrc=exprs=$beep|$beep|$beep|$beep|$beep|$beep:s=48000:c=5.1" \
   -t "$SECONDS_LONG" \
   -c:v hevc_videotoolbox -profile:v main10 -b:v 16M \
@@ -29,7 +29,7 @@ beep="if(lt(mod(t\,2)\,0.04)\,0.5*sin(2*PI*1000*t)\,0)"
 
 # 2. 1080p SDR H.264 with stereo AAC, in MP4 (baseline).
 "$FFMPEG" -hide_banner -loglevel error -y \
-  -f lavfi -i "testsrc2=size=1920x1080:rate=24000/1001,$flash,format=yuv420p" \
+  -f lavfi -i "testsrc2=size=1920x1080:rate=24000/1001,$flash,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv,format=yuv420p" \
   -f lavfi -i "aevalsrc=exprs=$beep|$beep:s=48000:c=stereo" \
   -t "$SECONDS_LONG" \
   -c:v h264_videotoolbox -b:v 8M \

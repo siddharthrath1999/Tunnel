@@ -1,0 +1,57 @@
+# Architecture
+
+Status: draft, written for prototype 1 (December 2026). Background: [research report](research/2026-12-design-and-engine-research.md), sections B1–B3.
+
+## The shape
+
+```
+┌──────────────────────────────────────────────────────┐
+│ Tunnel.app — Swift, SwiftUI + AppKit                 │
+│   Library · Player UI · Settings                     │
+├──────────────────────────────────────────────────────┤
+│ Render layer — Swift, deliberately thin              │
+│   AVSampleBufferDisplayLayer / VideoRenderer         │
+│   AVSampleBufferAudioRenderer                        │
+│   AVSampleBufferRenderSynchronizer  (the clock)      │
+│   Picture in Picture · Now Playing · subtitle layer  │
+├──────────────────── C ABI (tunnel.h) ────────────────┤
+│ Engine — Rust, platform-neutral                      │
+│   tunnel-media   open files (FFmpeg): streams,       │
+│                  packets, HDR and Dolby Vision data  │
+│   tunnel-capi    the C interface the app calls       │
+│   later: session/buffer policy, subtitles (libass),  │
+│          library (SQLite), intro and credit finding  │
+├──────────────────────────────────────────────────────┤
+│ FFmpeg 9.1 — LGPL-only build in third_party/         │
+└──────────────────────────────────────────────────────┘
+```
+
+## Why this split
+
+- **Apple presents, Tunnel reads.** Apple's sample-buffer pipeline does hardware decoding, HDR and Dolby Vision mapping, audio/video sync, picture in picture and power-efficient full screen. It is the only public route to native Dolby Vision and picture in picture. Tunnel's job is to read every file people own and hand Apple correctly described packets.
+- **Renderer calls live in Swift.** macOS 27 deprecated the classic enqueue API in favour of a Swift-concurrency Receiver API. Keeping renderer calls in a thin Swift layer means one place to support both generations.
+- **The engine stays portable.** Plain Rust with a C interface, so iPad, iPhone, Apple TV and Vision Pro versions can reuse it.
+- **Video crosses the boundary once.** Packets are copied once into a `CMBlockBuffer`; no per-frame calls into UI code.
+
+## Data flow: compressed passthrough (prototype 1)
+
+1. The engine opens the file and reports each stream: codec, time base, codec configuration (for example `hvcC`), colour tags, mastering display and content light level, and Dolby Vision configuration.
+2. The render layer builds a `CMFormatDescription` per stream.
+   - Video: codec type (`hvc1`, `avc1`, `av01`; `dvh1` for Dolby Vision in prototype 2), the configuration record as a sample-description extension atom, colour extensions (primaries, transfer function, matrix) and HDR extensions (mastering display colour volume, content light level).
+   - Audio: an `AudioStreamBasicDescription` for formats Apple decodes (AAC, AC-3, E-AC-3, ALAC, FLAC, Opus, MP3). TrueHD and DTS are decoded to PCM by FFmpeg (prototype 4).
+3. The engine hands over packets with presentation and decode times, duration and a keyframe flag. The render layer wraps each in a `CMSampleBuffer` and enqueues it when its renderer asks for more data.
+4. The synchronizer is the master clock; the audio renderer drives its timebase.
+
+Fallback path (later): the engine decodes with FFmpeg and hands over `CVPixelBuffer`s in the renderer's recommended format.
+
+## Seeking
+
+Pause the synchronizer, flush both renderers, seek the file to the keyframe at or before the target, enqueue from there with frames before the target marked "do not display", then restart the synchronizer at the target time.
+
+## Threads
+
+Each playback session has one serial queue in the render layer. It pulls packets from the engine and feeds each renderer when that renderer is ready. Packets for a renderer that is full wait in a small per-stream queue; reading pauses when any queue is full.
+
+## Subtitles (prototype 3)
+
+Rendered by libass into a separate overlay layer above the video. Never composited into Dolby Vision frames.

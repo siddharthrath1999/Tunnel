@@ -1,0 +1,30 @@
+# Legal notes
+
+This page records Tunnel's licence stack and the legal choices behind it. It is not legal advice; open questions are marked.
+
+## Licence stack
+
+| Component | Licence | How Tunnel uses it |
+| --- | --- | --- |
+| Tunnel's own code | MPL-2.0 | Everything in this repository unless marked otherwise |
+| FFmpeg (libavformat, libavcodec, libavutil and friends) | LGPL-2.1-or-later | Built from source by `scripts/build-ffmpeg.sh` without `--enable-gpl` or `--enable-nonfree`; the script fails if either is enabled |
+| libass (planned) | ISC | Styled subtitles |
+| FreeType (planned, via libass) | FreeType License (chosen over its GPL option) | Font rendering |
+| HarfBuzz (planned, via libass) | MIT | Text shaping |
+| FriBidi (planned, via libass) | LGPL-2.1-or-later | Bidirectional text |
+| dav1d (planned) | BSD-2-Clause | AV1 software decoding on M1 and M2 |
+
+**LGPL compliance.** Because Tunnel is open source, anyone can rebuild it, including against a modified FFmpeg, from this repository. Release builds will also ship the exact FFmpeg source and configuration used. *Open question:* whether signed, notarised builds need anything more for relinking; to confirm with a lawyer before the first public release.
+
+## Patents
+
+Tunnel prefers Apple's system decoders (VideoToolbox and AudioToolbox), which Apple licenses, for H.264, HEVC, AC-3 and E-AC-3. *Open question:* whether to keep FFmpeg's own software H.264/HEVC decoders as a fallback for files Apple's hardware rejects; to decide with a lawyer and record here.
+
+## Trademarks
+
+Dolby, Dolby Vision, Dolby Atmos, DTS, HDR10+ and other format names are trademarks of their owners. Tunnel names formats in plain text only, uses no logos, and does not claim certification.
+
+## Data services (planned)
+
+- **TMDB:** "This product uses the TMDB API but is not endorsed or certified by TMDB." TMDB's free licence is non-commercial, which fits Tunnel being free.
+- **OpenSubtitles:** each person signs in with their own account; Tunnel stores no shared credentials.

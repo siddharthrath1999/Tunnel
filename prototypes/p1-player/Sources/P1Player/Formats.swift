@@ -104,8 +104,27 @@ private func contentLightData(_ info: TNStreamInfo) -> Data {
     return data
 }
 
-func makeVideoFormat(_ info: TNStreamInfo) throws -> CMVideoFormatDescription {
-    let codecType: CMVideoCodecType
+/// How to describe a Dolby Vision stream to Apple's renderer.
+/// - auto: profile 5 as `dvh1`, profiles 8.x as `hvc1`, both with the record
+/// - off: ignore Dolby Vision (plain HEVC with its HDR10/HLG base)
+/// - hvc1 / dvh1: force that codec type, with the record
+enum DolbyVisionMode: String, CaseIterable {
+    case auto, off, hvc1, dvh1
+}
+
+/// Describes what `makeVideoFormat` did with Dolby Vision, for logs and the stats overlay.
+func dolbyVisionSummary(_ info: TNStreamInfo, _ mode: DolbyVisionMode) -> String? {
+    guard info.has_dolby_vision else { return nil }
+    let name = "Dolby Vision \(info.dv_profile).\(info.dv_bl_signal_compatibility_id)"
+    if mode == .off || info.dv_config_box == 0 || info.codec != fourCC("hvc1") {
+        return "\(name): ignored, playing the base layer"
+    }
+    let useDvh1 = mode == .dvh1 || (mode == .auto && info.dv_bl_signal_compatibility_id == 0)
+    return "\(name): sent as \(useDvh1 ? "dvh1" : "hvc1") + \(fourCCString(info.dv_config_box))"
+}
+
+func makeVideoFormat(_ info: TNStreamInfo, dolbyVision mode: DolbyVisionMode = .auto) throws -> CMVideoFormatDescription {
+    var codecType: CMVideoCodecType
     let atom: String
     switch info.codec {
     case fourCC("hvc1"): (codecType, atom) = (kCMVideoCodecType_HEVC, "hvcC")
@@ -115,10 +134,19 @@ func makeVideoFormat(_ info: TNStreamInfo) throws -> CMVideoFormatDescription {
     }
 
     var ext: [CFString: Any] = [:]
+    var atoms: [String: Data] = [:]
     if info.extradata_size > 0, let bytes = info.extradata {
-        ext[kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms] =
-            [atom: Data(bytes: bytes, count: Int(info.extradata_size))]
+        atoms[atom] = Data(bytes: bytes, count: Int(info.extradata_size))
     }
+    // Dolby Vision: add the configuration record next to hvcC; profile 5 (no
+    // HDR10/HLG base) needs the Dolby Vision codec type.
+    if info.has_dolby_vision, info.codec == fourCC("hvc1"), info.dv_config_box != 0, mode != .off {
+        atoms[fourCCString(info.dv_config_box)] = withUnsafeBytes(of: info.dv_config) { Data($0) }
+        if mode == .dvh1 || (mode == .auto && info.dv_bl_signal_compatibility_id == 0) {
+            codecType = kCMVideoCodecType_DolbyVisionHEVC
+        }
+    }
+    if !atoms.isEmpty { ext[kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms] = atoms }
     if let v = colorPrimaries(info.color_primaries) { ext[kCMFormatDescriptionExtension_ColorPrimaries] = v }
     if let v = transferFunction(info.color_transfer) { ext[kCMFormatDescriptionExtension_TransferFunction] = v }
     if let v = ycbcrMatrix(info.color_matrix) { ext[kCMFormatDescriptionExtension_YCbCrMatrix] = v }

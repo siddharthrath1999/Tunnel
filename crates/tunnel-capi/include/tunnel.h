@@ -49,6 +49,7 @@ typedef struct TNStreamInfo {
     uint8_t dv_rpu_present;
     uint8_t dv_el_present;
     uint8_t dv_bl_present;
+    uint8_t dv_md_compression;
     double mastering_primaries[6];   /* Rx, Ry, Gx, Gy, Bx, By (CIE 1931) */
     double mastering_white_point[2];
     double mastering_min_luminance;  /* cd/m2 */
@@ -60,6 +61,8 @@ typedef struct TNStreamInfo {
     int32_t frame_size;
     char language[16];
     char title[64];
+    uint32_t dv_config_box;      /* 'dvcC', 'dvvC' or 'dvwC'; 0 without Dolby Vision */
+    uint8_t dv_config[24];       /* DOVIDecoderConfigurationRecord for that box */
     const uint8_t *extradata;     /* codec configuration; valid until tn_demuxer_close */
     int32_t extradata_size;
 } TNStreamInfo;
@@ -84,6 +87,9 @@ double tn_demuxer_duration(const TNDemuxer *demuxer);
 int32_t tn_demuxer_read(TNDemuxer *demuxer, TNPacket *out);
 /* Moves to the keyframe at or before `seconds`. */
 int32_t tn_demuxer_seek(TNDemuxer *demuxer, double seconds);
+
+/* sizeof(TNStreamInfo) as Rust sees it; the app checks it matches. */
+int32_t tn_stream_info_size(void);
 
 /* Copy text into `buffer` (always NUL-terminated); return the full length. */
 int32_t tn_error_string(int32_t code, char *buffer, int32_t size);

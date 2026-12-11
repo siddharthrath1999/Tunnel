@@ -16,8 +16,13 @@ guard arguments.count >= 2 else {
 let path = arguments[1]
 let testMode = arguments.contains("--test")
 let fullScreenTest = arguments.contains("--fullscreen")
-let snapshotPrefix = arguments.firstIndex(of: "--snapshot").flatMap {
-    arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil
+func option(_ name: String) -> String? {
+    arguments.firstIndex(of: name).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
+}
+let snapshotPrefix = option("--snapshot")
+guard let dolbyVisionMode = DolbyVisionMode(rawValue: option("--dv") ?? "auto") else {
+    print("--dv takes one of: \(DolbyVisionMode.allCases.map(\.rawValue).joined(separator: ", "))")
+    exit(2)
 }
 
 final class PlayerView: NSView {
@@ -48,7 +53,7 @@ final class PlayerView: NSView {
 
 let session: Session
 do {
-    session = try Session(path: path)
+    session = try Session(path: path, dolbyVision: dolbyVisionMode)
 } catch {
     print("error: \(error)")
     exit(1)
@@ -69,7 +74,8 @@ let window = NSWindow(
     contentRect: NSRect(x: 0, y: 0, width: 1280, height: 720),
     styleMask: [.titled, .closable, .resizable, .miniaturizable],
     backing: .buffered, defer: false)
-window.title = "Tunnel prototype 1 — \(URL(fileURLWithPath: path).lastPathComponent)"
+window.title = "Tunnel prototype — \(URL(fileURLWithPath: path).lastPathComponent)" +
+    (session.dolbyVision.map { " — \($0)" } ?? "")
 let view = PlayerView(videoLayer: session.displayLayer)
 window.contentView = view
 window.center()
@@ -87,16 +93,45 @@ view.onKey = { event in
 app.activate(ignoringOtherApps: true)
 session.start()
 
+/// Which picture mode Apple's decoder is actually producing, read from the
+/// metadata on the frame now on screen. Dolby Vision counts as active only when
+/// Apple attaches its per-frame Dolby Vision metadata (the RPU) to the frame.
+func pictureMode() -> String {
+    guard let buffer = session.videoRenderer.displayedPixelBuffer() else { return "no frame yet" }
+    let attachments = (CVBufferCopyAttachments(buffer, .shouldPropagate) as? [String: Any]) ?? [:]
+    if attachments.keys.contains(where: { $0.contains("DolbyVisionRPU") }) { return "Dolby Vision active" }
+    let transfer = attachments[kCVImageBufferTransferFunctionKey as String] as? String ?? ""
+    if transfer == (kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ as String) { return "HDR10" }
+    if transfer == (kCVImageBufferTransferFunction_ITU_R_2100_HLG as String) { return "HLG" }
+    return "SDR"
+}
+
 func report(_ label: String) {
-    session.status { line in DispatchQueue.main.async { log("\(label): \(line)") } }
+    session.status { line in
+        DispatchQueue.main.async { log("\(label): \(line) · picture \(pictureMode())") }
+    }
+}
+
+/// The decoded frame's pixel format and the metadata Apple attached to it.
+func frameReport(_ buffer: CVPixelBuffer) -> String {
+    let format = fourCCString(CVPixelBufferGetPixelFormatType(buffer))
+    let attachments = (CVBufferCopyAttachments(buffer, .shouldPropagate) as? [String: Any]) ?? [:]
+    let items = attachments.keys.sorted().map { key -> String in
+        let value = attachments[key]!
+        let text = (value as? Data).map { "<\($0.count) bytes>" } ?? "\(value)"
+        let short = text.replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "  ", with: "")
+        return "\(key.replacingOccurrences(of: "CVImageBuffer", with: ""))=\(short.prefix(48))"
+    }
+    return "\(CVPixelBufferGetWidth(buffer))x\(CVPixelBufferGetHeight(buffer)) \(format); " + items.joined(separator: "; ")
 }
 
 func snapshot(_ name: String) {
-    guard let prefix = snapshotPrefix else { return }
     guard let buffer = session.videoRenderer.displayedPixelBuffer() else {
         log("snapshot \(name): no frame on screen")
         return
     }
+    log("frame \(name): \(frameReport(buffer))")
+    guard let prefix = snapshotPrefix else { return }
     let image = CIImage(cvPixelBuffer: buffer).transformed(by: CGAffineTransform(scaleX: 0.25, y: 0.25))
     let url = URL(fileURLWithPath: "\(prefix)-\(name).png")
     do {

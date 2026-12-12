@@ -6,7 +6,7 @@ Before any screens are designed, seven small prototypes prove the risky parts of
 | --- | --- | --- | --- | --- |
 | 1 | Rust reads an MKV (10-bit HEVC HDR10 with E-AC-3) and feeds Apple's video and audio renderers under one synchronizer | The core architecture, sync and seeking | Sound and picture within about 40 ms over a two-hour run; seeks feel instant; Apple's metrics confirm power-efficient full-screen frames | Mostly passing (see below) |
 | 2 | Dolby Vision profiles 5, 8.1, 8.4, and 7 converted to 8.1, on an XDR screen, an SDR monitor and an HDR10 monitor | The riskiest technical claim | Correct colours everywhere; Apple's Dolby mapping engaged where supported; the stats overlay says which mode is active | Mostly passing: profiles 5, 8.1 and 8.4, and 7 converted to 8.1, play as Dolby Vision on the SDR monitor, checked by eye; XDR and HDR10 screens to do (see below) |
-| 3 | Styled subtitles over HDR10 and Dolby Vision video, in a window, full screen and picture in picture | Whether overlays break HDR, power saving or picture in picture | Subtitle white at normal brightness; captions in picture in picture for non-Dolby Vision files; power cost measured | Not started |
+| 3 | Styled subtitles over HDR10 and Dolby Vision video, in a window, full screen and picture in picture | Whether overlays break HDR, power saving or picture in picture | Subtitle white at normal brightness; captions in picture in picture for non-Dolby Vision files; power cost measured | In progress: styled subtitles over HDR10, Dolby Vision and SDR in a window and full screen; power cost measured; picture in picture to do (see below) |
 | 4 | E-AC-3 Atmos through Apple's audio renderer; TrueHD and DTS decoded to 7.1; spatial audio on AirPods | Whether Tunnel can honestly claim Atmos | Spatial audio works on AirPods; channel layouts correct; any Atmos limit documented | Not started |
 | 5 | The same core loop on macOS 27's Receiver API | Where the Rust–Swift boundary must sit | Plays on macOS 27 with no deprecated calls | Not started |
 | 6 | The library on external drives: bookmarks, unplugging mid-scan and mid-playback, renaming a drive | The trust promise | Nothing is ever deleted; the app always names the drive to connect | Not started |
@@ -77,4 +77,43 @@ prototypes/p1-player/.build/release/P1Player "testdata/samples/jellyfin/Test Jel
 prototypes/p1-player/.build/release/P1Player testdata/samples/djnice-fel12bit/set2/P7_FEL_12bit_gray2.mkv  # profile 7, converted
 prototypes/p1-player/.build/release/P1Player testdata/p2-dv81-1080p24.mkv --side left &          # Dolby Vision on, left half
 prototypes/p1-player/.build/release/P1Player testdata/p2-dv81-1080p24.mkv --dv off --side right   # same file, Dolby Vision ignored
+```
+
+## Prototype 3 so far (12 December 2026)
+
+libass 0.17.5 with FreeType, HarfBuzz and FriBidi is built from source by `scripts/build-libass.sh` (no extra tools needed) and wrapped by the new `tunnel-subtitles` crate. The engine renders a subtitle track into one premultiplied image whenever it changes; the player shows it in its own layer above the video, sized to the video's rectangle on screen. Test clips come from `scripts/make-sub-clips.sh`: HDR10, Dolby Vision 8.1 and SDR video with a styled ASS track written for the test (a boxed note, a rotated and blurred sign, karaoke, fades, Japanese and Arabic lines), and SDR with an SRT track.
+
+| Check | Result |
+| --- | --- |
+| ASS over HDR10, Dolby Vision 8.1 and SDR, in a window and full screen | Shown; Dolby Vision stays active underneath, because the frames are never touched |
+| Styling | Fonts, outlines, shadows, the opaque box, rotation, blur, karaoke and fades all render as written |
+| Japanese and Arabic dialogue | Shaped correctly (Hiragino and Geeza Pro found through Core Text); Arabic runs right to left |
+| Chinese and Japanese characters inside a Latin font (the sign's 出口) | Boxes: Core Text suggests a reserved macOS 27 font (PingFang UI) that FreeType can't open |
+| SRT | Shown in Tunnel's default style; italic, bold, underline and colour tags kept |
+| Seeking | Lines reappear after a seek, except long ones that began before the seek's keyframe |
+
+**Power cost** (`--measure 15`, 1080p SDR H.264, M1 on the 1080p SDR monitor; "power-saving path" is Apple's count of frames shown with optimised compositing):
+
+| Full screen | Power-saving path | Player CPU |
+| --- | --- | --- |
+| No subtitles | 99% of frames | about 3% of one core |
+| Plain SRT lines | 0% | about 4% |
+| The busiest ASS track (karaoke and fades on screen throughout) | 0% | about 18% |
+
+**What this shows.** The overlay design works over HDR10 and Dolby Vision without touching their frames. Its cost is real: while any subtitle is on screen in full screen, Apple stops using its power-saving display path, so the screen is composited every frame (in a window the counts swing with whatever else is on screen). The app's own CPU use is modest after two fixes made in this prototype: the engine skips libass entirely while the picture can't change, and the player checks at most once per video frame (the first version redrew 60 times a second and used about 40%). WindowServer's CPU didn't change measurably; GPU power can't be read without administrator tools. One test-clip lesson: ffmpeg had stored most subtitle packets about 10 seconds after their video, so they arrived late; the clip script now interleaves them properly (`-max_interleave_delta 0`), and real files muxed carelessly could have the same problem.
+
+**Still to do.**
+
+- Picture in picture: it shows only the video layer, so captions need burning into decoded frames for non-Dolby Vision files.
+- Subtitle white on an HDR screen: by design the layer is plain sRGB, which macOS shows at normal (SDR) white; to confirm by eye on an HDR screen.
+- Chinese and Japanese characters inside Latin-font styles (above).
+- Fonts carried inside the file (Matroska attachments) are passed to libass but not yet tested.
+- Lines that began before a forward seek's keyframe.
+
+```bash
+scripts/build-libass.sh                                                            # libass, FreeType, HarfBuzz, FriBidi
+scripts/make-sub-clips.sh                                                          # needs the prototype 1 and 2 clips
+prototypes/p1-player/.build/release/P1Player testdata/p3-hdr10-ass.mkv             # --subs off|<stream> to choose
+prototypes/p1-player/.build/release/P1Player testdata/p3-sdr-ass.mkv --measure 15 --fullscreen
+cargo run --release -p tunnel-capi --example subtitle_frames -- testdata/p3-hdr10-ass.mkv /tmp/subs 2.7 13   # subtitle frames as images
 ```

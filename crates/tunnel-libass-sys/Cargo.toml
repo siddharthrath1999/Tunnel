@@ -1,0 +1,15 @@
+[package]
+name = "tunnel-libass-sys"
+description = "Raw bindings to the libass build in third_party/libass"
+version.workspace = true
+edition = "2021"
+license.workspace = true
+publish = false
+links = "ass"
+build = "build.rs"
+
+[lib]
+doctest = false
+
+[build-dependencies]
+bindgen = "0.73"

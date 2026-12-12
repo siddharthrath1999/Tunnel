@@ -11,6 +11,12 @@ func log(_ text: String) {
     print("[\(stamp)] \(text)")
 }
 
+/// Which subtitle track to show: the default (or first) text track, none, or a stream index.
+enum SubtitleChoice {
+    case auto, off
+    case stream(Int32)
+}
+
 final class Session {
     let displayLayer = AVSampleBufferDisplayLayer()
     let audioRenderer = AVSampleBufferAudioRenderer()
@@ -41,7 +47,11 @@ final class Session {
     let dolbyVisionMode: DolbyVisionMode
     private(set) var dolbyVision: String?
 
-    init(path: String, dolbyVision mode: DolbyVisionMode = .auto) throws {
+    private(set) var subtitle: TNStreamInfo?
+    private var subtitles: OpaquePointer? // TNSubtitles
+    private(set) var subtitleRedraws = 0
+
+    init(path: String, dolbyVision mode: DolbyVisionMode = .auto, subtitles choice: SubtitleChoice = .auto) throws {
         dolbyVisionMode = mode
         guard tn_stream_info_size() == MemoryLayout<TNStreamInfo>.size else {
             fatalError("tunnel.h and tunnel-capi disagree on TNStreamInfo's layout")
@@ -51,6 +61,7 @@ final class Session {
         guard rc == 0, let handle else { throw PlayerError.open(rc) }
         demuxer = handle
         duration = tn_demuxer_duration(handle)
+        var subtitleTracks: [TNStreamInfo] = []
         for index in 0..<tn_demuxer_stream_count(handle) {
             var info = TNStreamInfo()
             guard tn_demuxer_stream_info(handle, index, &info) == 0 else { continue }
@@ -62,6 +73,8 @@ final class Session {
                 } else if info.kind == 2, audio == nil { // TN_KIND_AUDIO
                     audioFormat = try makeAudioFormat(info)
                     audio = info
+                } else if info.kind == 3 { // TN_KIND_SUBTITLE
+                    subtitleTracks.append(info)
                 }
             } catch {
                 notes.append("stream \(index): \(error)")
@@ -71,11 +84,29 @@ final class Session {
             tn_demuxer_close(handle)
             throw PlayerError.unsupported("file: no stream Apple's renderers can play yet")
         }
+        let chosen: TNStreamInfo? = switch choice {
+        case .off: nil
+        case .auto: subtitleTracks.first(where: \.is_default) ?? subtitleTracks.first
+        case .stream(let index): subtitleTracks.first { $0.index == index }
+        }
+        if let chosen {
+            var track: OpaquePointer?
+            let rc = tn_subtitles_open(handle, chosen.index, &track)
+            if rc == 0, let track {
+                subtitles = track
+                subtitle = chosen
+            } else {
+                notes.append("subtitles: stream \(chosen.index) (\(cString(chosen.codec_name))) isn't supported yet")
+            }
+        }
         displayLayer.videoGravity = .resizeAspect
         displayLayer.preventsDisplaySleepDuringVideoPlayback = true
     }
 
-    deinit { tn_demuxer_close(demuxer) }
+    deinit {
+        if let subtitles { tn_subtitles_close(subtitles) }
+        tn_demuxer_close(demuxer)
+    }
 
     var currentTime: Double { synchronizer.currentTime().seconds }
 
@@ -180,6 +211,8 @@ final class Session {
                 guard let sample = makeAudioSample(packet, info) else { continue }
                 if !isVideo { return sample }
                 pendingAudio.append(sample)
+            } else if let info = subtitle, packet.stream_index == info.index, let subtitles {
+                tn_subtitles_add_packet(subtitles, &packet)
             }
         }
         return nil
@@ -242,6 +275,42 @@ final class Session {
         if !reportedSampleError { reportedSampleError = true; log("couldn't build \(text)") }
     }
 
+    // MARK: Subtitles (drawn by libass, shown in a layer above the video)
+
+    /// What the subtitle layer should show: an sRGB image and where it goes,
+    /// in pixels from the top left of the video's rectangle; no image when
+    /// nothing is on screen.
+    struct SubtitleFrame {
+        let image: CGImage?
+        let rect: CGRect
+    }
+
+    /// The video's rectangle on screen, in pixels.
+    func setSubtitleFrameSize(width: Int, height: Int) {
+        guard let subtitles, let v = video else { return }
+        tn_subtitles_set_size(subtitles, Int32(width), Int32(height), v.width, v.height)
+    }
+
+    /// The subtitles at `time`, or nil when the picture hasn't changed.
+    func subtitleFrame(at time: CMTime) -> SubtitleFrame? {
+        guard let subtitles, time.isValid else { return nil }
+        var out = TNSubtitleImage()
+        let onScreen = tn_subtitles_render(subtitles, Int64(time.seconds * 1000), &out)
+        guard out.changed else { return nil }
+        subtitleRedraws += 1
+        guard onScreen == 1, let pixels = out.pixels, out.width > 0, out.height > 0,
+              let provider = CGDataProvider(data: Data(bytes: pixels, count: Int(out.stride * out.height)) as CFData),
+              let image = CGImage(
+                width: Int(out.width), height: Int(out.height), bitsPerComponent: 8, bitsPerPixel: 32,
+                bytesPerRow: Int(out.stride), space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGBitmapInfo(rawValue: CGBitmapInfo.byteOrder32Little.rawValue
+                    | CGImageAlphaInfo.premultipliedFirst.rawValue),
+                provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+        else { return SubtitleFrame(image: nil, rect: .zero) }
+        return SubtitleFrame(image: image, rect: CGRect(x: Int(out.x), y: Int(out.y),
+                                                        width: Int(out.width), height: Int(out.height)))
+    }
+
     // MARK: Reporting
 
     func describe() -> String {
@@ -258,6 +327,9 @@ final class Session {
         }
         if let a = audio {
             lines.append("audio: \(cString(a.codec_name)) \(a.channels) ch @ \(a.sample_rate) Hz")
+        }
+        if let s = subtitle {
+            lines.append("subtitles: \(cString(s.codec_name)) (stream \(s.index)), drawn by libass in a layer above the video")
         }
         lines.append(contentsOf: notes.map { "note: \($0)" })
         return lines.joined(separator: "\n")

@@ -21,6 +21,10 @@ let package = Package(
                 .unsafeFlags(["-L", "\(repoRoot)/target/release"]),
                 .linkedLibrary("tunnel_capi"),
                 .linkedLibrary("z"),
+                .linkedLibrary("c++"),     // HarfBuzz, inside libtunnel_capi (libass)
+                .linkedLibrary("iconv"),   // libass
+                .linkedFramework("CoreText"),
+                .linkedFramework("CoreGraphics"),
                 .linkedFramework("AVFoundation"),
                 .linkedFramework("AudioToolbox"),
                 .linkedFramework("CoreMedia"),

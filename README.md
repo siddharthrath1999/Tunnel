@@ -30,8 +30,9 @@ You need an Apple Silicon Mac with macOS 26 or later, Xcode 27 and a stable Rust
 
 ```bash
 scripts/build-ffmpeg.sh                                   # minimal, LGPL-only FFmpeg into third_party/ffmpeg
+scripts/build-libass.sh                                   # libass and its font libraries into third_party/libass
 cargo test --release --workspace                          # the Rust engine
-swift build -c release --package-path prototypes/p1-player  # prototype 1 test player
+swift build -c release --package-path prototypes/p1-player  # the prototype test player
 ```
 
 How to run the prototype and what it showed: [docs/prototypes.md](docs/prototypes.md).

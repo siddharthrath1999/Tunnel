@@ -1,7 +1,10 @@
-// Prototype 1 test player.
-//   P1Player <file> [--test] [--fullscreen] [--sound] [--snapshot <prefix>] [--dv <mode>] [--side left|right]
-// --test runs a scripted check (play, seek, report) and quits; audio is muted
-// unless --sound is given. Keys while playing: space pause, ←/→ 10 s, F full screen.
+// Prototype test player (prototypes 1-3).
+//   P1Player <file> [--test] [--measure <seconds>] [--fullscreen] [--sound] [--snapshot <prefix>]
+//            [--dv auto|off|hvc1|dvh1] [--subs auto|off|<stream>] [--side left|right]
+// --test runs a scripted check (play, seek, report) and quits; --measure plays
+// for that long and reports frames, Apple's power-efficient compositing and CPU
+// use. Audio is muted in both unless --sound is given. Keys while playing:
+// space pause, ←/→ 10 s, F full screen.
 import AppKit
 import AVFoundation
 import CoreImage
@@ -14,7 +17,8 @@ guard arguments.count >= 2 else {
     exit(2)
 }
 let path = arguments[1]
-let testMode = arguments.contains("--test")
+let measureSeconds = option("--measure").flatMap(Double.init)
+let testMode = arguments.contains("--test") || measureSeconds != nil
 let fullScreenTest = arguments.contains("--fullscreen")
 func option(_ name: String) -> String? {
     arguments.firstIndex(of: name).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
@@ -24,10 +28,21 @@ guard let dolbyVisionMode = DolbyVisionMode(rawValue: option("--dv") ?? "auto") 
     print("--dv takes one of: \(DolbyVisionMode.allCases.map(\.rawValue).joined(separator: ", "))")
     exit(2)
 }
+let subtitleChoice: SubtitleChoice = switch option("--subs") {
+case nil, "auto": .auto
+case "off": .off
+case let text?: Int32(text).map { .stream($0) } ?? .auto
+}
 
 final class PlayerView: NSView {
     private let videoLayer: CALayer
+    /// Subtitles: an sRGB image in its own layer above the video, never inside
+    /// the video frames, so HDR and Dolby Vision frames stay untouched.
+    private let subtitleLayer = CALayer()
+    var videoAspect = CGSize(width: 16, height: 9)
     var onKey: ((NSEvent) -> Void)?
+    /// Called with the video's rectangle on screen, in pixels.
+    var onVideoRectChange: ((CGSize) -> Void)?
 
     init(videoLayer: CALayer) {
         self.videoLayer = videoLayer
@@ -35,9 +50,15 @@ final class PlayerView: NSView {
         wantsLayer = true
         layer?.backgroundColor = NSColor.black.cgColor
         layer?.addSublayer(videoLayer)
+        subtitleLayer.contentsGravity = .resize
+        subtitleLayer.isHidden = true
+        layer?.addSublayer(subtitleLayer)
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
+
+    var scale: CGFloat { window?.backingScaleFactor ?? 2 }
+    var videoRect: CGRect { AVMakeRect(aspectRatio: videoAspect, insideRect: bounds) }
 
     override func layout() {
         super.layout()
@@ -45,6 +66,44 @@ final class PlayerView: NSView {
         CATransaction.setDisableActions(true)
         videoLayer.frame = bounds
         CATransaction.commit()
+        let rect = videoRect
+        onVideoRectChange?(CGSize(width: rect.width * scale, height: rect.height * scale))
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        needsLayout = true
+    }
+
+    func show(_ frame: Session.SubtitleFrame) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if let image = frame.image {
+            // libass places the image from the video's top left, in pixels.
+            let video = videoRect
+            let size = CGSize(width: frame.rect.width / scale, height: frame.rect.height / scale)
+            subtitleLayer.frame = CGRect(
+                x: video.minX + frame.rect.minX / scale,
+                y: video.maxY - frame.rect.minY / scale - size.height,
+                width: size.width, height: size.height)
+            subtitleLayer.contents = image
+            subtitleLayer.isHidden = false
+        } else {
+            subtitleLayer.contents = nil
+            subtitleLayer.isHidden = true
+        }
+        CATransaction.commit()
+    }
+
+    /// The subtitle image now on screen, if any.
+    var subtitleImage: CGImage? {
+        subtitleLayer.isHidden ? nil : subtitleLayer.contents.map { $0 as! CGImage }
+    }
+
+    /// Whether subtitles are on screen, and their size in points.
+    var subtitleState: String {
+        subtitleLayer.isHidden ? "none on screen"
+            : String(format: "on screen, %.0fx%.0f pt", subtitleLayer.frame.width, subtitleLayer.frame.height)
     }
 
     override var acceptsFirstResponder: Bool { true }
@@ -53,7 +112,7 @@ final class PlayerView: NSView {
 
 let session: Session
 do {
-    session = try Session(path: path, dolbyVision: dolbyVisionMode)
+    session = try Session(path: path, dolbyVision: dolbyVisionMode, subtitles: subtitleChoice)
 } catch {
     print("error: \(error)")
     exit(1)
@@ -77,7 +136,35 @@ let window = NSWindow(
 window.title = "Tunnel prototype — \(URL(fileURLWithPath: path).lastPathComponent)" +
     (session.dolbyVision.map { " — \($0)" } ?? "")
 let view = PlayerView(videoLayer: session.displayLayer)
+if let v = session.video, v.width > 0, v.height > 0 {
+    let sar = v.sar_num > 0 && v.sar_den > 0 ? Double(v.sar_num) / Double(v.sar_den) : 1
+    view.videoAspect = CGSize(width: Double(v.width) * sar, height: Double(v.height))
+}
+view.onVideoRectChange = { size in session.setSubtitleFrameSize(width: Int(size.width), height: Int(size.height)) }
 window.contentView = view
+
+/// Checks the subtitles at most once per video frame (they can't usefully
+/// change faster than the picture under them) and redraws when they change.
+final class SubtitleTicker: NSObject {
+    let frameRate: Double = {
+        guard let v = session.video, v.frame_rate_num > 0, v.frame_rate_den > 0 else { return 24 }
+        return Double(v.frame_rate_num) / Double(v.frame_rate_den)
+    }()
+    var lastFrame = Int64.min
+
+    @objc func tick(_ link: CADisplayLink) {
+        let time = session.synchronizer.currentTime()
+        let frame = Int64((time.seconds * frameRate).rounded(.down))
+        guard frame != lastFrame else { return }
+        lastFrame = frame
+        if let picture = session.subtitleFrame(at: time) { view.show(picture) }
+    }
+}
+let subtitleTicker = SubtitleTicker()
+if session.subtitle != nil {
+    view.displayLink(target: subtitleTicker, selector: #selector(SubtitleTicker.tick(_:)))
+        .add(to: .main, forMode: .common)
+}
 if let side = option("--side"), let screen = NSScreen.main {
     // Half the screen each, for side-by-side comparisons (e.g. --dv auto vs --dv off).
     let area = screen.visibleFrame
@@ -118,8 +205,20 @@ func pictureMode() -> String {
 
 func report(_ label: String) {
     session.status { line in
-        DispatchQueue.main.async { log("\(label): \(line) · picture \(pictureMode())") }
+        DispatchQueue.main.async {
+            let subtitles = session.subtitle == nil ? "" : " · subtitles \(view.subtitleState)"
+            log("\(label): \(line) · picture \(pictureMode())\(subtitles)")
+        }
     }
+}
+
+/// CPU time this process has used, in seconds (decoding and compositing happen
+/// in system processes and aren't counted here).
+func cpuSeconds() -> Double {
+    var usage = rusage()
+    getrusage(RUSAGE_SELF, &usage)
+    let time = { (t: timeval) in Double(t.tv_sec) + Double(t.tv_usec) / 1_000_000 }
+    return time(usage.ru_utime) + time(usage.ru_stime)
 }
 
 /// The decoded frame's pixel format and the metadata Apple attached to it.
@@ -142,6 +241,16 @@ func snapshot(_ name: String) {
     }
     log("frame \(name): \(frameReport(buffer))")
     guard let prefix = snapshotPrefix else { return }
+    if let subtitles = view.subtitleImage {
+        // The overlay isn't part of the video frame, so it's saved on its own.
+        let url = URL(fileURLWithPath: "\(prefix)-\(name)-subtitles.png") as CFURL
+        if let destination = CGImageDestinationCreateWithURL(url, "public.png" as CFString, 1, nil) {
+            CGImageDestinationAddImage(destination, subtitles, nil)
+            if CGImageDestinationFinalize(destination) {
+                log("subtitles \(name): \((url as URL).path) (\(subtitles.width)x\(subtitles.height))")
+            }
+        }
+    }
     let image = CIImage(cvPixelBuffer: buffer).transformed(by: CGAffineTransform(scaleX: 0.25, y: 0.25))
     let url = URL(fileURLWithPath: "\(prefix)-\(name).png")
     do {
@@ -161,7 +270,33 @@ func metrics(_ label: String) {
     }
 }
 
-if testMode {
+if let seconds = measureSeconds {
+    // Plain playback for `seconds` after a settling time, then one line of numbers.
+    let main = DispatchQueue.main
+    if fullScreenTest { main.asyncAfter(deadline: .now() + 0.5) { window.toggleFullScreen(nil) } }
+    var start = (cpu: 0.0, wall: 0.0, frames: 0, optimised: 0, dropped: 0, redraws: 0)
+    main.asyncAfter(deadline: .now() + 3) {
+        session.videoRenderer.loadVideoPerformanceMetrics { m in
+            start = (cpuSeconds(), CACurrentMediaTime(), m?.totalNumberOfFrames ?? 0,
+                     m?.numberOfFramesDisplayedUsingOptimizedCompositing ?? 0,
+                     m?.numberOfDroppedFrames ?? 0, session.subtitleRedraws)
+        }
+    }
+    main.asyncAfter(deadline: .now() + 3 + seconds) {
+        report("during measurement")
+        session.videoRenderer.loadVideoPerformanceMetrics { m in
+            let wall = CACurrentMediaTime() - start.wall
+            let frames = (m?.totalNumberOfFrames ?? 0) - start.frames
+            let optimised = (m?.numberOfFramesDisplayedUsingOptimizedCompositing ?? 0) - start.optimised
+            log(String(format: "measured %.1f s %@, subtitles %@: frames %d, optimised compositing %d (%.0f%%), dropped %d, subtitle redraws %d, player CPU %.1f%% of one core",
+                       wall, fullScreenTest ? "full screen" : "windowed", session.subtitle == nil ? "off" : "on",
+                       frames, optimised, frames > 0 ? 100 * Double(optimised) / Double(frames) : 0,
+                       (m?.numberOfDroppedFrames ?? 0) - start.dropped, session.subtitleRedraws - start.redraws,
+                       100 * (cpuSeconds() - start.cpu) / wall))
+            main.asyncAfter(deadline: .now() + 0.5) { exit(0) }
+        }
+    }
+} else if testMode {
     let main = DispatchQueue.main
     main.asyncAfter(deadline: .now() + 3) { report("after 3 s"); snapshot("start") }
     main.asyncAfter(deadline: .now() + 5) {

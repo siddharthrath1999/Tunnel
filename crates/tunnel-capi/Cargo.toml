@@ -11,3 +11,4 @@ crate-type = ["staticlib", "rlib"]
 
 [dependencies]
 tunnel-media = { path = "../tunnel-media" }
+tunnel-subtitles = { path = "../tunnel-subtitles" }

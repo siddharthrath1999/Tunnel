@@ -78,6 +78,8 @@ pub enum MediaKind {
     Video,
     Audio,
     Subtitle,
+    /// A file carried inside the container, such as a font for styled subtitles.
+    Attachment,
     Other,
 }
 
@@ -273,6 +275,9 @@ pub struct StreamInfo {
     pub is_forced: bool,
     pub language: Option<String>,
     pub title: Option<String>,
+    /// For attachments: the file's name and MIME type, with its bytes in `extradata`.
+    pub filename: Option<String>,
+    pub mime_type: Option<String>,
 }
 
 /// One compressed packet. Borrowed from the demuxer until the next read or seek.
@@ -464,6 +469,7 @@ unsafe fn stream_info(st: &ff::AVStream, index: usize) -> StreamInfo {
             ff::AVMEDIA_TYPE_VIDEO => MediaKind::Video,
             ff::AVMEDIA_TYPE_AUDIO => MediaKind::Audio,
             ff::AVMEDIA_TYPE_SUBTITLE => MediaKind::Subtitle,
+            ff::AVMEDIA_TYPE_ATTACHMENT => MediaKind::Attachment,
             _ => MediaKind::Other,
         };
         let extradata = if par.extradata.is_null() || par.extradata_size <= 0 {
@@ -557,6 +563,8 @@ unsafe fn stream_info(st: &ff::AVStream, index: usize) -> StreamInfo {
             is_forced: st.disposition & AV_DISPOSITION_FORCED != 0,
             language: dict_value(st.metadata, c"language"),
             title: dict_value(st.metadata, c"title"),
+            filename: dict_value(st.metadata, c"filename"),
+            mime_type: dict_value(st.metadata, c"mimetype"),
         }
     }
 }

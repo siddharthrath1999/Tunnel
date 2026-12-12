@@ -1,0 +1,10 @@
+[package]
+name = "tunnel-subtitles"
+description = "Styled subtitles with libass: ASS and SRT tracks rendered to bitmaps"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+tunnel-libass-sys = { path = "../tunnel-libass-sys" }

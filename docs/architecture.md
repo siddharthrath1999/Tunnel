@@ -56,3 +56,8 @@ Each playback session has one serial queue in the render layer. It pulls packets
 ## Subtitles (prototype 3)
 
 Rendered by libass into a separate overlay layer above the video. Never composited into Dolby Vision frames.
+
+- The `tunnel-subtitles` crate wraps libass (built by `scripts/build-libass.sh` with Core Text fonts) and converts SRT to ASS. Each track renders, whenever its picture changes, into one premultiplied BGRA image placed in the video's rectangle; the app shows it in an sRGB layer, so white stays at normal (SDR) brightness over HDR.
+- Redraws are cheap by design: the engine doesn't call libass while no event starts, ends or animates, and the app checks at most once per video frame.
+- Cost: while subtitles are on screen in full screen, Apple can't use its power-saving display path (measured in prototype 3).
+- Picture in picture shows only the video layer, so captions there need burning into decoded frames, except for Dolby Vision (to do).

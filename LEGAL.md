@@ -8,14 +8,14 @@ This page records Tunnel's licence stack and the legal choices behind it. It is 
 | --- | --- | --- |
 | Tunnel's own code | MPL-2.0 | Everything in this repository unless marked otherwise |
 | FFmpeg (libavformat, libavcodec, libavutil and friends) | LGPL-2.1-or-later | Built from source by `scripts/build-ffmpeg.sh` without `--enable-gpl` or `--enable-nonfree`; the script fails if either is enabled |
-| libass (planned) | ISC | Styled subtitles |
-| FreeType (planned, via libass) | FreeType License (chosen over its GPL option) | Font rendering |
-| HarfBuzz (planned, via libass) | MIT | Text shaping |
-| FriBidi (planned, via libass) | LGPL-2.1-or-later | Bidirectional text |
+| libass 0.17.5 | ISC | Styled subtitles; built from source by `scripts/build-libass.sh` |
+| FreeType 2.15.0 (via libass) | FreeType License (chosen over its GPL option) | Font rendering |
+| HarfBuzz 15.2.0 (via libass) | MIT | Text shaping |
+| FriBidi 1.0.18 (via libass) | LGPL-2.1-or-later | Bidirectional text; static, so the same relinking note as FFmpeg applies |
 | dav1d (planned) | BSD-2-Clause | AV1 software decoding on M1 and M2 |
 | `dolby_vision` Rust crate, with bitvec, bitvec_helpers, bitstream-io, crc, tinyvec, anyhow and their small helpers | MIT (the helpers: MIT, Apache-2.0 or Zlib, all permissive) | Reads and rewrites Dolby Vision RPUs to convert profile 7 to 8.1 |
 
-Rust dependencies and their licences: `cargo tree -e normal --format "{p} {l}"`. Release builds will bundle their licence notices.
+Rust dependencies and their licences: `cargo tree -e normal --format "{p} {l}"`. Release builds will bundle their licence notices, including the libass libraries' licence files (kept in `third_party/libass/licences`) and the FreeType License's required credit: "Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved."
 
 **LGPL compliance.** Because Tunnel is open source, anyone can rebuild it, including against a modified FFmpeg, from this repository. Release builds will also ship the exact FFmpeg source and configuration used. *Open question:* whether signed, notarised builds need anything more for relinking; to confirm with a lawyer before the first public release.
 

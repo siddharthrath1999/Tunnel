@@ -1,6 +1,12 @@
 [workspace]
 resolver = "3"
-members = ["crates/tunnel-ffmpeg-sys", "crates/tunnel-media", "crates/tunnel-capi"]
+members = [
+    "crates/tunnel-ffmpeg-sys",
+    "crates/tunnel-media",
+    "crates/tunnel-libass-sys",
+    "crates/tunnel-subtitles",
+    "crates/tunnel-capi",
+]
 
 [workspace.package]
 version = "0.0.1"

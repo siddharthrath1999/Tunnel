@@ -1,0 +1,9 @@
+[package]
+name = "tunnel-analysis"
+description = "Audio analysis for Tunnel's signature features: shared intros and credits, speech, subtitle timing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]

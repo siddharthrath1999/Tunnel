@@ -29,6 +29,7 @@ let package = Package(
                 .linkedFramework("AudioToolbox"),
                 .linkedFramework("CoreMedia"),
                 .linkedFramework("CoreVideo"),
+                .linkedFramework("DiskArbitration"),
                 .linkedFramework("VideoToolbox"),
             ]
         ),

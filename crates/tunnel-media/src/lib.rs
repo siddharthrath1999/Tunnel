@@ -405,6 +405,15 @@ impl Demuxer {
         unsafe {
             ff::av_packet_unref(self.packet);
             let rc = ff::av_read_frame(self.ctx, self.packet);
+            // A failed read (a drive pulled out mid-film, say) can surface as the
+            // end of the file, or as one cut-short packet before the error. The
+            // file's I/O context keeps the real error: report that instead.
+            let pb = (*self.ctx).pb;
+            let io_error = if pb.is_null() { 0 } else { (*pb).error };
+            if io_error < 0 && (rc >= 0 || rc == AVERROR_EOF) {
+                ff::av_packet_unref(self.packet);
+                return Err(Error::from_av(io_error));
+            }
             if rc == AVERROR_EOF {
                 return Ok(None);
             }

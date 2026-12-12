@@ -10,5 +10,6 @@ publish = false
 crate-type = ["staticlib", "rlib"]
 
 [dependencies]
+tunnel-analysis = { path = "../tunnel-analysis" }
 tunnel-media = { path = "../tunnel-media" }
 tunnel-subtitles = { path = "../tunnel-subtitles" }

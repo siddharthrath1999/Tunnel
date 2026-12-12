@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "crates/tunnel-ffmpeg-sys",
     "crates/tunnel-media",
+    "crates/tunnel-analysis",
     "crates/tunnel-libass-sys",
     "crates/tunnel-subtitles",
     "crates/tunnel-capi",

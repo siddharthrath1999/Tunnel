@@ -33,6 +33,8 @@ scripts/build-ffmpeg.sh                                   # minimal, LGPL-only F
 scripts/build-libass.sh                                   # libass and its font libraries into third_party/libass
 cargo test --release --workspace                          # the Rust engine
 swift build -c release --package-path prototypes/p1-player  # the prototype test player
+swift build -c release --package-path prototypes/p6-library # the drive and library prototype
+swift build -c release --package-path prototypes/p7-features # the feature-speed prototype
 ```
 
 How to run the prototype and what it showed: [docs/prototypes.md](docs/prototypes.md).

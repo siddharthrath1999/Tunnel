@@ -682,3 +682,200 @@ pub unsafe extern "C" fn tn_subtitles_render(
 pub extern "C" fn tn_stream_info_size() -> i32 {
     std::mem::size_of::<TNStreamInfo>() as i32
 }
+
+// MARK: Analysis (prototype 7)
+
+use tunnel_analysis::{align, fingerprint, segment, speech};
+
+/// Fingerprints mono 8 kHz audio: one value per 50 ms. Returns how many were
+/// written (at most `capacity`; `count / 400` is always enough).
+///
+/// # Safety
+/// `samples` must point to `count` floats and `out` to `capacity` values.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_fingerprint(
+    samples: *const f32,
+    count: usize,
+    salt: u32,
+    out: *mut u32,
+    capacity: usize,
+) -> usize {
+    if samples.is_null() || out.is_null() {
+        return 0;
+    }
+    let samples = unsafe { std::slice::from_raw_parts(samples, count) };
+    let prints = fingerprint::fingerprint(samples, salt);
+    let n = prints.len().min(capacity);
+    unsafe { std::ptr::copy_nonoverlapping(prints.as_ptr(), out, n) };
+    n
+}
+
+/// A stretch of one episode's fingerprints, in prints (50 ms each).
+#[repr(C)]
+pub struct TNSegment {
+    pub found: i32,
+    pub start: i32,
+    pub length: i32,
+}
+
+/// For each of `count` episodes' fingerprints, the stretch it shares with the
+/// others: an intro when given their openings, credits when given their endings.
+///
+/// # Safety
+/// `prints` and `lengths` must hold `count` entries, each print array
+/// `lengths[i]` long; `out` must have room for `count` segments.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_season_shared(
+    prints: *const *const u32,
+    lengths: *const usize,
+    count: usize,
+    min_prints: usize,
+    max_prints: usize,
+    out: *mut TNSegment,
+) -> i32 {
+    if prints.is_null() || lengths.is_null() || out.is_null() {
+        return ERR_INVALID_ARGUMENT;
+    }
+    let (pointers, lengths) = unsafe {
+        (
+            std::slice::from_raw_parts(prints, count),
+            std::slice::from_raw_parts(lengths, count),
+        )
+    };
+    let episodes: Vec<&[u32]> = pointers
+        .iter()
+        .zip(lengths)
+        .map(|(&p, &n)| {
+            if p.is_null() || n == 0 {
+                &[][..]
+            } else {
+                unsafe { std::slice::from_raw_parts(p, n) }
+            }
+        })
+        .collect();
+    let found = segment::season_shared(&episodes, min_prints, max_prints);
+    let out = unsafe { std::slice::from_raw_parts_mut(out, count) };
+    for (slot, segment) in out.iter_mut().zip(found) {
+        *slot = match segment {
+            Some((start, length)) => TNSegment {
+                found: 1,
+                start: start as i32,
+                length: length as i32,
+            },
+            None => TNSegment {
+                found: 0,
+                start: 0,
+                length: 0,
+            },
+        };
+    }
+    0
+}
+
+/// Finds speech in mono 16 kHz audio fed in pieces: one decision per 10 ms.
+pub struct TNSpeechDetector(speech::SpeechDetector);
+
+#[unsafe(no_mangle)]
+pub extern "C" fn tn_speech_detector_new() -> *mut TNSpeechDetector {
+    Box::into_raw(Box::new(TNSpeechDetector(speech::SpeechDetector::new())))
+}
+
+/// # Safety
+/// `detector` must come from `tn_speech_detector_new`; `samples` must point to `count` floats.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_speech_detector_push(
+    detector: *mut TNSpeechDetector,
+    samples: *const f32,
+    count: usize,
+) {
+    if let (Some(d), false) = (unsafe { detector.as_mut() }, samples.is_null()) {
+        d.0.push(unsafe { std::slice::from_raw_parts(samples, count) });
+    }
+}
+
+/// 10 ms frames seen so far.
+///
+/// # Safety
+/// `detector` must come from `tn_speech_detector_new`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_speech_detector_frames(detector: *const TNSpeechDetector) -> usize {
+    unsafe { detector.as_ref() }.map_or(0, |d| d.0.frames())
+}
+
+/// Writes the mask (1 = speech) for everything pushed so far; returns its length.
+///
+/// # Safety
+/// `detector` must come from `tn_speech_detector_new`; `out` must have room for `capacity` bytes.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_speech_detector_finish(
+    detector: *const TNSpeechDetector,
+    out: *mut u8,
+    capacity: usize,
+) -> usize {
+    let (Some(d), false) = (unsafe { detector.as_ref() }, out.is_null()) else {
+        return 0;
+    };
+    let mask = d.0.finish();
+    let n = mask.len().min(capacity);
+    unsafe { std::ptr::copy_nonoverlapping(mask.as_ptr(), out, n) };
+    n
+}
+
+/// # Safety
+/// `detector` must come from `tn_speech_detector_new`, or be null.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_speech_detector_free(detector: *mut TNSpeechDetector) {
+    if !detector.is_null() {
+        drop(unsafe { Box::from_raw(detector) });
+    }
+}
+
+/// True time = time in the subtitle file × scale + offset (seconds).
+#[repr(C)]
+pub struct TNAlignment {
+    pub scale: f64,
+    pub offset: f64,
+    pub score: f64,
+    pub runner_up: f64,
+}
+
+/// Lines a subtitle's cues (start, end pairs in seconds) up with a speech mask.
+///
+/// # Safety
+/// `speech` must point to `frames` bytes, `cues` to `2 × cue_count` doubles,
+/// `out` to one alignment.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_align_cues(
+    speech: *const u8,
+    frames: usize,
+    cues: *const f64,
+    cue_count: usize,
+    max_offset: f64,
+    out: *mut TNAlignment,
+) -> i32 {
+    if speech.is_null() || cues.is_null() || out.is_null() {
+        return ERR_INVALID_ARGUMENT;
+    }
+    let (mask, flat) = unsafe {
+        (
+            std::slice::from_raw_parts(speech, frames),
+            std::slice::from_raw_parts(cues, cue_count * 2),
+        )
+    };
+    let pairs: Vec<(f64, f64)> = flat
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|&[start, end]| (start, end))
+        .collect();
+    let a = align::align(mask, &pairs, max_offset);
+    unsafe {
+        *out = TNAlignment {
+            scale: a.scale,
+            offset: a.offset,
+            score: a.score,
+            runner_up: a.runner_up,
+        }
+    };
+    0
+}

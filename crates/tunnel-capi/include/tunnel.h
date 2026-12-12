@@ -4,6 +4,7 @@
 #define TUNNEL_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -147,6 +148,41 @@ typedef struct TNEac3Info {
 } TNEac3Info;
 /* 1 with `out` filled when the packet is Dolby Digital Plus, 0 when it isn't. */
 int32_t tn_eac3_describe(const uint8_t *data, int32_t size, TNEac3Info *out);
+
+/* Analysis (prototype 7): finding the intro and credits a season shares, and
+ * lining a downloaded subtitle up with the soundtrack's speech. */
+
+/* Fingerprints mono 8 kHz audio: one value per 50 ms. Returns how many were
+ * written; count / 400 is always enough room. `salt` differs per file. */
+size_t tn_fingerprint(const float *samples, size_t count, uint32_t salt, uint32_t *out, size_t capacity);
+typedef struct TNSegment {
+    int32_t found;
+    int32_t start;                /* in prints of 50 ms */
+    int32_t length;
+} TNSegment;
+/* For each episode's fingerprints, the stretch it shares with the others. */
+int32_t tn_season_shared(const uint32_t *const *prints, const size_t *lengths, size_t count,
+                         size_t min_prints, size_t max_prints, TNSegment *out);
+
+/* Speech or not, per 10 ms of mono 16 kHz audio fed in pieces. */
+typedef struct TNSpeechDetector TNSpeechDetector;
+TNSpeechDetector *tn_speech_detector_new(void);
+void tn_speech_detector_push(TNSpeechDetector *detector, const float *samples, size_t count);
+size_t tn_speech_detector_frames(const TNSpeechDetector *detector);
+/* Writes the mask (1 = speech) for everything pushed so far; returns its length. */
+size_t tn_speech_detector_finish(const TNSpeechDetector *detector, uint8_t *out, size_t capacity);
+void tn_speech_detector_free(TNSpeechDetector *detector);
+
+/* True time = time in the subtitle file × scale + offset (seconds). */
+typedef struct TNAlignment {
+    double scale;
+    double offset;
+    double score;                 /* correlation at the best fit, -1 to 1 */
+    double runner_up;             /* the best any other frame-rate ratio reached */
+} TNAlignment;
+/* Lines cues (start, end pairs in seconds) up with a speech mask. */
+int32_t tn_align_cues(const uint8_t *speech, size_t frames, const double *cues, size_t cue_count,
+                      double max_offset, TNAlignment *out);
 
 /* sizeof(TNStreamInfo) as Rust sees it; the app checks it matches. */
 int32_t tn_stream_info_size(void);

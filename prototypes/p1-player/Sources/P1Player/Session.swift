@@ -32,6 +32,13 @@ final class Session {
     private let demuxer: OpaquePointer
     private var videoFormat: CMVideoFormatDescription?
     private var audioFormat: CMAudioFormatDescription?
+    /// For audio Apple can't decode from this container: the engine's decoder,
+    /// the layout its PCM went out with, and where the next block starts.
+    private var audioDecoder: OpaquePointer? // TNAudioDecoder
+    private var pcmLayout: (channels: Int32, rate: Int32, mask: UInt64)?
+    private var nextAudioTime: CMTime = .invalid
+    private(set) var audioPath: String?
+    private var reportedAtmos = false
     private var pendingVideo: [CMSampleBuffer] = []
     private var pendingAudio: [CMSampleBuffer] = []
     private let maxPending = 240
@@ -75,7 +82,19 @@ final class Session {
                     video = info
                     dolbyVision = dolbyVisionSummary(info, mode)
                 } else if info.kind == 2, audio == nil { // TN_KIND_AUDIO
-                    audioFormat = try makeAudioFormat(info)
+                    if needsDecoding(info) {
+                        var decoder: OpaquePointer?
+                        let rc = tn_audio_decoder_open(handle, info.index, &decoder)
+                        guard rc == 0, let decoder else { throw PlayerError.open(rc) }
+                        audioDecoder = decoder
+                        let mask = info.channel_mask != 0 ? info.channel_mask : defaultChannelMask(Int(info.channels))
+                        audioFormat = try makePCMFormat(channels: info.channels, sampleRate: info.sample_rate, mask: mask)
+                        pcmLayout = (info.channels, info.sample_rate, mask)
+                        audioPath = "decoded by Tunnel to \(layoutName(mask, Int(info.channels))) PCM"
+                    } else {
+                        audioFormat = try makeAudioFormat(info)
+                        audioPath = "passed to Apple" + (info.channels > 2 ? " as \(layoutName(info.channel_mask, Int(info.channels)))" : "")
+                    }
                     audio = info
                 } else if info.kind == 3 { // TN_KIND_SUBTITLE
                     subtitleTracks.append(info)
@@ -109,6 +128,7 @@ final class Session {
 
     deinit {
         if let subtitles { tn_subtitles_close(subtitles) }
+        if let audioDecoder { tn_audio_decoder_close(audioDecoder) }
         tn_demuxer_close(demuxer)
     }
 
@@ -162,6 +182,8 @@ final class Session {
         synchronizer.rate = 0
         if video != nil { videoRenderer.flush() }
         if audio != nil { audioRenderer.flush() }
+        if let audioDecoder { tn_audio_decoder_flush(audioDecoder) }
+        nextAudioTime = .invalid
         pendingVideo.removeAll()
         pendingAudio.removeAll()
         let rc = tn_demuxer_seek(demuxer, target.seconds)
@@ -262,6 +284,11 @@ final class Session {
                 if isVideo { return sample }
                 pendingVideo.append(sample)
             } else if let info = audio, packet.stream_index == info.index {
+                if let audioDecoder {
+                    pendingAudio.append(contentsOf: decodeAudio(audioDecoder, info))
+                    if !isVideo, !pendingAudio.isEmpty { return pendingAudio.removeFirst() }
+                    continue
+                }
                 guard let sample = makeAudioSample(packet, info) else { continue }
                 if !isVideo { return sample }
                 pendingAudio.append(sample)
@@ -318,6 +345,51 @@ final class Session {
             sampleCount: 1, presentationTimeStamp: pts, packetDescriptions: &description,
             sampleBufferOut: &sample)
         guard status == noErr, let sample else { reportOnce("audio sample: \(status)"); return nil }
+        return sample
+    }
+
+    /// Sends the packet just read to the engine's decoder and wraps every block
+    /// of PCM it returns.
+    private func decodeAudio(_ decoder: OpaquePointer, _ info: TNStreamInfo) -> [CMSampleBuffer] {
+        let rc = tn_audio_decoder_send(decoder, demuxer)
+        if rc < 0 { reportOnce("audio decode: \(engineErrorText(rc))"); return [] }
+        var samples: [CMSampleBuffer] = []
+        var frame = TNAudioFrame()
+        while tn_audio_decoder_receive(decoder, &frame) == 0 {
+            if let sample = makePCMSample(frame, info) { samples.append(sample) }
+        }
+        if !reportedAtmos, tn_audio_decoder_is_atmos(decoder) == 1 {
+            reportedAtmos = true
+            log("audio: Dolby Atmos in TrueHD, decoded as its 7.1 bed (only Dolby's own decoder renders the objects)")
+        }
+        return samples
+    }
+
+    private func makePCMSample(_ frame: TNAudioFrame, _ info: TNStreamInfo) -> CMSampleBuffer? {
+        guard frame.frames > 0, frame.channels > 0, let samples = frame.samples else { return nil }
+        // The decoder has the final word on the layout; describe the PCM again if it differs.
+        if pcmLayout.map({ $0 != (frame.channels, frame.sample_rate, frame.channel_mask) }) ?? true {
+            guard let format = try? makePCMFormat(
+                channels: frame.channels, sampleRate: frame.sample_rate, mask: frame.channel_mask) else { return nil }
+            audioFormat = format
+            pcmLayout = (frame.channels, frame.sample_rate, frame.channel_mask)
+            audioPath = "decoded by Tunnel to \(layoutName(frame.channel_mask, Int(frame.channels))) PCM"
+        }
+        guard let format = audioFormat else { return nil }
+        var pts = frame.pts != Int64.min ? streamTime(frame.pts, info) : nextAudioTime
+        if !pts.isValid { pts = .zero }
+        let duration = CMTime(value: CMTimeValue(frame.frames), timescale: CMTimeScale(frame.sample_rate))
+        nextAudioTime = pts + duration
+        if let target = seekTarget, (pts + duration) < target { return nil } // before the seek target
+        let bytes = Int(frame.frames) * Int(frame.channels) * MemoryLayout<Float>.size
+        guard let block = makeBlockBuffer(UnsafeRawPointer(samples).assumingMemoryBound(to: UInt8.self), bytes)
+        else { return nil }
+        var sample: CMSampleBuffer?
+        let status = CMAudioSampleBufferCreateReadyWithPacketDescriptions(
+            allocator: kCFAllocatorDefault, dataBuffer: block, formatDescription: format,
+            sampleCount: CMItemCount(frame.frames), presentationTimeStamp: pts, packetDescriptions: nil,
+            sampleBufferOut: &sample)
+        guard status == noErr, let sample else { reportOnce("PCM sample: \(status)"); return nil }
         return sample
     }
 
@@ -381,7 +453,10 @@ final class Session {
             lines.append("video: \(cString(v.codec_name)) \(v.width)x\(v.height) @ \(v.frame_rate_num)/\(v.frame_rate_den), \(hdr)")
         }
         if let a = audio {
-            lines.append("audio: \(cString(a.codec_name)) \(a.channels) ch @ \(a.sample_rate) Hz")
+            lines.append("audio: \(cString(a.codec_name)) \(a.channels) ch @ \(a.sample_rate) Hz, \(audioPath ?? "")")
+            let spatial = audioRenderer.allowedAudioSpatializationFormats
+            lines.append("spatial audio allowed for: " + (spatial == .monoStereoAndMultichannel ? "mono, stereo and multichannel"
+                : spatial == .multichannel ? "multichannel (Apple's default)" : spatial == .monoAndStereo ? "mono and stereo" : "nothing"))
         }
         if let s = subtitle {
             lines.append("subtitles: \(cString(s.codec_name)) (stream \(s.index)), drawn by libass in a layer above the video")

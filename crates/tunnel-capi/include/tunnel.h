@@ -63,6 +63,7 @@ typedef struct TNStreamInfo {
     int32_t sample_rate;
     int32_t channels;
     int32_t frame_size;
+    uint64_t channel_mask;        /* FFmpeg/WAVE channel bits when the container says; 0 otherwise */
     char language[16];
     char title[64];
     uint32_t dv_config_box;      /* 'dvcC', 'dvvC' or 'dvwC'; 0 without Dolby Vision */
@@ -111,6 +112,27 @@ void tn_subtitles_set_size(TNSubtitles *subtitles, int32_t frame_width, int32_t 
 void tn_subtitles_add_packet(TNSubtitles *subtitles, const TNPacket *packet);
 /* 1 with `out` filled when subtitles are on screen at `time_ms`, 0 when none are. */
 int32_t tn_subtitles_render(TNSubtitles *subtitles, int64_t time_ms, TNSubtitleImage *out);
+
+/* Audio decoding (prototype 4): FFmpeg decodes what Apple can't take from these
+ * containers (TrueHD, DTS, FLAC, Opus, Vorbis, PCM) to interleaved float. */
+typedef struct TNAudioDecoder TNAudioDecoder;
+typedef struct TNAudioFrame {
+    const float *samples;         /* interleaved; valid until the next receive */
+    int32_t frames;
+    int32_t channels;
+    int32_t sample_rate;
+    uint64_t channel_mask;        /* FFmpeg/WAVE channel bits, in sample order */
+    int64_t pts;                  /* in the stream's time base; INT64_MIN when unknown */
+} TNAudioFrame;
+int32_t tn_audio_decoder_open(const TNDemuxer *demuxer, int32_t stream_index, TNAudioDecoder **out);
+void tn_audio_decoder_close(TNAudioDecoder *decoder);
+/* Sends the packet tn_demuxer_read just returned; it must be from this decoder's stream. */
+int32_t tn_audio_decoder_send(TNAudioDecoder *decoder, const TNDemuxer *demuxer);
+/* 0 with a frame, 1 when another packet is needed, a negative error otherwise. */
+int32_t tn_audio_decoder_receive(TNAudioDecoder *decoder, TNAudioFrame *out);
+void tn_audio_decoder_flush(TNAudioDecoder *decoder);
+/* 1 once the decoder has seen Dolby Atmos (TrueHD; decoded as its 7.1 bed). */
+int32_t tn_audio_decoder_is_atmos(const TNAudioDecoder *decoder);
 
 /* sizeof(TNStreamInfo) as Rust sees it; the app checks it matches. */
 int32_t tn_stream_info_size(void);

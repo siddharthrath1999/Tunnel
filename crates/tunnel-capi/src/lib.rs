@@ -7,6 +7,7 @@ use std::path::Path;
 use std::ptr;
 use std::sync::Mutex;
 
+use tunnel_media::audio::AudioDecoder;
 use tunnel_media::{Codec, Demuxer, Error, MediaKind, NO_TIMESTAMP, StreamInfo};
 use tunnel_subtitles::{Format, Subtitles};
 
@@ -60,6 +61,7 @@ pub struct TNStreamInfo {
     pub sample_rate: i32,
     pub channels: i32,
     pub frame_size: i32,
+    pub channel_mask: u64,
     pub language: [c_char; 16],
     pub title: [c_char; 64],
     pub dv_config_box: u32,
@@ -162,6 +164,7 @@ fn to_c(info: &StreamInfo) -> TNStreamInfo {
         sample_rate: info.sample_rate,
         channels: info.channels,
         frame_size: info.frame_size,
+        channel_mask: info.channel_mask,
         language: [0; 16],
         title: [0; 64],
         dv_config_box: 0,
@@ -333,6 +336,120 @@ pub unsafe extern "C" fn tn_error_string(code: i32, buffer: *mut c_char, size: i
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tn_ffmpeg_license(buffer: *mut c_char, size: i32) -> i32 {
     unsafe { copy_out(&tunnel_media::ffmpeg_license(), buffer, size) }
+}
+
+// MARK: Audio decoding
+
+/// An FFmpeg audio decoder for one stream. Opaque to C; used on the reading queue.
+pub struct TNAudioDecoder {
+    inner: AudioDecoder,
+}
+
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct TNAudioFrame {
+    pub samples: *const f32,
+    pub frames: i32,
+    pub channels: i32,
+    pub sample_rate: i32,
+    pub channel_mask: u64,
+    pub pts: i64,
+}
+
+/// # Safety
+/// `demuxer` must be a live demuxer; `out` must be a valid pointer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_audio_decoder_open(
+    demuxer: *const TNDemuxer,
+    index: i32,
+    out: *mut *mut TNAudioDecoder,
+) -> i32 {
+    let (Some(d), false, Ok(index)) = (
+        unsafe { demuxer.as_ref() },
+        out.is_null(),
+        usize::try_from(index),
+    ) else {
+        return ERR_INVALID_ARGUMENT;
+    };
+    match AudioDecoder::open(&d.inner, index) {
+        Ok(inner) => {
+            // SAFETY: `out` is a valid pointer (checked above).
+            unsafe { *out = Box::into_raw(Box::new(TNAudioDecoder { inner })) };
+            0
+        }
+        Err(error) => code_of(&error),
+    }
+}
+
+/// # Safety
+/// `decoder` must come from `tn_audio_decoder_open` and not be used afterwards.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_audio_decoder_close(decoder: *mut TNAudioDecoder) {
+    if !decoder.is_null() {
+        // SAFETY: created by Box::into_raw in tn_audio_decoder_open.
+        drop(unsafe { Box::from_raw(decoder) });
+    }
+}
+
+/// # Safety
+/// Both must be live; the demuxer's last packet must be from the decoder's stream.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_audio_decoder_send(
+    decoder: *mut TNAudioDecoder,
+    demuxer: *const TNDemuxer,
+) -> i32 {
+    let (Some(a), Some(d)) = (unsafe { decoder.as_mut() }, unsafe { demuxer.as_ref() }) else {
+        return ERR_INVALID_ARGUMENT;
+    };
+    match a.inner.send_current(&d.inner) {
+        Ok(()) => 0,
+        Err(error) => code_of(&error),
+    }
+}
+
+/// # Safety
+/// `decoder` must be live; `out` must be a valid pointer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_audio_decoder_receive(
+    decoder: *mut TNAudioDecoder,
+    out: *mut TNAudioFrame,
+) -> i32 {
+    let (Some(a), false) = (unsafe { decoder.as_mut() }, out.is_null()) else {
+        return ERR_INVALID_ARGUMENT;
+    };
+    match a.inner.receive() {
+        Ok(Some(f)) => {
+            let frame = TNAudioFrame {
+                samples: f.samples.as_ptr(),
+                frames: f.frames as i32,
+                channels: f.channels as i32,
+                sample_rate: f.sample_rate as i32,
+                channel_mask: f.channel_mask,
+                pts: f.pts,
+            };
+            // SAFETY: `out` is a valid pointer (checked above).
+            unsafe { *out = frame };
+            0
+        }
+        Ok(None) => 1,
+        Err(error) => code_of(&error),
+    }
+}
+
+/// # Safety
+/// `decoder` must be live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_audio_decoder_flush(decoder: *mut TNAudioDecoder) {
+    if let Some(a) = unsafe { decoder.as_mut() } {
+        a.inner.flush();
+    }
+}
+
+/// # Safety
+/// `decoder` must be live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_audio_decoder_is_atmos(decoder: *const TNAudioDecoder) -> i32 {
+    unsafe { decoder.as_ref() }.is_some_and(|a| a.inner.is_atmos()) as i32
 }
 
 // MARK: Subtitles

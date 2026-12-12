@@ -26,7 +26,8 @@ fn main() {
     println!("cargo:rerun-if-changed=wrapper.h");
     println!("cargo:rerun-if-changed={}", lib.display());
     println!("cargo:rustc-link-search=native={}", lib.display());
-    for name in ["avformat", "avcodec", "avutil"] {
+    // FFmpeg's Opus decoder uses libswresample (LGPL, built alongside).
+    for name in ["avformat", "avcodec", "swresample", "avutil"] {
         println!("cargo:rustc-link-lib=static={name}");
     }
     println!("cargo:rustc-link-lib=z");
@@ -48,7 +49,7 @@ fn main() {
     let bindings = bindgen::Builder::default()
         .header("wrapper.h")
         .clang_arg(format!("-I{}", include.display()))
-        .allowlist_function("av_.*|avformat_.*|avcodec_get_name|avutil_.*")
+        .allowlist_function("av_.*|avformat_.*|avcodec_.*|avutil_.*")
         .allowlist_type("AV.*")
         .allowlist_var("AV_.*|AVERROR_.*")
         .default_enum_style(bindgen::EnumVariation::Consts)

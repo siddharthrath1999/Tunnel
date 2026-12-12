@@ -7,7 +7,7 @@ Before any screens are designed, seven small prototypes prove the risky parts of
 | 1 | Rust reads an MKV (10-bit HEVC HDR10 with E-AC-3) and feeds Apple's video and audio renderers under one synchronizer | The core architecture, sync and seeking | Sound and picture within about 40 ms over a two-hour run; seeks feel instant; Apple's metrics confirm power-efficient full-screen frames | Mostly passing (see below) |
 | 2 | Dolby Vision profiles 5, 8.1, 8.4, and 7 converted to 8.1, on an XDR screen, an SDR monitor and an HDR10 monitor | The riskiest technical claim | Correct colours everywhere; Apple's Dolby mapping engaged where supported; the stats overlay says which mode is active | Mostly passing: profiles 5, 8.1 and 8.4, and 7 converted to 8.1, play as Dolby Vision on the SDR monitor, checked by eye; XDR and HDR10 screens to do (see below) |
 | 3 | Styled subtitles over HDR10 and Dolby Vision video, in a window, full screen and picture in picture | Whether overlays break HDR, power saving or picture in picture | Subtitle white at normal brightness; captions in picture in picture for non-Dolby Vision files; power cost measured | Mostly passing: styled subtitles over HDR10, Dolby Vision and SDR in a window, full screen and picture in picture (captions burned in, except Dolby Vision); subtitle white measured at 204 nits in HDR10; power cost measured; an HDR-screen look to do (see below) |
-| 4 | E-AC-3 Atmos through Apple's audio renderer; TrueHD and DTS decoded to 7.1; spatial audio on AirPods | Whether Tunnel can honestly claim Atmos | Spatial audio works on AirPods; channel layouts correct; any Atmos limit documented | Not started |
+| 4 | E-AC-3 Atmos through Apple's audio renderer; TrueHD and DTS decoded to 7.1; spatial audio on AirPods | Whether Tunnel can honestly claim Atmos | Spatial audio works on AirPods; channel layouts correct; any Atmos limit documented | In progress: TrueHD, DTS, FLAC, Opus and PCM decoded with every channel in place (tested); AAC, AC-3 and E-AC-3 passed to Apple; spatial audio on for multichannel; real Atmos samples and an AirPods listen to do (see below) |
 | 5 | The same core loop on macOS 27's Receiver API | Where the Rust–Swift boundary must sit | Plays on macOS 27 with no deprecated calls | Not started |
 | 6 | The library on external drives: bookmarks, unplugging mid-scan and mid-playback, renaming a drive | The trust promise | Nothing is ever deleted; the app always names the drive to connect | Not started |
 | 7 | Feature speed on an 8 GB M1: season intro matching, transcribing a two-hour film, auto-syncing a downloaded subtitle | Signature features run on the slowest supported Mac | Each finishes in minutes, not hours, while the Mac stays usable | Not started |
@@ -126,4 +126,30 @@ prototypes/p1-player/.build/release/P1Player testdata/p3-hdr10-ass.mkv          
 prototypes/p1-player/.build/release/P1Player testdata/p3-sdr-ass.mkv --measure 15 --fullscreen
 prototypes/p1-player/.build/release/P1Player testdata/p3-hdr10-ass.mkv --test --pip            # P toggles it when playing normally
 cargo run --release -p tunnel-capi --example subtitle_frames -- testdata/p3-hdr10-ass.mkv /tmp/subs 2.7 13   # subtitle frames as images
+```
+
+## Prototype 4 so far (12 December 2026)
+
+FFmpeg now also decodes the audio Apple can't take from these containers: TrueHD (and MLP), DTS including DTS-HD, FLAC, Opus, Vorbis and PCM (`scripts/build-ffmpeg.sh`; still LGPL-only, no video decoders). The engine (`tunnel-media`'s `audio` module) turns each frame into interleaved 32-bit float with FFmpeg's channel positions, and the player labels the PCM for Apple with a Core Audio channel bitmap, which uses the same bits as FFmpeg. AAC, AC-3 and E-AC-3 still go compressed to Apple's renderer; from MP4, E-AC-3 brings its whole `dec3` box, which is where Dolby signals Atmos.
+
+Test clips come from `scripts/make-audio-clips.sh`, made on the Mac with no downloads: in "voice" clips each speaker says its name in turn (macOS's built-in voice; the subwoofer plays a 60 Hz tone), and in "tones" clips every channel plays its own frequency at once. PCM, FLAC, Opus and AAC are 7.1; TrueHD, DTS, E-AC-3 and AC-3 are 5.1 (side), the most FFmpeg's encoders for those can make.
+
+| Check | Result |
+| --- | --- |
+| Channel order, decoded formats (PCM, FLAC, Opus 7.1; TrueHD, DTS 5.1) | Every channel carries its own frequency, at the position FFmpeg reports (automated test, `tests/audio_clips.rs`) |
+| Playback through Apple's renderer, all eight formats | Plays; renderer status "rendering" |
+| Spatial audio | Apple's renderer allows it for multichannel sound (its default), so 5.1 and 7.1 should be spatialised on AirPods |
+| Dolby Atmos in TrueHD | Decoded as its 7.1 bed, as on most players: only Dolby's own decoder renders the objects. Detection is wired in; no sample tried yet |
+| Dolby Atmos in E-AC-3 (Dolby Digital Plus) | Passed to Apple, which lists Atmos playback for Macs; whether this renderer keeps the objects is untested without a sample |
+
+**Still to do.**
+
+- Listen: the voice clips on AirPods (spatial audio) and on the Mac's speakers, to confirm each name comes from its direction.
+- Real samples: TrueHD with Atmos, DTS-HD Master Audio 7.1, DTS:X and E-AC-3 7.1 (FFmpeg's test files), and a Dolby Digital Plus file with Atmos.
+- TrueHD comes in 1/1200 s frames, and each becomes its own sample buffer: fine for now, but worth batching.
+
+```bash
+scripts/build-ffmpeg.sh                                                            # now with the audio decoders
+scripts/make-audio-clips.sh                                                        # voice and tone clips in eight formats
+prototypes/p1-player/.build/release/P1Player testdata/p4-truehd-51-voice.mkv --sound
 ```

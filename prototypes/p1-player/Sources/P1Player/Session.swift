@@ -50,6 +50,10 @@ final class Session {
     private(set) var subtitle: TNStreamInfo?
     private var subtitles: OpaquePointer? // TNSubtitles
     private(set) var subtitleRedraws = 0
+    /// Set while picture in picture needs captions burned into decoded frames.
+    private var burnIn: BurnIn?
+    /// Decoded frames are big, so far fewer wait in line than compressed ones.
+    private var pendingLimit: Int { burnIn == nil ? maxPending : 12 }
 
     init(path: String, dolbyVision mode: DolbyVisionMode = .auto, subtitles choice: SubtitleChoice = .auto) throws {
         dolbyVisionMode = mode
@@ -109,6 +113,14 @@ final class Session {
     }
 
     var currentTime: Double { synchronizer.currentTime().seconds }
+    /// The first video frame's time: where the timeline starts.
+    var startTime: CMTime { firstVideoTime ?? .zero }
+
+    func setPlaying(_ playing: Bool) {
+        queue.async { [self] in
+            synchronizer.setRate(playing ? 1 : 0, time: synchronizer.currentTime())
+        }
+    }
 
     // MARK: Playback control
 
@@ -138,21 +150,57 @@ final class Session {
     func seek(to seconds: Double, completion: ((Double) -> Void)? = nil) {
         queue.async { [self] in
             let started = CACurrentMediaTime()
-            let target = CMTime(seconds: max(0, min(seconds, duration - 0.5)), preferredTimescale: 90_000)
-            synchronizer.rate = 0
-            if video != nil { videoRenderer.flush() }
-            if audio != nil { audioRenderer.flush() }
-            pendingVideo.removeAll()
-            pendingAudio.removeAll()
-            let rc = tn_demuxer_seek(demuxer, target.seconds)
-            if rc < 0 { log("seek failed: \(engineErrorText(rc))") }
-            endOfFile = false
-            seekTarget = target
-            requestData()
-            if video != nil { feed(video: true) }
-            if audio != nil { feed(video: false) }
-            synchronizer.setRate(1, time: target)
+            reposition(to: seconds)
             completion?((CACurrentMediaTime() - started) * 1000)
+        }
+    }
+
+    /// Restarts reading and both renderers at `seconds`. Runs on `queue`.
+    private func reposition(to seconds: Double) {
+        let playing = synchronizer.rate != 0
+        let target = CMTime(seconds: max(0, min(seconds, duration - 0.5)), preferredTimescale: 90_000)
+        synchronizer.rate = 0
+        if video != nil { videoRenderer.flush() }
+        if audio != nil { audioRenderer.flush() }
+        pendingVideo.removeAll()
+        pendingAudio.removeAll()
+        let rc = tn_demuxer_seek(demuxer, target.seconds)
+        if rc < 0 { log("seek failed: \(engineErrorText(rc))") }
+        endOfFile = false
+        seekTarget = target
+        requestData()
+        if video != nil { feed(video: true) }
+        if audio != nil { feed(video: false) }
+        synchronizer.setRate(playing ? 1 : 0, time: target)
+    }
+
+    // MARK: Picture in picture
+
+    /// Whether this file's captions can be drawn into its frames: not for
+    /// Dolby Vision, whose frames carry metadata drawing would contradict.
+    var canBurnIn: Bool {
+        video != nil && subtitles != nil && !(video?.has_dolby_vision == true && dolbyVisionMode != .off)
+    }
+
+    /// Picture in picture shows only the video layer: while it's on, decode the
+    /// video here and draw the captions into each frame (true), or go back to
+    /// handing Apple compressed frames (false). Calls back on the main thread
+    /// with whether captions are now burned in.
+    func setBurnIn(_ on: Bool, completion: @escaping (Bool) -> Void) {
+        queue.async { [self] in
+            let wanted = on && canBurnIn
+            if wanted != (burnIn != nil) {
+                if wanted, let format = videoFormat, let subtitles, let v = video {
+                    // Captions are drawn at the video's own size, then scaled with it.
+                    tn_subtitles_set_size(subtitles, v.width, v.height, v.width, v.height)
+                    burnIn = BurnIn(format: format, tenBit: v.bit_depth > 8, subtitles: subtitles)
+                } else {
+                    burnIn = nil
+                }
+                reposition(to: currentTime)
+            }
+            let active = burnIn != nil
+            DispatchQueue.main.async { completion(active) }
         }
     }
 
@@ -196,15 +244,21 @@ final class Session {
         if !isVideo, !pendingAudio.isEmpty { return pendingAudio.removeFirst() }
         var packet = TNPacket()
         while !endOfFile {
-            if pendingVideo.count >= maxPending || pendingAudio.count >= maxPending { return nil }
+            if pendingVideo.count >= pendingLimit || pendingAudio.count >= maxPending { return nil }
             let rc = tn_demuxer_read(demuxer, &packet)
             if rc != 0 {
                 endOfFile = true
                 if rc < 0 { log("read error: \(engineErrorText(rc))") }
+                if let burnIn { pendingVideo.append(contentsOf: burnIn.finish(from: seekTarget)) }
                 break
             }
             if let info = video, packet.stream_index == info.index {
                 guard let sample = makeVideoSample(packet, info) else { continue }
+                if let burnIn {
+                    pendingVideo.append(contentsOf: burnIn.decode(sample, from: seekTarget))
+                    if isVideo, !pendingVideo.isEmpty { return pendingVideo.removeFirst() }
+                    continue
+                }
                 if isVideo { return sample }
                 pendingVideo.append(sample)
             } else if let info = audio, packet.stream_index == info.index {
@@ -215,6 +269,7 @@ final class Session {
                 tn_subtitles_add_packet(subtitles, &packet)
             }
         }
+        if isVideo, !pendingVideo.isEmpty { return pendingVideo.removeFirst() }
         return nil
     }
 
@@ -298,20 +353,20 @@ final class Session {
         let onScreen = tn_subtitles_render(subtitles, Int64(time.seconds * 1000), &out)
         guard out.changed else { return nil }
         subtitleRedraws += 1
-        guard onScreen == 1, let pixels = out.pixels, out.width > 0, out.height > 0,
-              let provider = CGDataProvider(data: Data(bytes: pixels, count: Int(out.stride * out.height)) as CFData),
-              let image = CGImage(
-                width: Int(out.width), height: Int(out.height), bitsPerComponent: 8, bitsPerPixel: 32,
-                bytesPerRow: Int(out.stride), space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                bitmapInfo: CGBitmapInfo(rawValue: CGBitmapInfo.byteOrder32Little.rawValue
-                    | CGImageAlphaInfo.premultipliedFirst.rawValue),
-                provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
-        else { return SubtitleFrame(image: nil, rect: .zero) }
+        guard onScreen == 1, let image = makeCaptionImage(out) else { return SubtitleFrame(image: nil, rect: .zero) }
         return SubtitleFrame(image: image, rect: CGRect(x: Int(out.x), y: Int(out.y),
                                                         width: Int(out.width), height: Int(out.height)))
     }
 
     // MARK: Reporting
+
+    /// Picture-in-picture caption numbers, for the test report.
+    func burnInReport(_ completion: @escaping (String?) -> Void) {
+        queue.async { [self] in
+            let text = burnIn.map { "captions burned into \($0.framesWithCaptions) of \($0.frames) frames; \($0.white ?? "white not measured yet")" }
+            DispatchQueue.main.async { completion(text) }
+        }
+    }
 
     func describe() -> String {
         var lines: [String] = []
@@ -356,4 +411,17 @@ final class Session {
             completion(parts.joined(separator: " · "))
         }
     }
+}
+
+/// The engine's subtitle pixels (premultiplied BGRA) as an sRGB image.
+func makeCaptionImage(_ out: TNSubtitleImage) -> CGImage? {
+    guard let pixels = out.pixels, out.width > 0, out.height > 0,
+          let provider = CGDataProvider(data: Data(bytes: pixels, count: Int(out.stride * out.height)) as CFData)
+    else { return nil }
+    return CGImage(
+        width: Int(out.width), height: Int(out.height), bitsPerComponent: 8, bitsPerPixel: 32,
+        bytesPerRow: Int(out.stride), space: CGColorSpace(name: CGColorSpace.sRGB)!,
+        bitmapInfo: CGBitmapInfo(rawValue: CGBitmapInfo.byteOrder32Little.rawValue
+            | CGImageAlphaInfo.premultipliedFirst.rawValue),
+        provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
 }

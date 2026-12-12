@@ -1,10 +1,11 @@
 // Prototype test player (prototypes 1-3).
 //   P1Player <file> [--test] [--measure <seconds>] [--fullscreen] [--sound] [--snapshot <prefix>]
-//            [--dv auto|off|hvc1|dvh1] [--subs auto|off|<stream>] [--side left|right]
+//            [--dv auto|off|hvc1|dvh1] [--subs auto|off|<stream>] [--side left|right] [--pip]
 // --test runs a scripted check (play, seek, report) and quits; --measure plays
 // for that long and reports frames, Apple's power-efficient compositing and CPU
-// use. Audio is muted in both unless --sound is given. Keys while playing:
-// space pause, ←/→ 10 s, F full screen.
+// use. With --test, --pip swaps the seek for picture in picture. Audio is muted
+// unless --sound is given. Keys while playing: space pause, ←/→ 10 s,
+// F full screen, P picture in picture.
 import AppKit
 import AVFoundation
 import CoreImage
@@ -152,7 +153,11 @@ final class SubtitleTicker: NSObject {
     }()
     var lastFrame = Int64.min
 
+    /// Off while picture in picture draws the captions into the frames instead.
+    var enabled = true
+
     @objc func tick(_ link: CADisplayLink) {
+        guard enabled else { return }
         let time = session.synchronizer.currentTime()
         let frame = Int64((time.seconds * frameRate).rounded(.down))
         guard frame != lastFrame else { return }
@@ -184,7 +189,27 @@ view.onKey = { event in
     case 123: session.seek(by: -10)       // ←
     case 124: session.seek(by: 10)        // →
     case 3: window.toggleFullScreen(nil)  // F
+    case 35: pictureInPicture.toggle()      // P
     default: break
+    }
+}
+let pictureInPicture = PictureInPicture(session: session)
+pictureInPicture.onChange = { active in
+    if active {
+        // The main window's subtitle layer can't follow the video there.
+        subtitleTicker.enabled = false
+        view.show(Session.SubtitleFrame(image: nil, rect: .zero))
+    }
+    session.setBurnIn(active) { burning in
+        if active {
+            log(burning ? "picture in picture: captions burned into the frames"
+                : session.subtitle == nil ? "picture in picture: no subtitles"
+                : "picture in picture: no captions (Dolby Vision frames can't be drawn into)")
+        } else {
+            subtitleTicker.lastFrame = .min
+            subtitleTicker.enabled = true
+            view.needsLayout = true // back to the window's subtitle size
+        }
     }
 }
 app.activate(ignoringOtherApps: true)
@@ -296,6 +321,15 @@ if let seconds = measureSeconds {
             main.asyncAfter(deadline: .now() + 0.5) { exit(0) }
         }
     }
+} else if testMode && arguments.contains("--pip") {
+    let main = DispatchQueue.main
+    main.asyncAfter(deadline: .now() + 3) { report("before picture in picture"); pictureInPicture.toggle() }
+    main.asyncAfter(deadline: .now() + 7) {
+        report("in picture in picture"); snapshot("pip"); metrics("picture in picture")
+        session.burnInReport { text in if let text { log("burn-in: \(text)") } }
+    }
+    main.asyncAfter(deadline: .now() + 9) { pictureInPicture.toggle() }
+    main.asyncAfter(deadline: .now() + 12) { report("final"); main.asyncAfter(deadline: .now() + 0.5) { exit(0) } }
 } else if testMode {
     let main = DispatchQueue.main
     main.asyncAfter(deadline: .now() + 3) { report("after 3 s"); snapshot("start") }

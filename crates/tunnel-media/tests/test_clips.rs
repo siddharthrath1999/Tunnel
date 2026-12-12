@@ -1,9 +1,11 @@
-//! Opens the synthetic clips made by `scripts/make-test-clips.sh`.
-//! Each test is skipped (with a note) when its clip hasn't been generated.
+//! Opens the synthetic clips made by `scripts/make-test-clips.sh` and
+//! `scripts/make-dv-clips.sh`, and the free samples from
+//! `scripts/fetch-dv-samples.sh`. Each test is skipped (with a note) when its
+//! file isn't there.
 
 use std::path::PathBuf;
 
-use tunnel_media::{Codec, Demuxer, MediaKind, ffmpeg_license};
+use tunnel_media::{Codec, Demuxer, MediaKind, dovi, ffmpeg_license, hevc};
 
 fn clip(name: &str) -> Option<PathBuf> {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -125,5 +127,121 @@ fn dolby_vision_clips() {
     if let Some(path) = clip("p2-hdr10-1080p24.mkv") {
         let demuxer = Demuxer::open(&path).expect("open");
         assert!(demuxer.streams().iter().all(|s| s.dolby_vision.is_none()));
+    }
+}
+
+/// The free samples from `scripts/fetch-dv-samples.sh`, under testdata/samples/.
+fn sample(name: &str) -> Option<PathBuf> {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../testdata/samples")
+        .join(name);
+    if path.exists() {
+        Some(path)
+    } else {
+        eprintln!("skipped: {name} not found; run scripts/fetch-dv-samples.sh");
+        None
+    }
+}
+
+/// Splits a packet's 4-byte length-prefixed NAL units and returns their types.
+fn nal_types(data: &[u8]) -> Vec<u8> {
+    hevc::split_length_prefixed(data, 4)
+        .expect("packet splits into NAL units")
+        .iter()
+        .filter_map(|u| hevc::nal_type(u))
+        .collect()
+}
+
+#[test]
+fn dolby_vision_profile_7_is_converted_to_8_1() {
+    for (name, frames) in [
+        ("djnice-fel12bit/set2/P7_FEL_12bit_gray2.mkv", 48),
+        ("ffmpeg-fate/dovi-p7-hvce.mkv", 1),
+        ("ffmpeg-fate/dovi-p7-hvce.mp4", 1),
+    ] {
+        let Some(path) = sample(name) else { continue };
+        let mut demuxer = Demuxer::open(&path).expect("open");
+        let video = demuxer
+            .streams()
+            .iter()
+            .find(|s| s.kind == MediaKind::Video)
+            .expect("video")
+            .clone();
+
+        let source = video.dolby_vision_source.expect("source record kept");
+        assert_eq!(
+            (source.profile, source.bl_signal_compatibility_id),
+            (7, 6),
+            "{name}"
+        );
+        let dv = video.dolby_vision.expect("converted record");
+        assert_eq!(
+            (dv.profile, dv.bl_signal_compatibility_id),
+            (8, 1),
+            "{name}"
+        );
+        assert!(dv.rpu_present && dv.bl_present && !dv.el_present, "{name}");
+        assert_eq!(
+            (video.color_primaries, video.color_transfer),
+            (9, 16),
+            "{name}: BT.2020 PQ"
+        );
+
+        let mut seen = 0;
+        while seen < frames {
+            let Some(packet) = demuxer.read().expect("read") else {
+                break;
+            };
+            if packet.stream_index != video.index {
+                continue;
+            }
+            let types = nal_types(packet.data);
+            assert!(
+                !types.contains(&hevc::nal::UNSPEC63),
+                "{name}: enhancement layer dropped"
+            );
+            let rpus: Vec<&[u8]> = hevc::split_length_prefixed(packet.data, 4)
+                .unwrap()
+                .into_iter()
+                .filter(|u| hevc::nal_type(u) == Some(hevc::nal::UNSPEC62))
+                .collect();
+            assert_eq!(rpus.len(), 1, "{name}: one RPU per frame");
+            let info = dovi::rpu_info(rpus[0]).expect("converted RPU parses");
+            assert_eq!(info.profile, 8, "{name}");
+            seen += 1;
+        }
+        assert_eq!(seen, frames, "{name}");
+        assert_eq!(
+            demuxer.dolby_vision_enhancement_layer(video.index),
+            Some(dovi::EnhancementLayer::Full),
+            "{name}: the source RPUs describe a full enhancement layer"
+        );
+    }
+}
+
+#[test]
+fn colour_comes_from_the_video_when_the_container_is_silent() {
+    // djnice's files were muxed with mkvmerge, which wrote no colour tags.
+    if let Some(path) = sample("djnice-fel12bit/set2/P8_10bit_gray2.mkv") {
+        let demuxer = Demuxer::open(&path).expect("open");
+        let video = &demuxer.streams()[0];
+        assert_eq!(
+            (
+                video.color_primaries,
+                video.color_transfer,
+                video.color_matrix,
+                video.color_range
+            ),
+            (9, 16, 9, 1),
+            "BT.2020, PQ, BT.2020 matrix, limited range"
+        );
+        assert!(video.dolby_vision_source.is_none(), "8.1 isn't converted");
+    }
+    // Profile 5 is IPT: its tags stay unknown however the stream is coded.
+    if let Some(path) = sample("jellyfin/Test Jellyfin 1080p DV P5.mp4") {
+        let demuxer = Demuxer::open(&path).expect("open");
+        let video = &demuxer.streams()[0];
+        assert_eq!(video.dolby_vision.map(|dv| dv.profile), Some(5));
+        assert_eq!((video.color_primaries, video.color_transfer), (2, 2));
     }
 }

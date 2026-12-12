@@ -5,7 +5,7 @@ Before any screens are designed, seven small prototypes prove the risky parts of
 | # | Prototype | What it proves | Pass mark | Status |
 | --- | --- | --- | --- | --- |
 | 1 | Rust reads an MKV (10-bit HEVC HDR10 with E-AC-3) and feeds Apple's video and audio renderers under one synchronizer | The core architecture, sync and seeking | Sound and picture within about 40 ms over a two-hour run; seeks feel instant; Apple's metrics confirm power-efficient full-screen frames | Mostly passing (see below) |
-| 2 | Dolby Vision profiles 5, 8.1, 8.4, and 7 converted to 8.1, on an XDR screen, an SDR monitor and an HDR10 monitor | The riskiest technical claim | Correct colours everywhere; Apple's Dolby mapping engaged where supported; the stats overlay says which mode is active | In progress: profiles 5, 8.1 and 8.4 recognised; profile 7 needs converting (see below) |
+| 2 | Dolby Vision profiles 5, 8.1, 8.4, and 7 converted to 8.1, on an XDR screen, an SDR monitor and an HDR10 monitor | The riskiest technical claim | Correct colours everywhere; Apple's Dolby mapping engaged where supported; the stats overlay says which mode is active | In progress: profiles 5, 8.1 and 8.4 recognised, and 7 once converted to 8.1; on-screen checks to do (see below) |
 | 3 | Styled subtitles over HDR10 and Dolby Vision video, in a window, full screen and picture in picture | Whether overlays break HDR, power saving or picture in picture | Subtitle white at normal brightness; captions in picture in picture for non-Dolby Vision files; power cost measured | Not started |
 | 4 | E-AC-3 Atmos through Apple's audio renderer; TrueHD and DTS decoded to 7.1; spatial audio on AirPods | Whether Tunnel can honestly claim Atmos | Spatial audio works on AirPods; channel layouts correct; any Atmos limit documented | Not started |
 | 5 | The same core loop on macOS 27's Receiver API | Where the Rust–Swift boundary must sit | Plays on macOS 27 with no deprecated calls | Not started |
@@ -51,18 +51,19 @@ Synthetic clips from `scripts/make-dv-clips.sh` (profiles 8.1 and 8.4) and free 
 | Dolby Vision 8.4 (HLG base) | `hvc1` + `dvvC` (also tried `dvh1` + `dvvC`) | Colour tags and the Dolby Vision RPU (398 bytes) | Dolby Vision active |
 | Profile 5, Jellyfin sample (1080p60, real encoder output) | `dvh1` + `dvcC` | The PQ transfer tag and the Dolby Vision RPU (200 bytes) | Dolby Vision active |
 | Profile 5 with the record left out | `hvc1` | Default SDR tags; the picture, stored in Dolby's IPT colour format, would show in the wrong colours | SDR |
-| Profile 7 FEL, single track (djnice, made with mkvmerge) | `hvc1` + `dvcC` (7.6) | Default SDR tags only: Apple ignores profile 7, and this file's container carries no colour tags | SDR |
-| Profile 7, `hvcE` layout (FFmpeg samples, MKV and MP4) | `hvc1` + `dvcC` (7.6) | Nothing: the decoder rejects the frame ("Cannot Decode") | No picture |
-| Profile 7, two tracks (FFmpeg sample) | The base-layer track alone, `hvc1` | HDR10 colour tags | HDR10 |
+| Profile 7 FEL, single track (djnice, made with mkvmerge), as the file describes it | `hvc1` + `dvcC` (7.6) | Default SDR tags only: Apple ignores profile 7, and the container carries no colour tags | SDR |
+| Profile 7, FFmpeg's samples (MKV and MP4, one 4K frame), as the files describe them | `hvc1` + `dvcC` (7.6) | Nothing: the decoder rejects the frame ("Cannot Decode"), even with the enhancement layer removed | No picture |
+| Profile 7, all of the above, converted to 8.1 by the engine | `hvc1` + `dvvC` (8.1) | Colour tags (read from the video stream when the container has none), the Dolby Vision RPU (175–189 bytes) and compatibility ID 1 | Dolby Vision active |
+| Profile 7 converted, with `--dv off` | `hvc1` | Colour tags | HDR10 |
+| Profile 7, two tracks (FFmpeg sample) | The base-layer track alone, `hvc1` (not converted yet) | HDR10 colour tags | HDR10 |
 
 **What this shows.** Given the configuration record, Apple's decoder recognises Dolby Vision 8.1 and 8.4 from both MKV and MP4 and passes the per-frame Dolby Vision metadata on with every frame; `hvc1` and `dvh1` both work for profile 8. The player reads that metadata back from the frame on screen to say which mode is active, which is what the stats overlay will show.
 
-Profile 5 works natively too: with `dvh1` and the record, Apple decodes it and attaches the metadata. Without the record its picture would be wrong, because profile 5 is stored in Dolby's IPT colour format rather than ordinary video, so Tunnel must never drop Dolby Vision for a profile 5 file. Apple doesn't support profile 7 at all: single-track files play only their HDR10 base layer, and the newer `hvcE` layout doesn't decode, because the enhancement layer travels in the same packets. So the engine has to convert profile 7 to 8.1 before handing it over (drop the enhancement layer, rewrite the metadata), as planned. The djnice files also exposed a separate gap: when a file's container has no colour tags, the engine reports none and Apple then treats HDR video as SDR. The engine must read the tags from the video stream itself.
+Profile 5 works natively too: with `dvh1` and the record, Apple decodes it and attaches the metadata. Without the record its picture would be wrong, because profile 5 is stored in Dolby's IPT colour format rather than ordinary video, so Tunnel must never drop Dolby Vision for a profile 5 file. Apple doesn't support profile 7 at all. Described as profile 7, the djnice files played only their base layer, and FFmpeg's samples didn't decode at all; why they fail isn't known, since removing the enhancement layer alone didn't help. So the engine now converts profile 7 to 8.1 as it reads the file: it drops the enhancement layer and rewrites each RPU for 8.1 (with the `dolby_vision` crate), and every single-track sample then reports Dolby Vision active. As expected, a full enhancement layer's extra precision is lost: djnice's 12-bit test text, which exists only in the enhancement layer, can't appear. The djnice files also exposed a separate gap, now fixed: their container has no colour tags, so Apple treated them as SDR. The engine now reads the tags from the video stream's own header (the HEVC SPS) when the container has none.
 
 **Still to do.**
 
-- Convert profile 7 to 8.1 in the engine, for all three layouts above, and check that the samples then report "Dolby Vision active".
-- Read colour tags from the video stream when the container has none.
+- Profile 7 stored as two tracks (MP4) or two streams (a Blu-ray `.m2ts`) still plays only its HDR10 base layer: the converter has to fetch each frame's RPU from the second track.
 - Confirm on screen that Dolby Vision mapping changes the picture. The clips carry deliberately "dim" metadata, so with mapping on they should look brighter than the same file with `--dv off`. Screen capture isn't permitted on the test Mac, so this needs a person looking, on this monitor and on an HDR screen.
 - XDR and HDR10 monitors.
 
@@ -72,6 +73,7 @@ Profile 5 works natively too: with `dvh1` and the record, Apple decodes it and a
 scripts/make-dv-clips.sh                                                            # needs dovi_tool, see the script
 scripts/fetch-dv-samples.sh                                                         # free profile 5 and 7 samples, about 119 MB
 prototypes/p1-player/.build/release/P1Player "testdata/samples/jellyfin/Test Jellyfin 1080p DV P5.mp4"
+prototypes/p1-player/.build/release/P1Player testdata/samples/djnice-fel12bit/set2/P7_FEL_12bit_gray2.mkv  # profile 7, converted
 prototypes/p1-player/.build/release/P1Player testdata/p2-dv81-1080p24.mkv           # Dolby Vision on
 prototypes/p1-player/.build/release/P1Player testdata/p2-dv81-1080p24.mkv --dv off  # same file, Dolby Vision ignored
 ```

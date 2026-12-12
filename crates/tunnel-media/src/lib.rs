@@ -8,6 +8,9 @@ use std::ptr;
 
 use tunnel_ffmpeg_sys as ff;
 
+pub mod dovi;
+pub mod hevc;
+
 /// FFmpeg's end-of-file error code: `-MKTAG('E','O','F',' ')`.
 pub const AVERROR_EOF: i32 = -0x2046_4F45;
 /// Marks a timestamp FFmpeg doesn't know.
@@ -257,7 +260,12 @@ pub struct StreamInfo {
     pub color_range: i32,
     pub mastering_display: Option<MasteringDisplay>,
     pub content_light: Option<ContentLight>,
+    /// The Dolby Vision configuration the packets match: the container's
+    /// record, or the converted one when the engine converts the stream.
     pub dolby_vision: Option<DolbyVision>,
+    /// The container's own record when the engine converts the stream
+    /// (profile 7 to 8.1, see [`dovi`]); `None` otherwise.
+    pub dolby_vision_source: Option<DolbyVision>,
     pub sample_rate: i32,
     pub channels: i32,
     pub frame_size: i32,
@@ -284,6 +292,10 @@ pub struct Demuxer {
     ctx: *mut ff::AVFormatContext,
     packet: *mut ff::AVPacket,
     streams: Vec<StreamInfo>,
+    /// Per stream: the packet converter it needs, if any.
+    converters: Vec<Option<dovi::Profile7To81>>,
+    /// The last converted packet.
+    converted: Vec<u8>,
 }
 
 // SAFETY: the FFmpeg context is only used through `&self`/`&mut self`, so
@@ -315,16 +327,25 @@ impl Demuxer {
             return Err(Error::other("out of memory"));
         }
         // SAFETY: `ctx` is open and its streams are initialised.
-        let streams = unsafe { read_streams(ctx) };
+        let mut streams = unsafe { read_streams(ctx) };
+        let converters = streams.iter_mut().map(prepare_stream).collect();
         Ok(Self {
             ctx,
             packet,
             streams,
+            converters,
+            converted: Vec::new(),
         })
     }
 
     pub fn streams(&self) -> &[StreamInfo] {
         &self.streams
+    }
+
+    /// For a stream converted from Dolby Vision profile 7: what its
+    /// enhancement layer carried, once the first RPU has been read.
+    pub fn dolby_vision_enhancement_layer(&self, stream: usize) -> Option<dovi::EnhancementLayer> {
+        self.converters.get(stream)?.as_ref()?.enhancement_layer()
     }
 
     /// The file's duration in seconds, or 0 when unknown.
@@ -352,11 +373,17 @@ impl Demuxer {
                 return Err(Error::from_av(rc));
             }
             let p = &*self.packet;
-            let data = if p.data.is_null() || p.size <= 0 {
+            let raw = if p.data.is_null() || p.size <= 0 {
                 &[][..]
             } else {
                 std::slice::from_raw_parts(p.data, p.size as usize)
             };
+            let converter = self
+                .converters
+                .get_mut(p.stream_index as usize)
+                .and_then(Option::as_mut);
+            let converted = converter.is_some_and(|c| c.convert(raw, &mut self.converted));
+            let data = if converted { &self.converted[..] } else { raw };
             Ok(Some(Packet {
                 stream_index: p.stream_index as usize,
                 pts: p.pts,
@@ -522,6 +549,7 @@ unsafe fn stream_info(st: &ff::AVStream, index: usize) -> StreamInfo {
             mastering_display,
             content_light,
             dolby_vision,
+            dolby_vision_source: None,
             sample_rate: par.sample_rate,
             channels: par.ch_layout.nb_channels,
             frame_size: par.frame_size,
@@ -530,6 +558,56 @@ unsafe fn stream_info(st: &ff::AVStream, index: usize) -> StreamInfo {
             language: dict_value(st.metadata, c"language"),
             title: dict_value(st.metadata, c"title"),
         }
+    }
+}
+
+/// Corrects what the container says before the app sees it, and returns the
+/// packet converter the stream needs, if any.
+fn prepare_stream(info: &mut StreamInfo) -> Option<dovi::Profile7To81> {
+    if info.codec != Codec::Hevc {
+        return None;
+    }
+    // Profile 5 pictures are in Dolby's IPT colour format, which no colour
+    // tag describes, so leave them alone.
+    let ipt = info.dolby_vision.is_some_and(|dv| dv.profile == 5);
+    if !ipt && let Some(colour) = hevc::find_sps(&info.extradata).and_then(hevc::sps_colour) {
+        fill_unknown_colour(info, colour);
+    }
+    let source = info
+        .dolby_vision
+        .filter(|dv| dv.profile == 7 && dv.bl_present)?;
+    let length_size = hevc::Hvcc::parse(&info.extradata).map_or(4, |h| h.length_size());
+    info.dolby_vision_source = Some(source);
+    info.dolby_vision = Some(dovi::converted_record(&source));
+    Some(dovi::Profile7To81::new(length_size))
+}
+
+/// Fills colour tags the container left unknown from the video stream's own
+/// header. Without them Apple treats HDR video as SDR.
+fn fill_unknown_colour(info: &mut StreamInfo, colour: hevc::VuiColour) {
+    const UNSPECIFIED: i32 = 2;
+    // A known code from the stream: neither 0 (reserved) nor 2 (unspecified).
+    let known = |code: Option<u8>| code.map(i32::from).filter(|&c| c != 0 && c != UNSPECIFIED);
+    if matches!(info.color_primaries, 0 | UNSPECIFIED)
+        && let Some(code) = known(colour.primaries)
+    {
+        info.color_primaries = code;
+    }
+    if matches!(info.color_transfer, 0 | UNSPECIFIED)
+        && let Some(code) = known(colour.transfer)
+    {
+        info.color_transfer = code;
+    }
+    // Matrix 0 means RGB, a real value, so only "unspecified" counts as unknown.
+    if info.color_matrix == UNSPECIFIED
+        && let Some(code) = colour.matrix.map(i32::from).filter(|&c| c != UNSPECIFIED)
+    {
+        info.color_matrix = code;
+    }
+    if info.color_range == 0
+        && let Some(full) = colour.full_range
+    {
+        info.color_range = if full { 2 } else { 1 };
     }
 }
 

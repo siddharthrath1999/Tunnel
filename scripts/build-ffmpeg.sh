@@ -23,9 +23,9 @@ fi
 cd "$SRC"
 make distclean >/dev/null 2>&1 || true
 
-# Demuxing and parsing only for now: Apple decodes what it can (compressed
-# passthrough). Decoders for TrueHD, DTS and software fallback arrive with
-# prototype 4.
+# Apple decodes what it can (compressed passthrough). FFmpeg decodes only the
+# audio Apple can't take from these containers (prototype 4): TrueHD/MLP and
+# DTS (including DTS-HD), FLAC, Opus, Vorbis and PCM, to multichannel PCM.
 ./configure \
   --prefix="$PREFIX" \
   --arch=arm64 --cc=clang \
@@ -39,7 +39,8 @@ make distclean >/dev/null 2>&1 || true
   --enable-protocol=file \
   --enable-demuxer=matroska,mov,mpegts,avi,ivf \
   --enable-parser=hevc,h264,av1,vp9,mpeg4video,mpegvideo,ac3,aac,dca,mlp,opus,flac,vorbis \
-  --enable-bsf=extract_extradata,hevc_mp4toannexb,h264_mp4toannexb
+  --enable-bsf=extract_extradata,hevc_mp4toannexb,h264_mp4toannexb \
+  --enable-decoder=truehd,mlp,dca,flac,opus,vorbis,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_f32le,pcm_f32be,pcm_f64le,pcm_f64be
 
 # Licence guard: Tunnel only ships LGPL-2.1-or-later FFmpeg builds.
 if grep -Eq '^#define CONFIG_(GPL|NONFREE|VERSION3) 1' config.h; then

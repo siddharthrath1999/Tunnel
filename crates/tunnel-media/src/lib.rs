@@ -8,6 +8,7 @@ use std::ptr;
 
 use tunnel_ffmpeg_sys as ff;
 
+pub mod audio;
 pub mod dovi;
 pub mod hevc;
 
@@ -103,6 +104,8 @@ pub enum Codec {
     TrueHd,
     Dts,
     Vorbis,
+    /// Uncompressed PCM, any sample format.
+    Pcm,
     Ass,
     Srt,
     Pgs,
@@ -128,9 +131,19 @@ impl Codec {
             ff::AV_CODEC_ID_FLAC => Codec::Flac,
             ff::AV_CODEC_ID_OPUS => Codec::Opus,
             ff::AV_CODEC_ID_MP3 => Codec::Mp3,
-            ff::AV_CODEC_ID_TRUEHD => Codec::TrueHd,
+            ff::AV_CODEC_ID_TRUEHD | ff::AV_CODEC_ID_MLP => Codec::TrueHd,
             ff::AV_CODEC_ID_DTS => Codec::Dts,
             ff::AV_CODEC_ID_VORBIS => Codec::Vorbis,
+            ff::AV_CODEC_ID_PCM_S16LE
+            | ff::AV_CODEC_ID_PCM_S16BE
+            | ff::AV_CODEC_ID_PCM_S24LE
+            | ff::AV_CODEC_ID_PCM_S24BE
+            | ff::AV_CODEC_ID_PCM_S32LE
+            | ff::AV_CODEC_ID_PCM_S32BE
+            | ff::AV_CODEC_ID_PCM_F32LE
+            | ff::AV_CODEC_ID_PCM_F32BE
+            | ff::AV_CODEC_ID_PCM_F64LE
+            | ff::AV_CODEC_ID_PCM_F64BE => Codec::Pcm,
             ff::AV_CODEC_ID_ASS | ff::AV_CODEC_ID_SSA => Codec::Ass,
             ff::AV_CODEC_ID_SUBRIP => Codec::Srt,
             ff::AV_CODEC_ID_HDMV_PGS_SUBTITLE => Codec::Pgs,
@@ -161,6 +174,7 @@ impl Codec {
             Codec::TrueHd => b"mlpa",
             Codec::Dts => b"dtsc",
             Codec::Vorbis => b"vorb",
+            Codec::Pcm => b"lpcm",
             Codec::Ass => b"ass ",
             Codec::Srt => b"srt ",
             Codec::Pgs => b"pgs ",
@@ -272,6 +286,8 @@ pub struct StreamInfo {
     pub dolby_vision_source: Option<DolbyVision>,
     pub sample_rate: i32,
     pub channels: i32,
+    /// FFmpeg's channel bits (WAVE order) when the container says; 0 otherwise.
+    pub channel_mask: u64,
     pub frame_size: i32,
     pub is_default: bool,
     pub is_forced: bool,
@@ -347,6 +363,20 @@ impl Demuxer {
 
     pub fn streams(&self) -> &[StreamInfo] {
         &self.streams
+    }
+
+    /// The FFmpeg stream behind `index`, for decoders in this crate.
+    pub(crate) fn av_stream(&self, index: usize) -> Option<*mut ff::AVStream> {
+        // SAFETY: `ctx` is open; the index is checked against its stream count.
+        unsafe {
+            let ctx = &*self.ctx;
+            (index < ctx.nb_streams as usize).then(|| *ctx.streams.add(index))
+        }
+    }
+
+    /// The packet the last `read` returned (FFmpeg's own, with side data).
+    pub(crate) fn current_packet(&self) -> *const ff::AVPacket {
+        self.packet
     }
 
     /// For a stream converted from Dolby Vision profile 7: what its
@@ -561,6 +591,11 @@ unsafe fn stream_info(st: &ff::AVStream, index: usize) -> StreamInfo {
             dolby_vision_source: None,
             sample_rate: par.sample_rate,
             channels: par.ch_layout.nb_channels,
+            channel_mask: if par.ch_layout.order == ff::AV_CHANNEL_ORDER_NATIVE {
+                par.ch_layout.u.mask
+            } else {
+                0
+            },
             frame_size: par.frame_size,
             is_default: st.disposition & AV_DISPOSITION_DEFAULT != 0,
             is_forced: st.disposition & AV_DISPOSITION_FORCED != 0,

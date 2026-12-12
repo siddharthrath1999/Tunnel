@@ -198,6 +198,70 @@ func esdsCookie(audioSpecificConfig asc: Data) -> Data {
     return descriptor(0x03, es)
 }
 
+/// Audio Apple can't decode from these containers: the engine decodes it to PCM.
+func needsDecoding(_ info: TNStreamInfo) -> Bool {
+    ["mlpa", "dtsc", "flac", "opus", "vorb", "lpcm"].map(fourCC).contains(info.codec)
+}
+
+/// FFmpeg's default channel positions for a channel count, for PCM that comes
+/// without any (Matroska PCM, say). The engine's decoder uses the same table.
+func defaultChannelMask(_ channels: Int) -> UInt64 {
+    switch channels {
+    case 1: 0x4          // mono (centre)
+    case 2: 0x3          // stereo
+    case 3: 0xB          // 2.1
+    case 4: 0x107        // 4.0
+    case 5: 0x37         // 5.0
+    case 6: 0x3F         // 5.1
+    case 7: 0x70F        // 6.1
+    case 8: 0x63F        // 7.1
+    default: 0
+    }
+}
+
+/// A plain name for a channel layout, for logs and the stats overlay.
+func layoutName(_ mask: UInt64, _ channels: Int) -> String {
+    switch mask {
+    case 0x4: "mono"
+    case 0x3: "stereo"
+    case 0x3F: "5.1"
+    case 0x60F: "5.1 (side)"
+    case 0x63F: "7.1"
+    case 0x70F: "6.1"
+    default: mask == 0 ? "\(channels) channels" : String(format: "%d channels (0x%llX)", channels, mask)
+    }
+}
+
+/// Core Audio's description of where each channel goes: FFmpeg's channel bits
+/// are the same as Core Audio's channel bitmap, and the samples come in bit
+/// order, so the bitmap says it exactly.
+func channelLayoutData(_ mask: UInt64, _ channels: Int) -> Data? {
+    guard channels > 2, mask != 0, mask <= 0x3FFFF, mask.nonzeroBitCount == channels else { return nil }
+    var layout = AudioChannelLayout()
+    layout.mChannelLayoutTag = kAudioChannelLayoutTag_UseChannelBitmap
+    layout.mChannelBitmap = AudioChannelBitmap(rawValue: UInt32(mask))
+    return withUnsafeBytes(of: &layout) { Data($0) }
+}
+
+/// Interleaved 32-bit float PCM, labelled with its channel positions.
+func makePCMFormat(channels: Int32, sampleRate: Int32, mask: UInt64) throws -> CMAudioFormatDescription {
+    var asbd = AudioStreamBasicDescription(
+        mSampleRate: Float64(sampleRate), mFormatID: kAudioFormatLinearPCM,
+        mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked,
+        mBytesPerPacket: UInt32(channels) * 4, mFramesPerPacket: 1, mBytesPerFrame: UInt32(channels) * 4,
+        mChannelsPerFrame: UInt32(channels), mBitsPerChannel: 32, mReserved: 0)
+    let layout = channelLayoutData(mask, Int(channels)) ?? Data()
+    var format: CMAudioFormatDescription?
+    let status = layout.withUnsafeBytes { raw in
+        CMAudioFormatDescriptionCreate(
+            allocator: kCFAllocatorDefault, asbd: &asbd, layoutSize: raw.count,
+            layout: raw.count > 0 ? raw.baseAddress!.assumingMemoryBound(to: AudioChannelLayout.self) : nil,
+            magicCookieSize: 0, magicCookie: nil, extensions: nil, formatDescriptionOut: &format)
+    }
+    guard status == noErr, let format else { throw PlayerError.coreMedia("CMAudioFormatDescriptionCreate", status) }
+    return format
+}
+
 func makeAudioFormat(_ info: TNStreamInfo) throws -> CMAudioFormatDescription {
     var asbd = AudioStreamBasicDescription()
     asbd.mSampleRate = Float64(info.sample_rate)
@@ -207,6 +271,10 @@ func makeAudioFormat(_ info: TNStreamInfo) throws -> CMAudioFormatDescription {
     case fourCC("ec-3"):
         asbd.mFormatID = kAudioFormatEnhancedAC3
         asbd.mFramesPerPacket = 1536
+        // From MP4, FFmpeg keeps the whole dec3 box, which also signals Atmos (JOC).
+        if info.extradata_size > 0, let bytes = info.extradata {
+            cookie = Data(bytes: bytes, count: Int(info.extradata_size))
+        }
     case fourCC("ac-3"):
         asbd.mFormatID = kAudioFormatAC3
         asbd.mFramesPerPacket = 1536
@@ -217,15 +285,19 @@ func makeAudioFormat(_ info: TNStreamInfo) throws -> CMAudioFormatDescription {
             cookie = esdsCookie(audioSpecificConfig: Data(bytes: bytes, count: Int(info.extradata_size)))
         }
     default:
-        throw PlayerError.unsupported("audio codec \(cString(info.codec_name)) (decoding to PCM comes in prototype 4)")
+        throw PlayerError.unsupported("audio codec \(cString(info.codec_name))")
     }
 
+    let layout = channelLayoutData(info.channel_mask, Int(info.channels)) ?? Data()
     var format: CMAudioFormatDescription?
-    let status = cookie.withUnsafeBytes { raw in
-        CMAudioFormatDescriptionCreate(
-            allocator: kCFAllocatorDefault, asbd: &asbd, layoutSize: 0, layout: nil,
-            magicCookieSize: raw.count, magicCookie: raw.count > 0 ? raw.baseAddress : nil,
-            extensions: nil, formatDescriptionOut: &format)
+    let status = cookie.withUnsafeBytes { rawCookie in
+        layout.withUnsafeBytes { rawLayout in
+            CMAudioFormatDescriptionCreate(
+                allocator: kCFAllocatorDefault, asbd: &asbd, layoutSize: rawLayout.count,
+                layout: rawLayout.count > 0 ? rawLayout.baseAddress!.assumingMemoryBound(to: AudioChannelLayout.self) : nil,
+                magicCookieSize: rawCookie.count, magicCookie: rawCookie.count > 0 ? rawCookie.baseAddress : nil,
+                extensions: nil, formatDescriptionOut: &format)
+        }
     }
     guard status == noErr, let format else { throw PlayerError.coreMedia("CMAudioFormatDescriptionCreate", status) }
     return format

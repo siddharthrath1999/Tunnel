@@ -7,7 +7,7 @@ This page records Tunnel's licence stack and the legal choices behind it. It is 
 | Component | Licence | How Tunnel uses it |
 | --- | --- | --- |
 | Tunnel's own code | MPL-2.0 | Everything in this repository unless marked otherwise |
-| FFmpeg (libavformat, libavcodec, libavutil and friends) | LGPL-2.1-or-later | Built from source by `scripts/build-ffmpeg.sh` without `--enable-gpl` or `--enable-nonfree`; the script fails if either is enabled |
+| FFmpeg (libavformat, libavcodec, libswresample, libavutil) | LGPL-2.1-or-later | Built from source by `scripts/build-ffmpeg.sh` without `--enable-gpl` or `--enable-nonfree`; the script fails if either is enabled. Decoders: audio only (TrueHD/MLP, DTS, FLAC, Opus, Vorbis, PCM) |
 | libass 0.17.5 | ISC | Styled subtitles; built from source by `scripts/build-libass.sh` |
 | FreeType 2.15.0 (via libass) | FreeType License (chosen over its GPL option) | Font rendering |
 | HarfBuzz 15.2.0 (via libass) | MIT | Text shaping |
@@ -21,7 +21,7 @@ Rust dependencies and their licences: `cargo tree -e normal --format "{p} {l}"`.
 
 ## Patents
 
-Tunnel prefers Apple's system decoders (VideoToolbox and AudioToolbox), which Apple licenses, for H.264, HEVC, AC-3 and E-AC-3. *Open question:* whether to keep FFmpeg's own software H.264/HEVC decoders as a fallback for files Apple's hardware rejects; to decide with a lawyer and record here.
+Tunnel prefers Apple's system decoders (VideoToolbox and AudioToolbox), which Apple licenses, for H.264, HEVC, AC-3 and E-AC-3. *Open question:* whether to keep FFmpeg's own software H.264/HEVC decoders as a fallback for files Apple's hardware rejects; to decide with a lawyer and record here. *Open question:* FFmpeg's TrueHD and DTS (including DTS-HD) decoders are in the build since prototype 4, because Apple has no decoder for them; whether any patents still apply to decoding them in software is for the same lawyer's review.
 
 ## Trademarks
 

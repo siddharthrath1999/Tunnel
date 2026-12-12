@@ -38,9 +38,9 @@ make distclean >/dev/null 2>&1 || true
   --disable-everything \
   --enable-protocol=file \
   --enable-demuxer=matroska,mov,mpegts,avi,ivf \
-  --enable-parser=hevc,h264,av1,vp9,mpeg4video,mpegvideo,ac3,aac,dca,mlp,opus,flac,vorbis \
+  --enable-parser=hevc,h264,av1,vp9,mpeg4video,mpegvideo,ac3,aac,dca,mlp,opus,flac,vorbis,mpegaudio \
   --enable-bsf=extract_extradata,hevc_mp4toannexb,h264_mp4toannexb \
-  --enable-decoder=truehd,mlp,dca,flac,opus,vorbis,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_f32le,pcm_f32be,pcm_f64le,pcm_f64be
+  --enable-decoder=truehd,mlp,dca,flac,opus,vorbis,alac,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_f32le,pcm_f32be,pcm_f64le,pcm_f64be
 
 # Licence guard: Tunnel only ships LGPL-2.1-or-later FFmpeg builds.
 if grep -Eq '^#define CONFIG_(GPL|NONFREE|VERSION3) 1' config.h; then

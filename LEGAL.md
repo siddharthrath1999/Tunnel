@@ -7,7 +7,7 @@ This page records Tunnel's licence stack and the legal choices behind it. It is 
 | Component | Licence | How Tunnel uses it |
 | --- | --- | --- |
 | Tunnel's own code | MPL-2.0 | Everything in this repository unless marked otherwise |
-| FFmpeg (libavformat, libavcodec, libswresample, libavutil) | LGPL-2.1-or-later | Built from source by `scripts/build-ffmpeg.sh` without `--enable-gpl` or `--enable-nonfree`; the script fails if either is enabled. Decoders: audio only (TrueHD/MLP, DTS, FLAC, Opus, Vorbis, PCM) |
+| FFmpeg (libavformat, libavcodec, libswresample, libavutil) | LGPL-2.1-or-later | Built from source by `scripts/build-ffmpeg.sh` without `--enable-gpl` or `--enable-nonfree`; the script fails if either is enabled. Decoders: audio only (TrueHD/MLP, DTS, FLAC, Opus, Vorbis, Apple Lossless, PCM); MP3 and MP2 are only framed by FFmpeg and decoded by Apple |
 | libass 0.17.5 | ISC | Styled subtitles; built from source by `scripts/build-libass.sh` |
 | FreeType 2.15.0 (via libass) | FreeType License (chosen over its GPL option) | Font rendering |
 | HarfBuzz 15.2.0 (via libass) | MIT | Text shaping |

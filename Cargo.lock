@@ -294,10 +294,18 @@ name = "tunnel-capi"
 version = "0.0.1"
 dependencies = [
  "tunnel-media",
+ "tunnel-subtitles",
 ]
 
 [[package]]
 name = "tunnel-ffmpeg-sys"
+version = "0.0.1"
+dependencies = [
+ "bindgen",
+]
+
+[[package]]
+name = "tunnel-libass-sys"
 version = "0.0.1"
 dependencies = [
  "bindgen",
@@ -309,6 +317,13 @@ version = "0.0.1"
 dependencies = [
  "dolby_vision",
  "tunnel-ffmpeg-sys",
+]
+
+[[package]]
+name = "tunnel-subtitles"
+version = "0.0.1"
+dependencies = [
+ "tunnel-libass-sys",
 ]
 
 [[package]]

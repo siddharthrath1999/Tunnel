@@ -5,8 +5,10 @@ use std::ffi::{CStr, OsStr, c_char};
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::ptr;
+use std::sync::Mutex;
 
-use tunnel_media::{Demuxer, Error, MediaKind, NO_TIMESTAMP, StreamInfo};
+use tunnel_media::{Codec, Demuxer, Error, MediaKind, NO_TIMESTAMP, StreamInfo};
+use tunnel_subtitles::{Format, Subtitles};
 
 /// An open file. Opaque to C.
 pub struct TNDemuxer {
@@ -116,6 +118,7 @@ fn to_c(info: &StreamInfo) -> TNStreamInfo {
             MediaKind::Video => 1,
             MediaKind::Audio => 2,
             MediaKind::Subtitle => 3,
+            MediaKind::Attachment => 4,
             MediaKind::Other => 0,
         },
         codec: info.codec.fourcc(),
@@ -328,6 +331,188 @@ pub unsafe extern "C" fn tn_error_string(code: i32, buffer: *mut c_char, size: i
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tn_ffmpeg_license(buffer: *mut c_char, size: i32) -> i32 {
     unsafe { copy_out(&tunnel_media::ffmpeg_license(), buffer, size) }
+}
+
+// MARK: Subtitles
+
+/// One subtitle track being rendered. Opaque to C; safe to use from several
+/// threads (packets arrive on the reading queue, rendering on the main thread).
+pub struct TNSubtitles {
+    inner: Mutex<Subtitles>,
+    time_base: (i32, i32),
+}
+
+/// The subtitles on screen: premultiplied BGRA pixels (blue, green, red,
+/// alpha in memory) placed at (`x`, `y`) from the top left of the frame.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct TNSubtitleImage {
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
+    pub stride: i32,
+    pub changed: bool,
+    pub pixels: *const u8,
+}
+
+const ERR_UNSUPPORTED: i32 = -45; // -ENOTSUP
+
+fn is_font(info: &StreamInfo) -> bool {
+    let mime = info.mime_type.as_deref().unwrap_or("").to_ascii_lowercase();
+    let name = info.filename.as_deref().unwrap_or("").to_ascii_lowercase();
+    mime.contains("font")
+        || mime.contains("truetype")
+        || mime.contains("opentype")
+        || [".ttf", ".otf", ".ttc"]
+            .iter()
+            .any(|ext| name.ends_with(ext))
+}
+
+/// Opens subtitle stream `index` of an open file for rendering (ASS and SRT
+/// for now), with any fonts the file carries.
+///
+/// # Safety
+/// `demuxer` must be a live demuxer; `out` must be a valid pointer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_subtitles_open(
+    demuxer: *const TNDemuxer,
+    index: i32,
+    out: *mut *mut TNSubtitles,
+) -> i32 {
+    let (Some(d), false) = (unsafe { demuxer.as_ref() }, out.is_null()) else {
+        return ERR_INVALID_ARGUMENT;
+    };
+    let streams = d.inner.streams();
+    let Some(info) = usize::try_from(index).ok().and_then(|i| streams.get(i)) else {
+        return ERR_INVALID_ARGUMENT;
+    };
+    let format = match info.codec {
+        Codec::Ass => Format::Ass,
+        Codec::Srt => Format::Srt,
+        _ => return ERR_UNSUPPORTED,
+    };
+    let Ok(mut subtitles) = Subtitles::new(format, &info.extradata) else {
+        return -1;
+    };
+    for font in streams
+        .iter()
+        .filter(|s| s.kind == MediaKind::Attachment && is_font(s))
+    {
+        subtitles.add_font(font.filename.as_deref().unwrap_or("font"), &font.extradata);
+    }
+    let track = TNSubtitles {
+        inner: Mutex::new(subtitles),
+        time_base: info.time_base,
+    };
+    // SAFETY: `out` is a valid pointer (checked above).
+    unsafe { *out = Box::into_raw(Box::new(track)) };
+    0
+}
+
+/// # Safety
+/// `subtitles` must come from `tn_subtitles_open` and not be used afterwards.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_subtitles_close(subtitles: *mut TNSubtitles) {
+    if !subtitles.is_null() {
+        // SAFETY: created by Box::into_raw in tn_subtitles_open.
+        drop(unsafe { Box::from_raw(subtitles) });
+    }
+}
+
+/// Sets the frame the subtitles are drawn for: the video's rectangle on
+/// screen, in pixels, and the video's own size.
+///
+/// # Safety
+/// `subtitles` must be a live track.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_subtitles_set_size(
+    subtitles: *mut TNSubtitles,
+    frame_width: i32,
+    frame_height: i32,
+    video_width: i32,
+    video_height: i32,
+) {
+    let Some(s) = (unsafe { subtitles.as_ref() }) else {
+        return;
+    };
+    let size = |v: i32| v.max(1) as u32;
+    if let Ok(mut inner) = s.inner.lock() {
+        inner.set_frame_size(
+            (size(frame_width), size(frame_height)),
+            (size(video_width), size(video_height)),
+        );
+    }
+}
+
+/// Adds a packet read from the track's stream.
+///
+/// # Safety
+/// `subtitles` must be a live track; `packet` must point to a packet from
+/// `tn_demuxer_read` whose data is still valid.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_subtitles_add_packet(
+    subtitles: *mut TNSubtitles,
+    packet: *const TNPacket,
+) {
+    let (Some(s), Some(p)) = (unsafe { subtitles.as_ref() }, unsafe { packet.as_ref() }) else {
+        return;
+    };
+    if p.data.is_null() || p.size <= 0 || p.pts == NO_TIMESTAMP {
+        return;
+    }
+    let (num, den) = s.time_base;
+    let to_ms = |t: i64| (t as i128 * num as i128 * 1000 / den.max(1) as i128) as i64;
+    // SAFETY: the caller guarantees the packet data is valid.
+    let data = unsafe { std::slice::from_raw_parts(p.data, p.size as usize) };
+    if let Ok(mut inner) = s.inner.lock() {
+        inner.add_packet(data, to_ms(p.pts), to_ms(p.duration.max(0)));
+    }
+}
+
+/// Renders the subtitles at `time_ms`. Returns 1 with `out` filled when
+/// subtitles are on screen, 0 when none are (`out->changed` still says
+/// whether that differs from last time). The pixels stay valid until the
+/// next render or size change on this track.
+///
+/// # Safety
+/// `subtitles` must be a live track; `out` must be a valid pointer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_subtitles_render(
+    subtitles: *mut TNSubtitles,
+    time_ms: i64,
+    out: *mut TNSubtitleImage,
+) -> i32 {
+    let (Some(s), false) = (unsafe { subtitles.as_ref() }, out.is_null()) else {
+        return ERR_INVALID_ARGUMENT;
+    };
+    let Ok(mut inner) = s.inner.lock() else {
+        return -1;
+    };
+    let rendered = inner.render(time_ms);
+    let mut image = TNSubtitleImage {
+        x: 0,
+        y: 0,
+        width: 0,
+        height: 0,
+        stride: 0,
+        changed: rendered.changed,
+        pixels: ptr::null(),
+    };
+    let on_screen = if let Some(b) = rendered.bitmap {
+        image.x = b.x;
+        image.y = b.y;
+        image.width = b.width as i32;
+        image.height = b.height as i32;
+        image.stride = b.width as i32 * 4;
+        image.pixels = b.pixels.as_ptr();
+        1
+    } else {
+        0
+    };
+    // SAFETY: `out` is a valid pointer (checked above).
+    unsafe { *out = image };
+    on_screen
 }
 
 /// `size_of::<TNStreamInfo>()`, so the app can check both sides agree on the layout.

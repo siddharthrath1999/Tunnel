@@ -10,6 +10,7 @@ Tunnel is a free, open-source (MPL-2.0) video player for Apple Silicon Macs. A R
 | `docs/prototypes.md` | The seven playback prototypes, their pass marks and status |
 | `docs/research/` | The December 2026 research report and its notes |
 | `scripts/build-ffmpeg.sh` | Builds the LGPL-only FFmpeg into `third_party/ffmpeg` and checks its licence |
+| `scripts/build-libass.sh` | Builds libass with FreeType, HarfBuzz and FriBidi into `third_party/libass` (styled subtitles) |
 | `LEGAL.md` | Licence stack, third-party licences, trademarks and data credits |
 
 ## Rules

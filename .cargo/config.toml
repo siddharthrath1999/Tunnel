@@ -1,0 +1,4 @@
+# Tunnel runs on macOS 26 and later (decision D14); the FFmpeg and libass
+# builds target the same version, so the Rust code does too.
+[env]
+MACOSX_DEPLOYMENT_TARGET = "26.0"

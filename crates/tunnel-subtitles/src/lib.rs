@@ -1,0 +1,499 @@
+//! Styled subtitles for Tunnel. libass renders ASS tracks (and SRT tracks,
+//! converted to ASS here) into small coverage masks, which this crate
+//! composites into one premultiplied BGRA bitmap per change. The app shows
+//! that bitmap in its own layer above the video, never inside the video
+//! frames (prototype 3). Platform-neutral apart from libass's font provider.
+
+use std::collections::HashSet;
+use std::ffi::{CString, c_char, c_int, c_void};
+use std::fmt;
+use std::ptr::NonNull;
+
+use tunnel_libass_sys as sys;
+
+mod srt;
+
+pub use srt::{SRT_HEADER, srt_to_ass_text};
+
+/// The subtitle formats this crate renders.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Format {
+    /// ASS/SSA, with the track's header as codec configuration (as in Matroska).
+    Ass,
+    /// SubRip text, with basic `<i>`, `<b>`, `<u>` and `<font color>` tags.
+    Srt,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Error(pub String);
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Error {}
+
+/// The subtitles on screen at one moment: a premultiplied BGRA bitmap
+/// (blue, green, red, alpha in memory; stride `width * 4`) placed at
+/// (`x`, `y`) from the top left of the frame, in frame pixels.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Bitmap {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+    pub pixels: Vec<u8>,
+}
+
+/// The result of rendering one moment.
+#[derive(Debug, Clone, Copy)]
+pub struct Rendered<'a> {
+    /// False when the picture is the same as last time, so the app can keep
+    /// showing its current image.
+    pub changed: bool,
+    /// What to show, or `None` when no subtitle is on screen.
+    pub bitmap: Option<&'a Bitmap>,
+}
+
+/// One subtitle track with its own libass renderer.
+pub struct Subtitles {
+    library: NonNull<sys::ASS_Library>,
+    renderer: NonNull<sys::ASS_Renderer>,
+    track: NonNull<sys::ASS_Track>,
+    format: Format,
+    /// SRT events already added, by start, duration and text, so packets read
+    /// again after a seek aren't shown twice. (ASS events carry their own
+    /// read order, which libass checks.)
+    srt_seen: HashSet<(i64, i64, u64)>,
+    next_read_order: i64,
+    bitmap: Option<Bitmap>,
+    /// Every event's time span, and whether it animates (karaoke, fades,
+    /// transforms, movement, effects), so still pictures aren't redrawn.
+    events: Vec<Span>,
+    /// The time range in which `bitmap` is known to stay the same.
+    still: Option<(i64, i64)>,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Span {
+    start: i64,
+    end: i64,
+    animated: bool,
+}
+
+/// Whether an ASS event (Matroska block: ReadOrder, Layer, Style, Name,
+/// MarginL, MarginR, MarginV, Effect, Text) changes while it's on screen.
+fn ass_event_animates(block: &str) -> bool {
+    let mut fields = block.splitn(9, ',');
+    let effect = fields.nth(7).unwrap_or("");
+    let text = fields.next().unwrap_or("").to_ascii_lowercase();
+    !effect.trim().is_empty()
+        || ["\\k", "\\t(", "\\fad", "\\move("]
+            .iter()
+            .any(|tag| text.contains(tag))
+}
+
+// SAFETY: the libass objects belong to this value alone and are only used
+// through `&mut self`; callers that share it across threads must lock it.
+unsafe impl Send for Subtitles {}
+
+impl Subtitles {
+    /// Starts a track. `header` is the codec configuration: the ASS header
+    /// for `Format::Ass` (ignored for SRT, which gets Tunnel's default style).
+    pub fn new(format: Format, header: &[u8]) -> Result<Self, Error> {
+        // SAFETY: plain constructor calls; every pointer is checked before use.
+        unsafe {
+            let library = NonNull::new(sys::ass_library_init())
+                .ok_or_else(|| Error("libass didn't start".into()))?;
+            sys::ass_set_message_cb(library.as_ptr(), Some(log_message), std::ptr::null_mut());
+            let Some(renderer) = NonNull::new(sys::ass_renderer_init(library.as_ptr())) else {
+                sys::ass_library_done(library.as_ptr());
+                return Err(Error("libass renderer didn't start".into()));
+            };
+            let Some(track) = NonNull::new(sys::ass_new_track(library.as_ptr())) else {
+                sys::ass_renderer_done(renderer.as_ptr());
+                sys::ass_library_done(library.as_ptr());
+                return Err(Error("libass track didn't start".into()));
+            };
+            let header = match format {
+                Format::Ass => header,
+                Format::Srt => SRT_HEADER.as_bytes(),
+            };
+            sys::ass_process_codec_private(
+                track.as_ptr(),
+                header.as_ptr() as *const c_char,
+                header.len() as c_int,
+            );
+            if format == Format::Srt {
+                // Tunnel numbers SRT events itself and removes duplicates.
+                sys::ass_set_check_readorder(track.as_ptr(), 0);
+            }
+            sys::ass_set_fonts(
+                renderer.as_ptr(),
+                std::ptr::null(),
+                c"sans-serif".as_ptr(),
+                sys::ASS_FONTPROVIDER_AUTODETECT as c_int,
+                std::ptr::null(),
+                1,
+            );
+            Ok(Self {
+                library,
+                renderer,
+                track,
+                format,
+                srt_seen: HashSet::new(),
+                next_read_order: 0,
+                bitmap: None,
+                events: Vec::new(),
+                still: None,
+            })
+        }
+    }
+
+    /// Adds a font the file carries (a Matroska attachment).
+    pub fn add_font(&mut self, name: &str, data: &[u8]) {
+        let Ok(name) = CString::new(name) else { return };
+        // SAFETY: libass copies the name and the font data.
+        unsafe {
+            sys::ass_add_font(
+                self.library.as_ptr(),
+                name.as_ptr(),
+                data.as_ptr() as *const c_char,
+                data.len() as c_int,
+            );
+        }
+    }
+
+    /// The size, in pixels, of the frame the subtitles are drawn for: the
+    /// video's rectangle on screen. `video` is the video's own size, which
+    /// keeps styled effects in proportion.
+    pub fn set_frame_size(&mut self, frame: (u32, u32), video: (u32, u32)) {
+        // SAFETY: the renderer is valid for the lifetime of `self`.
+        unsafe {
+            sys::ass_set_frame_size(self.renderer.as_ptr(), frame.0 as c_int, frame.1 as c_int);
+            sys::ass_set_storage_size(self.renderer.as_ptr(), video.0 as c_int, video.1 as c_int);
+        }
+        self.bitmap = None;
+        self.still = None;
+    }
+
+    /// Adds one subtitle packet, with its start and duration in milliseconds.
+    pub fn add_packet(&mut self, data: &[u8], start_ms: i64, duration_ms: i64) {
+        let animated =
+            self.format == Format::Ass && ass_event_animates(&String::from_utf8_lossy(data));
+        self.events.push(Span {
+            start: start_ms,
+            end: start_ms.saturating_add(duration_ms),
+            animated,
+        });
+        self.still = None;
+        let chunk: Vec<u8> = match self.format {
+            Format::Ass => data.to_vec(),
+            Format::Srt => {
+                let text = String::from_utf8_lossy(data);
+                let key = (start_ms, duration_ms, hash(&text));
+                if !self.srt_seen.insert(key) {
+                    return;
+                }
+                self.next_read_order += 1;
+                format!(
+                    "{},0,Default,,0,0,0,,{}",
+                    self.next_read_order,
+                    srt_to_ass_text(&text)
+                )
+                .into_bytes()
+            }
+        };
+        // SAFETY: libass copies the chunk.
+        unsafe {
+            sys::ass_process_chunk(
+                self.track.as_ptr(),
+                chunk.as_ptr() as *const c_char,
+                chunk.len() as c_int,
+                start_ms,
+                duration_ms,
+            );
+        }
+    }
+
+    /// Renders the subtitles for `time_ms` (on the video's clock). While the
+    /// picture can't change (no event starts, ends or animates), libass isn't
+    /// called at all.
+    pub fn render(&mut self, time_ms: i64) -> Rendered<'_> {
+        if let Some((from, until)) = self.still
+            && (from..until).contains(&time_ms)
+        {
+            return Rendered {
+                changed: false,
+                bitmap: self.bitmap.as_ref(),
+            };
+        }
+        self.still = self.still_range(time_ms);
+        let mut change: c_int = 0;
+        // SAFETY: the images live until the next render call, and are only
+        // read inside `composite` before this function returns.
+        let changed = unsafe {
+            let images = sys::ass_render_frame(
+                self.renderer.as_ptr(),
+                self.track.as_ptr(),
+                time_ms,
+                &mut change,
+            );
+            if change != 0 || self.bitmap.is_none() && !images.is_null() {
+                self.bitmap = composite(images);
+                true
+            } else {
+                false
+            }
+        };
+        Rendered {
+            changed,
+            bitmap: self.bitmap.as_ref(),
+        }
+    }
+}
+
+impl Subtitles {
+    /// From `time`, how long the picture stays the same: until the next event
+    /// starts or an active one ends. `None` while an active event animates.
+    fn still_range(&self, time: i64) -> Option<(i64, i64)> {
+        let mut until = i64::MAX;
+        for e in &self.events {
+            if e.start <= time && time < e.end {
+                if e.animated {
+                    return None;
+                }
+                until = until.min(e.end);
+            } else if e.start > time {
+                until = until.min(e.start);
+            }
+        }
+        Some((time, until))
+    }
+}
+
+impl Drop for Subtitles {
+    fn drop(&mut self) {
+        // SAFETY: each object was created in `new` and is freed exactly once.
+        unsafe {
+            sys::ass_free_track(self.track.as_ptr());
+            sys::ass_renderer_done(self.renderer.as_ptr());
+            sys::ass_library_done(self.library.as_ptr());
+        }
+    }
+}
+
+fn hash(text: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    text.hash(&mut h);
+    h.finish()
+}
+
+unsafe extern "C" {
+    fn vsnprintf(buf: *mut c_char, size: usize, fmt: *const c_char, args: sys::va_list) -> c_int;
+}
+
+/// Passes libass's warnings and errors to standard error and drops the
+/// chatter; `TUNNEL_LIBASS_LOG` (0-7) shows more, e.g. 4 for font choices.
+unsafe extern "C" fn log_message(
+    level: c_int,
+    fmt: *const c_char,
+    args: sys::va_list,
+    _data: *mut c_void,
+) {
+    static MAX_LEVEL: std::sync::OnceLock<c_int> = std::sync::OnceLock::new();
+    let max = *MAX_LEVEL.get_or_init(|| {
+        std::env::var("TUNNEL_LIBASS_LOG")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(2)
+    });
+    if level > max {
+        return;
+    }
+    let mut buf = [0 as c_char; 512];
+    // SAFETY: the buffer and its size are valid; vsnprintf always terminates it.
+    let text = unsafe {
+        vsnprintf(buf.as_mut_ptr(), buf.len(), fmt, args);
+        std::ffi::CStr::from_ptr(buf.as_ptr()).to_string_lossy()
+    };
+    eprintln!("[libass] {}", text.trim_end());
+}
+
+/// Blends libass's list of coloured coverage masks, back to front, into one
+/// premultiplied BGRA bitmap covering all of them.
+///
+/// # Safety
+/// `head` must be null or the start of a list returned by `ass_render_frame`
+/// that is still valid.
+unsafe fn composite(head: *const sys::ASS_Image) -> Option<Bitmap> {
+    let images: Vec<&sys::ASS_Image> = {
+        let mut list = Vec::new();
+        let mut node = head;
+        // SAFETY: libass guarantees the list is well formed while valid.
+        while let Some(image) = unsafe { node.as_ref() } {
+            if image.w > 0 && image.h > 0 && !image.bitmap.is_null() {
+                list.push(image);
+            }
+            node = image.next;
+        }
+        list
+    };
+    let x0 = images.iter().map(|i| i.dst_x).min()?;
+    let y0 = images.iter().map(|i| i.dst_y).min()?;
+    let x1 = images.iter().map(|i| i.dst_x + i.w).max()?;
+    let y1 = images.iter().map(|i| i.dst_y + i.h).max()?;
+    let (width, height) = ((x1 - x0) as usize, (y1 - y0) as usize);
+    let mut pixels = vec![0u8; width * height * 4];
+
+    for image in images {
+        let [r, g, b, transparency] = image.color.to_be_bytes().map(u32::from);
+        let opacity = 255 - transparency;
+        for row in 0..image.h as usize {
+            // SAFETY: each mask row holds `w` bytes, `stride` apart.
+            let mask = unsafe {
+                std::slice::from_raw_parts(
+                    image.bitmap.add(row * image.stride as usize),
+                    image.w as usize,
+                )
+            };
+            let start = ((image.dst_y - y0) as usize + row) * width + (image.dst_x - x0) as usize;
+            let out = &mut pixels[start * 4..(start + image.w as usize) * 4];
+            for (&coverage, px) in mask.iter().zip(out.as_chunks_mut::<4>().0) {
+                let k = (u32::from(coverage) * opacity + 127) / 255;
+                if k == 0 {
+                    continue;
+                }
+                let keep = 255 - k;
+                let blend =
+                    |src: u32, dst: u8| ((src * k + u32::from(dst) * keep + 127) / 255) as u8;
+                px[0] = blend(b, px[0]);
+                px[1] = blend(g, px[1]);
+                px[2] = blend(r, px[2]);
+                px[3] = blend(255, px[3]);
+            }
+        }
+    }
+    Some(Bitmap {
+        x: x0,
+        y: y0,
+        width: width as u32,
+        height: height as u32,
+        pixels,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    pub(super) const HEADER_FOR_LATE: &str = HEADER;
+    const HEADER: &str = "[Script Info]\nScriptType: v4.00+\nPlayResX: 1920\nPlayResY: 1080\n\n\
+[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n\
+Style: Default,Helvetica Neue,72,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,3,0,2,60,60,60,1\n\n\
+[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n";
+
+    #[test]
+    fn renders_an_ass_event_only_while_it_is_on() {
+        let mut subs = Subtitles::new(Format::Ass, HEADER.as_bytes()).unwrap();
+        subs.set_frame_size((1920, 1080), (1920, 1080));
+        subs.add_packet(b"0,0,Default,,0,0,0,,Hello, world", 1000, 2000);
+
+        let before = subs.render(500);
+        assert!(before.bitmap.is_none());
+
+        let during = subs.render(1500);
+        assert!(during.changed);
+        let bitmap = during.bitmap.expect("subtitle on screen").clone();
+        assert!(
+            bitmap.width > 200 && bitmap.height > 40,
+            "{}x{}",
+            bitmap.width,
+            bitmap.height
+        );
+        assert!(bitmap.y > 900, "bottom of the frame, got y {}", bitmap.y);
+        // White text in a black outline: some opaque white and black pixels.
+        let px = bitmap.pixels.as_chunks::<4>().0;
+        assert!(px.contains(&[255, 255, 255, 255]), "white fill");
+        assert!(px.contains(&[0, 0, 0, 255]), "black outline");
+
+        assert!(!subs.render(1600).changed, "same picture, reused");
+        let after = subs.render(3500);
+        assert!(after.changed && after.bitmap.is_none());
+    }
+
+    #[test]
+    fn srt_events_are_styled_and_not_doubled() {
+        let mut subs = Subtitles::new(Format::Srt, b"").unwrap();
+        subs.set_frame_size((1280, 720), (1920, 1080));
+        subs.add_packet(b"<i>Hello</i>\nthere", 0, 1000);
+        subs.add_packet(b"<i>Hello</i>\nthere", 0, 1000); // read again after a seek
+        let shown = subs.render(500).bitmap.expect("on screen").clone();
+        assert!(shown.height > 60, "two lines, got {}", shown.height);
+        assert_eq!(subs.srt_seen.len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod still_pictures {
+    use super::*;
+
+    #[test]
+    fn animation_tags_are_spotted() {
+        assert!(!ass_event_animates("1,0,Default,,0,0,0,,Plain {\\i1}words"));
+        assert!(ass_event_animates("2,0,Default,,0,0,0,,{\\k40}Ka{\\k40}ra"));
+        assert!(ass_event_animates(
+            "3,0,Default,,0,0,0,,{\\fad(300,300)}Fades"
+        ));
+        assert!(ass_event_animates("4,0,Default,,0,0,0,Banner;20,Scrolls"));
+        assert!(ass_event_animates(
+            "5,0,Default,,0,0,0,,{\\t(\\frz90)}Turns, with, commas"
+        ));
+    }
+
+    #[test]
+    fn a_still_picture_is_reused_until_the_next_change() {
+        let mut subs =
+            Subtitles::new(Format::Ass, super::tests::HEADER_FOR_LATE.as_bytes()).unwrap();
+        subs.set_frame_size((1280, 720), (1920, 1080));
+        subs.add_packet(b"0,0,Default,,0,0,0,,Still line", 0, 2_000);
+        subs.add_packet(b"1,0,Default,,0,0,0,,{\\k50}Sung", 3_000, 1_000);
+        assert!(subs.render(100).changed);
+        assert_eq!(subs.still, Some((100, 2_000)), "still until the line ends");
+        assert!(!subs.render(1_900).changed);
+        assert!(subs.render(2_100).changed, "the line ended");
+        assert_eq!(
+            subs.still,
+            Some((2_100, 3_000)),
+            "nothing until karaoke starts"
+        );
+        subs.render(3_100);
+        assert_eq!(subs.still, None, "karaoke animates: render every time");
+    }
+}
+
+#[cfg(test)]
+mod late_packets {
+    use super::*;
+
+    #[test]
+    fn an_event_added_after_a_render_still_appears() {
+        let header = super::tests::HEADER_FOR_LATE.as_bytes();
+        let mut subs = Subtitles::new(Format::Ass, header).unwrap();
+        subs.set_frame_size((1280, 720), (1920, 1080));
+        subs.add_packet(b"0,0,Default,,0,0,0,,{\\an8}Top line", 0, 20_000);
+        let first = subs.render(0).bitmap.cloned();
+        subs.add_packet(b"1,0,Default,,0,0,0,,Bottom line", 0, 4_000);
+        let second = subs.render(40);
+        eprintln!("first {:?}", first.as_ref().map(|b| (b.y, b.height)));
+        eprintln!(
+            "second changed {} {:?}",
+            second.changed,
+            second.bitmap.map(|b| (b.y, b.height))
+        );
+        assert!(second.changed);
+    }
+}

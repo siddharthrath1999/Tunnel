@@ -17,6 +17,7 @@ typedef enum TNKind {
     TN_KIND_VIDEO = 1,
     TN_KIND_AUDIO = 2,
     TN_KIND_SUBTITLE = 3,
+    TN_KIND_ATTACHMENT = 4,       /* a file inside the container, e.g. a font */
 } TNKind;
 
 typedef struct TNStreamInfo {
@@ -89,6 +90,26 @@ double tn_demuxer_duration(const TNDemuxer *demuxer);
 int32_t tn_demuxer_read(TNDemuxer *demuxer, TNPacket *out);
 /* Moves to the keyframe at or before `seconds`. */
 int32_t tn_demuxer_seek(TNDemuxer *demuxer, double seconds);
+
+/* Subtitles (prototype 3): one track rendered by libass into a premultiplied
+ * BGRA image (blue, green, red, alpha in memory) for an overlay above the
+ * video. Safe to use from several threads. */
+typedef struct TNSubtitles TNSubtitles;
+typedef struct TNSubtitleImage {
+    int32_t x, y;                 /* top left, in frame pixels */
+    int32_t width, height, stride;
+    bool changed;                 /* differs from the previous render */
+    const uint8_t *pixels;        /* valid until the next render or size change */
+} TNSubtitleImage;
+/* Opens a text subtitle stream (ASS or SRT) with the file's fonts; 0 or a negative error. */
+int32_t tn_subtitles_open(const TNDemuxer *demuxer, int32_t stream_index, TNSubtitles **out);
+void tn_subtitles_close(TNSubtitles *subtitles);
+/* The video's rectangle on screen in pixels, and the video's own size. */
+void tn_subtitles_set_size(TNSubtitles *subtitles, int32_t frame_width, int32_t frame_height,
+                           int32_t video_width, int32_t video_height);
+void tn_subtitles_add_packet(TNSubtitles *subtitles, const TNPacket *packet);
+/* 1 with `out` filled when subtitles are on screen at `time_ms`, 0 when none are. */
+int32_t tn_subtitles_render(TNSubtitles *subtitles, int64_t time_ms, TNSubtitleImage *out);
 
 /* sizeof(TNStreamInfo) as Rust sees it; the app checks it matches. */
 int32_t tn_stream_info_size(void);

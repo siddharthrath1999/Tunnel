@@ -39,6 +39,8 @@ final class Session {
     private var nextAudioTime: CMTime = .invalid
     private(set) var audioPath: String?
     private var reportedAtmos = false
+    /// Dolby Digital Plus is described again from its first packet's headers.
+    private var describedEAC3 = false
     private var pendingVideo: [CMSampleBuffer] = []
     private var pendingAudio: [CMSampleBuffer] = []
     private let maxPending = 240
@@ -330,6 +332,10 @@ final class Session {
     }
 
     private func makeAudioSample(_ packet: TNPacket, _ info: TNStreamInfo) -> CMSampleBuffer? {
+        if info.codec == fourCC("ec-3"), !describedEAC3, packet.size > 0, let bytes = packet.data {
+            describedEAC3 = true
+            describeEAC3(bytes, Int(packet.size), info)
+        }
         guard let format = audioFormat, packet.size > 0, let bytes = packet.data else { return nil }
         let pts = streamTime(packet.pts, info)
         if let target = seekTarget, pts.isValid,
@@ -346,6 +352,21 @@ final class Session {
             sampleBufferOut: &sample)
         guard status == noErr, let sample else { reportOnce("audio sample: \(status)"); return nil }
         return sample
+    }
+
+    /// Tunnel's FFmpeg has no E-AC-3 decoder, so its idea of the layout can be
+    /// wrong; the frame headers say exactly, Atmos included. Apple gets a format
+    /// with the true channels and a dec3 box built from them as magic cookie.
+    private func describeEAC3(_ bytes: UnsafePointer<UInt8>, _ size: Int, _ info: TNStreamInfo) {
+        var eac3 = TNEac3Info()
+        guard tn_eac3_describe(bytes, Int32(size), &eac3) == 1 else { return }
+        let dec3 = withUnsafeBytes(of: eac3.dec3) { Data($0.prefix(Int(eac3.dec3_size))) }
+        guard let format = try? makeEAC3Format(sampleRate: eac3.sample_rate, channels: Int32(eac3.channels),
+                                               mask: eac3.channel_mask, dec3: dec3) else { return }
+        audioFormat = format
+        let layout = layoutName(eac3.channel_mask, Int(eac3.channels))
+        audioPath = "passed to Apple as Dolby Digital Plus \(layout)" + (eac3.atmos ? " with Dolby Atmos" : "")
+        log("audio: Dolby Digital Plus, \(layout)\(eac3.atmos ? ", Dolby Atmos (joint object coding, complexity \(eac3.atmos_complexity))" : ""); dec3 \(dec3.map { String(format: "%02x", $0) }.joined())")
     }
 
     /// Sends the packet just read to the engine's decoder and wraps every block

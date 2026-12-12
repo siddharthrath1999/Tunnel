@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tunnel player prototype</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#000}
+a{color:#FFFFFF}a:hover{color:#FFB54A}
+button svg{transition:transform .15s ease}
+button:hover svg{transform:scale(1.12)}
+@keyframes tunnelFlash{from{opacity:.95;transform:translate(-50%,-50%) scale(.85)}to{opacity:0;transform:translate(-50%,-50%) scale(1.3)}}
+</style>
+</helmet>
+<div onMouseMove="{{wake}}" onMouseLeave="{{leave}}" style="position: relative; width: 100%; height: 100vh; min-height: 620px; overflow: hidden; background: #000; color: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif; cursor: {{cursor}}">
+
+<div aria-hidden="true" style="position: absolute; inset: 0; background: {{sceneBg}}; filter: {{sceneFilter}}"></div>
+<sc-if value="{{showLighthouse}}" hint-placeholder-val="{{true}}">
+<div aria-hidden="true" style="position: absolute; left: 66%; bottom: 41.7%; width: 52px; height: 250px; background: #04080F; clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%)"></div>
+<div aria-hidden="true" style="position: absolute; left: calc(66% + 16px); bottom: calc(41.7% + 238px); width: 20px; height: 18px; border-radius: 4px; background: #FFD48A"></div>
+<div aria-hidden="true" style="position: absolute; left: calc(66% + 26px); bottom: calc(41.7% + 200px); width: 46%; height: 110px; background: linear-gradient(90deg, rgba(255,212,138,0.4), rgba(255,212,138,0)); clip-path: polygon(0 46%, 100% 0, 100% 100%, 0 54%); opacity: {{beamOpacity}}"></div>
+</sc-if>
+<sc-if value="{{showTitleCard}}" hint-placeholder-val="{{false}}">
+<p aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 36%; margin: 0; text-align: center; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif; font-size: 44px; font-weight: 300; letter-spacing: 0.42em; color: rgba(255,255,255,0.88); opacity: {{titleOpacity}}">THE LIGHTHOUSE KEEPERS</p>
+</sc-if>
+<sc-if value="{{showCredits}}" hint-placeholder-val="{{false}}">
+<div aria-hidden="true" style="position: absolute; left: 16%; top: 100%; display: flex; flex-direction: column; gap: 30px; color: rgba(255,255,255,0.82); transform: translateY({{creditsShift}})">
+<div><p style="margin: 0; font-size: 12px; letter-spacing: 0.22em">DIRECTED BY</p><p style="margin: 6px 0 0; font-size: 26px; font-weight: 300">Mira Solberg</p></div>
+<div><p style="margin: 0; font-size: 12px; letter-spacing: 0.22em">WRITTEN BY</p><p style="margin: 6px 0 0; font-size: 26px; font-weight: 300">Daniel Achterberg · Ruth Okafor</p></div>
+<div><p style="margin: 0; font-size: 12px; letter-spacing: 0.22em">DIRECTOR OF PHOTOGRAPHY</p><p style="margin: 6px 0 0; font-size: 26px; font-weight: 300">Hallvard Lien</p></div>
+<div><p style="margin: 0; font-size: 12px; letter-spacing: 0.22em">MUSIC BY</p><p style="margin: 6px 0 0; font-size: 26px; font-weight: 300">Asha Venkatraman</p></div>
+<div><p style="margin: 0; font-size: 12px; letter-spacing: 0.22em">EDITOR</p><p style="margin: 6px 0 0; font-size: 26px; font-weight: 300">Jonas Feld</p></div>
+</div>
+</sc-if>
+<sc-if value="{{captionVisible}}" hint-placeholder-val="{{false}}">
+<p style="position: absolute; left: 10%; right: 10%; bottom: {{captionBottom}}; margin: 0; text-align: center; font-size: 30px; font-weight: 600; line-height: 1.3; color: #FFFFFF; text-shadow: 0 1px 2px rgba(0,0,0,0.9), 0 0 12px rgba(0,0,0,0.55); transition: bottom 0.25s ease">{{captionText}}</p>
+</sc-if>
+
+<button aria-label="{{playLabel}}" onClick="{{togglePlay}}" style="position: absolute; inset: 0; border: 0; padding: 0; background: transparent; cursor: inherit"></button>
+
+<sc-if value="{{showFlash}}" hint-placeholder-val="{{false}}">
+<div aria-hidden="true" style="position: absolute; left: 50%; top: 50%; width: 110px; height: 110px; border-radius: 50%; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; pointer-events: none; animation: tunnelFlash 0.6s ease-out forwards">
+<sc-if value="{{flashIsPause}}" hint-placeholder-val="{{false}}"><svg width="46" height="46" viewBox="0 0 24 24"><rect x="6" y="4.5" width="4.2" height="15" rx="1.2" fill="#FFFFFF"></rect><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.2" fill="#FFFFFF"></rect></svg></sc-if>
+<sc-if value="{{flashIsPlay}}" hint-placeholder-val="{{false}}"><svg width="46" height="46" viewBox="0 0 24 24"><path d="M7 4.6v14.8c0 .8.9 1.3 1.6.8l11.3-7.4a1 1 0 0 0 0-1.6L8.6 3.8C7.9 3.3 7 3.8 7 4.6z" fill="#FFFFFF"></path></svg></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{showStart}}" hint-placeholder-val="{{true}}">
+<button aria-label="Play" onClick="{{togglePlay}}" style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 112px; height: 112px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.7); background: rgba(0,0,0,0.45); color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="48" height="48" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.6v14.8c0 .8.9 1.3 1.6.8l11.3-7.4a1 1 0 0 0 0-1.6L8.6 3.8C7.9 3.3 7 3.8 7 4.6z" fill="currentColor"></path></svg></button>
+</sc-if>
+
+<sc-if value="{{toastVisible}}" hint-placeholder-val="{{false}}">
+<p role="status" style="position: absolute; left: 50%; top: 36px; transform: translateX(-50%); margin: 0; padding: 10px 16px; border-radius: 8px; background: rgba(18,18,20,0.92); font-size: 14px; color: #E4E4E7">{{toast}}</p>
+</sc-if>
+
+<div style="opacity: {{controlsOpacity}}; pointer-events: {{controlsPointer}}; transition: opacity 0.25s ease">
+<div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 0; height: 160px; background: linear-gradient(180deg, rgba(0,0,0,0.55), rgba(0,0,0,0)); pointer-events: none"></div>
+<div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 280px; background: linear-gradient(0deg, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.42) 45%, rgba(0,0,0,0) 100%); pointer-events: none"></div>
+<button aria-label="Back to the show" onClick="{{back}}" style="position: absolute; left: 34px; top: 28px; width: 52px; height: 52px; border: 0; padding: 0; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5"></path><path d="M11 5l-7 7 7 7"></path></svg></button>
+<div style="position: absolute; right: 40px; top: 36px; display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 12px; border-radius: 999px; border: 1px dashed rgba(255,181,74,0.55); background: rgba(0,0,0,0.35); font-size: 12px; color: #FFB54A">
+Prototype
+<button onClick="{{jumpIntro}}" style="padding: 5px 10px; border: 0; border-radius: 999px; background: rgba(255,255,255,0.1); color: #FFFFFF; font: inherit; font-size: 12px">Jump to the intro</button>
+<button onClick="{{jumpCredits}}" style="padding: 5px 10px; border: 0; border-radius: 999px; background: rgba(255,255,255,0.1); color: #FFFFFF; font: inherit; font-size: 12px">Jump to the credits</button>
+</div>
+<div onMouseEnter="{{enterControls}}" onMouseLeave="{{leaveControls}}" style="position: absolute; left: 48px; right: 48px; bottom: 22px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 20px">
+<div style="position: relative; flex: 1">
+<sc-if value="{{hoverVisible}}" hint-placeholder-val="{{false}}">
+<div aria-hidden="true" style="position: absolute; left: {{hoverLeft}}; bottom: 26px; width: 192px; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none">
+<div style="width: 192px; height: 108px; border-radius: 6px; border: 2px solid rgba(255,255,255,0.9); box-sizing: border-box; background: {{hoverArt}}"></div>
+<span style="font-size: 14px; font-weight: 600; text-shadow: 0 1px 3px rgba(0,0,0,0.8)">{{hoverTime}}</span>
+</div>
+</sc-if>
+<button aria-label="Playback position: click to jump" onClick="{{seek}}" onMouseMove="{{hover}}" onMouseLeave="{{unhover}}" style="position: relative; display: block; width: 100%; height: 22px; border: 0; padding: 0; background: transparent; cursor: pointer">
+<span style="position: absolute; left: 0; right: 0; top: {{trackTop}}; height: {{trackH}}; border-radius: 3px; background: rgba(255,255,255,0.3)"></span>
+<sc-if value="{{hoverVisible}}" hint-placeholder-val="{{false}}"><span style="position: absolute; left: 0; width: {{hoverPct}}; top: {{trackTop}}; height: {{trackH}}; border-radius: 3px; background: rgba(255,255,255,0.35)"></span></sc-if>
+<span style="position: absolute; left: 0; width: {{played}}; top: {{trackTop}}; height: {{trackH}}; border-radius: 3px; background: #FFB54A"></span>
+<span style="position: absolute; left: {{knobLeft}}; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #FFB54A"></span>
+</button>
+</div>
+<span style="min-width: 54px; text-align: right; font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums">{{remaining}}</span>
+</div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 24px">
+<div style="display: flex; align-items: center; gap: 14px">
+<button aria-label="{{playLabel}}" onClick="{{togglePlay}}" style="width: 50px; height: 50px; border: 0; padding: 0; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{playing}}" hint-placeholder-val="{{false}}"><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4.2" height="15" rx="1.2" fill="currentColor"></rect><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.2" fill="currentColor"></rect></svg></sc-if>
+<sc-if value="{{paused}}" hint-placeholder-val="{{true}}"><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.6v14.8c0 .8.9 1.3 1.6.8l11.3-7.4a1 1 0 0 0 0-1.6L8.6 3.8C7.9 3.3 7 3.8 7 4.6z" fill="currentColor"></path></svg></sc-if>
+</button>
+<button aria-label="Back 10 seconds" onClick="{{back10}}" style="width: 50px; height: 50px; border: 0; padding: 0; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"></path><path d="M3 3v5h5"></path><text x="12.4" y="15.2" text-anchor="middle" font-size="7.4" font-weight="700" fill="currentColor" stroke="none" font-family="-apple-system, sans-serif">10</text></svg></button>
+<button aria-label="Forward 10 seconds" onClick="{{forward10}}" style="width: 50px; height: 50px; border: 0; padding: 0; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"></path><path d="M21 3v5h-5"></path><text x="11.6" y="15.2" text-anchor="middle" font-size="7.4" font-weight="700" fill="currentColor" stroke="none" font-family="-apple-system, sans-serif">10</text></svg></button>
+<button aria-label="{{muteLabel}}" onClick="{{toggleMute}}" style="width: 50px; height: 50px; border: 0; padding: 0; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{soundOn}}" hint-placeholder-val="{{true}}"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6.5 9H3v6h3.5L11 19z" fill="currentColor" stroke="none"></path><path d="M15.5 8.5a5 5 0 0 1 0 7"></path><path d="M18.5 5.5a9 9 0 0 1 0 13"></path></svg></sc-if>
+<sc-if value="{{muted}}" hint-placeholder-val="{{false}}"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6.5 9H3v6h3.5L11 19z" fill="currentColor" stroke="none"></path><path d="M16 9.5l5 5M21 9.5l-5 5"></path></svg></sc-if>
+</button>
+</div>
+<p style="margin: 0; font-size: 16px; white-space: nowrap"><b style="font-weight: 600">The Lighthouse Keepers</b><span style="color: #D4D4D8">  ·  {{episodeLabel}}</span></p>
+<div style="display: flex; align-items: center; justify-content: flex-end; gap: 12px">
+<button aria-label="Next episode" onClick="{{nextEpisode}}" style="width: 50px; height: 50px; border: 0; padding: 0; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 4.8v14.4c0 .8.9 1.3 1.6.8l10-7.2a1 1 0 0 0 0-1.6l-10-7.2C5.9 3.5 5 4 5 4.8z" fill="currentColor" stroke="none"></path><path d="M19.5 4.5v15"></path></svg></button>
+<button aria-label="Episodes" aria-expanded="{{episodesOpen}}" onClick="{{toggleEpisodes}}" style="width: 50px; height: 50px; border: 0; padding: 0; border-radius: 10px; background: {{episodesBg}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7.5" width="14" height="12" rx="2"></rect><path d="M7 4h11a3 3 0 0 1 3 3v9"></path></svg></button>
+<button aria-label="Audio and subtitles" aria-expanded="{{audioOpen}}" onClick="{{toggleAudio}}" style="width: 50px; height: 50px; border: 0; padding: 0; border-radius: 10px; background: {{audioBg}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5h16a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5h-8.5L7 21v-3.5H4A1.5 1.5 0 0 1 2.5 16V6A1.5 1.5 0 0 1 4 4.5z"></path><path d="M7 9.5h10M7 13h6"></path></svg></button>
+<button aria-label="Picture in picture" onClick="{{appOnly}}" style="width: 50px; height: 50px; border: 0; padding: 0; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="2"></rect><rect x="12" y="11.5" width="7" height="5.5" rx="1" fill="currentColor" stroke="none"></rect></svg></button>
+<button aria-label="Full screen" onClick="{{appOnly}}" style="width: 50px; height: 50px; border: 0; padding: 0; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9V3.5H9M15 3.5h5.5V9M20.5 15v5.5H15M9 20.5H3.5V15"></path></svg></button>
+</div>
+</div>
+</div>
+</div>
+
+<sc-if value="{{audioOpen}}" hint-placeholder-val="{{false}}">
+<section aria-label="Audio and subtitles" style="position: absolute; right: 48px; bottom: 120px; width: 620px; box-sizing: border-box; padding: 24px 28px 22px; border-radius: 12px; background: rgba(18,18,20,0.95); box-shadow: 0 12px 40px rgba(0,0,0,0.45); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h2 style="margin: 0 0 8px; font-size: 20px; font-weight: 600">Audio</h2>
+<sc-for list="{{audioOptions}}" as="o" hint-placeholder-count="4">
+<button aria-pressed="{{o.selected}}" onClick="{{o.pick}}" style="display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; border: 0; background: transparent; color: {{o.colour}}; font: inherit; text-align: left">
+<sc-if value="{{o.selected}}" hint-placeholder-val="{{false}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto; margin-top: 1px"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if>
+<sc-if value="{{o.unselected}}" hint-placeholder-val="{{true}}"><span style="width: 18px; flex: 0 0 auto"></span></sc-if>
+<span><span style="display: block; font-size: 16px; font-weight: {{o.weight}}">{{o.name}}</span><span style="display: block; margin-top: 2px; font-size: 13px; color: #A1A1AA">{{o.note}}</span></span>
+</button>
+</sc-for>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<h2 style="margin: 0 0 8px; font-size: 20px; font-weight: 600">Subtitles</h2>
+<sc-for list="{{subtitleOptions}}" as="o" hint-placeholder-count="6">
+<button aria-pressed="{{o.selected}}" onClick="{{o.pick}}" style="display: flex; align-items: flex-start; gap: 10px; padding: 7px 0; border: 0; background: transparent; color: {{o.colour}}; font: inherit; text-align: left">
+<sc-if value="{{o.selected}}" hint-placeholder-val="{{false}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto; margin-top: 1px"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if>
+<sc-if value="{{o.unselected}}" hint-placeholder-val="{{true}}"><span style="width: 18px; flex: 0 0 auto"></span></sc-if>
+<span><span style="display: block; font-size: 16px; font-weight: {{o.weight}}">{{o.name}}</span><sc-if value="{{o.hasNote}}" hint-placeholder-val="{{true}}"><span style="display: block; margin-top: 2px; font-size: 13px; color: #A1A1AA">{{o.note}}</span></sc-if></span>
+</button>
+</sc-for>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{episodesOpen}}" hint-placeholder-val="{{false}}">
+<section aria-label="Episodes" style="position: absolute; right: 48px; bottom: 120px; width: 440px; box-sizing: border-box; padding: 20px 10px 12px; border-radius: 12px; background: rgba(18,18,20,0.95); box-shadow: 0 12px 40px rgba(0,0,0,0.45); display: flex; flex-direction: column; gap: 2px">
+<h2 style="margin: 0 0 8px; padding: 0 14px; font-size: 20px; font-weight: 600">Season 2</h2>
+<sc-for list="{{episodeOptions}}" as="e" hint-placeholder-count="6">
+<button onClick="{{e.pick}}" style="display: flex; align-items: center; gap: 14px; padding: 10px 14px; border: 0; border-radius: 8px; background: {{e.bg}}; color: #FFFFFF; font: inherit; text-align: left">
+<span style="width: 18px; font-size: 15px; color: #A1A1AA; font-variant-numeric: tabular-nums">{{e.number}}</span>
+<span style="flex: 1; font-size: 16px; font-weight: {{e.weight}}">{{e.title}}</span>
+<span style="font-size: 13px; color: {{e.stateColour}}">{{e.state}}</span>
+</button>
+</sc-for>
+</section>
+</sc-if>
+
+<sc-if value="{{showSkip}}" hint-placeholder-val="{{false}}">
+<button onClick="{{skipIntro}}" style="position: absolute; right: 48px; bottom: 150px; padding: 13px 26px; border: 1.5px solid rgba(255,255,255,0.82); border-radius: 6px; background: rgba(14,14,16,0.5); color: #FFFFFF; font: inherit; font-size: 17px; font-weight: 600">Skip Intro</button>
+</sc-if>
+
+<sc-if value="{{showUpNext}}" hint-placeholder-val="{{false}}">
+<section aria-label="Up next" style="position: absolute; right: 48px; bottom: 150px; display: flex; flex-direction: column; align-items: flex-end; gap: 12px">
+<p style="margin: 0; font-size: 15px; color: #D4D4D8; text-shadow: 0 1px 3px rgba(0,0,0,0.8)">Next: <span style="color: #FFFFFF; font-weight: 600">{{nextLabel}}</span></p>
+<div style="display: flex; gap: 12px">
+<sc-if value="{{showWatchCredits}}" hint-placeholder-val="{{true}}"><button onClick="{{watchCredits}}" style="padding: 13px 24px; border: 1.5px solid rgba(255,255,255,0.82); border-radius: 6px; background: rgba(14,14,16,0.5); color: #FFFFFF; font: inherit; font-size: 17px; font-weight: 600">Watch credits</button></sc-if>
+<button aria-label="{{nextAria}}" onClick="{{nextEpisode}}" style="position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; padding: 13px 26px; border: 1.5px solid #FFFFFF; border-radius: 6px; background: #FFFFFF; color: #09090B; font: inherit; font-size: 17px; font-weight: 600"><span aria-hidden="true" style="position: absolute; left: 0; top: 0; bottom: 0; width: {{countdownFill}}; background: rgba(9,9,11,0.16)"></span><svg width="18" height="18" viewBox="0 0 24 24" style="position: relative" aria-hidden="true"><path d="M5 4.8v14.4c0 .8.9 1.3 1.6.8l10-7.2a1 1 0 0 0 0-1.6l-10-7.2C5.9 3.5 5 4 5 4.8z" fill="currentColor"></path><path d="M19.5 4.5v15" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"></path></svg><span style="position: relative">Next episode</span></button>
+</div>
+</section>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { ep: 3, t: 78, playing: false, started: false, controls: true, lastMove: Date.now(), overControls: false,
+      hoverFrac: null, menu: null, audio: 0, subs: 'off', muted: false,
+      countdown: null, dismissed: false, ended: false, flash: null, flashAt: 0, toast: null, toastAt: 0 };
+  }
+
+  componentDidMount() { this.timer = setInterval(() => this.tick(), 250); }
+  componentWillUnmount() { clearInterval(this.timer); }
+
+  episodes() {
+    return [null,
+      { title: 'The Fog Bell', duration: 2640 }, { title: 'Supply Boat', duration: 2820 }, { title: 'Low Tide', duration: 3120 },
+      { title: 'The Keeper’s Daughter', duration: 2580 }, { title: 'Signal', duration: 2940 }, { title: 'Second Light', duration: 3480 }];
+  }
+
+  info(ep = this.state.ep) {
+    const e = this.episodes()[ep];
+    return { title: e.title, duration: e.duration, intro: [90, 150], credits: e.duration - 150 };
+  }
+
+  tick() {
+    const s = this.state, { duration, credits } = this.info(), now = Date.now(), next = {};
+    if (s.playing && !s.ended) {
+      let t = s.t + 0.25;
+      if (t >= duration) { t = duration; next.ended = true; next.playing = false; next.controls = true; }
+      next.t = t;
+      if (t >= credits && !s.dismissed && !next.ended && s.ep < 6) {
+        const left = (s.countdown === null ? 10 : s.countdown) - 0.25;
+        if (left <= 0) { this.goTo(s.ep + 1); return; }
+        next.countdown = left;
+      }
+    }
+    if (s.controls && s.playing && !s.overControls && !s.menu && now - s.lastMove > 3000) next.controls = false;
+    if (s.flash && now - s.flashAt > 650) next.flash = null;
+    if (s.toast && now - s.toastAt > 2600) next.toast = null;
+    if (Object.keys(next).length) this.setState(next);
+  }
+
+  say(text) { this.setState({ toast: text, toastAt: Date.now() }); }
+
+  goTo(ep) {
+    if (ep > 6) { this.say('That was the last episode of the season.'); return; }
+    this.setState({ ep, t: 0, playing: true, started: true, countdown: null, dismissed: false, ended: false,
+      controls: true, lastMove: Date.now(), menu: null, hoverFrac: null });
+  }
+
+  seekTo(t, play) {
+    const { duration, credits } = this.info();
+    const to = Math.min(duration - 1, Math.max(0, t));
+    this.setState({ t: to, ended: false, countdown: null, dismissed: to < credits ? false : this.state.dismissed,
+      playing: play || this.state.playing || !this.state.started, started: true, controls: true, lastMove: Date.now() });
+  }
+
+  fmt(sec) {
+    const s = Math.max(0, Math.round(sec)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = String(s % 60).padStart(2, '0');
+    return h ? `${h}:${String(m).padStart(2, '0')}:${r}` : `${m}:${r}`;
+  }
+
+  sceneAt(t) {
+    const { intro, credits } = this.info();
+    if (t >= credits) return 'credits';
+    if (t >= intro[0] && t < intro[1]) return 'intro';
+    return 'story';
+  }
+
+  art(scene) {
+    if (scene === 'credits') return '#050506';
+    if (scene === 'intro') return 'linear-gradient(180deg, #08111F 0%, #16253F 45%, #33456A 58%, #0A1322 58.3%, #050A12 100%)';
+    return 'linear-gradient(180deg, #0F1A2E 0%, #2A3B5E 40%, #6A6F8F 56%, #E0A15A 61%, #0E1828 61.3%, #070D18 100%)';
+  }
+
+  captions(lang) {
+    return {
+      en: ['The supply boat is three days late.', 'Somebody switched the labels on the bottles.', 'Leave the porch light on for him.'],
+      cc: ['[wind howling] The supply boat is three days late.', '[bell rings in the distance]', 'Leave the porch light on for him.'],
+      fr: ['Le bateau de ravitaillement a trois jours de retard.', 'Quelqu’un a interverti les étiquettes des bouteilles.', 'Laisse la lumière du perron allumée pour lui.'],
+      ja: ['補給船が三日遅れている。', '誰かが瓶のラベルを入れ替えた。', '彼のために玄関の明かりをつけておいて。'],
+      es: ['El barco de suministros lleva tres días de retraso.', 'Alguien cambió las etiquetas de las botellas.', 'Deja la luz del porche encendida para él.']
+    }[lang] || [];
+  }
+
+  renderVals() {
+    const s = this.state, { title, duration, intro, credits } = this.info();
+    const scene = this.sceneAt(s.t), pct = (x) => `${(100 * x / duration).toFixed(3)}%`;
+    const controls = s.controls || !s.playing || s.menu !== null;
+    const inIntro = s.t >= intro[0] && s.t < intro[1] - 2;
+    const now = Date.now(), hoverT = s.hoverFrac === null ? 0 : s.hoverFrac * duration;
+    const lines = this.captions(s.subs);
+    const nextEp = s.ep < 6 ? this.info(s.ep + 1) : null;
+    const left = s.countdown === null ? 10 : s.countdown;
+    const audioNames = [['English', 'Dolby Atmos · original'], ['English', 'Stereo'], ['Japanese', '5.1'], ['Commentary', 'Director and editor']];
+    const subtitleNames = [['off', 'Off', ''], ['en', 'English', 'In the file'], ['cc', 'English (CC)', 'In the file · describes sounds too'],
+      ['fr', 'French', 'Downloaded · synced 2.4 s later'], ['ja', 'Japanese', 'Made on this Mac'], ['es', 'Spanish', 'Translated on this Mac']];
+    return {
+      cursor: controls ? 'default' : 'none',
+      sceneBg: this.art(scene),
+      sceneFilter: scene === 'story' ? `hue-rotate(${Math.round(50 * s.t / duration)}deg)` : 'none',
+      showLighthouse: scene !== 'credits',
+      beamOpacity: String((0.55 + 0.45 * Math.abs(Math.sin(s.t / 3))).toFixed(2)),
+      showTitleCard: scene === 'intro',
+      titleOpacity: String(Math.max(0, Math.min(1, (s.t - intro[0]) / 4, (intro[1] - s.t) / 4)).toFixed(2)),
+      showCredits: scene === 'credits',
+      creditsShift: `${-Math.min(1100, (s.t - credits) * 24)}px`,
+      captionVisible: lines.length > 0 && scene === 'story' && s.t % 7 < 4.5,
+      captionText: lines[Math.floor(s.t / 7) % Math.max(1, lines.length)] || '',
+      captionBottom: controls ? '150px' : '64px',
+      showFlash: s.flash !== null && now - s.flashAt < 650,
+      flashIsPause: s.flash === 'pause', flashIsPlay: s.flash === 'play',
+      showStart: !s.started,
+      toastVisible: s.toast !== null, toast: s.toast || '',
+      playing: s.playing, paused: !s.playing,
+      playLabel: s.playing ? 'Pause' : 'Play',
+      soundOn: !s.muted, muted: s.muted, muteLabel: s.muted ? 'Turn sound on' : 'Mute',
+      controlsOpacity: controls ? '1' : '0',
+      controlsPointer: controls ? 'auto' : 'none',
+      episodeLabel: `E${s.ep}  ${title}`,
+      remaining: this.fmt(duration - s.t),
+      played: pct(s.t), knobLeft: `calc(${pct(s.t)} - 8px)`,
+      trackH: s.hoverFrac === null ? '4px' : '6px', trackTop: s.hoverFrac === null ? '9px' : '8px',
+      hoverVisible: s.hoverFrac !== null,
+      hoverPct: `${((s.hoverFrac || 0) * 100).toFixed(2)}%`,
+      hoverLeft: `clamp(0px, calc(${((s.hoverFrac || 0) * 100).toFixed(2)}% - 96px), calc(100% - 192px))`,
+      hoverTime: this.fmt(hoverT),
+      hoverArt: this.art(this.sceneAt(hoverT)),
+      audioOpen: s.menu === 'audio', episodesOpen: s.menu === 'episodes',
+      audioBg: s.menu === 'audio' ? 'rgba(255,255,255,0.16)' : 'transparent',
+      episodesBg: s.menu === 'episodes' ? 'rgba(255,255,255,0.16)' : 'transparent',
+      audioOptions: audioNames.map(([name, note], i) => ({ name, note, selected: s.audio === i, unselected: s.audio !== i,
+        colour: s.audio === i ? '#FFFFFF' : '#D4D4D8', weight: s.audio === i ? '600' : '400', pick: () => this.setState({ audio: i }) })),
+      subtitleOptions: subtitleNames.map(([id, name, note]) => ({ name, note, hasNote: note !== '', selected: s.subs === id, unselected: s.subs !== id,
+        colour: s.subs === id ? '#FFFFFF' : '#D4D4D8', weight: s.subs === id ? '600' : '400', pick: () => this.setState({ subs: id }) })),
+      episodeOptions: this.episodes().slice(1).map((e, i) => {
+        const n = i + 1, current = n === s.ep;
+        return { number: String(n), title: e.title, weight: current ? '600' : '400', bg: current ? 'rgba(255,255,255,0.1)' : 'transparent',
+          state: current ? 'Playing' : (n < s.ep ? 'Watched' : `${Math.round(e.duration / 60)} min`),
+          stateColour: current ? '#FFB54A' : '#A1A1AA', pick: () => this.goTo(n) };
+      }),
+      showSkip: inIntro && s.menu === null && (controls || s.t - intro[0] < 6),
+      showUpNext: s.ep < 6 && s.menu === null && ((s.t >= credits && !s.dismissed && !s.ended) || s.ended),
+      showWatchCredits: !s.ended,
+      nextLabel: nextEp ? `E${s.ep + 1} · ${nextEp.title}` : '',
+      nextAria: s.ended ? 'Next episode' : `Next episode, starts in ${Math.ceil(left)} seconds`,
+      countdownFill: s.ended ? '0%' : `${Math.min(100, (10 - left) * 10).toFixed(1)}%`,
+      wake: () => this.setState({ controls: true, lastMove: Date.now() }),
+      leave: () => { if (this.state.playing && !this.state.menu) this.setState({ controls: false, hoverFrac: null, overControls: false }); },
+      enterControls: () => this.setState({ overControls: true }),
+      leaveControls: () => this.setState({ overControls: false }),
+      togglePlay: () => {
+        if (this.state.menu) { this.setState({ menu: null }); return; }
+        if (this.state.ended) { this.setState({ controls: true, lastMove: Date.now() }); return; }
+        const playing = !this.state.playing;
+        this.setState({ playing, started: true, flash: this.state.started ? (playing ? 'play' : 'pause') : null, flashAt: Date.now(), controls: true, lastMove: Date.now() });
+      },
+      back10: () => this.seekTo(s.t - 10),
+      forward10: () => this.seekTo(s.t + 10),
+      toggleMute: () => this.setState({ muted: !s.muted }),
+      nextEpisode: () => this.goTo(s.ep + 1),
+      toggleEpisodes: () => this.setState({ menu: s.menu === 'episodes' ? null : 'episodes' }),
+      toggleAudio: () => this.setState({ menu: s.menu === 'audio' ? null : 'audio' }),
+      appOnly: () => this.say('Picture in picture and full screen work in the app itself, not in this prototype.'),
+      back: () => this.say('In the app, this goes back to the show page.'),
+      skipIntro: () => this.seekTo(intro[1], true),
+      jumpIntro: () => this.seekTo(intro[0] - 3, true),
+      jumpCredits: () => this.seekTo(credits - 4, true),
+      watchCredits: () => this.setState({ dismissed: true, countdown: null }),
+      seek: (e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        this.seekTo((e.clientX - r.left) / r.width * duration);
+      },
+      hover: (e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        this.setState({ hoverFrac: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), controls: true, lastMove: Date.now() });
+      },
+      unhover: () => this.setState({ hoverFrac: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

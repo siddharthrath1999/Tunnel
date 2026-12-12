@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tunnel film page</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#09090B}
+a{color:#F5F5F7}a:hover{color:#FFB54A}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #09090B; color: #F5F5F7; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif; display: flex; flex-wrap: wrap; align-items: flex-start">
+
+<nav aria-label="Library" style="flex: 1 1 236px; max-width: 264px; margin: 10px; box-sizing: border-box; padding: 14px 12px 16px; border-radius: 18px; background: rgba(32,32,37,0.82); border: 1px solid rgba(255,255,255,0.09); display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; gap: 8px; padding: 2px 4px" aria-hidden="true"><span style="width: 12px; height: 12px; border-radius: 50%; background: #FF5F57"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #FEBC2E"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #28C840"></span></div>
+<label style="display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; background: rgba(255,255,255,0.07); color: #A1A1AA"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m20 20-4.2-4.2"></path></svg><input type="search" aria-label="Search your library" placeholder="Search your library" style="flex: 1; min-width: 0; border: 0; background: transparent; color: #F5F5F7; font: inherit; font-size: 13px; outline: none"></label>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<p style="margin: 0 0 4px; padding: 0 8px; font-size: 11px; font-weight: 600; color: #8E8E96">Library</p>
+<button style="display: flex; align-items: center; gap: 10px; padding: 7px 8px; border: 0; border-radius: 9px; background: transparent; color: #D4D4D8; font: inherit; font-size: 13px; text-align: left"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg>Home</button>
+<button aria-current="page" style="display: flex; align-items: center; gap: 10px; padding: 7px 8px; border: 0; border-radius: 9px; background: rgba(255,255,255,0.12); color: #F5F5F7; font: inherit; font-size: 13px; text-align: left"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M7 5v14M17 5v14M3 9.5h4M3 14.5h4M17 9.5h4M17 14.5h4"></path></svg>Films<span style="margin-left: auto; font-size: 12px; color: #A1A1AA">214</span></button>
+<button style="display: flex; align-items: center; gap: 10px; padding: 7px 8px; border: 0; border-radius: 9px; background: transparent; color: #D4D4D8; font: inherit; font-size: 13px; text-align: left"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="5" width="18" height="12" rx="2"></rect><path d="M8 21h8M12 17v4"></path></svg>Shows<span style="margin-left: auto; font-size: 12px; color: #8E8E96">31</span></button>
+<button style="display: flex; align-items: center; gap: 10px; padding: 7px 8px; border: 0; border-radius: 9px; background: transparent; color: #D4D4D8; font: inherit; font-size: 13px; text-align: left"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="2"></rect><path d="M7 5h10M9.5 2h5"></path></svg>Collections</button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<p style="margin: 0 0 4px; padding: 0 8px; font-size: 11px; font-weight: 600; color: #8E8E96">Drives</p>
+<button style="display: flex; align-items: center; gap: 10px; padding: 7px 8px; border: 0; border-radius: 9px; background: transparent; color: #D4D4D8; font: inherit; font-size: 13px; text-align: left"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="2.5"></rect><path d="M7 12h.01M17 12h-5"></path></svg>Movies 4TB<span style="margin-left: auto; font-size: 12px; color: #8E8E96">1.2 TB free</span></button>
+<button style="display: flex; align-items: center; gap: 10px; padding: 7px 8px; border: 0; border-radius: 9px; background: transparent; color: #D4D4D8; font: inherit; font-size: 13px; text-align: left"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="2.5"></rect><path d="M7 12h.01M17 12h-5"></path></svg>Anime<span style="margin-left: auto; font-size: 12px; color: #8E8E96">380 GB free</span></button>
+<button style="display: flex; align-items: center; gap: 10px; padding: 7px 8px; border: 0; border-radius: 9px; background: transparent; color: #8E8E96; font: inherit; font-size: 13px; text-align: left"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-dasharray="2.5 2.5" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="2.5"></rect></svg>Archive 2019<span style="margin-left: auto; font-size: 12px">Not connected</span></button>
+</div>
+<button style="margin-top: 6px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 9px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14); background: transparent; color: #D4D4D8; font: inherit; font-size: 13px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Add a folder or drive</button>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 34px; padding-bottom: 44px">
+<section aria-label="The Long Evening" style="position: relative; min-height: 580px; overflow: hidden; display: flex; align-items: flex-end; background: radial-gradient(circle at 64% 58%, #FFE6B8 0 5%, #FFB866 5.5%, transparent 22%), linear-gradient(180deg, #24182B 0%, #6B3446 34%, #C9573E 56%, #EC9A55 63%, #2A1A22 63.3%, #150E14 100%)">
+<div style="position: absolute; left: 0; right: 0; bottom: 37%; height: 70px; background: #1C1218; clip-path: polygon(0 100%, 0 55%, 12% 30%, 24% 60%, 38% 20%, 52% 62%, 63% 40%, 78% 70%, 90% 35%, 100% 55%, 100% 100%)"></div>
+<div style="position: absolute; inset: 0; background: linear-gradient(0deg, #09090B 0%, rgba(9,9,11,0.82) 30%, rgba(9,9,11,0) 66%), linear-gradient(90deg, rgba(9,9,11,0.8) 0%, rgba(9,9,11,0) 60%)"></div>
+<div style="position: relative; padding: 0 44px 40px; display: flex; flex-direction: column; gap: 14px; max-width: 700px">
+<h1 style="margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif; font-size: 72px; font-weight: 700; letter-spacing: -0.035em; line-height: 0.98">The Long Evening</h1>
+<p style="margin: 0; font-size: 16px; color: #E4E4E7">2024 · 2 h 12 min · Drama · 12A</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<span style="padding: 4px 9px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.28); font-size: 12px; font-weight: 600">4K</span>
+<span style="padding: 4px 9px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.28); font-size: 12px; font-weight: 600">Dolby Vision</span>
+<span style="padding: 4px 9px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.28); font-size: 12px; font-weight: 600">Dolby Atmos</span>
+<span style="padding: 4px 9px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.28); font-size: 12px; font-weight: 600">Subtitles: English, French, Japanese, Spanish</span>
+</div>
+<p style="margin: 0; font-size: 16px; line-height: 1.5; color: #D4D4D8">A retired projectionist spends one long summer evening restoring the last reel of a film nobody has seen in forty years, and finds himself in it.</p>
+<div style="display: flex; align-items: center; gap: 12px; margin-top: 4px">
+<button style="display: flex; align-items: center; gap: 10px; padding: 12px 22px; border: 0; border-radius: 12px; background: #F5F5F7; color: #09090B; font: inherit; font-size: 15px; font-weight: 600"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"></path></svg>Resume<span style="font-weight: 400; color: #3F3F46">1 h 10 min left</span></button>
+<button style="padding: 12px 20px; border: 1px solid rgba(255,255,255,0.18); border-radius: 12px; background: rgba(255,255,255,0.12); color: #F5F5F7; font: inherit; font-size: 15px; font-weight: 500">Play from the start</button>
+<button aria-label="More options" style="width: 46px; height: 46px; border: 1px solid rgba(255,255,255,0.18); border-radius: 12px; background: rgba(255,255,255,0.12); color: #F5F5F7; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="19" cy="12" r="1.8"></circle></svg></button>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; font-size: 13px; color: #A1A1AA">
+<span style="display: flex; align-items: center; gap: 7px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="2.5"></rect><path d="M7 12h.01M17 12h-5"></path></svg>On “Movies 4TB” · Films/The Long Evening (2024)</span>
+<span>Version: 4K Dolby Vision, 62 GB <a href="#" style="color: #F5F5F7; text-decoration: none">· also 1080p, 14 GB</a></span>
+</div>
+</div>
+</section>
+
+<section aria-label="Cast" style="padding: 0 44px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 20px; font-weight: 600">Cast</h2>
+<div style="display: flex; gap: 26px; flex-wrap: wrap">
+<sc-for list="{{cast}}" as="c" hint-placeholder-count="6">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 8px; width: 104px; text-align: center">
+<div style="width: 76px; height: 76px; border-radius: 50%; background: {{c.tint}}; display: flex; align-items: center; justify-content: center; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif; font-size: 24px; font-weight: 600; color: #F5F5F7">{{c.initials}}</div>
+<div><p style="margin: 0; font-size: 13px; font-weight: 600">{{c.name}}</p><p style="margin: 2px 0 0; font-size: 12px; color: #A1A1AA">{{c.role}}</p></div>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section aria-label="Extras" style="padding: 0 44px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: baseline; gap: 12px"><h2 style="margin: 0; font-size: 20px; font-weight: 600">Extras</h2><span style="font-size: 13px; color: #A1A1AA">Found in the film's Extras folder</span></div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px">
+<sc-for list="{{extras}}" as="e" hint-placeholder-count="3">
+<a href="#" style="display: flex; flex-direction: column; gap: 9px; text-decoration: none; color: #F5F5F7">
+<div style="aspect-ratio: 16 / 9; border-radius: 12px; background: {{e.art}}"></div>
+<div><p style="margin: 0; font-size: 14px; font-weight: 600">{{e.title}}</p><p style="margin: 2px 0 0; font-size: 12px; color: #A1A1AA">{{e.length}}</p></div>
+</a>
+</sc-for>
+</div>
+</section>
+
+<section aria-label="More in your library" style="padding: 0 44px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: baseline; gap: 12px"><h2 style="margin: 0; font-size: 20px; font-weight: 600">More in your library</h2><span style="font-size: 13px; color: #A1A1AA">By the same director</span></div>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 18px">
+<sc-for list="{{more}}" as="p" hint-placeholder-count="4">
+<a href="#" style="display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: #F5F5F7">
+<div style="aspect-ratio: 2 / 3; border-radius: 12px; background: {{p.art}}; display: flex; align-items: flex-end; padding: 12px; box-sizing: border-box"><span style="font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif; font-size: 16px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.05; color: {{p.ink}}">{{p.title}}</span></div>
+<p style="margin: 0; font-size: 12px; color: #A1A1AA">{{p.facts}}</p>
+</a>
+</sc-for>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1380}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const sun = (x, y, c) => `radial-gradient(circle at ${x} ${y}, ${c} 0 10%, transparent 10.5%)`;
+    return {
+      cast: [
+        { initials: 'AV', name: 'Arno Vella', role: 'Emil', tint: '#5B3A2E' },
+        { initials: 'IN', name: 'Ines Navarro', role: 'Margit', tint: '#3A4A5E' },
+        { initials: 'KO', name: 'Kenji Oda', role: 'The usher', tint: '#4A5B3A' },
+        { initials: 'LB', name: 'Lea Brandt', role: 'Young Margit', tint: '#5E3A52' },
+        { initials: 'TR', name: 'Tomas Reyes', role: 'Pavel', tint: '#3A3F5E' },
+        { initials: 'SM', name: 'Saoirse Malone', role: 'Ida', tint: '#5E513A' }
+      ],
+      extras: [
+        { title: 'Making of', length: '18 min', art: 'linear-gradient(180deg, #2A2230 0%, #4B3A4F 60%, #1B1520 100%)' },
+        { title: 'Deleted scenes', length: '9 min · 4 scenes', art: 'repeating-linear-gradient(90deg, #1B1B1F 0 22px, #26262C 22px 24px)' },
+        { title: 'Trailer', length: '2 min', art: `${sun('60%', '55%', '#FFD9A0')}, linear-gradient(180deg, #3B2030 0%, #C9573E 100%)` }
+      ],
+      more: [
+        { title: 'Reel Six', facts: '2019 · 4K', ink: '#F5F5F7', art: 'radial-gradient(circle at 50% 45%, #F5F5F7 0 14%, #1B1B1F 14.5% 22%, transparent 22.5%), linear-gradient(180deg, #3A2A2A 0%, #1B1418 100%)' },
+        { title: 'August Rain', facts: '2016 · 1080p', ink: '#F5F5F7', art: 'repeating-linear-gradient(100deg, rgba(255,255,255,0.12) 0 1px, transparent 1px 14px), linear-gradient(180deg, #2E3B4A 0%, #556B7D 100%)' },
+        { title: 'The Usher', facts: '2013 · 1080p', ink: '#1A0C05', art: `${sun('50%', '28%', '#FFF4DC')}, linear-gradient(180deg, #D98E4F 0%, #8C3B2A 100%)` },
+        { title: 'Small Hours', facts: '2010 · DVD', ink: '#F5F5F7', art: 'linear-gradient(180deg, #101826 0%, #24324A 75%, #E8C46A 75.4%, #E8C46A 76.4%, #101826 76.8%)' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

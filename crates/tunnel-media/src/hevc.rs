@@ -130,9 +130,16 @@ pub struct VuiColour {
     pub full_range: Option<bool>,
 }
 
-/// Reads the colour fields of an SPS NAL unit (with its two-byte header).
-/// `None` if the unit isn't an SPS or can't be parsed that far.
-pub fn sps_colour(sps: &[u8]) -> Option<VuiColour> {
+/// What Tunnel reads from an SPS: the luma bit depth and the colour signalling.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpsInfo {
+    pub bit_depth: u8,
+    pub colour: VuiColour,
+}
+
+/// Reads an SPS NAL unit (with its two-byte header). `None` if the unit
+/// isn't an SPS or can't be parsed as far as the colour fields.
+pub fn sps_info(sps: &[u8]) -> Option<SpsInfo> {
     if nal_type(sps)? != nal::SPS {
         return None;
     }
@@ -154,7 +161,7 @@ pub fn sps_colour(sps: &[u8]) -> Option<VuiColour> {
             r.ue()?; // conformance window offsets
         }
     }
-    r.ue()?; // bit_depth_luma_minus8
+    let bit_depth = u8::try_from(r.ue()?.checked_add(8)?).ok()?;
     r.ue()?; // bit_depth_chroma_minus8
     let poc_lsb_bits = r.ue()?.checked_add(4)?;
     let first = if r.bit()? { 0 } else { max_sub_layers_minus1 };
@@ -198,7 +205,7 @@ pub fn sps_colour(sps: &[u8]) -> Option<VuiColour> {
 
     let mut colour = VuiColour::default();
     if !r.bit()? {
-        return Some(colour); // no VUI
+        return Some(SpsInfo { bit_depth, colour }); // no VUI
     }
     if r.bit()? && r.bits(8)? == 255 {
         r.skip(32)?; // sar_width, sar_height
@@ -215,7 +222,7 @@ pub fn sps_colour(sps: &[u8]) -> Option<VuiColour> {
             colour.matrix = Some(r.bits(8)? as u8);
         }
     }
-    Some(colour)
+    Some(SpsInfo { bit_depth, colour })
 }
 
 fn profile_tier_level(r: &mut Bits, max_sub_layers_minus1: usize) -> Option<()> {
@@ -381,6 +388,10 @@ mod tests {
     const SPS_X265_PQ: &str = "420101222000000300900000030000030078a003c0801107cad965654a4c2f016a122013c2000007d20000bb80c2492cbc0002625a0001312d10";
     const SPS_X265_HLG: &str = "420101222000000300900000030000030078a003c0801107cad965654a4c2f016a122413c2000007d20000bb80c2492cbc0002625a0001312d10";
 
+    fn colour(sps: &str) -> Option<VuiColour> {
+        sps_info(&hex(sps)).map(|i| i.colour)
+    }
+
     #[test]
     fn reads_colour_from_real_sps_units() {
         let pq = VuiColour {
@@ -389,19 +400,26 @@ mod tests {
             matrix: Some(9),
             full_range: Some(false),
         };
-        assert_eq!(sps_colour(&hex(SPS_APPLE_PQ)), Some(pq));
-        assert_eq!(sps_colour(&hex(SPS_X265_PQ)), Some(pq));
+        assert_eq!(colour(SPS_APPLE_PQ), Some(pq));
+        assert_eq!(colour(SPS_X265_PQ), Some(pq));
         let hlg = VuiColour {
             transfer: Some(18),
             ..pq
         };
-        assert_eq!(sps_colour(&hex(SPS_X265_HLG)), Some(hlg));
+        assert_eq!(colour(SPS_X265_HLG), Some(hlg));
+        for sps in [SPS_APPLE_PQ, SPS_X265_PQ, SPS_X265_HLG] {
+            assert_eq!(
+                sps_info(&hex(sps)).map(|i| i.bit_depth),
+                Some(10),
+                "Main 10"
+            );
+        }
     }
 
     #[test]
     fn rejects_other_units_and_short_data() {
-        assert_eq!(sps_colour(&[0x40, 0x01, 0x0c]), None); // a VPS
-        assert_eq!(sps_colour(&hex(&SPS_X265_PQ[..40])), None);
+        assert_eq!(sps_info(&[0x40, 0x01, 0x0c]), None); // a VPS
+        assert_eq!(sps_info(&hex(&SPS_X265_PQ[..40])), None);
     }
 
     #[test]

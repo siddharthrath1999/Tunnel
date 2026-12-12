@@ -320,7 +320,14 @@ unsafe extern "C" fn log_message(
         vsnprintf(buf.as_mut_ptr(), buf.len(), fmt, args);
         std::ffi::CStr::from_ptr(buf.as_ptr()).to_string_lossy()
     };
-    eprintln!("[libass] {}", text.trim_end());
+    // libass repeats some warnings on every frame (a missing glyph, say).
+    static SEEN: std::sync::Mutex<Option<HashSet<String>>> = std::sync::Mutex::new(None);
+    let text = text.trim_end().to_owned();
+    if let Ok(mut seen) = SEEN.lock()
+        && seen.get_or_insert_with(HashSet::new).insert(text.clone())
+    {
+        eprintln!("[libass] {text}");
+    }
 }
 
 /// Blends libass's list of coloured coverage masks, back to front, into one

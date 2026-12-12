@@ -53,6 +53,7 @@ typedef struct TNStreamInfo {
     uint8_t dv_md_compression;
     uint8_t dv_source_profile;              /* the file's own profile when the engine converted it (7 to 8.1); 0 otherwise */
     uint8_t dv_source_bl_compatibility_id;
+    uint8_t bit_depth;                      /* luma bits from the stream's header (HEVC); 0 if unknown */
     double mastering_primaries[6];   /* Rx, Ry, Gx, Gy, Bx, By (CIE 1931) */
     double mastering_white_point[2];
     double mastering_min_luminance;  /* cd/m2 */

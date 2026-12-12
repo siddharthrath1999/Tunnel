@@ -6,7 +6,7 @@ Before any screens are designed, seven small prototypes prove the risky parts of
 | --- | --- | --- | --- | --- |
 | 1 | Rust reads an MKV (10-bit HEVC HDR10 with E-AC-3) and feeds Apple's video and audio renderers under one synchronizer | The core architecture, sync and seeking | Sound and picture within about 40 ms over a two-hour run; seeks feel instant; Apple's metrics confirm power-efficient full-screen frames | Mostly passing (see below) |
 | 2 | Dolby Vision profiles 5, 8.1, 8.4, and 7 converted to 8.1, on an XDR screen, an SDR monitor and an HDR10 monitor | The riskiest technical claim | Correct colours everywhere; Apple's Dolby mapping engaged where supported; the stats overlay says which mode is active | Mostly passing: profiles 5, 8.1 and 8.4, and 7 converted to 8.1, play as Dolby Vision on the SDR monitor, checked by eye; XDR and HDR10 screens to do (see below) |
-| 3 | Styled subtitles over HDR10 and Dolby Vision video, in a window, full screen and picture in picture | Whether overlays break HDR, power saving or picture in picture | Subtitle white at normal brightness; captions in picture in picture for non-Dolby Vision files; power cost measured | In progress: styled subtitles over HDR10, Dolby Vision and SDR in a window and full screen; power cost measured; picture in picture to do (see below) |
+| 3 | Styled subtitles over HDR10 and Dolby Vision video, in a window, full screen and picture in picture | Whether overlays break HDR, power saving or picture in picture | Subtitle white at normal brightness; captions in picture in picture for non-Dolby Vision files; power cost measured | Mostly passing: styled subtitles over HDR10, Dolby Vision and SDR in a window, full screen and picture in picture (captions burned in, except Dolby Vision); subtitle white measured at 204 nits in HDR10; power cost measured; an HDR-screen look to do (see below) |
 | 4 | E-AC-3 Atmos through Apple's audio renderer; TrueHD and DTS decoded to 7.1; spatial audio on AirPods | Whether Tunnel can honestly claim Atmos | Spatial audio works on AirPods; channel layouts correct; any Atmos limit documented | Not started |
 | 5 | The same core loop on macOS 27's Receiver API | Where the Rust–Swift boundary must sit | Plays on macOS 27 with no deprecated calls | Not started |
 | 6 | The library on external drives: bookmarks, unplugging mid-scan and mid-playback, renaming a drive | The trust promise | Nothing is ever deleted; the app always names the drive to connect | Not started |
@@ -102,10 +102,19 @@ libass 0.17.5 with FreeType, HarfBuzz and FriBidi is built from source by `scrip
 
 **What this shows.** The overlay design works over HDR10 and Dolby Vision without touching their frames. Its cost is real: while any subtitle is on screen in full screen, Apple stops using its power-saving display path, so the screen is composited every frame (in a window the counts swing with whatever else is on screen). The app's own CPU use is modest after two fixes made in this prototype: the engine skips libass entirely while the picture can't change, and the player checks at most once per video frame (the first version redrew 60 times a second and used about 40%). WindowServer's CPU didn't change measurably; GPU power can't be read without administrator tools. One test-clip lesson: ffmpeg had stored most subtitle packets about 10 seconds after their video, so they arrived late; the clip script now interleaves them properly (`-max_interleave_delta 0`), and real files muxed carelessly could have the same problem.
 
+**Picture in picture** (`--test --pip`). Apple's API shows only the display layer, so the subtitle layer can't follow. While picture in picture is on, files that aren't Dolby Vision switch to a second path: VideoToolbox decodes the video in Tunnel, Core Image draws the captions into each frame at the video's own size, and the finished frames are enqueued instead of the compressed ones. Leaving picture in picture switches back. Each switch re-reads from the last keyframe.
+
+| File | In picture in picture |
+| --- | --- |
+| SDR with the ASS track, and with the SRT track | Captions in every frame (77 of 77, 92 of 92); no dropped frames |
+| HDR10 with the ASS track | Captions in every frame (89 of 89), decoded at 10 bits; subtitle white is PQ code 573 of 1023, about 204 nits |
+| Dolby Vision 8.1 with the ASS track | No captions, as designed: the compressed frames keep their Dolby Vision metadata and it stays active |
+
+**Subtitle white.** In HDR10 frames, Core Image puts sRGB white at about 203 nits, which is the reference white ITU-R BT.2408 recommends for graphics, far below the picture's highlights. The window's overlay is an sRGB layer, which macOS shows at the screen's normal white by design. Both still deserve a look on an HDR screen.
+
 **Still to do.**
 
-- Picture in picture: it shows only the video layer, so captions need burning into decoded frames for non-Dolby Vision files.
-- Subtitle white on an HDR screen: by design the layer is plain sRGB, which macOS shows at normal (SDR) white; to confirm by eye on an HDR screen.
+- Look at subtitle white over HDR on an HDR screen, in the window and in picture in picture.
 - Chinese and Japanese characters inside Latin-font styles (above).
 - Fonts carried inside the file (Matroska attachments) are passed to libass but not yet tested.
 - Lines that began before a forward seek's keyframe.
@@ -115,5 +124,6 @@ scripts/build-libass.sh                                                         
 scripts/make-sub-clips.sh                                                          # needs the prototype 1 and 2 clips
 prototypes/p1-player/.build/release/P1Player testdata/p3-hdr10-ass.mkv             # --subs off|<stream> to choose
 prototypes/p1-player/.build/release/P1Player testdata/p3-sdr-ass.mkv --measure 15 --fullscreen
+prototypes/p1-player/.build/release/P1Player testdata/p3-hdr10-ass.mkv --test --pip            # P toggles it when playing normally
 cargo run --release -p tunnel-capi --example subtitle_frames -- testdata/p3-hdr10-ass.mkv /tmp/subs 2.7 13   # subtitle frames as images
 ```

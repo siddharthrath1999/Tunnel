@@ -254,6 +254,8 @@ pub struct StreamInfo {
     pub height: i32,
     pub sample_aspect_ratio: (i32, i32),
     pub frame_rate: (i32, i32),
+    /// Luma bit depth from the stream's own header (HEVC for now); 0 when unknown.
+    pub bit_depth: u8,
     /// ITU-T H.273 code points (FFmpeg's `AVCOL_*` values).
     pub color_primaries: i32,
     pub color_transfer: i32,
@@ -548,6 +550,7 @@ unsafe fn stream_info(st: &ff::AVStream, index: usize) -> StreamInfo {
             height: par.height,
             sample_aspect_ratio: (par.sample_aspect_ratio.num, par.sample_aspect_ratio.den),
             frame_rate: (st.avg_frame_rate.num, st.avg_frame_rate.den),
+            bit_depth: 0,
             color_primaries: par.color_primaries as i32,
             color_transfer: par.color_trc as i32,
             color_matrix: par.color_space as i32,
@@ -578,8 +581,11 @@ fn prepare_stream(info: &mut StreamInfo) -> Option<dovi::Profile7To81> {
     // Profile 5 pictures are in Dolby's IPT colour format, which no colour
     // tag describes, so leave them alone.
     let ipt = info.dolby_vision.is_some_and(|dv| dv.profile == 5);
-    if !ipt && let Some(colour) = hevc::find_sps(&info.extradata).and_then(hevc::sps_colour) {
-        fill_unknown_colour(info, colour);
+    if let Some(sps) = hevc::find_sps(&info.extradata).and_then(hevc::sps_info) {
+        info.bit_depth = sps.bit_depth;
+        if !ipt {
+            fill_unknown_colour(info, sps.colour);
+        }
     }
     let source = info
         .dolby_vision

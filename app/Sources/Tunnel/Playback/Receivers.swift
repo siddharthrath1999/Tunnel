@@ -1,0 +1,177 @@
+// Feeding Apple's renderers on macOS 27 (prototype 5). macOS 27 deprecates
+// the callback-style enqueue API; instead the synchronizer hands out a
+// "receiver" per renderer, and a Swift task awaits each enqueue until the
+// renderer wants more. The receivers are Swift-only, so this part of the app
+// must be Swift; the Rust engine keeps reading and preparing packets.
+import AVFoundation
+import CoreMedia
+
+/// What the session has for a receiver's task.
+enum NextSample {
+    case sample(CMSampleBuffer)
+    /// Nothing right now (the other stream is ahead); ask again shortly.
+    case notYet
+    /// End of file, or a seek has started a new run.
+    case finished
+}
+
+@available(macOS 27, *)
+final class Receivers {
+    private let video: AVSampleBufferVideoRenderer.Receiver?
+    private let audio: AVSampleBufferAudioRenderer.Receiver?
+    private var feeders: [Task<Void, Never>] = []
+    private var watchers: [Task<Void, Never>] = []
+    private let lock = NSLock()
+    private var state = (video: "waiting", audio: "waiting")
+    private var problems: [String] = []
+
+    init(synchronizer: AVSampleBufferRenderSynchronizer,
+         video videoRenderer: AVSampleBufferVideoRenderer?,
+         audio audioRenderer: AVSampleBufferAudioRenderer?) {
+        video = videoRenderer.map { synchronizer.sampleBufferReceiver(adding: $0) }
+        audio = audioRenderer.map { synchronizer.sampleBufferReceiver(adding: $0) }
+        watchEvents()
+    }
+
+    deinit {
+        (feeders + watchers).forEach { $0.cancel() }
+    }
+
+    /// Starts one task per receiver for the session's current run.
+    func start(session: Session, run: Int) {
+        lock.lock()
+        feeders.forEach { $0.cancel() }
+        feeders = []
+        lock.unlock()
+        var tasks: [Task<Void, Never>] = []
+        if let video { tasks.append(feed(video, session: session, run: run)) }
+        if let audio { tasks.append(feed(audio, session: session, run: run)) }
+        lock.lock()
+        feeders = tasks
+        lock.unlock()
+    }
+
+    /// Drops everything enqueued, for a seek; the session then starts a new run.
+    func flush() {
+        lock.lock()
+        feeders.forEach { $0.cancel() }
+        feeders = []
+        lock.unlock()
+        video?.flush()
+        audio?.flush()
+    }
+
+    /// "rendering", "waiting" or "FAILED" for each renderer, and any problems.
+    var report: (video: String, audio: String, problems: [String]) {
+        lock.lock()
+        defer { lock.unlock() }
+        return (state.video, state.audio, problems)
+    }
+
+    private func set(video isVideo: Bool, _ value: String, problem: String? = nil) {
+        lock.lock()
+        if isVideo { state.video = value } else { state.audio = value }
+        if let problem, problems.count < 20 { problems.append(problem) }
+        lock.unlock()
+        if let problem { log((isVideo ? "video: " : "audio: ") + problem) }
+    }
+
+    private func feed(_ receiver: AVSampleBufferVideoRenderer.Receiver, session: Session, run: Int) -> Task<Void, Never> {
+        Task.detached { [weak self, weak session] in
+            while !Task.isCancelled {
+                guard let session else { return }
+                switch await session.nextSample(video: true, run: run) {
+                case .finished: return
+                case .notYet: try? await Task.sleep(for: .milliseconds(5))
+                case .sample(let sample):
+                    do {
+                        switch try await receiver.enqueue(CMReadySampleBuffer(unsafeBuffer: sample)) {
+                        case .enqueued:
+                            self?.set(video: true, "rendering")
+                            session.counted(video: true)
+                        case .enqueuedWithDecodeFailures(let errors):
+                            self?.set(video: true, "rendering", problem: "decode failures: \(errors)")
+                        case .cancelledDueToFlush:
+                            return
+                        case .cancelledDueToFlushRequiredToResume(let error):
+                            self?.set(video: true, "waiting", problem: "needs a flush to resume: \(error)")
+                            session.restartHere()
+                            return
+                        case .cancelledDueToError(let error):
+                            self?.set(video: true, "FAILED", problem: "\(error)")
+                            return
+                        @unknown default:
+                            self?.set(video: true, "rendering", problem: "unknown enqueue result")
+                        }
+                    } catch {
+                        return // the task was cancelled
+                    }
+                }
+            }
+        }
+    }
+
+    private func feed(_ receiver: AVSampleBufferAudioRenderer.Receiver, session: Session, run: Int) -> Task<Void, Never> {
+        Task.detached { [weak self, weak session] in
+            while !Task.isCancelled {
+                guard let session else { return }
+                switch await session.nextSample(video: false, run: run) {
+                case .finished: return
+                case .notYet: try? await Task.sleep(for: .milliseconds(5))
+                case .sample(let sample):
+                    do {
+                        switch try await receiver.enqueue(CMReadySampleBuffer(unsafeBuffer: sample)) {
+                        case .enqueued:
+                            self?.set(video: false, "rendering")
+                            session.counted(video: false)
+                        case .enqueuedWithSuggestedFlush(let reasons):
+                            // For example new headphones: the audio already queued was
+                            // rendered for the old output, so start again from here.
+                            self?.set(video: false, "rendering", problem: "Apple suggests a flush: \(reasons)")
+                            session.restartHere()
+                            return
+                        case .cancelledDueToFlush:
+                            return
+                        case .cancelledDueToError(let error):
+                            self?.set(video: false, "FAILED", problem: "\(error)")
+                            return
+                        @unknown default:
+                            self?.set(video: false, "rendering", problem: "unknown enqueue result")
+                        }
+                    } catch {
+                        return
+                    }
+                }
+            }
+        }
+    }
+
+    /// Logs what the renderers report on their own (decode failures, an
+    /// output change), replacing the old notifications.
+    private func watchEvents() {
+        if let video {
+            watchers.append(Task.detached { [weak self] in
+                for await event in video.renderingEventsAfterFinishedEnqueuing {
+                    switch event {
+                    case .didFailToDecode(let errors): self?.set(video: true, "rendering", problem: "failed to decode: \(errors)")
+                    case .requiresFlushToResumeDecoding(let error): self?.set(video: true, "waiting", problem: "requires a flush: \(error)")
+                    case .failed(let error): self?.set(video: true, "FAILED", problem: "\(error)")
+                    @unknown default: self?.set(video: true, "rendering", problem: "unknown event")
+                    }
+                }
+            })
+        }
+        if let audio {
+            watchers.append(Task.detached { [weak self] in
+                for await event in audio.renderingEventsAfterFinishedEnqueuing {
+                    switch event {
+                    case .wasFlushedAutomatically(let time): self?.set(video: false, "rendering", problem: "flushed automatically at \(time.seconds) s")
+                    case .outputConfigurationChanged: self?.set(video: false, "rendering", problem: "output changed")
+                    case .failed(let error): self?.set(video: false, "FAILED", problem: "\(error)")
+                    @unknown default: self?.set(video: false, "rendering", problem: "unknown event")
+                    }
+                }
+            })
+        }
+    }
+}

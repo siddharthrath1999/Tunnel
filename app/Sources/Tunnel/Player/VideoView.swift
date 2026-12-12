@@ -1,0 +1,181 @@
+// The picture: Apple's display layer, with subtitles in their own layer above
+// it (never drawn into HDR or Dolby Vision frames). Click to pause or play,
+// double-click for full screen, drag to move the window.
+import AppKit
+import AVFoundation
+
+final class VideoView: NSView {
+    private var videoLayer: CALayer?
+    private let subtitleLayer = CALayer()
+    /// Holds the subtitles, and lifts them clear of the controls while those show.
+    private let subtitleHost = CALayer()
+    private weak var session: Session?
+    private var videoAspect = CGSize(width: 16, height: 9)
+    private var frameRate = 24.0
+    private var lastSubtitleFrame = Int64.min
+    private var link: CADisplayLink?
+
+    var onClick: (() -> Void)?
+    var onDoubleClick: (() -> Void)?
+    /// Returns true when it handled the key.
+    var onKey: ((NSEvent) -> Bool)?
+    /// Off while picture in picture draws the captions into its frames instead.
+    var subtitlesEnabled = true {
+        didSet {
+            lastSubtitleFrame = .min
+            if !subtitlesEnabled { showSubtitle(nil, rect: .zero) }
+            needsLayout = true
+        }
+    }
+
+    init() {
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.backgroundColor = NSColor.black.cgColor
+        subtitleLayer.contentsGravity = .resize
+        subtitleLayer.isHidden = true
+        subtitleHost.addSublayer(subtitleLayer)
+        layer?.addSublayer(subtitleHost)
+    }
+
+    /// How far the subtitles move up to clear the controls, in points.
+    var subtitleLift: CGFloat = 0 {
+        didSet {
+            guard subtitleLift != oldValue else { return }
+            CATransaction.begin()
+            CATransaction.setAnimationDuration(0.35)
+            CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeInEaseOut))
+            subtitleHost.transform = CATransform3DMakeTranslation(0, subtitleLift, 0)
+            CATransaction.commit()
+        }
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    /// Shows `session`'s picture, replacing any earlier session's.
+    func attach(_ session: Session, videoSize: CGSize?) {
+        videoLayer?.removeFromSuperlayer()
+        let layer = session.displayLayer
+        self.layer?.insertSublayer(layer, below: subtitleHost)
+        videoLayer = layer
+        self.session = session
+        if let videoSize { videoAspect = videoSize }
+        if let v = session.video, v.frame_rate_num > 0, v.frame_rate_den > 0 {
+            frameRate = Double(v.frame_rate_num) / Double(v.frame_rate_den)
+        }
+        showSubtitle(nil, rect: .zero)
+        lastSubtitleFrame = .min
+        needsLayout = true
+        if link == nil {
+            let link = displayLink(target: self, selector: #selector(tick(_:)))
+            link.add(to: .main, forMode: .common)
+            self.link = link
+        }
+    }
+
+    func detach() {
+        link?.invalidate()
+        link = nil
+    }
+
+    private var scale: CGFloat { window?.backingScaleFactor ?? 2 }
+    private var videoRect: CGRect { AVMakeRect(aspectRatio: videoAspect, insideRect: bounds) }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        videoLayer?.frame = bounds
+        subtitleHost.frame = bounds
+        CATransaction.commit()
+        let rect = videoRect
+        session?.setSubtitleFrameSize(width: Int(rect.width * scale), height: Int(rect.height * scale))
+        lastSubtitleFrame = .min
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        needsLayout = true
+    }
+
+    /// At most once per video frame: subtitles can't usefully change faster
+    /// than the picture under them.
+    @objc private func tick(_ link: CADisplayLink) {
+        guard subtitlesEnabled, let session, session.subtitle != nil else { return }
+        let time = session.synchronizer.currentTime()
+        let frame = Int64((time.seconds * frameRate).rounded(.down))
+        guard frame != lastSubtitleFrame else { return }
+        lastSubtitleFrame = frame
+        if let picture = session.subtitleFrame(at: time) { showSubtitle(picture.image, rect: picture.rect) }
+    }
+
+    private func showSubtitle(_ image: CGImage?, rect: CGRect) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if let image {
+            // libass places the image from the video's top left, in pixels.
+            let video = videoRect
+            let size = CGSize(width: rect.width / scale, height: rect.height / scale)
+            subtitleLayer.frame = CGRect(x: video.minX + rect.minX / scale,
+                                         y: video.maxY - rect.minY / scale - size.height,
+                                         width: size.width, height: size.height)
+            subtitleLayer.contents = image
+            subtitleLayer.isHidden = false
+        } else {
+            subtitleLayer.contents = nil
+            subtitleLayer.isHidden = true
+        }
+        CATransaction.commit()
+    }
+
+    // MARK: Mouse and keys
+
+    override var acceptsFirstResponder: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2 {
+            onDoubleClick?()
+            return
+        }
+        guard let window else { return }
+        let start = event.locationInWindow
+        // A click toggles playback; a drag moves the window.
+        while let next = window.nextEvent(matching: [.leftMouseUp, .leftMouseDragged]) {
+            if next.type == .leftMouseUp {
+                onClick?()
+                return
+            }
+            let point = next.locationInWindow
+            if hypot(point.x - start.x, point.y - start.y) > 4 {
+                window.performDrag(with: event)
+                return
+            }
+        }
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if onKey?(event) != true { super.keyDown(with: event) }
+    }
+}
+
+/// The window's content: the picture with the controls above it. It watches
+/// the pointer so the controls can appear and fade.
+final class PlayerContainerView: NSView {
+    var onPointerMove: (() -> Void)?
+    var onPointerExit: (() -> Void)?
+    private var area: NSTrackingArea?
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let area { removeTrackingArea(area) }
+        let area = NSTrackingArea(rect: bounds, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+                                  owner: self, userInfo: nil)
+        addTrackingArea(area)
+        self.area = area
+    }
+
+    override func mouseMoved(with event: NSEvent) { onPointerMove?() }
+    override func mouseEntered(with event: NSEvent) { onPointerMove?() }
+    override func mouseExited(with event: NSEvent) { onPointerExit?() }
+}

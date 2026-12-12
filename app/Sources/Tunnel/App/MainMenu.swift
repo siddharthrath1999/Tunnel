@@ -1,0 +1,67 @@
+// The menu bar. Playback and View commands go to the front player window
+// through the responder chain; plain keys like Space work there too.
+import AppKit
+
+enum MainMenu {
+    static func make() -> NSMenu {
+        let main = NSMenu()
+
+        let app = submenu(in: main, title: "Tunnel")
+        app.addItem(withTitle: "About Tunnel", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        app.addItem(.separator())
+        app.addItem(withTitle: "Hide Tunnel", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        let others = app.addItem(withTitle: "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
+        others.keyEquivalentModifierMask = [.command, .option]
+        app.addItem(withTitle: "Show All", action: #selector(NSApplication.unhideAllApplications(_:)), keyEquivalent: "")
+        app.addItem(.separator())
+        app.addItem(withTitle: "Quit Tunnel", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+
+        let file = submenu(in: main, title: "File")
+        file.addItem(withTitle: "Open…", action: #selector(AppDelegate.openDocument(_:)), keyEquivalent: "o")
+        file.addItem(.separator())
+        file.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+
+        let playback = submenu(in: main, title: "Playback")
+        item(playback, "Play", #selector(PlayerWindowController.togglePlayback(_:)), " ", [])
+        item(playback, "Back 10 Seconds", #selector(PlayerWindowController.skipBackward(_:)), arrow(NSLeftArrowFunctionKey), [])
+        item(playback, "Forward 10 Seconds", #selector(PlayerWindowController.skipForward(_:)), arrow(NSRightArrowFunctionKey), [])
+        item(playback, "Start from the Beginning", #selector(PlayerWindowController.startOver(_:)), "0", [])
+        playback.addItem(.separator())
+        item(playback, "Volume Up", #selector(PlayerWindowController.volumeUp(_:)), arrow(NSUpArrowFunctionKey), [])
+        item(playback, "Volume Down", #selector(PlayerWindowController.volumeDown(_:)), arrow(NSDownArrowFunctionKey), [])
+        item(playback, "Mute", #selector(PlayerWindowController.toggleMute(_:)), "m", [])
+        playback.addItem(.separator())
+        item(playback, "Subtitles On", #selector(PlayerWindowController.toggleSubtitles(_:)), "c", [])
+        item(playback, "Audio and Subtitles…", #selector(PlayerWindowController.showAudioAndSubtitles(_:)), "", [])
+
+        let view = submenu(in: main, title: "View")
+        item(view, "Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])
+        view.addItem(.separator())
+        item(view, "Clean Look", #selector(PlayerWindowController.useCleanLook(_:)), "1", [.command])
+        item(view, "Glass Bar Look", #selector(PlayerWindowController.useGlassBarLook(_:)), "2", [.command])
+        item(view, "Picture in Picture", #selector(PlayerWindowController.togglePictureInPicture(_:)), "p", [.command, .option])
+
+        let window = submenu(in: main, title: "Window")
+        window.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+        window.addItem(withTitle: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        window.addItem(.separator())
+        window.addItem(withTitle: "Bring All to Front", action: #selector(NSApplication.arrangeInFront(_:)), keyEquivalent: "")
+        NSApp.windowsMenu = window
+
+        return main
+    }
+
+    private static func submenu(in menu: NSMenu, title: String) -> NSMenu {
+        let item = menu.addItem(withTitle: title, action: nil, keyEquivalent: "")
+        let submenu = NSMenu(title: title)
+        item.submenu = submenu
+        return submenu
+    }
+
+    private static func item(_ menu: NSMenu, _ title: String, _ action: Selector, _ key: String, _ modifiers: NSEvent.ModifierFlags) {
+        let item = menu.addItem(withTitle: title, action: action, keyEquivalent: key)
+        item.keyEquivalentModifierMask = modifiers
+    }
+
+    private static func arrow(_ key: Int) -> String { String(Character(UnicodeScalar(key)!)) }
+}

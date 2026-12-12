@@ -1,0 +1,791 @@
+// One playback session: the engine reads packets, Apple's renderers play them
+// under one synchronizer (the master clock). Everything below runs on `queue`.
+// Proven in the prototypes (prototypes/p1-player); the app's player window
+// drives it through PlayerModel.
+import AVFoundation
+import CoreMedia
+import CTunnel
+import Foundation
+import QuartzCore
+
+func log(_ text: String) {
+    let stamp = String(format: "%8.3f", CACurrentMediaTime().truncatingRemainder(dividingBy: 10_000))
+    print("[\(stamp)] \(text)")
+}
+
+/// A message for the viewer from the playback session.
+struct PlaybackNotice: Equatable {
+    let title: String
+    let message: String
+    let detail: String?
+    /// The SF Symbol shown above the words.
+    var symbol = "externaldrive.badge.xmark"
+    /// A passing message clears itself; a drive message stays until the drive is back.
+    var clearsItself = false
+    /// How long a passing message stays, in seconds.
+    var lasts: Double = 4
+}
+
+/// Which subtitle track to show: the file's own choice (a forced, then a
+/// default track; otherwise none), none, or a stream index.
+enum SubtitleChoice {
+    case auto, off
+    case stream(Int32)
+}
+
+/// Everything mutable in a session is touched only on its serial `queue`.
+final class Session: @unchecked Sendable {
+    let displayLayer = AVSampleBufferDisplayLayer()
+    let audioRenderer = AVSampleBufferAudioRenderer()
+    let synchronizer = AVSampleBufferRenderSynchronizer()
+    var videoRenderer: AVSampleBufferVideoRenderer { displayLayer.sampleBufferRenderer }
+
+    let duration: Double
+    private(set) var video: TNStreamInfo?
+    private(set) var audio: TNStreamInfo?
+    /// Every audio and subtitle stream in the file, for the track menu.
+    private(set) var audioTracks: [TNStreamInfo] = []
+    private(set) var subtitleTracks: [TNStreamInfo] = []
+    private(set) var notes: [String] = []
+
+    private let queue = DispatchQueue(label: "app.tunnel.p1.session", qos: .userInteractive)
+    private var demuxer: OpaquePointer? // nil while its drive is away
+    let path: String
+    /// The drive the file is on (nil on the startup disk), and where playback
+    /// stopped while that drive is away.
+    private(set) var drive: Drive?
+    private var away: (time: Double, playing: Bool)?
+    /// Something the viewer should see, such as a drive that went away (nil
+    /// clears it). Called on the session's queue.
+    var onNotice: ((PlaybackNotice?) -> Void)?
+    private var videoFormat: CMVideoFormatDescription?
+    private var audioFormat: CMAudioFormatDescription?
+    /// For audio Apple can't decode from this container: the engine's decoder,
+    /// the layout its PCM went out with, and where the next block starts.
+    private var audioDecoder: OpaquePointer? // TNAudioDecoder
+    private var pcmLayout: (channels: Int32, rate: Int32, mask: UInt64)?
+    private var nextAudioTime: CMTime = .invalid
+    /// Decoded PCM waiting to become one sample buffer: TrueHD comes in
+    /// 1/1200 s frames, far too small to hand to Apple one by one.
+    private var batch = Data()
+    private var batchStart: CMTime = .invalid
+    private var batchFrames = 0
+    private let batchTarget = 1_024
+    private(set) var audioPath: String?
+    /// The file has sound, but none of it can be played yet ("MP3", say).
+    private(set) var soundProblem: String?
+    /// For tests: each sound sample buffer's start and length as it's made, and
+    /// (.invalid, .invalid) at every seek. Called on `queue`.
+    var traceAudio: ((CMTime, CMTime) -> Void)?
+    private var reportedAtmos = false
+    /// Dolby Digital Plus is described again from its first packet's headers.
+    private var describedEAC3 = false
+    private var pendingVideo: [CMSampleBuffer] = []
+    private var pendingAudio: [CMSampleBuffer] = []
+    private let maxPending = 240
+    private var endOfFile = false
+    private var requestingVideo = false
+    private var requestingAudio = false
+    private var seekTarget: CMTime?
+    private var firstVideoTime: CMTime?
+    private(set) var enqueuedVideo = 0
+    private(set) var enqueuedAudio = 0
+    private var reportedSampleError = false
+
+    let dolbyVisionMode: DolbyVisionMode
+    private(set) var dolbyVision: String?
+
+    private(set) var subtitle: TNStreamInfo?
+    private var subtitles: OpaquePointer? // TNSubtitles
+    private(set) var subtitleRedraws = 0
+    /// Set while picture in picture needs captions burned into decoded frames.
+    private var burnIn: BurnIn?
+    /// Decoded frames are big, so far fewer wait in line than compressed ones.
+    private var pendingLimit: Int { burnIn == nil ? maxPending : 12 }
+
+    /// On macOS 27 samples go through the synchronizer's receivers (`Receivers`);
+    /// on macOS 26, or with `legacyFeeding`, through the older callbacks.
+    let usesReceivers: Bool
+    private var receivers: AnyObject?
+    /// Bumped by every seek, so samples read for an earlier run are never shown.
+    private var run = 0
+
+    /// `audio` picks an audio stream by index (default: the file's default, else the first).
+    init(path: String, dolbyVision mode: DolbyVisionMode = .auto, audio audioChoice: Int32? = nil,
+         subtitles choice: SubtitleChoice = .auto, legacyFeeding: Bool = false) throws {
+        dolbyVisionMode = mode
+        if #available(macOS 27, *), !legacyFeeding { usesReceivers = true } else { usesReceivers = false }
+        guard tn_stream_info_size() == MemoryLayout<TNStreamInfo>.size else {
+            fatalError("tunnel.h and tunnel-capi disagree on TNStreamInfo's layout")
+        }
+        var handle: OpaquePointer?
+        let rc = tn_demuxer_open(path, &handle)
+        guard rc == 0, let handle else { throw PlayerError.open(rc) }
+        demuxer = handle
+        self.path = path
+        drive = Drive(path: path)
+        duration = tn_demuxer_duration(handle)
+        for index in 0..<tn_demuxer_stream_count(handle) {
+            var info = TNStreamInfo()
+            guard tn_demuxer_stream_info(handle, index, &info) == 0 else { continue }
+            do {
+                if info.kind == 1, video == nil { // TN_KIND_VIDEO
+                    videoFormat = try makeVideoFormat(info, dolbyVision: mode)
+                    video = info
+                    dolbyVision = dolbyVisionSummary(info, mode)
+                } else if info.kind == 2 { // TN_KIND_AUDIO
+                    audioTracks.append(info)
+                } else if info.kind == 3 { // TN_KIND_SUBTITLE
+                    subtitleTracks.append(info)
+                }
+            } catch {
+                notes.append("stream \(index): \(error)")
+            }
+        }
+        // The chosen audio stream first, then the others if it can't be played.
+        let preferred = audioTracks.first { $0.index == audioChoice } ?? audioTracks.first(where: \.is_default) ?? audioTracks.first
+        let ordered = (preferred.map { [$0] } ?? []) + audioTracks.filter { $0.index != preferred?.index }
+        for info in ordered where audio == nil {
+            do {
+                if needsDecoding(info) {
+                    var decoder: OpaquePointer?
+                    let rc = tn_audio_decoder_open(handle, info.index, &decoder)
+                    guard rc == 0, let decoder else { throw PlayerError.open(rc) }
+                    audioDecoder = decoder
+                    let mask = info.channel_mask != 0 ? info.channel_mask : defaultChannelMask(Int(info.channels))
+                    audioFormat = try makePCMFormat(channels: info.channels, sampleRate: info.sample_rate, mask: mask)
+                    pcmLayout = (info.channels, info.sample_rate, mask)
+                    audioPath = "decoded by Tunnel to \(layoutName(mask, Int(info.channels))) PCM"
+                } else {
+                    let format = try makeAudioFormat(info)
+                    audioFormat = format
+                    audioPath = "passed to Apple" + (info.channels > 2 ? " as \(layoutName(info.channel_mask, Int(info.channels)))" : "")
+                    if let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(format)?.pointee {
+                        audioPath! += " (\(fourCCText(asbd.mFormatID)), \(Int(asbd.mSampleRate)) Hz, \(asbd.mFramesPerPacket) per packet)"
+                    }
+                }
+                audio = info
+            } catch {
+                notes.append("audio stream \(info.index): \(error)")
+                if let decoder = audioDecoder { tn_audio_decoder_close(decoder) }
+                audioDecoder = nil
+            }
+        }
+        if audio == nil, !audioTracks.isEmpty {
+            soundProblem = Set(audioTracks.map { soundName(cString($0.codec_name)) }).sorted().joined(separator: ", ")
+        }
+        guard video != nil || audio != nil else {
+            tn_demuxer_close(handle)
+            throw PlayerError.unsupported("file: no stream Apple's renderers can play yet")
+        }
+        let chosen: TNStreamInfo? = switch choice {
+        case .off: nil
+        case .auto: subtitleTracks.first(where: \.is_forced) ?? subtitleTracks.first(where: \.is_default)
+        case .stream(let index): subtitleTracks.first { $0.index == index }
+        }
+        if let chosen {
+            var track: OpaquePointer?
+            let rc = tn_subtitles_open(handle, chosen.index, &track)
+            if rc == 0, let track {
+                subtitles = track
+                subtitle = chosen
+            } else {
+                notes.append("subtitles: stream \(chosen.index) (\(cString(chosen.codec_name))) isn't supported yet")
+            }
+        }
+        displayLayer.videoGravity = .resizeAspect
+        displayLayer.preventsDisplaySleepDuringVideoPlayback = true
+    }
+
+    /// Picks the subtitle track before playback starts: nothing has been read
+    /// yet, so no lines are missed. (Switching later opens a new session.)
+    func chooseSubtitles(_ index: Int32?) {
+        queue.sync {
+            guard index != subtitle?.index else { return }
+            if let subtitles { tn_subtitles_close(subtitles) }
+            subtitles = nil
+            subtitle = nil
+            guard let index, let demuxer, let chosen = subtitleTracks.first(where: { $0.index == index }) else { return }
+            var track: OpaquePointer?
+            if tn_subtitles_open(demuxer, chosen.index, &track) == 0, let track {
+                subtitles = track
+                subtitle = chosen
+            }
+        }
+    }
+
+    deinit {
+        if let subtitles { tn_subtitles_close(subtitles) }
+        if let audioDecoder { tn_audio_decoder_close(audioDecoder) }
+        if let demuxer { tn_demuxer_close(demuxer) }
+    }
+
+    var currentTime: Double { synchronizer.currentTime().seconds }
+    var isPlaying: Bool { synchronizer.rate != 0 }
+    /// The first video frame's time: where the timeline starts.
+    var startTime: CMTime { firstVideoTime ?? .zero }
+
+    func setPlaying(_ playing: Bool) {
+        queue.async { [self] in
+            synchronizer.setRate(playing ? 1 : 0, time: synchronizer.currentTime())
+        }
+    }
+
+    // MARK: Playback control
+
+    /// Starts playback, from the beginning or from `seconds` (used when a new
+    /// session replaces the old one to switch tracks), playing or paused.
+    func start(at seconds: Double? = nil, playing: Bool = true) {
+        queue.async { [self] in
+            if #available(macOS 27, *), usesReceivers {
+                synchronizer.delaysRateChangeUntilHasSufficientMediaData = true
+                let r = Receivers(synchronizer: synchronizer,
+                                  video: video != nil ? videoRenderer : nil,
+                                  audio: audio != nil ? audioRenderer : nil)
+                receivers = r
+                r.start(session: self, run: run)
+            } else {
+                if video != nil { synchronizer.addRenderer(videoRenderer) }
+                if audio != nil { synchronizer.addRenderer(audioRenderer) }
+                requestData()
+            }
+            if let seconds { reposition(to: seconds) }
+            // Give both renderers a moment to fill before the clock starts.
+            queue.asyncAfter(deadline: .now() + 0.25) { [self] in
+                let from = seconds.map { CMTime(seconds: max(0, min($0, duration - 0.5)), preferredTimescale: 90_000) }
+                synchronizer.setRate(playing ? 1 : 0, time: from ?? firstVideoTime ?? .zero)
+            }
+        }
+    }
+
+    func togglePause() {
+        queue.async { [self] in
+            if synchronizer.rate == 0 {
+                synchronizer.setRate(1, time: synchronizer.currentTime())
+            } else {
+                synchronizer.rate = 0
+            }
+        }
+    }
+
+    /// Seeks to `seconds`, then calls `completion` on the session's queue. Quick
+    /// presses queue up: only the newest seek still waiting actually runs.
+    func seek(to seconds: Double, completion: (() -> Void)? = nil) {
+        seekLock.lock(); latestSeek += 1; let mine = latestSeek; seekLock.unlock()
+        queue.async { [self] in
+            seekLock.lock(); let newest = mine == latestSeek; seekLock.unlock()
+            if newest { reposition(to: seconds) }
+            completion?()
+        }
+    }
+    private let seekLock = NSLock()
+    private var latestSeek = 0
+
+    /// Restarts reading and both renderers at `seconds`. Runs on `queue`.
+    private func reposition(to seconds: Double) {
+        let playing = synchronizer.rate != 0
+        let target = CMTime(seconds: max(0, min(seconds, duration - 0.5)), preferredTimescale: 90_000)
+        synchronizer.rate = 0
+        run += 1
+        if #available(macOS 27, *), let r = receivers as? Receivers {
+            r.flush()
+        } else {
+            if video != nil { videoRenderer.flush() }
+            if audio != nil { audioRenderer.flush() }
+        }
+        if let audioDecoder { tn_audio_decoder_flush(audioDecoder) }
+        nextAudioTime = .invalid
+        traceAudio?(.invalid, .invalid)
+        batch.removeAll(keepingCapacity: true)
+        batchFrames = 0
+        pendingVideo.removeAll()
+        pendingAudio.removeAll()
+        if let demuxer {
+            let rc = tn_demuxer_seek(demuxer, target.seconds)
+            if rc < 0 { log("seek failed: \(engineErrorText(rc))") }
+        }
+        endOfFile = demuxer == nil
+        seekTarget = target
+        if #available(macOS 27, *), let r = receivers as? Receivers {
+            r.start(session: self, run: run)
+        } else {
+            requestData()
+            if video != nil { feed(video: true) }
+            if audio != nil { feed(video: false) }
+        }
+        synchronizer.setRate(playing ? 1 : 0, time: target)
+    }
+
+    // MARK: Picture in picture
+
+    /// Whether this file's captions can be drawn into its frames: not for
+    /// Dolby Vision, whose frames carry metadata drawing would contradict.
+    var canBurnIn: Bool {
+        video != nil && subtitles != nil && !(video?.has_dolby_vision == true && dolbyVisionMode != .off)
+    }
+
+    /// Picture in picture shows only the video layer: while it's on, decode the
+    /// video here and draw the captions into each frame (true), or go back to
+    /// handing Apple compressed frames (false). Calls back on the main thread
+    /// with whether captions are now burned in.
+    func setBurnIn(_ on: Bool, completion: @escaping (Bool) -> Void) {
+        queue.async { [self] in
+            let wanted = on && canBurnIn
+            if wanted != (burnIn != nil) {
+                if wanted, let format = videoFormat, let subtitles, let v = video {
+                    // Captions are drawn at the video's own size, then scaled with it.
+                    tn_subtitles_set_size(subtitles, v.width, v.height, v.width, v.height)
+                    burnIn = BurnIn(format: format, tenBit: v.bit_depth > 8, subtitles: subtitles)
+                } else {
+                    burnIn = nil
+                }
+                reposition(to: currentTime)
+            }
+            let active = burnIn != nil
+            DispatchQueue.main.async { completion(active) }
+        }
+    }
+
+    func seek(by delta: Double) { seek(to: currentTime + delta) }
+
+    // MARK: Feeding the renderers
+
+    /// For the macOS 27 receivers' tasks: the next sample for one renderer.
+    func nextSample(video isVideo: Bool, run wanted: Int) async -> NextSample {
+        await withCheckedContinuation { continuation in
+            queue.async { [self] in
+                guard wanted == run else { return continuation.resume(returning: .finished) }
+                if let sample = nextSample(video: isVideo) {
+                    continuation.resume(returning: .sample(sample))
+                } else if endOfFile, isVideo ? pendingVideo.isEmpty : pendingAudio.isEmpty {
+                    continuation.resume(returning: .finished)
+                } else {
+                    continuation.resume(returning: .notYet)
+                }
+            }
+        }
+    }
+
+    func counted(video isVideo: Bool) {
+        queue.async { [self] in if isVideo { enqueuedVideo += 1 } else { enqueuedAudio += 1 } }
+    }
+
+    /// Starts reading and both renderers again from the current time (after
+    /// Apple asks for a flush, for example when the audio output changes).
+    func restartHere() {
+        queue.async { [self] in reposition(to: currentTime) }
+    }
+
+    // MARK: Drives that come and go (prototype 6)
+
+    /// Pauses where playback is, closes the file and names the drive to connect.
+    /// Runs on `queue`.
+    private func lostDrive(ejected: Bool) {
+        guard away == nil, let handle = demuxer else { return }
+        let time = currentTime
+        away = (time, synchronizer.rate != 0)
+        synchronizer.rate = 0
+        tn_demuxer_close(handle)
+        demuxer = nil
+        endOfFile = true
+        pendingVideo.removeAll()
+        pendingAudio.removeAll()
+        batch.removeAll(keepingCapacity: true)
+        batchFrames = 0
+        let name = drive?.name ?? "the drive"
+        log("drive '\(name)' was \(ejected ? "ejected" : "disconnected") at \(clockText(time)); connect '\(name)' to keep watching")
+        onNotice?(PlaybackNotice(
+            title: "“\(name)” was \(ejected ? "ejected" : "disconnected")",
+            message: "Stopped at \(clockText(time)). Plug the drive back in and it carries on from there.",
+            detail: ejected ? "Ejected it on purpose? Nothing is lost: your place is saved." : nil))
+    }
+
+    /// Disk Arbitration is about to unmount the drive at `volume`: if it holds
+    /// this file, let go of it now so the eject goes through.
+    func driveUnmounting(_ volume: URL) {
+        queue.sync {
+            guard let drive, drive.isSameDrive(as: volume) else { return }
+            lostDrive(ejected: true)
+        }
+    }
+
+    /// A drive was mounted (or renamed): if it's this file's drive coming back,
+    /// reopen the file and carry on from where playback stopped.
+    func driveMounted(_ volume: URL) {
+        queue.async { [self] in
+            guard let drive, drive.isSameDrive(as: volume) else { return }
+            guard let away else {
+                if let renamed = Drive(path: volume.appendingPathComponent(drive.relativePath).path), renamed.name != drive.name {
+                    log("drive '\(drive.name)' is now called '\(renamed.name)'")
+                    self.drive = renamed
+                }
+                return
+            }
+            guard let newPath = drive.locate(onVolume: volume) else {
+                log("drive '\(drive.name)' is back, but '\(drive.relativePath)' isn't on it any more")
+                return
+            }
+            var handle: OpaquePointer?
+            let rc = tn_demuxer_open(newPath, &handle)
+            guard rc == 0, let handle else {
+                log("drive '\(drive.name)' is back, but the file won't open: \(engineErrorText(rc))")
+                return
+            }
+            demuxer = handle
+            self.drive = Drive(path: newPath) ?? drive
+            self.away = nil
+            let name = self.drive?.name ?? drive.name
+            log("drive '\(name)' is back\(name == drive.name ? "" : " (it was '\(drive.name)')"); carrying on from \(clockText(away.time))")
+            onNotice?(nil)
+            reposition(to: away.time)
+            if away.playing { synchronizer.setRate(1, time: synchronizer.currentTime()) }
+        }
+    }
+
+    private func requestData() {
+        if video != nil, !requestingVideo {
+            requestingVideo = true
+            videoRenderer.requestMediaDataWhenReady(on: queue) { [weak self] in self?.feed(video: true) }
+        }
+        if audio != nil, !requestingAudio {
+            requestingAudio = true
+            audioRenderer.requestMediaDataWhenReady(on: queue) { [weak self] in self?.feed(video: false) }
+        }
+    }
+
+    private func feed(video isVideo: Bool) {
+        let renderer: AVQueuedSampleBufferRendering = isVideo ? videoRenderer : audioRenderer
+        while renderer.isReadyForMoreMediaData {
+            guard let sample = nextSample(video: isVideo) else { break }
+            renderer.enqueue(sample)
+            if isVideo { enqueuedVideo += 1 } else { enqueuedAudio += 1 }
+        }
+        let drained = isVideo ? pendingVideo.isEmpty : pendingAudio.isEmpty
+        if endOfFile, drained {
+            renderer.stopRequestingMediaData()
+            if isVideo { requestingVideo = false } else { requestingAudio = false }
+        }
+        // Reading for one renderer may have queued packets for the other.
+        if isVideo, audio != nil, !pendingAudio.isEmpty, audioRenderer.isReadyForMoreMediaData {
+            queue.async { [weak self] in self?.feed(video: false) }
+        } else if !isVideo, video != nil, !pendingVideo.isEmpty, videoRenderer.isReadyForMoreMediaData {
+            queue.async { [weak self] in self?.feed(video: true) }
+        }
+    }
+
+    private func nextSample(video isVideo: Bool) -> CMSampleBuffer? {
+        if isVideo, !pendingVideo.isEmpty { return pendingVideo.removeFirst() }
+        if !isVideo, !pendingAudio.isEmpty { return pendingAudio.removeFirst() }
+        var packet = TNPacket()
+        while !endOfFile, let demuxer {
+            if pendingVideo.count >= pendingLimit || pendingAudio.count >= maxPending { return nil }
+            let rc = tn_demuxer_read(demuxer, &packet)
+            if rc < 0, let drive, !drive.isConnected {
+                lostDrive(ejected: false)
+                return nil
+            }
+            if rc != 0 {
+                endOfFile = true
+                if rc < 0 { log("read error: \(engineErrorText(rc))") }
+                if let last = flushBatch() { pendingAudio.append(last) }
+                if let burnIn { pendingVideo.append(contentsOf: burnIn.finish(from: seekTarget)) }
+                break
+            }
+            if let info = video, packet.stream_index == info.index {
+                guard let sample = makeVideoSample(packet, info) else { continue }
+                if let burnIn {
+                    pendingVideo.append(contentsOf: burnIn.decode(sample, from: seekTarget))
+                    if isVideo, !pendingVideo.isEmpty { return pendingVideo.removeFirst() }
+                    continue
+                }
+                if isVideo { return sample }
+                pendingVideo.append(sample)
+            } else if let info = audio, packet.stream_index == info.index {
+                if let audioDecoder {
+                    pendingAudio.append(contentsOf: decodeAudio(audioDecoder, info))
+                    if !isVideo, !pendingAudio.isEmpty { return pendingAudio.removeFirst() }
+                    continue
+                }
+                guard let sample = makeAudioSample(packet, info) else { continue }
+                if !isVideo { return sample }
+                pendingAudio.append(sample)
+            } else if let info = subtitle, packet.stream_index == info.index, let subtitles {
+                tn_subtitles_add_packet(subtitles, &packet)
+            }
+        }
+        if isVideo, !pendingVideo.isEmpty { return pendingVideo.removeFirst() }
+        return nil
+    }
+
+    private func makeVideoSample(_ packet: TNPacket, _ info: TNStreamInfo) -> CMSampleBuffer? {
+        guard let format = videoFormat, packet.size > 0, let bytes = packet.data,
+              let block = makeBlockBuffer(bytes, Int(packet.size)) else { return nil }
+        let pts = streamTime(packet.pts, info)
+        var timing = CMSampleTimingInfo(
+            duration: packet.duration > 0 ? streamTime(packet.duration, info) : .invalid,
+            presentationTimeStamp: pts,
+            decodeTimeStamp: streamTime(packet.dts, info))
+        var size = Int(packet.size)
+        var sample: CMSampleBuffer?
+        let status = CMSampleBufferCreateReady(
+            allocator: kCFAllocatorDefault, dataBuffer: block, formatDescription: format,
+            sampleCount: 1, sampleTimingEntryCount: 1, sampleTimingArray: &timing,
+            sampleSizeEntryCount: 1, sampleSizeArray: &size, sampleBufferOut: &sample)
+        guard status == noErr, let sample else { reportOnce("video sample: \(status)"); return nil }
+        if firstVideoTime == nil, pts.isValid { firstVideoTime = pts }
+
+        // Frames decoded only to reach a seek target are never shown.
+        let hide = seekTarget.map { pts.isValid && pts < $0 } ?? false
+        if !packet.keyframe || hide,
+           let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true),
+           CFArrayGetCount(attachments) > 0 {
+            let dict = unsafeBitCast(CFArrayGetValueAtIndex(attachments, 0), to: CFMutableDictionary.self)
+            if !packet.keyframe { setFlag(dict, kCMSampleAttachmentKey_NotSync) }
+            if hide { setFlag(dict, kCMSampleAttachmentKey_DoNotDisplay) }
+        }
+        return sample
+    }
+
+    private func makeAudioSample(_ packet: TNPacket, _ info: TNStreamInfo) -> CMSampleBuffer? {
+        if info.codec == fourCC("ec-3"), !describedEAC3, packet.size > 0, let bytes = packet.data {
+            describedEAC3 = true
+            describeEAC3(bytes, Int(packet.size), info)
+        }
+        guard let format = audioFormat, packet.size > 0, let bytes = packet.data,
+              let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(format)?.pointee,
+              asbd.mSampleRate > 0, asbd.mFramesPerPacket > 0 else { return nil }
+        let fileTime = streamTime(packet.pts, info)
+        let rate = Int32(asbd.mSampleRate.rounded())
+        let frames = Int64(asbd.mFramesPerPacket)
+        if let target = seekTarget, fileTime.isValid,
+           fileTime.seconds + Double(frames) / Double(rate) < target.seconds {
+            return nil // audio before the seek target is dropped
+        }
+        let pts = exactAudioTime(fileTime, frames: frames, rate: rate)
+        guard let block = makeBlockBuffer(bytes, Int(packet.size)) else { return nil }
+        var description = AudioStreamPacketDescription(
+            mStartOffset: 0, mVariableFramesInPacket: 0, mDataByteSize: UInt32(packet.size))
+        var sample: CMSampleBuffer?
+        let status = CMAudioSampleBufferCreateReadyWithPacketDescriptions(
+            allocator: kCFAllocatorDefault, dataBuffer: block, formatDescription: format,
+            sampleCount: 1, presentationTimeStamp: pts, packetDescriptions: &description,
+            sampleBufferOut: &sample)
+        guard status == noErr, let sample else { reportOnce("audio sample: \(status)"); return nil }
+        traceAudio?(pts, CMSampleBufferGetDuration(sample))
+        return sample
+    }
+
+    /// Apple's renderer plays each piece of sound exactly at its stamp, but files
+    /// round their times (Matroska to the millisecond). Stamping every packet with
+    /// the file's time would leave a sliver of silence or a cut between almost
+    /// every pair, heard as buzzing and crackle. So Tunnel counts its own exact
+    /// clock in samples, and follows the file's time again only when it moves
+    /// further away than rounding can explain: after a seek or a real gap.
+    private func exactAudioTime(_ fileTime: CMTime, frames: Int64, rate: Int32) -> CMTime {
+        let resyncLimit = 0.015
+        var stamp = fileTime.isValid ? fileTime.convertScale(rate, method: .roundHalfAwayFromZero) : nextAudioTime
+        if nextAudioTime.isValid, nextAudioTime.timescale == rate,
+           !fileTime.isValid || abs((fileTime - nextAudioTime).seconds) <= resyncLimit {
+            stamp = nextAudioTime
+        }
+        if !stamp.isValid { stamp = CMTime(value: 0, timescale: rate) }
+        nextAudioTime = CMTime(value: stamp.value + frames, timescale: rate)
+        return stamp
+    }
+
+    /// Tunnel's FFmpeg has no E-AC-3 decoder, so its idea of the layout can be
+    /// wrong; the frame headers say exactly, Atmos included. Apple gets a format
+    /// with the true channels and a dec3 box built from them as magic cookie.
+    private func describeEAC3(_ bytes: UnsafePointer<UInt8>, _ size: Int, _ info: TNStreamInfo) {
+        var eac3 = TNEac3Info()
+        guard tn_eac3_describe(bytes, Int32(size), &eac3) == 1 else { return }
+        let dec3 = withUnsafeBytes(of: eac3.dec3) { Data($0.prefix(Int(eac3.dec3_size))) }
+        guard let format = try? makeEAC3Format(sampleRate: eac3.sample_rate, channels: Int32(eac3.channels),
+                                               mask: eac3.channel_mask, dec3: dec3) else { return }
+        audioFormat = format
+        let layout = layoutName(eac3.channel_mask, Int(eac3.channels))
+        audioPath = "passed to Apple as Dolby Digital Plus \(layout)" + (eac3.atmos ? " with Dolby Atmos" : "")
+        log("audio: Dolby Digital Plus, \(layout)\(eac3.atmos ? ", Dolby Atmos (joint object coding, complexity \(eac3.atmos_complexity))" : ""); dec3 \(dec3.map { String(format: "%02x", $0) }.joined())")
+    }
+
+    /// Sends the packet just read to the engine's decoder and wraps every block
+    /// of PCM it returns.
+    private func decodeAudio(_ decoder: OpaquePointer, _ info: TNStreamInfo) -> [CMSampleBuffer] {
+        guard let demuxer else { return [] }
+        let rc = tn_audio_decoder_send(decoder, demuxer)
+        if rc < 0 { reportOnce("audio decode: \(engineErrorText(rc))"); return [] }
+        var samples: [CMSampleBuffer] = []
+        var frame = TNAudioFrame()
+        while tn_audio_decoder_receive(decoder, &frame) == 0 {
+            samples.append(contentsOf: addToBatch(frame, info))
+        }
+        if !reportedAtmos, tn_audio_decoder_is_atmos(decoder) == 1 {
+            reportedAtmos = true
+            log("audio: Dolby Atmos in TrueHD, decoded as its 7.1 bed (only Dolby's own decoder renders the objects)")
+        }
+        return samples
+    }
+
+    /// Adds a decoded frame to the batch. Returns a sample buffer when the batch
+    /// reaches about 21 ms (1,024 frames at 48 kHz), or has to end early because
+    /// the layout changed or the timestamps jumped.
+    private func addToBatch(_ frame: TNAudioFrame, _ info: TNStreamInfo) -> [CMSampleBuffer] {
+        guard frame.frames > 0, frame.channels > 0, let samples = frame.samples else { return [] }
+        var ready: [CMSampleBuffer] = []
+        let fileTime = frame.pts != Int64.min ? streamTime(frame.pts, info) : CMTime.invalid
+        // The decoder has the final word on the layout; describe the PCM again if it differs.
+        let layoutChanged = pcmLayout.map { $0 != (frame.channels, frame.sample_rate, frame.channel_mask) } ?? true
+        let expected = nextAudioTime
+        let pts = exactAudioTime(fileTime, frames: Int64(frame.frames), rate: frame.sample_rate)
+        let jumped = expected.isValid && pts != expected // a real gap or a seek: start a new block there
+        if batchFrames > 0, layoutChanged || jumped, let sample = flushBatch() { ready.append(sample) }
+        if layoutChanged {
+            guard let format = try? makePCMFormat(
+                channels: frame.channels, sampleRate: frame.sample_rate, mask: frame.channel_mask) else { return ready }
+            audioFormat = format
+            pcmLayout = (frame.channels, frame.sample_rate, frame.channel_mask)
+            audioPath = "decoded by Tunnel to \(layoutName(frame.channel_mask, Int(frame.channels))) PCM"
+        }
+        let duration = CMTime(value: CMTimeValue(frame.frames), timescale: CMTimeScale(frame.sample_rate))
+        if let target = seekTarget, (pts + duration) < target { return ready } // before the seek target
+        if batchFrames == 0 { batchStart = pts }
+        batch.append(UnsafeRawPointer(samples).assumingMemoryBound(to: UInt8.self),
+                     count: Int(frame.frames) * Int(frame.channels) * MemoryLayout<Float>.size)
+        batchFrames += Int(frame.frames)
+        if batchFrames >= batchTarget, let sample = flushBatch() { ready.append(sample) }
+        return ready
+    }
+
+    /// The batch as one sample buffer, which empties it.
+    private func flushBatch() -> CMSampleBuffer? {
+        defer {
+            batch.removeAll(keepingCapacity: true)
+            batchFrames = 0
+        }
+        guard batchFrames > 0, let format = audioFormat,
+              let block = batch.withUnsafeBytes({ makeBlockBuffer($0.baseAddress!.assumingMemoryBound(to: UInt8.self), $0.count) })
+        else { return nil }
+        var sample: CMSampleBuffer?
+        let status = CMAudioSampleBufferCreateReadyWithPacketDescriptions(
+            allocator: kCFAllocatorDefault, dataBuffer: block, formatDescription: format,
+            sampleCount: CMItemCount(batchFrames), presentationTimeStamp: batchStart, packetDescriptions: nil,
+            sampleBufferOut: &sample)
+        guard status == noErr, let sample else { reportOnce("PCM sample: \(status)"); return nil }
+        traceAudio?(batchStart, CMSampleBufferGetDuration(sample))
+        return sample
+    }
+
+    private func setFlag(_ dict: CFMutableDictionary, _ key: CFString) {
+        CFDictionarySetValue(dict, Unmanaged.passUnretained(key).toOpaque(),
+                             Unmanaged.passUnretained(kCFBooleanTrue).toOpaque())
+    }
+
+    private func reportOnce(_ text: String) {
+        if !reportedSampleError { reportedSampleError = true; log("couldn't build \(text)") }
+    }
+
+    // MARK: Subtitles (drawn by libass, shown in a layer above the video)
+
+    /// What the subtitle layer should show: an sRGB image and where it goes,
+    /// in pixels from the top left of the video's rectangle; no image when
+    /// nothing is on screen.
+    struct SubtitleFrame {
+        let image: CGImage?
+        let rect: CGRect
+    }
+
+    /// The video's rectangle on screen, in pixels.
+    func setSubtitleFrameSize(width: Int, height: Int) {
+        guard let subtitles, let v = video else { return }
+        tn_subtitles_set_size(subtitles, Int32(width), Int32(height), v.width, v.height)
+    }
+
+    /// The subtitles at `time`, or nil when the picture hasn't changed.
+    func subtitleFrame(at time: CMTime) -> SubtitleFrame? {
+        guard let subtitles, time.isValid else { return nil }
+        var out = TNSubtitleImage()
+        let onScreen = tn_subtitles_render(subtitles, Int64(time.seconds * 1000), &out)
+        guard out.changed else { return nil }
+        subtitleRedraws += 1
+        guard onScreen == 1, let image = makeCaptionImage(out) else { return SubtitleFrame(image: nil, rect: .zero) }
+        return SubtitleFrame(image: image, rect: CGRect(x: Int(out.x), y: Int(out.y),
+                                                        width: Int(out.width), height: Int(out.height)))
+    }
+
+    // MARK: Reporting
+
+    /// Picture-in-picture caption numbers, for the test report.
+    func burnInReport(_ completion: @escaping (String?) -> Void) {
+        queue.async { [self] in
+            let text = burnIn.map { "captions burned into \($0.framesWithCaptions) of \($0.frames) frames; \($0.white ?? "white not measured yet")" }
+            DispatchQueue.main.async { completion(text) }
+        }
+    }
+
+    func describe() -> String {
+        var lines: [String] = []
+        var license = [CChar](repeating: 0, count: 64)
+        _ = tn_ffmpeg_license(&license, Int32(license.count))
+        lines.append("FFmpeg licence: \(String(cString: license)); duration \(String(format: "%.1f", duration)) s")
+        if let v = video {
+            var hdr = "transfer \(v.color_transfer), primaries \(v.color_primaries), matrix \(v.color_matrix)"
+            if v.has_mastering_display { hdr += String(format: ", mastering %.0f–%.4f nits", v.mastering_max_luminance, v.mastering_min_luminance) }
+            if v.has_content_light { hdr += ", MaxCLL \(v.max_cll) MaxFALL \(v.max_fall)" }
+            if let dolbyVision { hdr += "\n  \(dolbyVision)" }
+            lines.append("video: \(cString(v.codec_name)) \(v.width)x\(v.height) @ \(v.frame_rate_num)/\(v.frame_rate_den), \(hdr)")
+        }
+        if let a = audio {
+            lines.append("audio: \(cString(a.codec_name)) \(a.channels) ch @ \(a.sample_rate) Hz, \(audioPath ?? "")")
+            let spatial = audioRenderer.allowedAudioSpatializationFormats
+            lines.append("spatial audio allowed for: " + (spatial == .monoStereoAndMultichannel ? "mono, stereo and multichannel"
+                : spatial == .multichannel ? "multichannel (Apple's default)" : spatial == .monoAndStereo ? "mono and stereo" : "nothing"))
+        }
+        if let s = subtitle {
+            lines.append("subtitles: \(cString(s.codec_name)) (stream \(s.index)), drawn by libass in a layer above the video")
+        }
+        lines.append("feeding: " + (usesReceivers ? "macOS 27 receivers" : "callbacks (macOS 26 style)"))
+        lines.append(contentsOf: notes.map { "note: \($0)" })
+        return lines.joined(separator: "\n")
+    }
+
+    func status(_ completion: @escaping (String) -> Void) {
+        queue.async { [self] in
+            func name(_ s: AVQueuedSampleBufferRenderingStatus) -> String {
+                switch s {
+                case .rendering: return "rendering"
+                case .failed: return "FAILED"
+                default: return "waiting"
+                }
+            }
+            var parts = [String(format: "clock %.2f s", currentTime), "rate \(synchronizer.rate)"]
+            if away != nil { parts.append("waiting for drive '\(drive?.name ?? "?")'") }
+            if #available(macOS 27, *), let r = receivers as? Receivers {
+                let report = r.report
+                parts.append("video \(video == nil ? "-" : report.video)")
+                parts.append("audio \(audio == nil ? "-" : report.audio)")
+                parts.append("enqueued \(enqueuedVideo)v/\(enqueuedAudio)a")
+                if !report.problems.isEmpty { parts.append("problems: \(report.problems.count)") }
+            } else {
+                parts.append("video \(video == nil ? "-" : name(videoRenderer.status))")
+                parts.append("audio \(audio == nil ? "-" : name(audioRenderer.status))")
+                parts.append("enqueued \(enqueuedVideo)v/\(enqueuedAudio)a")
+                if let error = videoRenderer.error { parts.append("video error: \(error)") }
+                if let error = audioRenderer.error { parts.append("audio error: \(error)") }
+            }
+            completion(parts.joined(separator: " · "))
+        }
+    }
+}
+
+/// The engine's subtitle pixels (premultiplied BGRA) as an sRGB image.
+func makeCaptionImage(_ out: TNSubtitleImage) -> CGImage? {
+    guard let pixels = out.pixels, out.width > 0, out.height > 0,
+          let provider = CGDataProvider(data: Data(bytes: pixels, count: Int(out.stride * out.height)) as CFData)
+    else { return nil }
+    return CGImage(
+        width: Int(out.width), height: Int(out.height), bitsPerComponent: 8, bitsPerPixel: 32,
+        bytesPerRow: Int(out.stride), space: CGColorSpace(name: CGColorSpace.sRGB)!,
+        bitmapInfo: CGBitmapInfo(rawValue: CGBitmapInfo.byteOrder32Little.rawValue
+            | CGImageAlphaInfo.premultipliedFirst.rawValue),
+        provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+}

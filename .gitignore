@@ -4,6 +4,9 @@
 # Rust
 /target/
 
+# App bundle (scripts/build-app.sh)
+/build/
+
 # Swift / Xcode
 .build/
 .swiftpm/

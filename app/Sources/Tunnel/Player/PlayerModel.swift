@@ -1,0 +1,563 @@
+// What the player window shows and does: the playing session, its time and
+// tracks, and when the controls show. The SwiftUI controls read this; the
+// window controller wires it to the video view.
+import AppKit
+import AVFoundation
+import CTunnel
+import Observation
+
+/// A track in the audio or subtitles menu.
+struct Track: Identifiable, Equatable {
+    let id: Int32 // stream index
+    let name: String
+    let detail: String
+    var enabled = true
+}
+
+/// A brief sign of what a key or button just did.
+struct Pulse: Equatable {
+    enum Kind: Equatable {
+        case skip(Double)
+        case volume(Float, muted: Bool)
+    }
+    let kind: Kind
+}
+
+extension Notification.Name {
+    /// The viewer picked the other player look.
+    static let tunnelLookChanged = Notification.Name("app.tunnel.lookChanged")
+}
+
+/// The current session and preview reader, readable from Disk Arbitration's
+/// queue, which must close the file before it lets a drive go.
+final class SessionBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var current: Session?
+    private var reader: Thumbnails?
+    var session: Session? {
+        get { lock.lock(); defer { lock.unlock() }; return current }
+        set { lock.lock(); current = newValue; lock.unlock() }
+    }
+    var thumbnails: Thumbnails? {
+        get { lock.lock(); defer { lock.unlock() }; return reader }
+        set { lock.lock(); reader = newValue; lock.unlock() }
+    }
+}
+
+@MainActor @Observable
+final class PlayerModel {
+    let url: URL
+    let title: String
+    /// "S1 · E2  Low Tide" for an episode, the year for a film, or nil.
+    let detail: String?
+    private(set) var session: Session
+    let duration: Double
+    private(set) var time: Double = 0
+    private(set) var isPlaying = false
+    private(set) var ended = false
+    private(set) var controlsVisible = true
+    var hoveringControls = false { didSet { touch() } }
+    var menuOpen = false { didSet { touch() } }
+    /// Where the viewer is dragging the playhead, until they let go.
+    var scrubbing: Double?
+    /// Where a seek is headed until the session gets there. The clock still
+    /// reads the old place meanwhile, so the time on screen shows this instead.
+    private(set) var seekTarget: Double?
+    private(set) var muted = false
+    private(set) var volume: Float = ViewerMemory.volume
+    private(set) var audioTracks: [Track] = []
+    private(set) var subtitleTracks: [Track] = []
+    private(set) var selectedAudio: Int32?
+    private(set) var selectedSubtitle: Int32?
+    private(set) var notice: PlaybackNotice? { didSet { noticeShownAt = Date() } }
+    @ObservationIgnored private var noticeShownAt = Date()
+    private(set) var pictureInPictureActive = false
+    private(set) var isFullScreen = false
+    /// Where the film carried on from when it opened part-watched, while
+    /// "Start over" is still on offer.
+    private(set) var resumedFrom: Double?
+    /// The look the viewer picked (View › Player Look), the same in every window.
+    private(set) var look: PlayerLook = ViewerMemory.look
+    /// What a key or button just did, shown for a moment.
+    private(set) var pulse: Pulse?
+    /// The time under the pointer on the timeline, and the picture there.
+    private(set) var previewTime: Double?
+    private(set) var previewImage: CGImage?
+    /// After a while paused and untouched: the title over a dimmed picture.
+    private(set) var showPauseScreen = false
+
+    /// The video's shape, for sizing the window.
+    let videoSize: CGSize?
+
+    @ObservationIgnored var onSessionChange: ((Session) -> Void)?
+    @ObservationIgnored var onControlsChange: ((Bool) -> Void)?
+    @ObservationIgnored var onPictureInPictureChange: ((Bool) -> Void)?
+    @ObservationIgnored var onToggleFullScreen: (() -> Void)?
+    @ObservationIgnored var onCloseRequest: (() -> Void)?
+
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var lastActivity = Date()
+    @ObservationIgnored private var lastSaved = Date.distantPast
+    @ObservationIgnored private var seekGeneration = 0
+    /// What the viewer just asked for (play or pause), trusted over the clock for a moment.
+    @ObservationIgnored private var playIntent: (playing: Bool, until: Date)?
+    @ObservationIgnored private var pulseShownAt = Date.distantPast
+    @ObservationIgnored private var resumeOfferUntil = Date.distantPast
+    @ObservationIgnored private var thumbnails: Thumbnails?
+    @ObservationIgnored private var lookObserver: NSObjectProtocol?
+    @ObservationIgnored private var pictureInPicture: PictureInPicture?
+    @ObservationIgnored private var driveWatcher: DriveWatcher?
+    @ObservationIgnored private let box = SessionBox()
+
+    init(url: URL) throws {
+        self.url = url
+        let session = try Session(path: url.path)
+        session.chooseSubtitles(PlayerModel.preferredSubtitle(in: session.subtitleTracks, audio: session.audio))
+        self.session = session
+        duration = session.duration
+        (title, detail) = PlayerModel.titles(for: url)
+        if let v = session.video, v.width > 0, v.height > 0 {
+            let sar = v.sar_num > 0 && v.sar_den > 0 ? Double(v.sar_num) / Double(v.sar_den) : 1
+            videoSize = CGSize(width: Double(v.width) * sar, height: Double(v.height))
+        } else {
+            videoSize = nil
+        }
+        adopt(session)
+        if let problem = session.soundProblem {
+            notice = PlaybackNotice(
+                title: "This film’s sound can’t play yet",
+                message: "Tunnel doesn’t play \(problem) sound yet. The picture carries on without it.",
+                detail: nil, symbol: "speaker.slash", clearsItself: true, lasts: 8)
+        }
+        let box = self.box
+        if session.drive != nil {
+            driveWatcher = DriveWatcher(
+                mounted: { volume in box.session?.driveMounted(volume) },
+                unmounting: { volume in
+                    box.thumbnails?.letGo()
+                    box.session?.driveUnmounting(volume)
+                })
+        }
+        lookObserver = NotificationCenter.default.addObserver(forName: .tunnelLookChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.look = ViewerMemory.look }
+        }
+    }
+
+    /// Starts playing: from where the viewer left off, if they did.
+    func start() {
+        if let point = ViewerMemory.resumePoint(for: url, duration: duration) {
+            resumedFrom = point
+            resumeOfferUntil = Date().addingTimeInterval(10)
+            time = point
+            session.start(at: point)
+        } else {
+            session.start()
+        }
+        timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+        NowPlaying.shared.show(self)
+    }
+
+    func stop() {
+        rememberPlace()
+        timer?.invalidate()
+        timer = nil
+        session.setPlaying(false)
+        NowPlaying.shared.clear(self)
+        if let lookObserver { NotificationCenter.default.removeObserver(lookObserver) }
+        box.session = nil
+        box.thumbnails = nil
+        driveWatcher = nil
+        pictureInPicture = nil
+    }
+
+    /// This window came to the front: its film is the one the media keys control.
+    func becameFront() { NowPlaying.shared.show(self) }
+
+    // MARK: Playing
+
+    func togglePlay() {
+        if ended {
+            ended = false
+            seek(to: 0)
+            session.setPlaying(true)
+            isPlaying = true
+        } else {
+            session.togglePause()
+            isPlaying.toggle()
+            if !isPlaying { rememberPlace() }
+        }
+        playIntent = (isPlaying, Date().addingTimeInterval(0.6))
+        NowPlaying.shared.update(self)
+        touch()
+    }
+
+    /// Skips from where the viewer sees the playhead, so quick presses add up
+    /// (and so does the "+30 s" pulse).
+    func skip(_ seconds: Double) {
+        let from = scrubbing ?? seekTarget ?? time
+        if case .skip(let total)? = pulse?.kind, Date().timeIntervalSince(pulseShownAt) < 0.9, (total < 0) == (seconds < 0) {
+            showPulse(.skip(total + seconds))
+        } else {
+            showPulse(.skip(seconds))
+        }
+        seek(to: from + seconds)
+    }
+
+    private func showPulse(_ kind: Pulse.Kind) {
+        pulse = Pulse(kind: kind)
+        pulseShownAt = Date()
+    }
+
+    func seek(to seconds: Double) {
+        let target = min(max(0, seconds), max(0, duration - 1))
+        ended = false
+        time = target
+        seekTarget = target
+        seekGeneration += 1
+        let generation = seekGeneration
+        session.seek(to: target) { [weak self] in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, self.seekGeneration == generation else { return }
+                    self.seekTarget = nil
+                    NowPlaying.shared.update(self)
+                }
+            }
+        }
+        touch()
+    }
+
+    /// From the very beginning, instead of where the viewer left off.
+    func startOver() {
+        resumedFrom = nil
+        seek(to: 0)
+    }
+
+    func dismissResume() { resumedFrom = nil }
+
+    /// Sets the volume; `pulse` shows the level for a moment (for keys, which have no slider to look at).
+    func setVolume(_ value: Float, pulse: Bool = false) {
+        volume = min(1, max(0, value))
+        session.audioRenderer.volume = volume
+        ViewerMemory.volume = volume
+        if muted, volume > 0 { setMuted(false) }
+        if pulse { showPulse(.volume(volume, muted: muted)) }
+        touch()
+    }
+
+    func setMuted(_ on: Bool, pulse: Bool = false) {
+        muted = on
+        session.audioRenderer.isMuted = on
+        if pulse { showPulse(.volume(volume, muted: on)) }
+        touch()
+    }
+
+    /// The pointer is over the timeline at `seconds` (nil: it left): fetch the picture there.
+    func hoverTimeline(at seconds: Double?) {
+        previewTime = seconds
+        guard let seconds, session.video != nil else { return }
+        if thumbnails == nil {
+            thumbnails = Thumbnails(path: url.path)
+            box.thumbnails = thumbnails
+        }
+        thumbnails?.picture(at: seconds) { [weak self] image in
+            guard let self, self.previewTime != nil, let image else { return }
+            self.previewImage = image
+        }
+    }
+
+    /// The end screen's Close.
+    func requestClose() { onCloseRequest?() }
+
+    // MARK: Tracks
+
+    func selectAudio(_ id: Int32) {
+        guard id != selectedAudio else { return }
+        replaceSession(audio: id, subtitle: selectedSubtitle)
+    }
+
+    func selectSubtitle(_ id: Int32?) {
+        guard id != selectedSubtitle else { return }
+        rememberSubtitleChoice(id)
+        replaceSession(audio: selectedAudio, subtitle: id)
+    }
+
+    /// C: subtitles off, or back on with the track the viewer would want.
+    func toggleSubtitles() {
+        if selectedSubtitle != nil {
+            selectSubtitle(nil)
+        } else if let track = PlayerModel.subtitleToTurnOn(in: session.subtitleTracks, audio: session.audio) {
+            selectSubtitle(track.index)
+        }
+    }
+
+    /// The viewer's choice becomes their habit: the same language next time, or none.
+    private func rememberSubtitleChoice(_ id: Int32?) {
+        guard let id, let info = session.subtitleTracks.first(where: { $0.index == id }) else {
+            ViewerMemory.subtitleLanguage = "off"
+            return
+        }
+        guard !info.is_forced else { return } // forced lines aren't a habit
+        ViewerMemory.subtitleLanguage = PlayerModel.languageCode(cString(info.language))
+        ViewerMemory.subtitleSDH = PlayerModel.isSDH(info)
+    }
+
+    /// Switching tracks opens the file again at the same moment: simple and
+    /// robust; a later version can switch inside one session.
+    private func replaceSession(audio: Int32?, subtitle: Int32?) {
+        let at = scrubbing ?? seekTarget ?? session.currentTime
+        let playing = session.isPlaying
+        do {
+            let next = try Session(path: url.path, audio: audio, subtitles: subtitle.map { .stream($0) } ?? .off)
+            session.setPlaying(false)
+            session = next
+            adopt(next)
+            onSessionChange?(next)
+            next.start(at: at, playing: playing)
+            if notice?.clearsItself == true { notice = nil }
+        } catch {
+            notice = PlaybackNotice(title: "That track can’t be played", message: "\(error)", detail: nil,
+                                    symbol: "exclamationmark.triangle", clearsItself: true)
+        }
+        touch()
+    }
+
+    private func adopt(_ session: Session) {
+        box.session = session
+        session.audioRenderer.volume = volume
+        session.audioRenderer.isMuted = muted
+        session.onNotice = { [weak self] notice in
+            DispatchQueue.main.async { self?.notice = notice }
+        }
+        audioTracks = session.audioTracks.map {
+            Track(id: $0.index, name: PlayerModel.name(of: $0), detail: PlayerModel.audioDetail($0), enabled: canPlaySound($0))
+        }
+        subtitleTracks = session.subtitleTracks.map {
+            Track(id: $0.index, name: PlayerModel.name(of: $0), detail: PlayerModel.subtitleDetail($0), enabled: PlayerModel.isText($0))
+        }
+        selectedAudio = session.audio?.index
+        selectedSubtitle = session.subtitle?.index
+        let pip = PictureInPicture(session: session)
+        pip.onChange = { [weak self] active in
+            guard let self else { return }
+            self.pictureInPictureActive = active
+            self.onPictureInPictureChange?(active)
+            self.session.setBurnIn(active) { _ in }
+        }
+        pictureInPicture = pip
+    }
+
+    // MARK: Window
+
+    func togglePictureInPicture() { pictureInPicture?.toggle() }
+    func toggleFullScreen() { onToggleFullScreen?() }
+    func setFullScreen(_ on: Bool) { isFullScreen = on }
+
+    /// The pointer moved, or the viewer did something: show the controls.
+    func touch() {
+        lastActivity = Date()
+        if showPauseScreen { showPauseScreen = false }
+        if !controlsVisible { setControls(true) }
+    }
+
+    /// The pointer left the window: hide the controls now if the film is playing.
+    func pointerLeft() {
+        if isPlaying, !menuOpen, scrubbing == nil { setControls(false) }
+    }
+
+    private func setControls(_ visible: Bool) {
+        controlsVisible = visible
+        onControlsChange?(visible)
+    }
+
+    private func tick() {
+        let now = session.currentTime
+        if scrubbing == nil, seekTarget == nil { time = min(max(0, now), duration) }
+        let wasPlaying = isPlaying
+        if let intent = playIntent, Date() < intent.until {
+            isPlaying = intent.playing
+        } else {
+            playIntent = nil
+            isPlaying = session.isPlaying
+        }
+        if isPlaying, duration > 0, now >= duration - 0.2 {
+            session.setPlaying(false)
+            isPlaying = false
+            ended = true
+            ViewerMemory.remember(duration, duration: duration, for: url) // finished: nothing to resume
+            setControls(true)
+        }
+        if isPlaying != wasPlaying { NowPlaying.shared.update(self) }
+        if isPlaying, Date().timeIntervalSince(lastSaved) > 10 { rememberPlace() }
+        if let notice, notice.clearsItself, Date().timeIntervalSince(noticeShownAt) > notice.lasts { self.notice = nil }
+        if resumedFrom != nil, Date() > resumeOfferUntil { resumedFrom = nil } // the offer has passed
+        if pulse != nil, Date().timeIntervalSince(pulseShownAt) > 0.9 { pulse = nil }
+        let idle = Date().timeIntervalSince(lastActivity)
+        let pauseScreen = !isPlaying && !ended && idle > 6 && !menuOpen && scrubbing == nil && notice == nil
+        if pauseScreen != showPauseScreen {
+            showPauseScreen = pauseScreen
+            if pauseScreen { setControls(false) }
+        }
+        if controlsVisible, isPlaying, !hoveringControls, !menuOpen, scrubbing == nil, resumedFrom == nil, idle > 3 {
+            setControls(false)
+        }
+    }
+
+    private func rememberPlace() {
+        guard !ended else { return }
+        lastSaved = Date()
+        ViewerMemory.remember(seekTarget ?? time, duration: duration, for: url)
+    }
+
+    // MARK: Words
+
+    /// "Show Name" and "S1 · E2  Episode Title" from a file name like
+    /// "Show.Name.S01E02.Episode.Title.1080p.mkv"; "Film Name" and its year
+    /// from "Film Name (2026).mkv" or "Film.Name.2026.1080p.mkv".
+    static func titles(for url: URL) -> (String, String?) {
+        let name = url.deletingPathExtension().lastPathComponent
+        func groups(_ pattern: String) -> [String?]? {
+            guard let regex = try? NSRegularExpression(pattern: pattern),
+                  let m = regex.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) else { return nil }
+            return (1..<m.numberOfRanges).map { Range(m.range(at: $0), in: name).map { String(name[$0]) } }
+        }
+        if let g = groups(#"^(.*?)[ ._-]*[Ss](\d{1,2})[Ee](\d{1,3})(?:[ ._-]+(.*))?$"#) {
+            let show = clean(g[0] ?? "")
+            let season = Int(g[1] ?? "") ?? 0, episode = Int(g[2] ?? "") ?? 0
+            var detail = "S\(season) · E\(episode)"
+            let episodeTitle = clean(g[3] ?? "")
+            if !episodeTitle.isEmpty { detail += "  \(episodeTitle)" }
+            return (show.isEmpty ? name : show, detail)
+        }
+        // The last year in the name is the film's (so "Blade Runner 2049 (2017)" keeps its 2049).
+        if let g = groups(#"^(.*\S)[ ._\-\[(]+((?:19|20)\d{2})(?:[ ._\-\])]|$)"#), let year = g[1] {
+            let film = clean(g[0] ?? "")
+            if !film.isEmpty { return (film, year) }
+        }
+        let film = clean(name)
+        return (film.isEmpty ? name : film, nil)
+    }
+
+    /// Dots and underscores become spaces; release tags (1080p, x265, WEB-DL...) are cut off.
+    static func clean(_ text: String) -> String {
+        var words = text.replacingOccurrences(of: "_", with: " ").replacingOccurrences(of: ".", with: " ")
+        let tags = #"(?i)[ \[(-]*\b(2160p|1080p|720p|576p|480p|4k|uhd|hdr10?|dv|web[ -]?(dl|rip)?|blu[ -]?ray|bdrip|remux|x26[45]|h[ .]?26[45]|hevc|avc|aac|ddp?[0-9. ]*|dts.*|truehd|atmos|proper|repack)\b.*$"#
+        if let regex = try? NSRegularExpression(pattern: tags) {
+            words = regex.stringByReplacingMatches(in: words, range: NSRange(words.startIndex..., in: words), withTemplate: "")
+        }
+        return words.split(separator: " ").joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: " -"))
+    }
+
+    /// Matroska's older three-letter codes, for the languages that have two.
+    static let bibliographic = ["fre": "fr", "ger": "de", "chi": "zh", "dut": "nl", "gre": "el", "per": "fa", "cze": "cs",
+                                "rum": "ro", "slo": "sk", "arm": "hy", "ice": "is", "mac": "mk", "may": "ms", "bur": "my",
+                                "geo": "ka", "alb": "sq", "wel": "cy", "baq": "eu", "tib": "bo"]
+
+    /// A two-letter language code ("en") from a file's tag ("eng", "fre", "en"), or nil if it has none.
+    static func languageCode(_ tag: String) -> String? {
+        let code = tag.lowercased()
+        guard !code.isEmpty, !["und", "mul", "zxx", "mis"].contains(code) else { return nil }
+        if let two = bibliographic[code] { return two }
+        if code.count == 2 { return code }
+        return Locale.LanguageCode(code).identifier(.alpha2) ?? code
+    }
+
+    /// The viewer's own language, from the Mac's settings.
+    static var viewerLanguage: String {
+        Locale.preferredLanguages.first.flatMap { Locale(identifier: $0).language.languageCode?.identifier(.alpha2) } ?? "en"
+    }
+
+    static func isSDH(_ info: TNStreamInfo) -> Bool {
+        let title = cString(info.title).lowercased()
+        return title.contains("sdh") || title.contains("hearing") || title.hasPrefix("cc")
+    }
+
+    /// Text subtitles Tunnel can draw (picture subtitles come later).
+    static func isText(_ info: TNStreamInfo) -> Bool {
+        !["hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle", "xsub"].contains(cString(info.codec_name))
+    }
+
+    /// Which subtitles a film starts with. Forced lines (the odd line in another
+    /// language) always show. Then the viewer's habit, then the file's own
+    /// choice, then subtitles in the viewer's language when the sound is in
+    /// another; otherwise none.
+    static func preferredSubtitle(in tracks: [TNStreamInfo], audio: TNStreamInfo?) -> Int32? {
+        let usable = tracks.filter(isText)
+        let spoken = audio.flatMap { languageCode(cString($0.language)) }
+        let viewer = viewerLanguage
+        if let forced = usable.first(where: {
+            $0.is_forced && [spoken ?? viewer, viewer].contains(languageCode(cString($0.language)) ?? spoken ?? viewer)
+        }) {
+            return forced.index
+        }
+        switch ViewerMemory.subtitleLanguage {
+        case "off"?: return nil
+        case let language?: if let track = best(usable, language) { return track.index }
+        case nil: break
+        }
+        if let marked = usable.first(where: { $0.is_default && !$0.is_forced }) { return marked.index }
+        if let spoken, spoken != viewer, let track = best(usable, viewer) { return track.index }
+        return nil
+    }
+
+    /// The track C turns on: the viewer's language habit, the file's choice,
+    /// their own language, then the first that can be drawn.
+    static func subtitleToTurnOn(in tracks: [TNStreamInfo], audio: TNStreamInfo?) -> TNStreamInfo? {
+        let usable = tracks.filter { isText($0) && !$0.is_forced }
+        if let language = ViewerMemory.subtitleLanguage, language != "off", let track = best(usable, language) { return track }
+        return usable.first(where: \.is_default) ?? best(usable, viewerLanguage) ?? usable.first
+    }
+
+    /// The best track in `language`: plain or SDH as the viewer last chose.
+    private static func best(_ tracks: [TNStreamInfo], _ language: String) -> TNStreamInfo? {
+        let matching = tracks.filter { !$0.is_forced && languageCode(cString($0.language)) == language }
+        return matching.first { isSDH($0) == ViewerMemory.subtitleSDH } ?? matching.first
+    }
+
+    static func name(of info: TNStreamInfo) -> String {
+        let code = cString(info.language).lowercased()
+        let title = cString(info.title)
+        var language: String?
+        if !code.isEmpty, code != "und" {
+            language = Locale.current.localizedString(forLanguageCode: bibliographic[code] ?? code)?.capitalized
+        }
+        switch (language, title.isEmpty) {
+        case (let language?, true): return language
+        case (let language?, false): return title.localizedCaseInsensitiveContains(language) ? title : "\(language) · \(title)"
+        case (nil, false): return title
+        case (nil, true): return "Track \(info.index)"
+        }
+    }
+
+    static func audioDetail(_ info: TNStreamInfo) -> String {
+        let channels: String = switch info.channels {
+        case 1: "Mono"
+        case 2: "Stereo"
+        case 6: "5.1"
+        case 7: "6.1"
+        case 8: "7.1"
+        default: "\(info.channels) channels"
+        }
+        let detail = "\(soundName(cString(info.codec_name))) · \(channels)"
+        return canPlaySound(info) ? detail : detail + " · can’t play yet"
+    }
+
+    static func subtitleDetail(_ info: TNStreamInfo) -> String {
+        var parts: [String] = []
+        switch cString(info.codec_name) {
+        case "ass", "ssa": parts.append("Styled")
+        case "hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle", "xsub": parts.append("Picture subtitles: coming later")
+        default: break
+        }
+        if info.is_forced { parts.append("Forced") }
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// "1:02:13" or "41:05".
+func timeText(_ seconds: Double) -> String {
+    let s = max(0, Int(seconds.rounded())), h = s / 3600, m = s / 60 % 60, r = s % 60
+    return h > 0 ? String(format: "%d:%02d:%02d", h, m, r) : String(format: "%d:%02d", m, r)
+}

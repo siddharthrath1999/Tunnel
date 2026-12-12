@@ -1,5 +1,5 @@
 // Prototype 1 test player.
-//   P1Player <file> [--test] [--fullscreen] [--sound] [--snapshot <prefix>]
+//   P1Player <file> [--test] [--fullscreen] [--sound] [--snapshot <prefix>] [--dv <mode>] [--side left|right]
 // --test runs a scripted check (play, seek, report) and quits; audio is muted
 // unless --sound is given. Keys while playing: space pause, ←/→ 10 s, F full screen.
 import AppKit
@@ -78,7 +78,17 @@ window.title = "Tunnel prototype — \(URL(fileURLWithPath: path).lastPathCompon
     (session.dolbyVision.map { " — \($0)" } ?? "")
 let view = PlayerView(videoLayer: session.displayLayer)
 window.contentView = view
-window.center()
+if let side = option("--side"), let screen = NSScreen.main {
+    // Half the screen each, for side-by-side comparisons (e.g. --dv auto vs --dv off).
+    let area = screen.visibleFrame
+    let width = area.width / 2
+    var frame = window.frameRect(forContentRect: NSRect(x: 0, y: 0, width: width, height: width * 9 / 16))
+    frame.origin.x = side == "right" ? area.midX : area.minX
+    frame.origin.y = area.midY - frame.height / 2
+    window.setFrame(frame, display: true)
+} else {
+    window.center()
+}
 window.makeKeyAndOrderFront(nil)
 window.makeFirstResponder(view)
 view.onKey = { event in

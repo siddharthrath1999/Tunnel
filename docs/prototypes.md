@@ -5,7 +5,7 @@ Before any screens are designed, seven small prototypes prove the risky parts of
 | # | Prototype | What it proves | Pass mark | Status |
 | --- | --- | --- | --- | --- |
 | 1 | Rust reads an MKV (10-bit HEVC HDR10 with E-AC-3) and feeds Apple's video and audio renderers under one synchronizer | The core architecture, sync and seeking | Sound and picture within about 40 ms over a two-hour run; seeks feel instant; Apple's metrics confirm power-efficient full-screen frames | Mostly passing (see below) |
-| 2 | Dolby Vision profiles 5, 8.1, 8.4, and 7 converted to 8.1, on an XDR screen, an SDR monitor and an HDR10 monitor | The riskiest technical claim | Correct colours everywhere; Apple's Dolby mapping engaged where supported; the stats overlay says which mode is active | In progress: profiles 5, 8.1 and 8.4 recognised, and 7 once converted to 8.1; on-screen checks to do (see below) |
+| 2 | Dolby Vision profiles 5, 8.1, 8.4, and 7 converted to 8.1, on an XDR screen, an SDR monitor and an HDR10 monitor | The riskiest technical claim | Correct colours everywhere; Apple's Dolby mapping engaged where supported; the stats overlay says which mode is active | Mostly passing: profiles 5, 8.1 and 8.4, and 7 converted to 8.1, play as Dolby Vision on the SDR monitor, checked by eye; XDR and HDR10 screens to do (see below) |
 | 3 | Styled subtitles over HDR10 and Dolby Vision video, in a window, full screen and picture in picture | Whether overlays break HDR, power saving or picture in picture | Subtitle white at normal brightness; captions in picture in picture for non-Dolby Vision files; power cost measured | Not started |
 | 4 | E-AC-3 Atmos through Apple's audio renderer; TrueHD and DTS decoded to 7.1; spatial audio on AirPods | Whether Tunnel can honestly claim Atmos | Spatial audio works on AirPods; channel layouts correct; any Atmos limit documented | Not started |
 | 5 | The same core loop on macOS 27's Receiver API | Where the Rust–Swift boundary must sit | Plays on macOS 27 with no deprecated calls | Not started |
@@ -61,11 +61,12 @@ Synthetic clips from `scripts/make-dv-clips.sh` (profiles 8.1 and 8.4) and free 
 
 Profile 5 works natively too: with `dvh1` and the record, Apple decodes it and attaches the metadata. Without the record its picture would be wrong, because profile 5 is stored in Dolby's IPT colour format rather than ordinary video, so Tunnel must never drop Dolby Vision for a profile 5 file. Apple doesn't support profile 7 at all. Described as profile 7, the djnice files played only their base layer, and FFmpeg's samples didn't decode at all; why they fail isn't known, since removing the enhancement layer alone didn't help. So the engine now converts profile 7 to 8.1 as it reads the file: it drops the enhancement layer and rewrites each RPU for 8.1 (with the `dolby_vision` crate), and every single-track sample then reports Dolby Vision active. As expected, a full enhancement layer's extra precision is lost: djnice's 12-bit test text, which exists only in the enhancement layer, can't appear. The djnice files also exposed a separate gap, now fixed: their container has no colour tags, so Apple treated them as SDR. The engine now reads the tags from the video stream's own header (the HEVC SPS) when the container has none.
 
+**Checked by eye (12 December).** The owner watched `p2-dv81-1080p24.mkv` twice side by side on the SDR monitor, with Dolby Vision on and off (`--side left|right`). The Dolby Vision window was clearly brighter, as its deliberately dim metadata predicts. So Apple applies Dolby Vision display mapping on an SDR screen too, not only on HDR ones.
+
 **Still to do.**
 
 - Profile 7 stored as two tracks (MP4) or two streams (a Blu-ray `.m2ts`) still plays only its HDR10 base layer: the converter has to fetch each frame's RPU from the second track.
-- Confirm on screen that Dolby Vision mapping changes the picture. The clips carry deliberately "dim" metadata, so with mapping on they should look brighter than the same file with `--dv off`. Screen capture isn't permitted on the test Mac, so this needs a person looking, on this monitor and on an HDR screen.
-- XDR and HDR10 monitors.
+- XDR and HDR10 screens: repeat the side-by-side check (with Dolby Vision on, the picture should again differ from `--dv off`) and check colours.
 
 `make-dv-clips.sh` can't make profiles 5 and 7: dovi_tool writes profile 5 metadata, but the picture must be in Dolby's IPT colour format, and profile 7 needs an enhancement layer. Hence the downloaded samples. Credits: Jellyfin test videos by Gnattu (CC BY-SA 4.0); djnice, https://github.com/djnice/fel12bit (CC BY 4.0); FFmpeg's FATE samples.
 
@@ -74,6 +75,6 @@ scripts/make-dv-clips.sh                                                        
 scripts/fetch-dv-samples.sh                                                         # free profile 5 and 7 samples, about 119 MB
 prototypes/p1-player/.build/release/P1Player "testdata/samples/jellyfin/Test Jellyfin 1080p DV P5.mp4"
 prototypes/p1-player/.build/release/P1Player testdata/samples/djnice-fel12bit/set2/P7_FEL_12bit_gray2.mkv  # profile 7, converted
-prototypes/p1-player/.build/release/P1Player testdata/p2-dv81-1080p24.mkv           # Dolby Vision on
-prototypes/p1-player/.build/release/P1Player testdata/p2-dv81-1080p24.mkv --dv off  # same file, Dolby Vision ignored
+prototypes/p1-player/.build/release/P1Player testdata/p2-dv81-1080p24.mkv --side left &          # Dolby Vision on, left half
+prototypes/p1-player/.build/release/P1Player testdata/p2-dv81-1080p24.mkv --dv off --side right   # same file, Dolby Vision ignored
 ```

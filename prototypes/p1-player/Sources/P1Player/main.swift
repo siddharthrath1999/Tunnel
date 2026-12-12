@@ -1,6 +1,6 @@
 // Prototype test player (prototypes 1-3).
 //   P1Player <file> [--test] [--measure <seconds>] [--fullscreen] [--sound] [--snapshot <prefix>]
-//            [--dv auto|off|hvc1|dvh1] [--subs auto|off|<stream>] [--side left|right] [--pip]
+//            [--dv auto|off|hvc1|dvh1] [--subs auto|off|<stream>] [--side left|right] [--pip] [--legacy-feeding] [--ignore-ejects]
 // --test runs a scripted check (play, seek, report) and quits; --measure plays
 // for that long and reports frames, Apple's power-efficient compositing and CPU
 // use. With --test, --pip swaps the seek for picture in picture. Audio is muted
@@ -113,7 +113,8 @@ final class PlayerView: NSView {
 
 let session: Session
 do {
-    session = try Session(path: path, dolbyVision: dolbyVisionMode, subtitles: subtitleChoice)
+    session = try Session(path: path, dolbyVision: dolbyVisionMode, subtitles: subtitleChoice,
+                          legacyFeeding: arguments.contains("--legacy-feeding"))
 } catch {
     print("error: \(error)")
     exit(1)
@@ -121,11 +122,23 @@ do {
 log("opened \(URL(fileURLWithPath: path).lastPathComponent)\n\(session.describe())")
 if testMode && !arguments.contains("--sound") { session.audioRenderer.isMuted = true }
 
-NotificationCenter.default.addObserver(
-    forName: AVSampleBufferVideoRenderer.didFailToDecodeNotification,
-    object: session.videoRenderer, queue: .main
-) { note in
-    log("video decode failed: \(note.userInfo ?? [:])")
+// Drives that come and go (prototype 6): let go of the file on eject, carry on
+// when the drive comes back.
+let driveWatcher = session.drive == nil ? nil : DriveWatcher(
+    mounted: { session.driveMounted($0) },
+    // --ignore-ejects: don't let go on eject, to test a drive yanked out mid-read.
+    unmounting: { if !arguments.contains("--ignore-ejects") { session.driveUnmounting($0) } }
+)
+if let drive = session.drive { log("file is on drive '\(drive.name)' (\(drive.uuid))") }
+
+// On macOS 27 the receivers report decode failures themselves.
+if !session.usesReceivers {
+    NotificationCenter.default.addObserver(
+        forName: AVSampleBufferVideoRenderer.didFailToDecodeNotification,
+        object: session.videoRenderer, queue: .main
+    ) { note in
+        log("video decode failed: \(note.userInfo ?? [:])")
+    }
 }
 
 let app = NSApplication.shared

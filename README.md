@@ -2,7 +2,7 @@
 
 A free, open-source video player for Apple Silicon Macs. It plays almost anything, correctly and efficiently, and gives your own films and shows the calm polish of a streaming service.
 
-> **Status: pre-alpha.** We're proving the playback core with small prototypes before building the app. There is nothing to download yet.
+> **Status: pre-alpha.** The playback core is proven by seven prototypes, and the app itself is under way: the first build is a player. There is nothing to download yet.
 
 ## What Tunnel will be
 
@@ -32,12 +32,21 @@ You need an Apple Silicon Mac with macOS 26 or later, Xcode 27 and a stable Rust
 scripts/build-ffmpeg.sh                                   # minimal, LGPL-only FFmpeg into third_party/ffmpeg
 scripts/build-libass.sh                                   # libass and its font libraries into third_party/libass
 cargo test --release --workspace                          # the Rust engine
+scripts/build-app.sh --open                               # Tunnel.app into build/, then open it
 swift build -c release --package-path prototypes/p1-player  # the prototype test player
 swift build -c release --package-path prototypes/p6-library # the drive and library prototype
 swift build -c release --package-path prototypes/p7-features # the feature-speed prototype
 ```
 
-How to run the prototype and what it showed: [docs/prototypes.md](docs/prototypes.md).
+To check the app, muted and without screen recording (details in [docs/architecture.md](docs/architecture.md)):
+
+```bash
+scripts/make-sound-format-clips.sh                                            # extra sound test films into testdata/
+TUNNEL_SELFTEST=1 build/Tunnel.app/Contents/MacOS/Tunnel testdata/p3-sdr-srt.mkv  # the player, as a viewer uses it
+TUNNEL_SELFTEST=sound build/Tunnel.app/Contents/MacOS/Tunnel testdata/sound-mp3.mkv # seamless sound
+```
+
+How to run the prototypes and what they showed: [docs/prototypes.md](docs/prototypes.md).
 
 ## Contributing
 

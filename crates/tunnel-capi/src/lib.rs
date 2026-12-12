@@ -46,6 +46,8 @@ pub struct TNStreamInfo {
     pub dv_el_present: u8,
     pub dv_bl_present: u8,
     pub dv_md_compression: u8,
+    pub dv_source_profile: u8,
+    pub dv_source_bl_compatibility_id: u8,
     pub mastering_primaries: [f64; 6],
     pub mastering_white_point: [f64; 2],
     pub mastering_min_luminance: f64,
@@ -144,6 +146,8 @@ fn to_c(info: &StreamInfo) -> TNStreamInfo {
         dv_el_present: 0,
         dv_bl_present: 0,
         dv_md_compression: 0,
+        dv_source_profile: 0,
+        dv_source_bl_compatibility_id: 0,
         mastering_primaries: [0.0; 6],
         mastering_white_point: [0.0; 2],
         mastering_min_luminance: 0.0,
@@ -194,6 +198,10 @@ fn to_c(info: &StreamInfo) -> TNStreamInfo {
         out.dv_md_compression = dv.md_compression;
         out.dv_config_box = u32::from_be_bytes(dv.box_type());
         out.dv_config = dv.config_record();
+    }
+    if let Some(source) = info.dolby_vision_source {
+        out.dv_source_profile = source.profile;
+        out.dv_source_bl_compatibility_id = source.bl_signal_compatibility_id;
     }
     out
 }

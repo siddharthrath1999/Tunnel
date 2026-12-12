@@ -13,6 +13,9 @@ This page records Tunnel's licence stack and the legal choices behind it. It is 
 | HarfBuzz (planned, via libass) | MIT | Text shaping |
 | FriBidi (planned, via libass) | LGPL-2.1-or-later | Bidirectional text |
 | dav1d (planned) | BSD-2-Clause | AV1 software decoding on M1 and M2 |
+| `dolby_vision` Rust crate, with bitvec, bitvec_helpers, bitstream-io, crc, tinyvec, anyhow and their small helpers | MIT (the helpers: MIT, Apache-2.0 or Zlib, all permissive) | Reads and rewrites Dolby Vision RPUs to convert profile 7 to 8.1 |
+
+Rust dependencies and their licences: `cargo tree -e normal --format "{p} {l}"`. Release builds will bundle their licence notices.
 
 **LGPL compliance.** Because Tunnel is open source, anyone can rebuild it, including against a modified FFmpeg, from this repository. Release builds will also ship the exact FFmpeg source and configuration used. *Open question:* whether signed, notarised builds need anything more for relinking; to confirm with a lawyer before the first public release.
 

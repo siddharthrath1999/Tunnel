@@ -115,10 +115,14 @@ enum DolbyVisionMode: String, CaseIterable {
 /// Describes what `makeVideoFormat` did with Dolby Vision, for logs and the stats overlay.
 func dolbyVisionSummary(_ info: TNStreamInfo, _ mode: DolbyVisionMode) -> String? {
     guard info.has_dolby_vision else { return nil }
-    let name = "Dolby Vision \(info.dv_profile).\(info.dv_bl_signal_compatibility_id)"
+    let packets = "\(info.dv_profile).\(info.dv_bl_signal_compatibility_id)"
+    // A profile 7 file arrives converted to 8.1 by the engine.
+    let file = info.dv_source_profile == 0
+        ? packets : "\(info.dv_source_profile).\(info.dv_source_bl_compatibility_id)"
     if mode == .off || info.dv_config_box == 0 || info.codec != fourCC("hvc1") {
-        return "\(name): ignored, playing the base layer"
+        return "Dolby Vision \(file): ignored, playing the base layer"
     }
+    let name = file == packets ? "Dolby Vision \(file)" : "Dolby Vision \(file), converted to \(packets)"
     let useDvh1 = mode == .dvh1 || (mode == .auto && info.dv_bl_signal_compatibility_id == 0)
     return "\(name): sent as \(useDvh1 ? "dvh1" : "hvc1") + \(fourCCString(info.dv_config_box))"
 }

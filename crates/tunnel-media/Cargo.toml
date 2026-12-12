@@ -8,3 +8,5 @@ publish = false
 
 [dependencies]
 tunnel-ffmpeg-sys = { path = "../tunnel-ffmpeg-sys" }
+# Dolby Vision RPU parsing and profile 7 to 8.1 conversion (MIT).
+dolby_vision = { version = "3.4.0", default-features = false }

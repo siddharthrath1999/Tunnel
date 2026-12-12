@@ -50,6 +50,8 @@ typedef struct TNStreamInfo {
     uint8_t dv_el_present;
     uint8_t dv_bl_present;
     uint8_t dv_md_compression;
+    uint8_t dv_source_profile;              /* the file's own profile when the engine converted it (7 to 8.1); 0 otherwise */
+    uint8_t dv_source_bl_compatibility_id;
     double mastering_primaries[6];   /* Rx, Ry, Gx, Gy, Bx, By (CIE 1931) */
     double mastering_white_point[2];
     double mastering_min_luminance;  /* cd/m2 */

@@ -452,6 +452,49 @@ pub unsafe extern "C" fn tn_audio_decoder_is_atmos(decoder: *const TNAudioDecode
     unsafe { decoder.as_ref() }.is_some_and(|a| a.inner.is_atmos()) as i32
 }
 
+// MARK: Dolby Digital Plus
+
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct TNEac3Info {
+    pub channels: u32,
+    pub channel_mask: u64,
+    pub sample_rate: i32,
+    pub atmos: bool,
+    pub atmos_complexity: u8,
+    pub dec3_size: u8,
+    pub dec3: [u8; 32],
+}
+
+/// # Safety
+/// `data` must point to `size` readable bytes; `out` must be a valid pointer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_eac3_describe(data: *const u8, size: i32, out: *mut TNEac3Info) -> i32 {
+    if data.is_null() || size <= 0 || out.is_null() {
+        return ERR_INVALID_ARGUMENT;
+    }
+    // SAFETY: the caller guarantees `size` readable bytes.
+    let packet = unsafe { std::slice::from_raw_parts(data, size as usize) };
+    let Some(info) = tunnel_media::eac3::describe(packet) else {
+        return 0;
+    };
+    let mut dec3 = [0u8; 32];
+    let len = info.dec3.len().min(32);
+    dec3[..len].copy_from_slice(&info.dec3[..len]);
+    let described = TNEac3Info {
+        channels: info.channels,
+        channel_mask: info.channel_mask,
+        sample_rate: info.sample_rate as i32,
+        atmos: info.atmos,
+        atmos_complexity: info.atmos_complexity,
+        dec3_size: len as u8,
+        dec3,
+    };
+    // SAFETY: `out` is a valid pointer (checked above).
+    unsafe { *out = described };
+    1
+}
+
 // MARK: Subtitles
 
 /// One subtitle track being rendered. Opaque to C; safe to use from several

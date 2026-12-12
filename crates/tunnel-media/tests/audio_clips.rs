@@ -114,3 +114,110 @@ fn every_channel_is_where_its_position_says() {
         }
     }
 }
+
+/// FFmpeg's real surround and Atmos files, from `scripts/fetch-audio-samples.sh`.
+fn sample(name: &str) -> Option<PathBuf> {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../testdata/samples/ffmpeg-fate-audio")
+        .join(name);
+    if path.exists() {
+        Some(path)
+    } else {
+        eprintln!("skipped: {name} not found; run scripts/fetch-audio-samples.sh");
+        None
+    }
+}
+
+#[test]
+fn real_truehd_and_dts_files_decode_with_their_layouts() {
+    for (name, mask, rate, atmos) in [
+        ("atmos.mkv", 0x63F, 48_000, true), // TrueHD Atmos: its 7.1 bed
+        ("master_audio_7.1_24bit.mkv", 0xFF, 48_000, false), // DTS-HD MA 7.1 (wide)
+        ("dtsx_7.1.4_24bit.mkv", 0x63F, 48_000, false), // DTS:X: its 7.1
+        ("x96_xxch_71_24_96_3840.mkv", 0x63F, 96_000, false), // DTS-HD HRA at 96 kHz
+    ] {
+        let Some(path) = sample(name) else { continue };
+        let mut demuxer = Demuxer::open(&path).expect("open");
+        let stream = demuxer.streams()[0].index;
+        let mut decoder = AudioDecoder::open(&demuxer, stream).expect("decoder");
+        let mut seen = None;
+        let mut frames = 0;
+        while let Some(packet) = demuxer.read().expect("read") {
+            if packet.stream_index != stream {
+                continue;
+            }
+            decoder.send_current(&demuxer).expect("send");
+            while let Some(frame) = decoder.receive().expect("receive") {
+                seen = Some((frame.channel_mask, frame.sample_rate, frame.channels));
+                frames += frame.frames;
+                assert!(frame.samples.iter().all(|s| s.is_finite()), "{name}");
+            }
+        }
+        let (got_mask, got_rate, channels) = seen.unwrap_or_else(|| panic!("{name}: no audio"));
+        assert_eq!((got_mask, got_rate, channels), (mask, rate, 8), "{name}");
+        assert!(frames > 1_000, "{name}: decoded {frames} frames");
+        assert_eq!(decoder.is_atmos(), atmos, "{name}: Atmos");
+    }
+}
+
+#[test]
+fn dolby_digital_plus_from_mp4_brings_its_dec3_box() {
+    let Some(path) = sample("the_great_wall_7.1.mp4") else {
+        return;
+    };
+    let demuxer = Demuxer::open(&path).expect("open");
+    let audio = &demuxer.streams()[0];
+    // FFmpeg reads the dec3 box FFmpeg 9.0 wrote, but sees only its 5.1 core
+    // (or less): the true layout comes from the frame headers (test above).
+    assert!(
+        audio.extradata.len() >= 5,
+        "dec3 kept: {} bytes",
+        audio.extradata.len()
+    );
+}
+
+/// Reads the first packet of a file's first audio stream and describes it.
+fn first_eac3_packet(path: &std::path::Path) -> Option<tunnel_media::eac3::Eac3Info> {
+    let mut demuxer = Demuxer::open(path).expect("open");
+    let stream = demuxer
+        .streams()
+        .iter()
+        .find(|s| s.kind == MediaKind::Audio)?
+        .index;
+    while let Some(packet) = demuxer.read().expect("read") {
+        if packet.stream_index == stream {
+            return tunnel_media::eac3::describe(packet.data);
+        }
+    }
+    None
+}
+
+#[test]
+fn dolby_digital_plus_headers_give_the_true_layout_and_atmos() {
+    if let Some(path) = sample("the_great_wall_7.1.mkv") {
+        let info = first_eac3_packet(&path).expect("E-AC-3");
+        assert_eq!(
+            (info.channels, info.channel_mask, info.sample_rate),
+            (8, 0x63F, 48_000),
+            "7.1"
+        );
+        assert!(info.atmos, "Dolby Atmos (joint object coding)");
+        // dec3: an AC-3 core (bsid 6), 3/2 + LFE, one dependent substream
+        // adding Lrs/Rrs (chan_loc bit 1), then the Atmos flag.
+        assert_eq!(info.dec3.len(), 8, "dec3 {:02x?}", info.dec3);
+        assert_eq!(
+            &info.dec3[2..6],
+            &[0x0c, 0x0f, 0x02, 0x02],
+            "dec3 {:02x?}",
+            info.dec3
+        );
+        assert_eq!(info.dec3[6], 0x01, "flag_ec3_extension_type_a");
+        eprintln!("Atmos complexity index {}", info.atmos_complexity);
+    }
+    if let Some(path) = clip("p4-eac3-51-tones.mkv") {
+        let info = first_eac3_packet(&path).expect("E-AC-3");
+        assert_eq!((info.channels, info.channel_mask), (6, 0x60F), "5.1 (side)");
+        assert!(!info.atmos);
+        assert_eq!(info.dec3.len(), 5);
+    }
+}

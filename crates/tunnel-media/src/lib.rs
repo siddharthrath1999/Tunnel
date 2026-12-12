@@ -9,7 +9,9 @@ use std::ptr;
 use tunnel_ffmpeg_sys as ff;
 
 pub mod audio;
+mod bits;
 pub mod dovi;
+pub mod eac3;
 pub mod hevc;
 
 /// FFmpeg's end-of-file error code: `-MKTAG('E','O','F',' ')`.

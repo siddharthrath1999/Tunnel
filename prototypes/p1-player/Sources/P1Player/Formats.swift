@@ -227,6 +227,7 @@ func layoutName(_ mask: UInt64, _ channels: Int) -> String {
     case 0x3F: "5.1"
     case 0x60F: "5.1 (side)"
     case 0x63F: "7.1"
+    case 0xFF: "7.1 (wide)"
     case 0x70F: "6.1"
     default: mask == 0 ? "\(channels) channels" : String(format: "%d channels (0x%llX)", channels, mask)
     }
@@ -257,6 +258,28 @@ func makePCMFormat(channels: Int32, sampleRate: Int32, mask: UInt64) throws -> C
             allocator: kCFAllocatorDefault, asbd: &asbd, layoutSize: raw.count,
             layout: raw.count > 0 ? raw.baseAddress!.assumingMemoryBound(to: AudioChannelLayout.self) : nil,
             magicCookieSize: 0, magicCookie: nil, extensions: nil, formatDescriptionOut: &format)
+    }
+    guard status == noErr, let format else { throw PlayerError.coreMedia("CMAudioFormatDescriptionCreate", status) }
+    return format
+}
+
+/// Dolby Digital Plus as its frame headers describe it, with a dec3 box as cookie.
+func makeEAC3Format(sampleRate: Int32, channels: Int32, mask: UInt64, dec3: Data) throws -> CMAudioFormatDescription {
+    var asbd = AudioStreamBasicDescription()
+    asbd.mSampleRate = Float64(sampleRate)
+    asbd.mFormatID = kAudioFormatEnhancedAC3
+    asbd.mFramesPerPacket = 1536
+    asbd.mChannelsPerFrame = UInt32(channels)
+    let layout = channelLayoutData(mask, Int(channels)) ?? Data()
+    var format: CMAudioFormatDescription?
+    let status = dec3.withUnsafeBytes { rawCookie in
+        layout.withUnsafeBytes { rawLayout in
+            CMAudioFormatDescriptionCreate(
+                allocator: kCFAllocatorDefault, asbd: &asbd, layoutSize: rawLayout.count,
+                layout: rawLayout.count > 0 ? rawLayout.baseAddress!.assumingMemoryBound(to: AudioChannelLayout.self) : nil,
+                magicCookieSize: rawCookie.count, magicCookie: rawCookie.count > 0 ? rawCookie.baseAddress : nil,
+                extensions: nil, formatDescriptionOut: &format)
+        }
     }
     guard status == noErr, let format else { throw PlayerError.coreMedia("CMAudioFormatDescriptionCreate", status) }
     return format

@@ -134,6 +134,20 @@ void tn_audio_decoder_flush(TNAudioDecoder *decoder);
 /* 1 once the decoder has seen Dolby Atmos (TrueHD; decoded as its 7.1 bed). */
 int32_t tn_audio_decoder_is_atmos(const TNAudioDecoder *decoder);
 
+/* Dolby Digital Plus (prototype 4): the true layout and the Atmos flag, read
+ * from a packet's frame headers, and a dec3 box saying the same for Apple. */
+typedef struct TNEac3Info {
+    uint32_t channels;
+    uint64_t channel_mask;        /* FFmpeg/WAVE channel bits */
+    int32_t sample_rate;
+    bool atmos;                   /* Dolby Atmos (joint object coding) */
+    uint8_t atmos_complexity;
+    uint8_t dec3_size;
+    uint8_t dec3[32];             /* EC3SpecificBox payload */
+} TNEac3Info;
+/* 1 with `out` filled when the packet is Dolby Digital Plus, 0 when it isn't. */
+int32_t tn_eac3_describe(const uint8_t *data, int32_t size, TNEac3Info *out);
+
 /* sizeof(TNStreamInfo) as Rust sees it; the app checks it matches. */
 int32_t tn_stream_info_size(void);
 

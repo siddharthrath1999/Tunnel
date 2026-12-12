@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tunnel player with Skip Intro</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#000}
+a{color:#FFFFFF}a:hover{color:#FFB54A}
+button svg{transition:transform .15s ease}
+button:hover svg{transform:scale(1.12)}
+</style>
+</helmet>
+<div style="position: relative; width: 100%; height: 100vh; min-height: 620px; overflow: hidden; background: linear-gradient(180deg, #08111F 0%, #16253F 45%, #33456A 58%, #0A1322 58.3%, #050A12 100%); color: #FFFFFF; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif">
+<div aria-hidden="true" style="position: absolute; left: 66%; bottom: 41.7%; width: 52px; height: 250px; background: #04080F; clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%)"></div>
+<div aria-hidden="true" style="position: absolute; left: calc(66% + 16px); bottom: calc(41.7% + 238px); width: 20px; height: 18px; border-radius: 4px; background: #FFD48A"></div>
+<div aria-hidden="true" style="position: absolute; left: calc(66% + 26px); bottom: calc(41.7% + 200px); width: 46%; height: 110px; background: linear-gradient(90deg, rgba(255,212,138,0.4), rgba(255,212,138,0)); clip-path: polygon(0 46%, 100% 0, 100% 100%, 0 54%)"></div>
+<p aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 36%; margin: 0; text-align: center; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif; font-size: 44px; font-weight: 300; letter-spacing: 0.42em; color: rgba(255,255,255,0.86)">THE LIGHTHOUSE KEEPERS</p>
+
+<div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 0; height: 160px; background: linear-gradient(180deg, rgba(0,0,0,0.55), rgba(0,0,0,0))"></div>
+<div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 280px; background: linear-gradient(0deg, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.42) 45%, rgba(0,0,0,0) 100%)"></div>
+
+<button aria-label="Back to the show" style="position: absolute; left: 34px; top: 28px; width: 52px; height: 52px; border: 0; padding: 0; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H5"></path><path d="M11 5l-7 7 7 7"></path></svg></button>
+
+<button style="position: absolute; right: 48px; bottom: 150px; padding: 13px 26px; border: 1.5px solid rgba(255,255,255,0.82); border-radius: 6px; background: rgba(14,14,16,0.5); color: #FFFFFF; font: inherit; font-size: 17px; font-weight: 600">Skip Intro</button>
+
+<div style="position: absolute; left: 48px; right: 48px; bottom: 22px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 20px">
+<div role="slider" tabindex="0" aria-label="Playback position" aria-valuemin="0" aria-valuemax="3120" aria-valuenow="122" aria-valuetext="2 minutes 2 seconds of 52 minutes" style="position: relative; flex: 1; height: 18px; display: flex; align-items: center">
+<div style="position: absolute; left: 0; right: 0; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.3)"></div>
+<div style="position: absolute; left: 0; width: 3.9%; height: 4px; border-radius: 2px; background: #FFB54A"></div>
+<div style="position: absolute; left: calc(3.9% - 8px); width: 16px; height: 16px; border-radius: 50%; background: #FFB54A"></div>
+</div>
+<span style="font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums">49:58</span>
+</div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 24px">
+<div style="display: flex; align-items: center; gap: 14px">
+<button aria-label="Pause" style="width: 50px; height: 50px; border: 0; padding: 0; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.5" width="4.2" height="15" rx="1.2" fill="currentColor"></rect><rect x="13.8" y="4.5" width="4.2" height="15" rx="1.2" fill="currentColor"></rect></svg></button>
+<button aria-label="Back 10 seconds" style="width: 50px; height: 50px; border: 0; padding: 0; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"></path><path d="M3 3v5h5"></path><text x="12.4" y="15.2" text-anchor="middle" font-size="7.4" font-weight="700" fill="currentColor" stroke="none" font-family="-apple-system, sans-serif">10</text></svg></button>
+<button aria-label="Forward 10 seconds" style="width: 50px; height: 50px; border: 0; padding: 0; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"></path><path d="M21 3v5h-5"></path><text x="11.6" y="15.2" text-anchor="middle" font-size="7.4" font-weight="700" fill="currentColor" stroke="none" font-family="-apple-system, sans-serif">10</text></svg></button>
+<button aria-label="Mute" style="width: 50px; height: 50px; border: 0; padding: 0; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6.5 9H3v6h3.5L11 19z" fill="currentColor" stroke="none"></path><path d="M15.5 8.5a5 5 0 0 1 0 7"></path><path d="M18.5 5.5a9 9 0 0 1 0 13"></path></svg></button>
+</div>
+<p style="margin: 0; font-size: 16px; white-space: nowrap"><b style="font-weight: 600">The Lighthouse Keepers</b><span style="color: #D4D4D8">  ·  E3  Low Tide</span></p>
+<div style="display: flex; align-items: center; justify-content: flex-end; gap: 12px">
+<button aria-label="Next episode" style="width: 50px; height: 50px; border: 0; padding: 0; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 4.8v14.4c0 .8.9 1.3 1.6.8l10-7.2a1 1 0 0 0 0-1.6l-10-7.2C5.9 3.5 5 4 5 4.8z" fill="currentColor" stroke="none"></path><path d="M19.5 4.5v15"></path></svg></button>
+<button aria-label="Episodes" style="width: 50px; height: 50px; border: 0; padding: 0; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7.5" width="14" height="12" rx="2"></rect><path d="M7 4h11a3 3 0 0 1 3 3v9"></path></svg></button>
+<button aria-label="Audio and subtitles" style="width: 50px; height: 50px; border: 0; padding: 0; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5h16a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5h-8.5L7 21v-3.5H4A1.5 1.5 0 0 1 2.5 16V6A1.5 1.5 0 0 1 4 4.5z"></path><path d="M7 9.5h10M7 13h6"></path></svg></button>
+<button aria-label="Picture in picture" style="width: 50px; height: 50px; border: 0; padding: 0; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="19" height="15" rx="2"></rect><rect x="12" y="11.5" width="7" height="5.5" rx="1" fill="currentColor" stroke="none"></rect></svg></button>
+<button aria-label="Full screen" style="width: 50px; height: 50px; border: 0; padding: 0; background: transparent; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9V3.5H9M15 3.5h5.5V9M20.5 15v5.5H15M9 20.5H3.5V15"></path></svg></button>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

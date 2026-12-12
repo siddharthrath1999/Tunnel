@@ -1,0 +1,203 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-12T14:05:47Z"
+  },
+  "title": "Tunnel design round 1",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [
+    {
+      "id": "brand",
+      "name": "Brand"
+    },
+    {
+      "id": "screens",
+      "name": "Key screens"
+    },
+    {
+      "id": "player",
+      "name": "Player prototype"
+    }
+  ],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1600,
+      "h": 1000,
+      "title": "Brand basics",
+      "page": "brand"
+    },
+    "Icon.dc.html": {
+      "x": 1680,
+      "y": 0,
+      "w": 1600,
+      "h": 1000,
+      "title": "App icon: three directions",
+      "page": "brand"
+    },
+    "Home.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1080,
+      "title": "Home",
+      "page": "screens",
+      "expand": "fill"
+    },
+    "Film.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 1380,
+      "title": "Film page",
+      "page": "screens",
+      "expand": "fill"
+    },
+    "Show.dc.html": {
+      "x": 3040,
+      "y": 0,
+      "w": 1440,
+      "h": 1350,
+      "title": "Show page",
+      "page": "screens",
+      "expand": "fill"
+    },
+    "Player.dc.html": {
+      "x": 0,
+      "y": 1790,
+      "w": 1440,
+      "h": 900,
+      "title": "Player: controls and Skip Intro",
+      "page": "screens",
+      "expand": "fill"
+    },
+    "Panel.dc.html": {
+      "x": 1520,
+      "y": 1790,
+      "w": 1440,
+      "h": 900,
+      "title": "Player: audio and subtitles",
+      "page": "screens",
+      "expand": "fill"
+    },
+    "UpNext.dc.html": {
+      "x": 3040,
+      "y": 1790,
+      "w": 1440,
+      "h": 900,
+      "title": "Player: Up Next at the credits",
+      "page": "screens",
+      "expand": "fill"
+    },
+    "Drive.dc.html": {
+      "x": 0,
+      "y": 3100,
+      "w": 1440,
+      "h": 950,
+      "title": "Film on a drive that isn't connected",
+      "page": "screens",
+      "expand": "fill"
+    },
+    "Unplug.dc.html": {
+      "x": 1520,
+      "y": 3100,
+      "w": 1440,
+      "h": 900,
+      "title": "Drive pulled out mid-film",
+      "page": "screens",
+      "expand": "fill"
+    },
+    "WontPlay.dc.html": {
+      "x": 3040,
+      "y": 3100,
+      "w": 1440,
+      "h": 900,
+      "title": "A file that won't play",
+      "page": "screens",
+      "expand": "fill"
+    },
+    "Offline.dc.html": {
+      "x": 4560,
+      "y": 3100,
+      "w": 1440,
+      "h": 760,
+      "title": "No internet",
+      "page": "screens",
+      "expand": "fill"
+    },
+    "FirstRun.dc.html": {
+      "x": 0,
+      "y": 4460,
+      "w": 1440,
+      "h": 880,
+      "title": "First run: an empty library",
+      "page": "screens",
+      "expand": "fill"
+    },
+    "Prototype.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Player prototype: press Play",
+      "page": "player",
+      "expand": "fill",
+      "is_interactive": true
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Icon.dc.html",
+    "Home.dc.html",
+    "Film.dc.html",
+    "Show.dc.html",
+    "Player.dc.html",
+    "Panel.dc.html",
+    "UpNext.dc.html",
+    "Drive.dc.html",
+    "Unplug.dc.html",
+    "WontPlay.dc.html",
+    "Offline.dc.html",
+    "FirstRun.dc.html",
+    "Prototype.dc.html"
+  ],
+  "notes": {
+    "titleLibrary": {
+      "x": 0,
+      "y": -300,
+      "text": "Library",
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "screens"
+    },
+    "titlePlayer": {
+      "x": 0,
+      "y": 1520,
+      "text": "Player",
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "screens"
+    },
+    "titleWrong": {
+      "x": 0,
+      "y": 2830,
+      "text": "When things go wrong",
+      "kind": "title1",
+      "maxW": 6000,
+      "page": "screens"
+    },
+    "titleFirst": {
+      "x": 0,
+      "y": 4190,
+      "text": "First run",
+      "kind": "title1",
+      "maxW": 1440,
+      "page": "screens"
+    }
+  },
+  "designSystems": []
+}

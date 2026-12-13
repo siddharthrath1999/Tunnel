@@ -1,0 +1,481 @@
+// The library (from prototype 6): remembers every drive by its ID (which
+// survives renaming), keeps everything while a drive is away, and always says
+// which drive to connect. There is no code path that deletes an item: a file
+// that disappears is marked missing, and "remove from library" only hides it,
+// undoably. Used only from LibraryModel's queue.
+import CryptoKit
+import CTunnel
+import Foundation
+
+/// A mounted drive.
+struct Volume {
+    let uuid: String
+    let name: String
+    let format: String
+    let capacity: Int64
+    let url: URL
+
+    private static let keys: [URLResourceKey] = [.volumeUUIDStringKey, .volumeNameKey, .volumeLocalizedFormatDescriptionKey, .volumeTotalCapacityKey]
+
+    init?(url: URL) {
+        guard let v = try? url.resourceValues(forKeys: Set(Volume.keys)), let uuid = v.volumeUUIDString else { return nil }
+        self.uuid = uuid
+        name = v.volumeName ?? url.lastPathComponent
+        format = v.volumeLocalizedFormatDescription ?? "unknown format"
+        capacity = Int64(v.volumeTotalCapacity ?? 0)
+        self.url = url.standardizedFileURL
+    }
+
+    static func all() -> [Volume] {
+        (FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: []) ?? []).compactMap(Volume.init(url:))
+    }
+
+    /// The drive holding `url`.
+    static func containing(_ url: URL) -> Volume? {
+        guard let volume = try? url.resourceValues(forKeys: [.volumeURLKey]).volume else { return nil }
+        return Volume(url: volume)
+    }
+
+    var isConnected: Bool { Volume.all().contains { $0.uuid == uuid } }
+}
+
+/// Where an item can be played from, or what to tell the viewer.
+enum ItemLocation {
+    case ready(URL)
+    /// Its drive isn't connected: the words name the drive to connect.
+    case driveAway(String)
+    /// Its drive is connected but the file isn't on it any more.
+    case missing(String)
+}
+
+struct ScanReport: CustomStringConvertible {
+    enum Outcome { case complete, interrupted(String), notConnected }
+    var drive: String
+    var folder: String
+    var outcome: Outcome = .complete
+    var added = 0, unchanged = 0, updated = 0, relinked = 0, back = 0, nowMissing = 0
+
+    var description: String {
+        let counts = "\(added) new, \(unchanged) unchanged, \(updated) changed, \(relinked) found after moving, \(back) back, \(nowMissing) now missing"
+        switch outcome {
+        case .complete: return "'\(drive)', \(folder): complete (\(counts))"
+        case .interrupted(let why): return "'\(drive)', \(folder): stopped, \(why) (\(counts) before it stopped)"
+        case .notConnected: return "'\(drive)', \(folder): not connected, nothing changed"
+        }
+    }
+}
+
+final class Library {
+    let store: Store
+    /// What the library noticed, in plain words (the app would show these).
+    private(set) var events: [String] = []
+    static var mediaExtensions: Set<String> { Episodes.videoExtensions }
+
+    init(path: String) throws {
+        store = try Store(path: path)
+        try store.exec("""
+            CREATE TABLE IF NOT EXISTS drives (
+                id INTEGER PRIMARY KEY, uuid TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+                format TEXT, capacity INTEGER, first_seen REAL, last_seen REAL, mount TEXT);
+            CREATE TABLE IF NOT EXISTS drive_names (drive_id INTEGER NOT NULL REFERENCES drives(id), name TEXT NOT NULL, since REAL);
+            CREATE TABLE IF NOT EXISTS folders (
+                id INTEGER PRIMARY KEY, drive_id INTEGER NOT NULL REFERENCES drives(id), path TEXT NOT NULL,
+                UNIQUE (drive_id, path));
+            CREATE TABLE IF NOT EXISTS items (
+                id INTEGER PRIMARY KEY, drive_id INTEGER NOT NULL REFERENCES drives(id), path TEXT NOT NULL,
+                size INTEGER, quick_hash TEXT, bookmark BLOB, duration REAL, streams TEXT,
+                added REAL, last_seen REAL,
+                missing_since REAL,          -- a complete scan of its connected drive didn't find it
+                hidden INTEGER DEFAULT 0,    -- "remove from library": hidden, undoable
+                resume REAL DEFAULT 0,
+                UNIQUE (drive_id, path));
+            CREATE TABLE IF NOT EXISTS scans (
+                id INTEGER PRIMARY KEY, folder_id INTEGER, started REAL, finished REAL, outcome TEXT);
+            CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, at REAL, text TEXT);
+            """)
+    }
+
+    private var now: Double { Date().timeIntervalSince1970 }
+
+    private func note(_ text: String) {
+        events.append(text)
+        _ = try? store.run("INSERT INTO events (at, text) VALUES (?, ?)", now, text)
+    }
+
+    // MARK: Drives
+
+    /// Records a mounted drive by its ID, noticing a new name. Returns its row id.
+    @discardableResult
+    func remember(_ volume: Volume) throws -> Int64 {
+        if let row = try store.rows("SELECT id, name FROM drives WHERE uuid = ?", volume.uuid).first {
+            let id = row[0] as! Int64, old = row[1] as! String
+            if old != volume.name {
+                try store.run("UPDATE drives SET name = ? WHERE id = ?", volume.name, id)
+                try store.run("INSERT INTO drive_names (drive_id, name, since) VALUES (?, ?, ?)", id, volume.name, now)
+                note("Drive '\(old)' is now called '\(volume.name)'.")
+            }
+            try store.run("UPDATE drives SET last_seen = ?, format = ?, capacity = ?, mount = ? WHERE id = ?", now, volume.format, volume.capacity, volume.url.path, id)
+            return id
+        }
+        let id = try store.run("INSERT INTO drives (uuid, name, format, capacity, first_seen, last_seen, mount) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                               volume.uuid, volume.name, volume.format, volume.capacity, now, now, volume.url.path)
+        try store.run("INSERT INTO drive_names (drive_id, name, since) VALUES (?, ?, ?)", id, volume.name, now)
+        note("New drive: '\(volume.name)' (\(volume.format), \(sizeText(volume.capacity))).")
+        return id
+    }
+
+    /// The mounted volume of a known drive, if it's connected.
+    func volume(forDrive id: Int64) -> Volume? {
+        guard let uuid = try? store.rows("SELECT uuid FROM drives WHERE id = ?", id).first?[0] as? String else { return nil }
+        return Volume.all().first { $0.uuid == uuid }
+    }
+
+    /// Notices new names of connected drives the library knows.
+    func refreshDrives() throws {
+        let known = Set(try store.rows("SELECT uuid FROM drives").compactMap { $0[0] as? String })
+        for volume in Volume.all() where known.contains(volume.uuid) { try remember(volume) }
+    }
+
+    // MARK: Folders and scanning
+
+    /// Adds a folder on any drive and scans it.
+    func addFolder(_ url: URL) throws -> ScanReport {
+        guard let volume = Volume.containing(url) else { throw StoreError(description: "\(url.path) isn't on a drive with an ID") }
+        let driveID = try remember(volume)
+        let inside = relativePath(url, in: volume)
+        try store.run("INSERT OR IGNORE INTO folders (drive_id, path) VALUES (?, ?)", driveID, inside)
+        let folderID = try store.rows("SELECT id FROM folders WHERE drive_id = ? AND path = ?", driveID, inside)[0][0] as! Int64
+        return try scan(folder: folderID)
+    }
+
+    /// Re-checks every folder: connected drives are walked again, the others left alone.
+    func refresh(pausePerFile: TimeInterval = 0) throws -> [ScanReport] {
+        try refreshDrives()
+        return try store.rows("SELECT id FROM folders ORDER BY id").map { try scan(folder: $0[0] as! Int64, pausePerFile: pausePerFile) }
+    }
+
+    /// Walks one folder. Files count as missing only after a complete walk of a
+    /// drive that is still connected at the end. Nothing is ever deleted.
+    func scan(folder folderID: Int64, pausePerFile: TimeInterval = 0) throws -> ScanReport {
+        let row = try store.rows("SELECT f.drive_id, f.path, d.name FROM folders f JOIN drives d ON d.id = f.drive_id WHERE f.id = ?", folderID)[0]
+        let driveID = row[0] as! Int64, folder = row[1] as! String, lastName = row[2] as! String
+        var report = ScanReport(drive: lastName, folder: folder.isEmpty ? "whole drive" : folder)
+        let started = now
+        guard let volume = volume(forDrive: driveID) else {
+            report.outcome = .notConnected
+            let count = try store.rows("SELECT COUNT(*) FROM items WHERE drive_id = ?", driveID)[0][0] as! Int64
+            note("'\(lastName)' isn't connected, so its \(count) items stay as they are.")
+            try store.run("INSERT INTO scans (folder_id, started, finished, outcome) VALUES (?, ?, ?, ?)", folderID, started, now, "not connected")
+            return report
+        }
+        try remember(volume)
+        report.drive = volume.name
+        let root = folder.isEmpty ? volume.url : volume.url.appendingPathComponent(folder)
+        var seen = Set<Int64>()
+        var problem: String?
+        let walker = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey],
+                                                    options: [.skipsHiddenFiles, .skipsPackageDescendants]) { url, error in
+            problem = problem ?? "couldn't read \(url.lastPathComponent): \(error.localizedDescription)"
+            return true
+        }
+        while let url = walker?.nextObject() as? URL {
+            guard Library.mediaExtensions.contains(url.pathExtension.lowercased()) else { continue }
+            if pausePerFile > 0 { Thread.sleep(forTimeInterval: pausePerFile) }
+            guard volume.isConnected else { problem = "the drive was disconnected"; break }
+            do {
+                let (id, change) = try file(url, on: volume, driveID: driveID)
+                seen.insert(id)
+                switch change {
+                case .added: report.added += 1
+                case .unchanged: report.unchanged += 1
+                case .updated: report.updated += 1
+                case .relinked: report.relinked += 1
+                case .back: report.back += 1
+                }
+            } catch {
+                if !volume.isConnected { problem = "the drive was disconnected"; break }
+                problem = problem ?? "couldn't read \(url.lastPathComponent): \(error)"
+            }
+        }
+        if problem == nil, !volume.isConnected { problem = "the drive was disconnected" }
+        if let problem {
+            report.outcome = .interrupted(problem)
+            note("Scan of '\(volume.name)' stopped: \(problem). Nothing was removed or marked missing.")
+        } else {
+            for row in try store.rows("""
+                SELECT id, path, bookmark, missing_since FROM items
+                WHERE drive_id = ? AND (? = '' OR path LIKE ? || '/%')
+                """, driveID, folder, folder) where !seen.contains(row[0] as! Int64) {
+                let id = row[0] as! Int64
+                // Moved somewhere outside this folder? Its bookmark knows (APFS and Mac OS Extended).
+                if let bookmark = row[2] as? Data, let moved = resolve(bookmark, on: volume, for: id) {
+                    try relink(id, to: moved, on: volume, from: row[1] as! String)
+                    report.relinked += 1
+                } else if row[3] == nil {
+                    try store.run("UPDATE items SET missing_since = ? WHERE id = ?", now, id)
+                    report.nowMissing += 1
+                }
+            }
+            if report.nowMissing > 0 {
+                note("\(report.nowMissing) file\(report.nowMissing == 1 ? " is" : "s are") no longer on '\(volume.name)'. Kept in the library, marked missing.")
+            }
+        }
+        try store.run("INSERT INTO scans (folder_id, started, finished, outcome) VALUES (?, ?, ?, ?)", folderID, started, now, report.description)
+        return report
+    }
+
+    private enum Change { case added, unchanged, updated, relinked, back }
+
+    private func file(_ url: URL, on volume: Volume, driveID: Int64) throws -> (Int64, Change) {
+        let inside = relativePath(url, in: volume)
+        let size = Int64(try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0)
+        if let row = try store.rows("SELECT id, size, missing_since FROM items WHERE drive_id = ? AND path = ?", driveID, inside).first {
+            let id = row[0] as! Int64
+            if row[1] as? Int64 == size {
+                try store.run("UPDATE items SET last_seen = ?, missing_since = NULL WHERE id = ?", now, id)
+                return (id, row[2] == nil ? .unchanged : .back)
+            }
+            let hash = try quickHash(url, size: size)
+            let probe = self.probe(url)
+            try store.run("""
+                UPDATE items SET size = ?, quick_hash = ?, bookmark = ?, duration = ?, streams = ?, last_seen = ?, missing_since = NULL
+                WHERE id = ?
+                """, size, hash, bookmark(url), probe.duration, probe.streams, now, id)
+            return (id, .updated)
+        }
+        let hash = try quickHash(url, size: size)
+        // The same file elsewhere on this drive (moved or renamed): keep its history.
+        for row in try store.rows("SELECT id, path FROM items WHERE drive_id = ? AND size = ? AND quick_hash = ?", driveID, size, hash) {
+            let id = row[0] as! Int64, oldPath = row[1] as! String
+            if !FileManager.default.fileExists(atPath: volume.url.appendingPathComponent(oldPath).path) {
+                try relink(id, to: url, on: volume, from: oldPath)
+                return (id, .relinked)
+            }
+        }
+        let probe = self.probe(url)
+        let id = try store.run("""
+            INSERT INTO items (drive_id, path, size, quick_hash, bookmark, duration, streams, added, last_seen)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, driveID, inside, size, hash, bookmark(url), probe.duration, probe.streams, now, now)
+        return (id, .added)
+    }
+
+    private func relink(_ id: Int64, to url: URL, on volume: Volume, from oldPath: String) throws {
+        let inside = relativePath(url, in: volume)
+        try store.run("UPDATE items SET path = ?, bookmark = ?, last_seen = ?, missing_since = NULL WHERE id = ?",
+                      inside, bookmark(url), now, id)
+        note("Found '\(fileTitle(oldPath))' at its new place on '\(volume.name)': \(inside).")
+    }
+
+    /// Where a bookmark points now, if that's a file on `volume` no other item holds.
+    private func resolve(_ bookmark: Data, on volume: Volume, for id: Int64) -> URL? {
+        var stale = false
+        guard let url = try? URL(resolvingBookmarkData: bookmark, options: [.withoutUI, .withoutMounting], relativeTo: nil, bookmarkDataIsStale: &stale),
+              url.path.hasPrefix(volume.url.path + "/"), FileManager.default.fileExists(atPath: url.path) else { return nil }
+        let inside = relativePath(url, in: volume)
+        let holder = try? store.rows("SELECT id FROM items WHERE path = ? AND id != ?", inside, id).first
+        return holder == nil ? url : nil
+    }
+
+    /// The engine's view of a file: length and streams. A file it can't read is
+    /// still listed.
+    private func probe(_ url: URL) -> (duration: Double?, streams: String) {
+        var handle: OpaquePointer?
+        let rc = tn_demuxer_open(url.path, &handle)
+        guard rc == 0, let handle else { return (nil, "can't be read yet (\(engineErrorText(rc)))") }
+        defer { tn_demuxer_close(handle) }
+        var kinds: [String] = []
+        for index in 0..<tn_demuxer_stream_count(handle) {
+            var info = TNStreamInfo()
+            guard tn_demuxer_stream_info(handle, index, &info) == 0 else { continue }
+            switch info.kind {
+            case 1: kinds.append("video \(info.width)x\(info.height)")
+            case 2: kinds.append("audio \(info.channels) ch")
+            case 3: kinds.append("subtitles")
+            default: break
+            }
+        }
+        return (tn_demuxer_duration(handle), kinds.joined(separator: ", "))
+    }
+
+    // MARK: Playing and showing
+
+    /// Where to play an item from, or the words to show instead.
+    func locate(_ id: Int64) throws -> ItemLocation {
+        let row = try store.rows("SELECT i.path, i.bookmark, i.drive_id, d.name FROM items i JOIN drives d ON d.id = i.drive_id WHERE i.id = ?", id)[0]
+        let path = row[0] as! String, driveID = row[2] as! Int64, lastName = row[3] as! String
+        guard let volume = volume(forDrive: driveID) else {
+            return .driveAway("Connect '\(lastName)'\(try identify(driveID)) to play '\(fileTitle(path))'.")
+        }
+        try remember(volume)
+        let url = volume.url.appendingPathComponent(path)
+        if FileManager.default.fileExists(atPath: url.path) { return .ready(url) }
+        if let bookmark = row[1] as? Data, let moved = resolve(bookmark, on: volume, for: id) {
+            try relink(id, to: moved, on: volume, from: path)
+            return .ready(moved)
+        }
+        return .missing("'\(fileTitle(path))' isn't on '\(volume.name)' any more. It was at \(path).")
+    }
+
+    /// Words that tell a drive apart from other known drives with the same
+    /// name, plus an earlier name the viewer may still know it by.
+    private func identify(_ driveID: Int64) throws -> String {
+        let me = try store.rows("SELECT name, format, capacity, last_seen FROM drives WHERE id = ?", driveID)[0]
+        let name = me[0] as! String
+        var parts: [String] = []
+        let twins = try store.rows("SELECT COUNT(*) FROM drives WHERE name = ? AND id != ?", name, driveID)[0][0] as! Int64
+        if twins > 0 {
+            parts += [me[1] as? String ?? "unknown format", sizeText(me[2] as? Int64 ?? 0), "last connected " + dateText(me[3] as? Double ?? 0)]
+        }
+        if let earlier = try store.rows("SELECT name FROM drive_names WHERE drive_id = ? AND name != ? ORDER BY since DESC LIMIT 1", driveID, name).first?[0] as? String {
+            parts.append("formerly '\(earlier)'")
+        }
+        return parts.isEmpty ? "" : " (" + parts.joined(separator: ", ") + ")"
+    }
+
+    func setResume(_ id: Int64, seconds: Double) throws {
+        try store.run("UPDATE items SET resume = ? WHERE id = ?", seconds, id)
+    }
+
+    func resume(_ id: Int64) throws -> Double {
+        try store.rows("SELECT resume FROM items WHERE id = ?", id)[0][0] as? Double ?? 0
+    }
+
+    /// "Remove from library": hides the item; `unhide` brings it back.
+    func hide(_ id: Int64, _ hidden: Bool = true) throws {
+        try store.run("UPDATE items SET hidden = ? WHERE id = ?", hidden, id)
+    }
+
+    /// The first item whose file is called `fileName`, wherever it is.
+    func item(named fileName: String) throws -> Int64? {
+        try store.rows("SELECT id FROM items WHERE path = ? OR path LIKE ? ORDER BY id LIMIT 1", fileName, "%/" + fileName).first?[0] as? Int64
+    }
+
+    func path(of id: Int64) throws -> String { try store.rows("SELECT path FROM items WHERE id = ?", id)[0][0] as! String }
+    func isMissing(_ id: Int64) throws -> Bool { try store.rows("SELECT missing_since FROM items WHERE id = ?", id)[0][0] != nil }
+    func driveName(uuid: String) throws -> String? { try store.rows("SELECT name FROM drives WHERE uuid = ?", uuid).first?[0] as? String }
+
+    /// Every row ever added, hidden and missing ones included.
+    func itemCount() throws -> Int { Int(try store.rows("SELECT COUNT(*) FROM items")[0][0] as! Int64) }
+
+    /// One line per item, as the library would show it.
+    func list() throws -> [String] {
+        let connected = Set(Volume.all().map(\.uuid))
+        return try store.rows("""
+            SELECT i.id, i.path, i.duration, i.resume, i.missing_since, i.hidden, d.name, d.uuid
+            FROM items i JOIN drives d ON d.id = i.drive_id ORDER BY d.name, i.path
+            """).map { r in
+            let place: String
+            if !connected.contains(r[7] as! String) { place = "on '\(r[6] as! String)' (disconnected)" }
+            else if r[4] != nil { place = "missing from '\(r[6] as! String)'" }
+            else { place = "on '\(r[6] as! String)'" }
+            let length = (r[2] as? Double).map { String(format: "%.0f s", $0) } ?? "unreadable"
+            let resume = (r[3] as? Double ?? 0) > 0 ? String(format: ", resume at %.0f s", r[3] as! Double) : ""
+            let hidden = (r[5] as? Int64 ?? 0) != 0 ? ", hidden" : ""
+            return "#\(r[0] as! Int64) \(fileTitle(r[1] as! String)): \(place), \(r[1] as! String), \(length)\(resume)\(hidden)"
+        }
+    }
+
+    // MARK: Helpers
+
+    private func relativePath(_ url: URL, in volume: Volume) -> String {
+        let full = url.standardizedFileURL.path, root = volume.url.path
+        return String(full.dropFirst(root == "/" ? 1 : root.count)).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+    }
+
+    private func bookmark(_ url: URL) -> Data? {
+        try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
+    }
+
+    /// Size plus the first and last 64 KB: tells a moved file from a different one.
+    private func quickHash(_ url: URL, size: Int64) throws -> String {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        withUnsafeBytes(of: size.littleEndian) { hasher.update(bufferPointer: $0) }
+        hasher.update(data: try handle.read(upToCount: 65_536) ?? Data())
+        if size > 131_072 {
+            try handle.seek(toOffset: UInt64(size - 65_536))
+            hasher.update(data: try handle.read(upToCount: 65_536) ?? Data())
+        }
+        return hasher.finalize().prefix(12).map { String(format: "%02x", $0) }.joined()
+    }
+}
+
+func fileTitle(_ path: String) -> String {
+    ((path as NSString).lastPathComponent as NSString).deletingPathExtension
+}
+
+func sizeText(_ bytes: Int64) -> String {
+    ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+}
+
+func dateText(_ seconds: Double) -> String {
+    let formatter = DateFormatter()
+    formatter.dateStyle = .medium
+    formatter.timeStyle = .short
+    return formatter.string(from: Date(timeIntervalSince1970: seconds))
+}
+
+// MARK: What the library window shows
+
+/// One item as the library window shows it.
+struct LibraryEntry: Identifiable, Equatable, Sendable {
+    let id: Int64
+    /// Where it is now, or where it was when its drive was last connected.
+    let url: URL
+    let title: String
+    let detail: String?
+    let episode: EpisodeNumber?
+    let duration: Double?
+    let added: Double
+    let drive: String
+    let connected: Bool
+    let missing: Bool
+}
+
+/// A drive, or the Mac's own disk, as the sidebar shows it.
+struct DriveSummary: Identifiable, Equatable, Sendable {
+    let id: Int64
+    let name: String
+    let connected: Bool
+    let free: Int64?
+    let capacity: Int64
+    let isThisMac: Bool
+    /// The folders added from it, as their last path component ("Movies").
+    let folders: [String]
+}
+
+extension Library {
+    func entries() throws -> [LibraryEntry] {
+        let mounted = Dictionary(Volume.all().map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
+        return try store.rows("""
+            SELECT i.id, i.path, i.duration, i.added, i.missing_since, d.name, d.uuid, d.mount
+            FROM items i JOIN drives d ON d.id = i.drive_id WHERE i.hidden = 0 ORDER BY i.added DESC, i.path
+            """).map { r in
+            let path = r[1] as! String
+            let volume = mounted[r[6] as! String]
+            let base = volume?.url.path ?? (r[7] as? String ?? "/Volumes/\(r[5] as! String)")
+            let url = URL(fileURLWithPath: (base as NSString).appendingPathComponent(path))
+            let (title, detail) = PlayerModel.titles(for: url)
+            return LibraryEntry(id: r[0] as! Int64, url: url, title: title, detail: detail, episode: EpisodeNumber.parse(url),
+                                duration: r[2] as? Double, added: r[3] as? Double ?? 0, drive: r[5] as! String,
+                                connected: volume != nil, missing: r[4] != nil)
+        }
+    }
+
+    func drives() throws -> [DriveSummary] {
+        let mounted = Dictionary(Volume.all().map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
+        return try store.rows("SELECT id, uuid, name, capacity FROM drives ORDER BY name").map { r in
+            let id = r[0] as! Int64
+            let volume = mounted[r[1] as! String]
+            let free = volume.flatMap { try? $0.url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage }
+            let folders = try store.rows("SELECT path FROM folders WHERE drive_id = ? ORDER BY path", id).map { row in
+                let path = row[0] as! String
+                return path.isEmpty ? (r[2] as! String) : (path as NSString).lastPathComponent
+            }
+            return DriveSummary(id: id, name: r[2] as! String, connected: volume != nil, free: free,
+                                capacity: r[3] as? Int64 ?? 0, isThisMac: volume?.url.path == "/", folders: folders)
+        }
+    }
+}

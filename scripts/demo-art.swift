@@ -116,6 +116,10 @@ func serif(_ size: CGFloat, _ weight: NSFont.Weight) -> NSFont {
 
 // MARK: The films and the show
 
+/// False for the website's moving lighthouse, whose beam the page animates itself.
+var drawBeam = true
+
+
 struct Item { let name: String; let scene: (Canvas) -> Void; let poster: (Canvas) -> Void }
 
 let items: [Item] = [
@@ -130,10 +134,10 @@ let items: [Item] = [
         c.ridge(c.h * 0.8, c.h * 0.01, color(0x0A1726), waves: 9, seed: 13)
         let x = c.wide ? c.w * 0.2 : c.w * 0.26, top = c.h * 0.38, base = c.h * 0.64, bw = c.w * (c.wide ? 0.03 : 0.055)
         // the beam, then the cliff and the lighthouse on it
-        c.cg.saveGState()
-        c.polygon([(x, top + bw * 0.4), (c.w * 1.1, top - c.h * 0.12), (c.w * 1.1, top + c.h * 0.1)], color(0xFFE2A0, 0.10))
-        c.cg.restoreGState()
-        c.glow(x, top + bw * 0.4, c.w * 0.16, 0xFFD27A, 0.55)
+        if drawBeam {
+            c.polygon([(x, top + bw * 0.4), (c.w * 1.1, top - c.h * 0.12), (c.w * 1.1, top + c.h * 0.1)], color(0xFFE2A0, 0.10))
+            c.glow(x, top + bw * 0.4, c.w * 0.16, 0xFFD27A, 0.55)
+        }
         c.polygon([(0, c.h * 0.6), (x + bw * 2.2, c.h * 0.63), (x + bw * 4.2, c.h * 0.76), (x + bw * 4.6, c.h), (0, c.h)], color(0x050A13))
         c.polygon([(x - bw / 2, base), (x - bw * 0.34, top + bw), (x + bw * 0.34, top + bw), (x + bw / 2, base)], color(0xDCD3C2))
         for i in 1...3 { c.rect(x - bw / 2, top + bw + (base - top - bw) * CGFloat(i) / 4, bw, bw * 0.28, color(0x9C3B2E, 0.9)) }
@@ -371,4 +375,8 @@ for item in items {
     try draw(item, width: 1000, height: 1500, poster: true).write(to: folder.appendingPathComponent("\(item.name)-poster.jpg"))
     try draw(item, width: 1920, height: 1080, poster: false).write(to: folder.appendingPathComponent("\(item.name)-fanart.jpg"))
 }
-print("drew \(items.count) posters and backdrops in \(folder.path)")
+// The website's hero: the lighthouse without its beam, larger.
+drawBeam = false
+try draw(items[0], width: 2400, height: 1350, poster: false).write(to: folder.appendingPathComponent("\(items[0].name)-plate.jpg"))
+drawBeam = true
+print("drew \(items.count) posters and backdrops in \(folder.path), and the lighthouse plate")

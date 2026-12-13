@@ -22,7 +22,7 @@
 <p align="center"><sub>Beta 1 · free and open source · Macs with Apple silicon, macOS 26 or later</sub></p>
 
 <p align="center">
-  <img src="site/assets/shots/player.jpg" alt="Tunnel playing The Last Lighthouse: a moonlit lighthouse fills the window, with one bar of controls at the bottom" width="860">
+  <img src="site/assets/loops/play.gif" alt="Tunnel playing The Last Lighthouse: the glass controls fade in, a preview glides along the timeline, and they fade away again" width="860">
 </p>
 
 ## What it's like
@@ -39,22 +39,18 @@
 
 <table>
   <tr>
-    <td width="50%"><img src="site/assets/shots/skip-intro.jpg" alt="An episode with a Skip Intro button above the controls"></td>
-    <td width="50%"><img src="site/assets/shots/library-home.jpg" alt="The library: a banner to continue a show, Continue Watching and Recently Added"></td>
+    <td width="50%"><img src="site/assets/loops/skip.gif" alt="A click on Skip Intro jumps past an episode's intro"></td>
+    <td width="50%"><img src="site/assets/loops/upnext.gif" alt="As the credits roll, the Next episode button fills up"></td>
   </tr>
   <tr>
     <td align="center"><sub>Skip Intro, always in the same corner</sub></td>
-    <td align="center"><sub>Home: carry on where you left off</sub></td>
-  </tr>
-  <tr>
-    <td><img src="site/assets/shots/library-films.jpg" alt="A grid of film posters with their years and running times"></td>
-    <td><img src="site/assets/shots/film-page.jpg" alt="A film's page with its backdrop, poster, details, story and a Play button"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>Every film, by its poster</sub></td>
-    <td align="center"><sub>A page for each film and show</sub></td>
+    <td align="center"><sub>Up Next, when the credits roll</sub></td>
   </tr>
 </table>
+
+<p align="center">
+  <img src="site/assets/loops/library.gif" alt="Tunnel's library: Home with Continue Watching, the films by their posters, and a show's page" width="860">
+</p>
 
 <sub>The films in these pictures are made up, with art made for them.</sub>
 

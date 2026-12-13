@@ -631,6 +631,7 @@ enum SelfTest {
     /// out; a card picture made and kept; then prototype 6's drive image plugged in (read-only), its films
     /// added, and pulled out like a cable: they stay, say which drive to connect, and are back when it is.
     static func library(_ controller: LibraryWindowController) {
+        if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "tmdb" { return libraryTMDB(controller) }
         let model = controller.model
         let testdata = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("testdata")
         func hdiutil(_ arguments: [String]) -> String {
@@ -716,6 +717,53 @@ enum SelfTest {
                           "a film's own poster is shown, and kept for when its drive is away")
                     driveAway()
                 }
+            }
+        }
+    }
+
+    /// TUNNEL_SELFTEST=library TUNNEL_PROBE=tmdb (needs this Mac's TMDB key and the internet): with
+    /// TMDB switched on, testdata/tmdb's two real titles get TMDB's story, genres, year and poster, the
+    /// made-up one gets nothing, and after six months everything from TMDB is forgotten with its pictures.
+    static func libraryTMDB(_ controller: LibraryWindowController) {
+        let model = controller.model
+        let testdata = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("testdata")
+        try? FileManager.default.removeItem(at: TMDB.pictures)
+        after(1.5) {
+            check(model.tmdbAvailable, "this build carries a TMDB key")
+            check(!model.tmdbOn, "TMDB is off until the viewer switches it on")
+            model.tmdbOn = true
+            model.addFolders([testdata.appendingPathComponent("tmdb")]) {
+                let started = Date()
+                @MainActor func waitForTMDB() {
+                    if model.tmdbActivity != nil || Date().timeIntervalSince(started) < 2, Date().timeIntervalSince(started) < 60 {
+                        return after(0.5, waitForTMDB)
+                    }
+                    let bunny = model.films.first { $0.title == "Big Buck Bunny" }
+                    check(bunny?.plot != nil && bunny?.genres.contains("Animation") == true && bunny?.year == 2008
+                          && bunny?.poster.map { $0.path.hasPrefix(TMDB.pictures.path) && FileManager.default.fileExists(atPath: $0.path) } == true,
+                          String(format: "Big Buck Bunny gets TMDB's story, genres (%@) and poster, in %.1f s", bunny?.genres.joined(separator: ", ") ?? "none", Date().timeIntervalSince(started)))
+                    let dead = model.films.first { $0.title == "Night of the Living Dead" }
+                    check(dead?.poster != nil && dead?.genres.contains("Horror") == true, "Night of the Living Dead gets its poster and genres too")
+                    let madeUp = model.films.first { $0.title == "Qzxv Lumbering Teapot" }
+                    check(madeUp != nil && madeUp?.plot == nil && madeUp?.poster == nil, "a made-up title gets nothing: no wrong poster")
+                    model.tmdbCounts { counts in
+                        check(counts.found == 2 && counts.unknown == 1, "TMDB was asked about each title once: \(counts.found) found, \(counts.unknown) unknown")
+                        let picture = bunny?.poster
+                        model.tmdbOn = false // nothing more goes out
+                        model.ageTMDBForTests(by: TMDB.keepFor + 24 * 3600) {
+                            model.forgetOldTMDB {
+                                model.tmdbCounts { after in
+                                    let gone = model.films.first { $0.title == "Big Buck Bunny" }
+                                    check(after.found == 0 && after.unknown == 0 && gone?.poster == nil && gone?.plot == nil
+                                          && picture.map { !FileManager.default.fileExists(atPath: $0.path) } == true,
+                                          "after six months, everything from TMDB is forgotten, its pictures too")
+                                    finish()
+                                }
+                            }
+                        }
+                    }
+                }
+                waitForTMDB()
             }
         }
     }

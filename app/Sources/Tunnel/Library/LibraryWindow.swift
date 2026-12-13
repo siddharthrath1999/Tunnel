@@ -46,6 +46,7 @@ struct LibraryView: View {
                 } detail: {
                     LibraryDetail(model: model)
                 }
+                .searchable(text: $model.searchText, placement: .sidebar, prompt: "Films and shows")
             }
         }
         .frame(minWidth: 860, minHeight: 560)
@@ -53,6 +54,7 @@ struct LibraryView: View {
             Task { @MainActor in model.drop(await fileURLs(providers)) }
             return true
         }
+        .sheet(item: $model.away) { item in AwayView(model: model, item: item) }
         .alert(item: $model.message) { message in
             Alert(title: Text(message.title), message: Text(message.detail), dismissButton: .default(Text("OK")))
         }
@@ -127,11 +129,15 @@ private struct LibraryDetail: View {
     var body: some View {
         NavigationStack {
             Group {
+                if !model.searchText.trimmingCharacters(in: .whitespaces).isEmpty {
+                    EntryGrid(model: model, title: "“\(model.searchText)”", entries: model.searchResults)
+                } else {
                 switch model.section ?? .home {
                 case .home: HomeView(model: model)
                 case .films: EntryGrid(model: model, title: "Films", entries: model.films)
                 case .shows: ShowsGrid(model: model)
                 case .drive(let id): EntryGrid(model: model, title: model.drives.first { $0.id == id }?.name ?? "Drive", entries: model.entries(on: id))
+                }
                 }
             }
             .navigationDestination(for: String.self) { name in
@@ -656,6 +662,36 @@ private struct FirstRunView: View {
             RadialGradient(colors: [Color(red: 0.2, green: 0.14, blue: 0.07), Color(red: 9 / 255, green: 9 / 255, blue: 11 / 255)],
                            center: .top, startRadius: 0, endRadius: 520)
         )
+    }
+}
+
+/// A film or episode whose drive is away (design round 1): which drive to connect, and
+/// "Play when it's connected", which plays it as soon as the drive is back.
+private struct AwayView: View {
+    @Bindable var model: LibraryModel
+    let item: AwayItem
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 14) {
+                Image(systemName: "externaldrive.badge.xmark").font(.system(size: 30)).foregroundStyle(Color.lamp)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(item.headline).font(.system(size: 19, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
+                    if !item.facts.isEmpty { Text(item.facts).font(.system(size: 13)).foregroundStyle(.secondary) }
+                }
+            }
+            Text("Your place, artwork and history stay here while the drive is away.")
+                .font(.system(size: 14)).foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button("Not now") { model.away = nil }.keyboardShortcut(.cancelAction)
+                Button("Play when it’s connected") { model.playWhenConnected(item.entry) }
+                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).tint(Color.lamp)
+            }
+            .padding(.top, 6)
+        }
+        .padding(26)
+        .frame(width: 520)
     }
 }
 

@@ -670,13 +670,22 @@ enum SelfTest {
                         guard let film = away.first else { return finish() }
                         model.play(film)
                         after(1) {
-                            check(model.message?.title.hasPrefix("Connect '\(name)'") == true,
-                                  "playing one says which drive to connect: “\(model.message?.title ?? "nothing")”")
-                            model.message = nil
+                            check(model.away?.headline.hasPrefix("Connect '\(name)'") == true && model.away?.facts.hasPrefix("Last connected on") == true,
+                                  "playing one opens the drive-away page: “\(model.away?.headline ?? "nothing")” (\(model.away?.facts ?? ""))")
+                            // "Play when it's connected": caught here, so nothing really plays.
+                            var played: URL?
+                            model.onPlay = { played = $0 }
+                            if let away = model.away { model.playWhenConnected(away.entry) }
                             _ = hdiutil(["attach", "-nobrowse", "-readonly", image])
                             after(2) {
                                 model.reload {
                                     check(model.entries.filter { $0.drive == name }.allSatisfy(\.connected), "plugged back in, they can play again")
+                                    check(played?.lastPathComponent == film.url.lastPathComponent, "“Play when it’s connected” plays it as soon as the drive is back")
+                                    model.searchText = "orchard"
+                                    check(model.searchResults.map(\.title) == ["The Quiet Orchard"], "searching “orchard” finds The Quiet Orchard")
+                                    model.searchText = "lighthouse keeper"
+                                    check(model.searchResults.map(\.title) == ["Harbour Lights"], "searching a show's story finds the show")
+                                    model.searchText = ""
                                     _ = hdiutil(["detach", "-force", "/Volumes/\(name)"])
                                     finish()
                                 }

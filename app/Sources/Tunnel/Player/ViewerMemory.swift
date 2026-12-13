@@ -29,6 +29,11 @@ enum ViewerMemory {
         get { defaults.bool(forKey: "subtitleSDH") }
         set { defaults.set(newValue, forKey: "subtitleSDH") }
     }
+    /// Posters and details from TMDB (decision D30): off until the viewer switches it on.
+    static var tmdbOn: Bool {
+        get { defaults.bool(forKey: "tmdbOn") }
+        set { defaults.set(newValue, forKey: "tmdbOn") }
+    }
 
     // MARK: Where each film stopped
 

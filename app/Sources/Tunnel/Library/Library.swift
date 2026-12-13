@@ -94,6 +94,8 @@ final class Library {
                 title TEXT, year INTEGER, plot TEXT, genres TEXT, certification TEXT,
                 poster TEXT, backdrop TEXT, thumb TEXT, episode_title TEXT,
                 show_title TEXT, show_plot TEXT, show_poster TEXT, show_backdrop TEXT);
+            CREATE TABLE IF NOT EXISTS tmdb (       -- what TMDB said (D30), kept six months at most
+                key TEXT PRIMARY KEY, found INTEGER NOT NULL, json TEXT, fetched REAL NOT NULL);
             CREATE TABLE IF NOT EXISTS scans (
                 id INTEGER PRIMARY KEY, folder_id INTEGER, started REAL, finished REAL, outcome TEXT);
             CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, at REAL, text TEXT);
@@ -447,7 +449,7 @@ struct LibraryEntry: Identifiable, Equatable, Sendable {
     /// The film's title, or an episode's show.
     let title: String
     /// The year for a film; "S1 · E2  Low Tide" for an episode.
-    let detail: String?
+    var detail: String?
     let episode: EpisodeNumber?
     let duration: Double?
     let added: Double
@@ -484,6 +486,7 @@ struct DriveSummary: Identifiable, Equatable, Sendable {
 extension Library {
     func entries() throws -> [LibraryEntry] {
         let mounted = Dictionary(Volume.all().map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
+        let fromTMDB = try tmdbFound()
         return try store.rows("""
             SELECT i.id, i.path, i.duration, i.added, i.missing_since, d.name, d.uuid, d.mount, i.streams,
                    t.title, t.year, t.plot, t.genres, t.certification, t.poster, t.backdrop, t.thumb, t.episode_title,
@@ -515,14 +518,85 @@ extension Library {
                 if let own = r[9] as? String { title = own }
                 if let year { detail = String(year) }
             }
-            return LibraryEntry(id: r[0] as! Int64, url: url, path: path, title: title, detail: detail, episode: episode,
+            var entry = LibraryEntry(id: r[0] as! Int64, url: url, path: path, title: title, detail: detail, episode: episode,
                                 duration: r[2] as? Double, added: r[3] as? Double ?? 0, drive: r[5] as! String,
                                 connected: volume != nil, missing: r[4] != nil, streams: r[8] as? String,
                                 plot: r[11] as? String, year: year.map(Int.init) ?? detail.flatMap { Int($0) },
                                 genres: (r[12] as? String)?.components(separatedBy: "\n") ?? [], certification: r[13] as? String,
                                 poster: file(r[14]), backdrop: file(r[15]), thumb: file(r[16]),
                                 showPlot: r[19] as? String, showPoster: file(r[20]), showBackdrop: file(r[21]))
+            if let tmdb = fromTMDB[TMDB.key(TMDB.lookup(for: entry).kind, title: entry.title, year: TMDB.lookup(for: entry).year)] {
+                fill(&entry, from: tmdb)
+            }
+            return entry
         }
+    }
+
+    /// What TMDB adds where the viewer's own files are silent: their own always win.
+    private func fill(_ entry: inout LibraryEntry, from tmdb: TMDB.Details) {
+        func kept(_ kind: String) -> URL? {
+            let file = TMDB.picture(tmdb.id, kind)
+            return FileManager.default.fileExists(atPath: file.path) ? file : nil
+        }
+        if let episode = entry.episode {
+            if entry.showPlot == nil { entry.showPlot = tmdb.overview }
+            if entry.showPoster == nil { entry.showPoster = kept("poster") }
+            if entry.showBackdrop == nil { entry.showBackdrop = kept("backdrop") }
+            if entry.year == nil { entry.year = tmdb.year }
+            if entry.genres.isEmpty { entry.genres = tmdb.genres }
+            if entry.certification == nil { entry.certification = tmdb.certification }
+            let named = entry.detail.map { $0.contains("  ") } ?? false
+            if !named, let name = tmdb.episodes?["\(episode.season)x\(episode.episode)"] {
+                entry.detail = "S\(episode.season) · E\(episode.episode)  \(name)"
+            }
+        } else {
+            if entry.plot == nil { entry.plot = tmdb.overview }
+            if entry.poster == nil { entry.poster = kept("poster") }
+            if entry.backdrop == nil { entry.backdrop = kept("backdrop") }
+            if entry.year == nil { entry.year = tmdb.year }
+            if entry.genres.isEmpty { entry.genres = tmdb.genres }
+            if entry.certification == nil { entry.certification = tmdb.certification }
+        }
+    }
+
+    // MARK: TMDB (D30)
+
+    /// Everything TMDB found, by lookup key.
+    func tmdbFound() throws -> [String: TMDB.Details] {
+        var found: [String: TMDB.Details] = [:]
+        for row in try store.rows("SELECT key, json FROM tmdb WHERE found = 1") {
+            if let json = (row[1] as? String)?.data(using: .utf8), let details = try? JSONDecoder().decode(TMDB.Details.self, from: json) {
+                found[row[0] as! String] = details
+            }
+        }
+        return found
+    }
+
+    /// When each key was last asked about, and whether TMDB knew it.
+    func tmdbAsked() throws -> [String: (found: Bool, fetched: Double)] {
+        Dictionary(uniqueKeysWithValues: try store.rows("SELECT key, found, fetched FROM tmdb").map { row in
+            (row[0] as! String, ((row[1] as? Int64 ?? 0) != 0, row[2] as? Double ?? 0))
+        })
+    }
+
+    /// Keeps what TMDB said (nil: it didn't know this title).
+    func keepTMDB(_ key: String, _ details: TMDB.Details?) throws {
+        let json = try details.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }
+        try store.run("INSERT OR REPLACE INTO tmdb (key, found, json, fetched) VALUES (?, ?, ?, ?)", key, details != nil, json, now)
+    }
+
+    /// Forgets what TMDB said before `before` (everything, when nil), with its pictures.
+    @discardableResult
+    func forgetTMDB(before: Double?) throws -> Int {
+        let rows = try store.rows("SELECT json FROM tmdb WHERE found = 1 AND fetched < ?", before ?? Double.greatestFiniteMagnitude)
+        for row in rows {
+            if let json = (row[0] as? String)?.data(using: .utf8), let details = try? JSONDecoder().decode(TMDB.Details.self, from: json) {
+                try? FileManager.default.removeItem(at: TMDB.picture(details.id, "poster"))
+                try? FileManager.default.removeItem(at: TMDB.picture(details.id, "backdrop"))
+            }
+        }
+        try store.run("DELETE FROM tmdb WHERE fetched < ?", before ?? Double.greatestFiniteMagnitude)
+        return rows.count
     }
 
     func drives() throws -> [DriveSummary] {

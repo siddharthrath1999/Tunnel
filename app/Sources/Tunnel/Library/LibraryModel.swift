@@ -35,6 +35,16 @@ struct LibraryMessage: Identifiable {
     let detail: String
 }
 
+/// A film or episode whose drive is away: the page that says which drive to connect (design round 1).
+struct AwayItem: Identifiable {
+    let entry: LibraryEntry
+    /// "Connect 'Films 2026' to play 'Film One'."
+    let headline: String
+    /// "Last connected on 12 December · 210 MB drive · Movies/Film One (2024)"
+    let facts: String
+    var id: Int64 { entry.id }
+}
+
 /// A show, from its episodes.
 struct LibraryShow: Identifiable {
     let name: String
@@ -54,6 +64,10 @@ final class LibraryModel {
     private(set) var activity: String?
     var section: Section? = .home
     var message: LibraryMessage?
+    var away: AwayItem?
+    /// What the search field at the top of the sidebar holds.
+    var searchText = ""
+    @ObservationIgnored private var playWhenBack: Int64?
     let pictures = CardPictures()
 
     /// D30: TMDB fills in what the viewer's own files don't say, once they've switched it on.
@@ -105,6 +119,12 @@ final class LibraryModel {
             guard let self else { return }
             if let result { (entries, drives) = result }
             loaded = true
+            // "Play when it's connected": its drive is back.
+            if let id = playWhenBack, let entry = entries.first(where: { $0.id == id }), entry.connected {
+                playWhenBack = nil
+                Trace.note("library: \(entry.title)'s drive is back; playing")
+                play(entry)
+            }
             done?()
             fetchFromTMDB()
         }
@@ -167,11 +187,44 @@ final class LibraryModel {
                 if fromStart { ViewerMemory.remember(0, duration: entry.duration ?? 0, for: url) } // the place is set aside
                 onPlay?(url)
             case .driveAway(let text):
-                message = LibraryMessage(title: text, detail: "Your place, artwork and history stay here while the drive is away.")
+                box.run({ library in try library.driveFacts(for: entry.id) }) { [weak self] facts in
+                    self?.away = AwayItem(entry: entry, headline: text, facts: Self.describe(facts ?? nil))
+                }
             case .missing(let text):
                 message = LibraryMessage(title: text, detail: "It stays in your library. If you put it back, Tunnel finds it again.")
             }
         }
+    }
+
+    /// "Play when it's connected": plays as soon as the item's drive comes back.
+    func playWhenConnected(_ entry: LibraryEntry) {
+        playWhenBack = entry.id
+        away = nil
+    }
+
+    /// "Last connected on 12 December · 210 MB drive · Movies/Film One (2024)".
+    static func describe(_ facts: (lastSeen: Double, capacity: Int64, path: String)?) -> String {
+        guard let facts else { return "" }
+        var parts: [String] = []
+        if facts.lastSeen > 0 {
+            let date = Date(timeIntervalSince1970: facts.lastSeen)
+            parts.append("Last connected on " + date.formatted(.dateTime.day().month(.wide)))
+        }
+        if facts.capacity > 0 { parts.append("\(sizeText(facts.capacity)) drive") }
+        parts.append((facts.path as NSString).deletingLastPathComponent)
+        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    /// Films and shows whose title, story or genre has the search text.
+    var searchResults: [LibraryEntry] {
+        let text = searchText.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { return [] }
+        func matches(_ entry: LibraryEntry) -> Bool {
+            entry.title.localizedStandardContains(text) || (entry.plot ?? "").localizedStandardContains(text)
+                || (entry.showPlot ?? "").localizedStandardContains(text)
+                || entry.genres.contains { $0.localizedStandardContains(text) }
+        }
+        return films.filter(matches) + shows.map { $0.episodes[0] }.filter(matches)
     }
 
     func addFolders(_ urls: [URL], then done: (@MainActor () -> Void)? = nil) {

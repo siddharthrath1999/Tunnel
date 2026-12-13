@@ -559,6 +559,13 @@ extension Library {
         }
     }
 
+    /// What the drive-away page says: when the drive was last connected, its size, and where the item is on it.
+    func driveFacts(for id: Int64) throws -> (lastSeen: Double, capacity: Int64, path: String)? {
+        guard let row = try store.rows("SELECT d.last_seen, d.capacity, i.path FROM items i JOIN drives d ON d.id = i.drive_id WHERE i.id = ?", id).first
+        else { return nil }
+        return (row[0] as? Double ?? 0, row[1] as? Int64 ?? 0, row[2] as! String)
+    }
+
     // MARK: TMDB (D30)
 
     /// Everything TMDB found, by lookup key.

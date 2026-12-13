@@ -83,6 +83,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         library?.showWindow(nil)
     }
 
+    /// The About window: the version with its release name ("Version 0.1.0 (Beta 1)") and the credits.
+    @objc func showAbout(_ sender: Any?) {
+        let info = Bundle.main.infoDictionary ?? [:]
+        var options: [NSApplication.AboutPanelOptionKey: Any] = [:]
+        if let release = info["TunnelReleaseName"] as? String { options[.version] = release }
+        NSApp.orderFrontStandardAboutPanel(options: options)
+    }
+
+    // Links that open in the viewer's browser: the only way Tunnel checks for updates.
+    @objc func checkForUpdates(_ sender: Any?) { browse(Links.releases) }
+    @objc func openWebsite(_ sender: Any?) { browse(Links.website) }
+    @objc func openInstallGuide(_ sender: Any?) { browse(Links.install) }
+    @objc func reportProblem(_ sender: Any?) { browse(Links.issues) }
+    @objc func openGitHub(_ sender: Any?) { browse(Links.github) }
+    private func browse(_ url: URL) { NSWorkspace.shared.open(url) }
+
     @objc func showSettings(_ sender: Any?) {
         if library == nil { showLibrary() }
         guard let model = library?.model else { return }

@@ -45,9 +45,11 @@ struct SettingsView: View {
                 Button("Look through every folder again") { library.refresh() }
             }
             Section("About") {
-                LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?")
-                Link("Tunnel on GitHub", destination: URL(string: "https://github.com/siddharthrath1999/Tunnel")!)
-                Link("Website and install guide", destination: URL(string: "https://siddharthrath1999.github.io/Tunnel/")!)
+                LabeledContent("Version", value: [Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+                                                   Bundle.main.object(forInfoDictionaryKey: "TunnelReleaseName") as? String]
+                                                   .compactMap { $0 }.joined(separator: " · "))
+                Link("Tunnel on GitHub", destination: Links.github)
+                Link("Website and install guide", destination: Links.website)
             }
         }
         .formStyle(.grouped)

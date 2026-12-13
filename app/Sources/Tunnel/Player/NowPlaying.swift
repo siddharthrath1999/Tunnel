@@ -63,9 +63,9 @@ final class NowPlaying {
                 }
             }
         }
-        on(commands.togglePlayPauseCommand) { model, _ in model.togglePlay() }
-        on(commands.playCommand) { model, _ in if !model.isPlaying { model.togglePlay() } }
-        on(commands.pauseCommand) { model, _ in if model.isPlaying { model.togglePlay() } }
+        on(commands.togglePlayPauseCommand) { model, _ in model.togglePlay(from: "a media key") }
+        on(commands.playCommand) { model, _ in if !model.isPlaying { model.togglePlay(from: "a media key") } }
+        on(commands.pauseCommand) { model, _ in if model.isPlaying { model.togglePlay(from: "a media key") } }
         commands.skipForwardCommand.preferredIntervals = [10]
         commands.skipBackwardCommand.preferredIntervals = [10]
         on(commands.skipForwardCommand) { model, _ in model.skip(10) }

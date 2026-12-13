@@ -7,6 +7,51 @@ import SwiftUI
 final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
     let model: PlayerModel
     private let videoView = VideoView()
+    private var pointerMonitor: Any?
+    private var clickMonitor: Any?
+
+    /// For the recording (Trace): where a click landed and what it did.
+    private func traceClick(_ event: NSEvent) {
+        guard let window, event.window === window, let container = window.contentView else { return }
+        let point = event.locationInWindow
+        let hit = container.hitTest(container.convert(point, from: nil))
+        let hitName = hit.map { String(describing: type(of: $0)).components(separatedBy: "<").first! } ?? "nothing"
+        let bottomUp = container.convert(point, from: nil)
+        let local = NSPoint(x: bottomUp.x, y: container.bounds.height - bottomUp.y)
+        let onControls = controlsOwn(local)
+        let before = model.isPlaying
+        Trace.note("\(event.type == .leftMouseDown ? "mouse down" : "mouse up") at \(Int(local.x)),\(Int(local.y)) (click \(event.clickCount)) " +
+                   "hit \(hitName); on controls \(onControls); controls \(model.controlsVisible ? "shown" : "hidden"); " +
+                   "window \(window.isKeyWindow ? "key" : "not key")\(model.isFullScreen ? ", full screen" : ""); film \(before ? "playing" : "paused")")
+        if event.type == .leftMouseUp {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    Trace.note(self.model.isPlaying == before ? "  → film unchanged" : "  → FILM \(self.model.isPlaying ? "PLAYED" : "PAUSED")")
+                }
+            }
+        }
+    }
+    private weak var overlay: OverlayHostingView<PlayerOverlay>?
+
+    /// Whether a point (top-left coordinates of the window's content) belongs
+    /// to the controls right now: the strip along the bottom while they show,
+    /// and everything on the end screen.
+    private func controlsOwn(_ point: CGPoint) -> Bool {
+        guard let content = window?.contentView else { return false }
+        if model.ended { return true }
+        guard model.controlsVisible, !model.showPauseScreen else { return false }
+        return point.y >= content.bounds.height - model.controlsBandHeight
+    }
+
+    private func pointerMoved() {
+        guard let window else { return }
+        let location = NSEvent.mouseLocation
+        guard window.frame.contains(location) else { return }
+        model.touch()
+        let over = overlay?.owns(screenPoint: location) ?? false
+        if model.hoveringControls != over { model.hoveringControls = over }
+    }
     var onClose: (() -> Void)?
 
     init(url: URL) throws {
@@ -17,6 +62,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         window.title = url.lastPathComponent
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
+        window.titlebarSeparatorStyle = .none // no strip behind the window buttons
         window.backgroundColor = .black
         window.appearance = NSAppearance(named: .darkAqua)
         window.collectionBehavior = [.fullScreenPrimary]
@@ -29,9 +75,8 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         videoView.autoresizingMask = [.width, .height]
         container.addSubview(videoView)
         // The controls float over the picture and take a click only where a control is.
-        let regions = HitRegions()
-        let overlay = OverlayHostingView(rootView: PlayerOverlay(model: model, regions: regions))
-        overlay.regions = regions
+        let overlay = OverlayHostingView(rootView: PlayerOverlay(model: model))
+        self.overlay = overlay
         overlay.autoresizingMask = [.width, .height]
         container.addSubview(overlay)
         window.contentView = container
@@ -49,15 +94,45 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         window.center()
 
         videoView.attach(model.session, videoSize: model.videoSize)
-        videoView.onClick = { [weak self] in self?.model.togglePlay() }
+        videoView.onClick = { [weak self] in self?.model.togglePlay(from: "a click on the picture") }
         videoView.onDoubleClick = { [weak self] in
             // The first click of the two already toggled playback: undo it.
-            self?.model.togglePlay()
+            self?.model.togglePlay(from: "a double-click on the picture")
             self?.window?.toggleFullScreen(nil)
         }
         videoView.onKey = { [weak self] event in self?.handleKey(event) ?? false }
+        // One rule for where the controls are, asked by the overlay (to take a
+        // click) and by the picture (to refuse one).
+        overlay.owns = { [weak self] point in self?.controlsOwn(point) ?? false }
+        videoView.ignoresClick = { [weak self] windowPoint in
+            guard let self, let content = self.window?.contentView else { return false }
+            let local = content.convert(windowPoint, from: nil)
+            return self.controlsOwn(NSPoint(x: local.x, y: content.bounds.height - local.y))
+        }
         container.onPointerMove = { [weak self] in self?.model.touch() }
-        container.onPointerExit = { [weak self] in self?.model.pointerLeft() }
+        // Every pointer movement over the window shows the controls, whichever
+        // view is under it and whether or not the window is in front.
+        // Decided by where the pointer actually is, not by which view or window
+        // macOS says the event belongs to: over the window shows the controls,
+        // over the controls keeps them up.
+        pointerMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] event in
+            self?.pointerMoved()
+            return event
+        }
+        if Trace.enabled {
+            clickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { [weak self] event in
+                self?.traceClick(event)
+                return event
+            }
+        }
+        // Only a pointer really outside the window counts as leaving: a pop-up
+        // over the window (a menu, a label) sends the same "exited" signal.
+        container.onPointerExit = { [weak self] in
+            guard let self, let window = self.window else { return }
+            let inside = window.frame.contains(NSEvent.mouseLocation)
+            Trace.note("pointer exited signal; pointer really \(inside ? "inside" : "outside") the window")
+            if !inside { self.model.pointerLeft() }
+        }
         model.onSessionChange = { [weak self] session in
             guard let self else { return }
             videoView.attach(session, videoSize: model.videoSize)
@@ -65,7 +140,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         model.onControlsChange = { [weak self] visible in
             guard let self else { return }
             setChromeVisible(visible)
-            videoView.subtitleLift = visible ? (model.look == .clean ? 104 : 128) : 0
+            videoView.subtitleLift = visible ? 128 : 0 // clear of the glass bar
         }
         model.onToggleFullScreen = { [weak self] in self?.window?.toggleFullScreen(nil) }
         model.onCloseRequest = { [weak self] in self?.window?.close() }
@@ -76,30 +151,99 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
 
     override func showWindow(_ sender: Any?) {
         super.showWindow(sender)
+        hideTitlebarStrip()
         window?.makeFirstResponder(videoView)
         model.start()
     }
 
-    func windowDidBecomeKey(_ notification: Notification) { model.becameFront() }
+    func windowDidBecomeKey(_ notification: Notification) {
+        Trace.note("window became key")
+        model.becameFront()
+        hideTitlebarStrip()
+    }
+
+    /// macOS 26 draws a frosted strip across the top of the window behind its
+    /// buttons. The player shows nothing at the top (decision D26), so that
+    /// strip is hidden and only the buttons remain, fading with the controls.
+    /// AppKit can rebuild the titlebar, so this runs again after window changes.
+    /// Hides the title bar's decoration and frosted blur; returns how many were showing.
+    @discardableResult private func hideTitlebarStrip() -> Int {
+        guard let titlebar = window?.standardWindowButton(.closeButton)?.superview,
+              let container = titlebar.superview else { return 0 }
+        var hid = 0
+        for view in container.subviews where !view.isHidden && String(describing: type(of: view)).contains("TitlebarDecoration") {
+            view.isHidden = true
+            hid += 1
+        }
+        // The frosted look itself is a blur layer behind the buttons.
+        for layer in titlebar.layer?.sublayers ?? [] where !layer.isHidden && String(describing: type(of: layer)) == "CABackdropLayer" {
+            layer.isHidden = true
+            hid += 1
+        }
+        return hid
+    }
+    /// macOS adds the strip a moment after the window opens and may add it again later, so every
+    /// window update checks for it (a handful of views and layers, so it costs next to nothing).
+    func windowDidUpdate(_ notification: Notification) {
+        let hid = hideTitlebarStrip()
+        if hid > 0 { Trace.note("top strip: macOS added \(hid) piece(s); hidden") }
+    }
+    func windowDidResize(_ notification: Notification) { hideTitlebarStrip() }
+    func windowDidResignKey(_ notification: Notification) {
+        Trace.note("window lost key")
+        hideTitlebarStrip()
+    }
+    func windowDidEnterFullScreen(_ notification: Notification) { hideTitlebarStrip() }
     // The full-screen button shows the way back out once the window fills the screen.
-    func windowWillEnterFullScreen(_ notification: Notification) { model.setFullScreen(true) }
-    func windowDidExitFullScreen(_ notification: Notification) { model.setFullScreen(false) }
+    func windowWillEnterFullScreen(_ notification: Notification) {
+        Trace.note("entering full screen")
+        model.setFullScreen(true)
+    }
+    func windowDidExitFullScreen(_ notification: Notification) {
+        Trace.note("left full screen")
+        model.setFullScreen(false)
+        hideTitlebarStrip()
+    }
     func windowDidFailToEnterFullScreen(_ window: NSWindow) { model.setFullScreen(false) }
 
     func windowWillClose(_ notification: Notification) {
+        if let pointerMonitor { NSEvent.removeMonitor(pointerMonitor) }
+        if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
+        pointerMonitor = nil
+        clickMonitor = nil
         videoView.detach()
         model.stop()
         onClose?()
     }
 
-    /// The close, minimise and zoom buttons fade with the controls; the
-    /// pointer hides while the film plays undisturbed.
+    /// The window's whole top strip (its buttons, and the strip macOS draws
+    /// behind them) fades with the controls, so nothing is left at the top;
+    /// the pointer hides while the film plays undisturbed.
     private func setChromeVisible(_ visible: Bool) {
         guard let window else { return }
-        for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
-            window.standardWindowButton(kind)?.animator().alphaValue = visible ? 1 : 0
+        let titlebar = window.standardWindowButton(.closeButton)?.superview?.superview ?? window.standardWindowButton(.closeButton)
+        if visible {
+            if Trace.enabled, let bar = window.standardWindowButton(.closeButton)?.superview {
+                let blurs = (bar.layer?.sublayers ?? []).filter { String(describing: type(of: $0)) == "CABackdropLayer" }
+                let decorations = (bar.superview?.subviews ?? []).filter { String(describing: type(of: $0)).contains("TitlebarDecoration") }
+                Trace.note("top strip before showing: \(blurs.count) blur layer(s), \(blurs.filter { !$0.isHidden }.count) showing; " +
+                           "\(decorations.count) decoration(s), \(decorations.filter { !$0.isHidden }.count) showing")
+            }
+            hideTitlebarStrip() // also checked on every window update (windowDidUpdate)
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.3
+            titlebar?.animator().alphaValue = visible ? 1 : 0
         }
         if !visible { NSCursor.setHiddenUntilMouseMoves(true) }
+    }
+
+    /// The title bar's frosted strip and decoration, counted for the self-test: (found, showing).
+    var titlebarStripShowing: (found: Int, showing: Int) {
+        guard let bar = window?.standardWindowButton(.closeButton)?.superview else { return (0, 0) }
+        let blurs = (bar.layer?.sublayers ?? []).filter { String(describing: type(of: $0)) == "CABackdropLayer" }
+        let decorations = (bar.superview?.subviews ?? []).filter { String(describing: type(of: $0)).contains("TitlebarDecoration") }
+        return (blurs.count + decorations.count, blurs.filter { !$0.isHidden }.count + decorations.filter { !$0.isHidden }.count)
     }
 
     // MARK: Keys (the shortcuts people already know from Netflix and YouTube)
@@ -108,7 +252,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         let flags = event.modifierFlags.intersection([.command, .control, .option])
         guard flags.isEmpty else { return false }
         switch event.keyCode {
-        case 49: model.togglePlay()                       // space
+        case 49: model.togglePlay(from: "the space key")    // space
         case 123: model.skip(-10)                         // ←
         case 124: model.skip(10)                          // →
         case 126: model.setVolume(model.volume + 0.1, pulse: true) // ↑
@@ -117,7 +261,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
             if window?.styleMask.contains(.fullScreen) == true { window?.toggleFullScreen(nil) } else { return false }
         default:
             switch event.charactersIgnoringModifiers?.lowercased() {
-            case "k": model.togglePlay()
+            case "k": model.togglePlay(from: "the k key")
             case "j": model.skip(-10)
             case "l": model.skip(10)
             case "f": window?.toggleFullScreen(nil)
@@ -133,14 +277,12 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
 
     // MARK: Menu commands (the Playback and View menus send these)
 
-    @objc func togglePlayback(_ sender: Any?) { model.togglePlay() }
+    @objc func togglePlayback(_ sender: Any?) { model.togglePlay(from: "the Playback menu") }
     @objc func skipBackward(_ sender: Any?) { model.skip(-10) }
     @objc func skipForward(_ sender: Any?) { model.skip(10) }
     @objc func volumeUp(_ sender: Any?) { model.setVolume(model.volume + 0.1, pulse: true) }
     @objc func volumeDown(_ sender: Any?) { model.setVolume(model.volume - 0.1, pulse: true) }
     @objc func toggleMute(_ sender: Any?) { model.setMuted(!model.muted, pulse: true) }
-    @objc func useCleanLook(_ sender: Any?) { ViewerMemory.look = .clean }
-    @objc func useGlassBarLook(_ sender: Any?) { ViewerMemory.look = .glassBar }
     @objc func toggleSubtitles(_ sender: Any?) { model.toggleSubtitles() }
     @objc func showAudioAndSubtitles(_ sender: Any?) { model.touch(); model.menuOpen = true }
     @objc func togglePictureInPicture(_ sender: Any?) { model.togglePictureInPicture() }
@@ -155,8 +297,6 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
             return model.selectedSubtitle != nil || model.subtitleTracks.contains { $0.enabled }
         case #selector(togglePictureInPicture(_:)):
             item.title = model.pictureInPictureActive ? "Exit Picture in Picture" : "Picture in Picture"
-        case #selector(useCleanLook(_:)): item.state = model.look == .clean ? .on : .off
-        case #selector(useGlassBarLook(_:)): item.state = model.look == .glassBar ? .on : .off
         default: break
         }
         return true

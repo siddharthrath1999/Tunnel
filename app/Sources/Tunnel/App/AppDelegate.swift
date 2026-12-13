@@ -42,6 +42,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             players.append(player)
             if SelfTest.enabled, players.count == 1 { SelfTest.prepare(player) }
+            // For checking the player on screen without sound (TUNNEL_START_MUTED=1).
+            if ProcessInfo.processInfo.environment["TUNNEL_START_MUTED"] != nil { player.model.setMuted(true) }
             player.showWindow(nil)
             if SelfTest.enabled, players.count == 1 { SelfTest.run(player) }
             NSDocumentController.shared.noteNewRecentDocumentURL(url)

@@ -1,18 +1,12 @@
-// The parts both player looks are built from: Liquid Glass, buttons whose
-// icons move, the volume slider, the timeline with its preview picture, and
-// the audio and subtitles menu.
+// The parts the player is built from: Liquid Glass, buttons whose icons move,
+// the volume control, the timeline with its preview picture, and the audio
+// and subtitles menu.
 import AppKit
 import SwiftUI
 
 extension Color {
     /// Lamp, Tunnel's one accent: progress, and the main button on a screen.
     static let lamp = Color(red: 1, green: 181 / 255, blue: 74 / 255)
-}
-
-/// The two looks the viewer can switch between (View › Player Look).
-enum PlayerLook: String, CaseIterable {
-    case clean, glassBar
-    var name: String { self == .clean ? "Clean" : "Glass Bar" }
 }
 
 // MARK: - Glass
@@ -23,7 +17,6 @@ enum GlassRendering { case live, drawn }
 
 /// What the self-test wants drawn that a viewer would cause with the pointer.
 struct OverlayPreview {
-    var look: PlayerLook?
     var hover = false
     var scrubFraction: Double?
     var volumeOpen = false
@@ -93,37 +86,29 @@ extension View {
 
 // MARK: - Where clicks belong
 
-/// Where the overlay's controls are, so clicks anywhere else reach the picture.
-final class HitRegions { var rects: [CGRect] = [] }
-
-struct HitRegionKey: PreferenceKey {
-    static let defaultValue: [CGRect] = []
-    static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) { value += nextValue() }
-}
-
-extension View {
-    /// Marks this view as something to click while `active`.
-    func clickable(_ active: Bool) -> some View {
-        background {
-            GeometryReader { proxy in
-                Color.clear.preference(key: HitRegionKey.self, value: active ? [proxy.frame(in: .named("overlay"))] : [])
-            }
-        }
-    }
-}
-
-/// The SwiftUI overlay over the picture: takes a click only where a control is.
+/// The SwiftUI overlay over the picture. It takes a click only where the
+/// controls are (decided by `owns`, from the window's geometry), so every
+/// other click reaches the picture.
 final class OverlayHostingView<Content: View>: NSHostingView<Content> {
-    var regions = HitRegions()
+    /// Whether a point (top-left coordinates of this view) belongs to the controls right now.
+    var owns: (CGPoint) -> Bool = { _ in false }
+
+    /// The same, for a point on the screen.
+    func owns(screenPoint: NSPoint) -> Bool {
+        guard let window else { return false }
+        let local = convert(window.convertPoint(fromScreen: screenPoint), from: nil)
+        return owns(isFlipped ? local : NSPoint(x: local.x, y: bounds.height - local.y))
+    }
 
     /// Clicking a control never takes the keyboard from the picture, so Space
     /// and the arrow keys keep working.
     override var acceptsFirstResponder: Bool { false }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
-        let p = isFlipped ? local : NSPoint(x: local.x, y: bounds.height - local.y)
-        return regions.rects.contains { $0.contains(p) } ? super.hitTest(point) : nil
+        guard owns(isFlipped ? local : NSPoint(x: local.x, y: bounds.height - local.y)) else { return nil }
+        return super.hitTest(point) ?? self
     }
 }
 
@@ -135,20 +120,22 @@ struct PressStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.86 : 1)
             .animation(.spring(response: 0.22, dampingFraction: 0.6), value: configuration.isPressed)
+            // The icon shrinks while pressed, but the area that takes the click keeps its full size,
+            // so a click near the rim isn't lost when the button shrinks under the pointer.
+            .contentShape(Rectangle())
     }
 }
 
 enum Spin { case clockwise, counterClockwise }
 
-/// A bold white icon. Over the film a glass circle rises under the pointer;
-/// inside the glass bar a soft highlight does instead. Icons morph when they
-/// change (play into pause) and can spin when pressed (the skip arrows).
+/// A bold white icon on the glass bar: a soft light circle under the
+/// pointer, a little press. Icons morph when they change (play into pause)
+/// and the skip arrows spin when pressed.
 struct ControlButton: View {
     let symbol: String
     let label: String
     var size: CGFloat = 23
     var diameter: CGFloat = 50
-    var onGlass = false
     var variableValue: Double?
     var spin: Spin?
     let action: () -> Void
@@ -165,20 +152,16 @@ struct ControlButton: View {
                 .font(.system(size: size, weight: .semibold))
                 .symbolRenderingMode(.hierarchical)
                 .frame(width: diameter, height: diameter)
+                .background(Circle().fill(.white.opacity(hovering || preview.hover ? 0.16 : 0)))
                 .contentShape(Circle())
         }
         .buttonStyle(PressStyle())
         .foregroundStyle(.white)
-        .shadow(color: .black.opacity(onGlass ? 0 : 0.6), radius: 9, y: 1)
-        .background { if onGlass { Circle().fill(.white.opacity(hot ? 0.16 : 0)) } }
-        .tunnelGlass(.clear, interactive: true, in: Circle(), enabled: !onGlass && hot)
         .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.16), value: hot)
+        .animation(.easeOut(duration: 0.16), value: hovering)
         .help(label)
         .accessibilityLabel(label)
     }
-
-    private var hot: Bool { hovering || preview.hover }
 
     @ViewBuilder private var icon: some View {
         let image = Image(systemName: symbol, variableValue: variableValue)
@@ -210,54 +193,74 @@ struct PillButtonStyle: ButtonStyle {
 
 // MARK: - Volume
 
-/// The speaker, and a level slider that slides out of it under the pointer.
+/// The speaker. Under the pointer a level pops up above it in glass, like
+/// Netflix's, so nothing in the bar moves. Moving from the speaker up to the
+/// level keeps it open; it closes a moment after the pointer leaves both.
 struct VolumeControl: View {
     @Bindable var model: PlayerModel
-    var onGlass = false
-    @State private var open = false
+    let active: Bool
+    @State private var overButton = false
+    @State private var overLevel = false
+    @State private var closing: DispatchWorkItem?
     @Environment(\.overlayPreview) private var preview
 
     var body: some View {
-        let showing = open || preview.volumeOpen
-        HStack(spacing: 0) {
-            ControlButton(symbol: model.muted ? "speaker.slash.fill" : "speaker.wave.3.fill",
-                          label: model.muted ? "Turn sound on" : "Mute", onGlass: onGlass || showing,
-                          variableValue: model.muted ? nil : Double(model.volume)) {
-                model.setMuted(!model.muted)
-            }
+        let showing = model.volumeOpen || preview.volumeOpen
+        ControlButton(symbol: model.muted ? "speaker.slash.fill" : "speaker.wave.3.fill",
+                      label: model.muted ? "Turn sound on" : "Mute",
+                      variableValue: model.muted ? nil : Double(model.volume)) {
+            model.setMuted(!model.muted)
+        }
+        .onHover { overButton = $0; update() }
+        .overlay(alignment: .bottom) {
             if showing {
-                LevelSlider(value: Double(model.muted ? 0 : model.volume)) { model.setVolume(Float($0)) }
-                    .frame(width: 96)
-                    .padding(.trailing, 14)
-                    .transition(.move(edge: .leading).combined(with: .opacity))
+                VerticalLevel(value: Double(model.muted ? 0 : model.volume)) { model.setVolume(Float($0)) }
+                    .frame(width: 44, height: 150)
+                    .tunnelGlass(.regular, in: Capsule())
+                    .onHover { overLevel = $0; update() }
+                    .padding(.bottom, 72) // a clear gap above the bar (the bar's top is 60 pt above this button's bottom)
+                    .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottom)))
             }
         }
-        .tunnelGlass(.clear, in: Capsule(), enabled: showing && !onGlass)
-        .onHover { hovering in withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { open = hovering } }
+        .animation(.spring(response: 0.28, dampingFraction: 0.85), value: showing)
+    }
+
+    private func update() {
+        closing?.cancel()
+        if overButton || overLevel {
+            if !model.volumeOpen { model.volumeOpen = true }
+        } else {
+            let close = DispatchWorkItem { model.volumeOpen = false }
+            closing = close
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: close)
+        }
     }
 }
 
-/// A slim level: white for what's set, thicker under the pointer.
-struct LevelSlider: View {
+/// A slim upright level: white for what's set, wider under the pointer.
+struct VerticalLevel: View {
     let value: Double
     let onChange: (Double) -> Void
     @State private var hovering = false
 
     var body: some View {
         GeometryReader { proxy in
-            let width = max(1, proxy.size.width)
-            ZStack(alignment: .leading) {
+            let height = max(1, proxy.size.height - 36)
+            let level = min(1, max(0, value))
+            ZStack(alignment: .bottom) {
                 Capsule().fill(.white.opacity(0.28))
-                Capsule().fill(.white).frame(width: max(5, width * min(1, max(0, value))))
+                Capsule().fill(.white).frame(height: max(6, height * level))
             }
-            .frame(height: hovering ? 7 : 5)
-            .frame(maxHeight: .infinity)
+            .frame(width: hovering ? 8 : 6, height: height)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).onChanged { onChange(min(1, max(0, $0.location.x / width))) })
+            .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
+                let fromTop = drag.location.y - 18
+                onChange(min(1, max(0, 1 - fromTop / height)))
+            })
             .onHover { hovering = $0 }
             .animation(.easeOut(duration: 0.15), value: hovering)
         }
-        .frame(height: 26)
         .accessibilityElement()
         .accessibilityLabel("Volume")
         .accessibilityValue("\(Int((value * 100).rounded())) percent")
@@ -271,7 +274,7 @@ struct LevelSlider: View {
 /// pointer, and above it the picture and time at the pointer. Click or drag to move.
 struct Scrubber: View {
     @Bindable var model: PlayerModel
-    /// How far above the timeline the preview floats (more inside the glass bar, to clear it).
+    /// How far above the timeline the preview floats (enough to clear the glass bar).
     var bubbleLift: CGFloat = 8
     @State private var hoverX: CGFloat?
     @Environment(\.overlayPreview) private var preview
@@ -279,66 +282,78 @@ struct Scrubber: View {
     var body: some View {
         GeometryReader { proxy in
             let width = max(1, proxy.size.width)
-            let shown = model.scrubbing ?? model.seekTarget ?? model.time
-            let fraction = model.duration > 0 ? min(1, max(0, shown / model.duration)) : 0
             let pointer = hoverX ?? preview.scrubFraction.map { CGFloat($0) * width }
-            let active = pointer != nil || model.scrubbing != nil
-            let thick: CGFloat = active ? 10 : 6
-            ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.3)).frame(height: thick)
-                if let pointer {
-                    Capsule().fill(.white.opacity(0.42)).frame(width: min(width, max(0, pointer)), height: thick)
+            ScrubberTrack(model: model, pointer: pointer, width: width)
+                .frame(width: width, height: proxy.size.height)
+                .contentShape(Rectangle())
+                .onContinuousHover { phase in
+                    switch phase {
+                    case .active(let point):
+                        hoverX = point.x
+                        model.hoverTimeline(at: Double(min(1, max(0, point.x / width))) * model.duration)
+                    case .ended:
+                        hoverX = nil
+                        if model.scrubbing == nil { model.hoverTimeline(at: nil) }
+                    }
                 }
-                Capsule().fill(Color.lamp)
-                    .frame(width: max(thick, width * fraction), height: thick)
-                    .shadow(color: Color.lamp.opacity(active ? 0.6 : 0.35), radius: active ? 9 : 5)
-                Circle().fill(.white)
-                    .frame(width: 18, height: 18)
-                    .shadow(color: .black.opacity(0.35), radius: 3)
-                    .scaleEffect(active ? 1 : 0.3)
-                    .opacity(active ? 1 : 0)
-                    .offset(x: width * fraction - 9)
-            }
-            .frame(width: width, height: proxy.size.height)
-            .contentShape(Rectangle())
-            .onContinuousHover { phase in
-                switch phase {
-                case .active(let point):
-                    hoverX = point.x
-                    model.hoverTimeline(at: Double(min(1, max(0, point.x / width))) * model.duration)
-                case .ended:
-                    hoverX = nil
-                    if model.scrubbing == nil { model.hoverTimeline(at: nil) }
+                .gesture(DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        let time = Double(min(1, max(0, value.location.x / width))) * model.duration
+                        model.scrubbing = time
+                        hoverX = min(width, max(0, value.location.x))
+                        model.hoverTimeline(at: time)
+                    }
+                    .onEnded { value in
+                        model.seek(to: Double(min(1, max(0, value.location.x / width))) * model.duration)
+                        model.scrubbing = nil
+                    })
+                .overlay(alignment: .topLeading) {
+                    if let pointer {
+                        let size = PreviewBubble.size(picture: model.previewImage != nil)
+                        PreviewBubble(model: model, time: Double(min(1, max(0, pointer / width))) * model.duration)
+                            .offset(x: min(max(0, pointer - size.width / 2), width - size.width),
+                                    y: -size.height - bubbleLift)
+                            .allowsHitTesting(false)
+                            .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .bottom)))
+                    }
                 }
-            }
-            .gesture(DragGesture(minimumDistance: 0)
-                .onChanged { value in
-                    let time = Double(min(1, max(0, value.location.x / width))) * model.duration
-                    model.scrubbing = time
-                    hoverX = min(width, max(0, value.location.x))
-                    model.hoverTimeline(at: time)
-                }
-                .onEnded { value in
-                    model.seek(to: Double(min(1, max(0, value.location.x / width))) * model.duration)
-                    model.scrubbing = nil
-                })
-            .overlay(alignment: .topLeading) {
-                if let pointer {
-                    let size = PreviewBubble.size(picture: model.previewImage != nil)
-                    PreviewBubble(model: model, time: Double(min(1, max(0, pointer / width))) * model.duration)
-                        .offset(x: min(max(0, pointer - size.width / 2), width - size.width),
-                                y: -size.height - bubbleLift)
-                        .allowsHitTesting(false)
-                        .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .bottom)))
-                }
-            }
-            .animation(.spring(response: 0.26, dampingFraction: 0.82), value: active)
-            .accessibilityElement()
-            .accessibilityLabel("Playback position")
-            .accessibilityValue("\(timeText(shown)) of \(timeText(model.duration))")
-            .accessibilityAdjustableAction { direction in model.skip(direction == .increment ? 10 : -10) }
+                .animation(.easeOut(duration: 0.18), value: pointer == nil)
         }
         .frame(height: 28)
+        .accessibilityElement()
+        .accessibilityLabel("Playback position")
+        .accessibilityValue("\(timeText(model.time)) of \(timeText(model.duration))")
+        .accessibilityAdjustableAction { direction in model.skip(direction == .increment ? 10 : -10) }
+    }
+}
+
+/// What the timeline draws: the only part that changes with the clock.
+private struct ScrubberTrack: View {
+    @Bindable var model: PlayerModel
+    let pointer: CGFloat?
+    let width: CGFloat
+
+    var body: some View {
+        let shown = model.scrubbing ?? model.seekTarget ?? model.time
+        let fraction = model.duration > 0 ? min(1, max(0, shown / model.duration)) : 0
+        let active = pointer != nil || model.scrubbing != nil
+        let thick: CGFloat = active ? 10 : 6
+        ZStack(alignment: .leading) {
+            Capsule().fill(.white.opacity(0.3)).frame(height: thick)
+            if let pointer {
+                Capsule().fill(.white.opacity(0.42)).frame(width: min(width, max(0, pointer)), height: thick)
+            }
+            Capsule().fill(Color.lamp)
+                .frame(width: max(thick, width * fraction), height: thick)
+                .shadow(color: Color.lamp.opacity(active ? 0.6 : 0.35), radius: active ? 9 : 5)
+            Circle().fill(.white)
+                .frame(width: 18, height: 18)
+                .shadow(color: .black.opacity(0.35), radius: 3)
+                .scaleEffect(active ? 1 : 0.3)
+                .opacity(active ? 1 : 0)
+                .offset(x: width * fraction - 9)
+        }
+        .animation(.easeOut(duration: 0.18), value: active)
     }
 }
 

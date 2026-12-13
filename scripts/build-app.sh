@@ -20,6 +20,12 @@ xcrun actool app/Resources/AppIcon.icon --compile "$app/Contents/Resources" --pl
   --minimum-deployment-target 26.0 --app-icon AppIcon --output-partial-info-plist build/icon-partial.plist \
   --output-format human-readable-text --errors > /dev/null
 printf 'APPL????' > "$app/Contents/PkgInfo"
+# TMDB's logo (its terms ask for it beside the credit), and Tunnel's TMDB key when this
+# Mac has one (decision D30). The key never goes into the repository: it's read from
+# TMDB_TOKEN_FILE, or from the Keys and Secrets folder beside the projects folder.
+cp app/Resources/TMDB.svg "$app/Contents/Resources/"
+token_file="${TMDB_TOKEN_FILE:-$(cd .. && cd .. && pwd)/Keys and Secrets/tmdb-token.txt}"
+if [ -r "$token_file" ]; then cp "$token_file" "$app/Contents/Resources/tmdb-token"; chmod 644 "$app/Contents/Resources/tmdb-token"; else echo "note: no TMDB key, so this build can't fetch posters from TMDB"; fi
 codesign --force --sign - "$app" 2>&1 | grep -v "replacing existing signature" || true
 echo "built $app"
 

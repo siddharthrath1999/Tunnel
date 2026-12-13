@@ -46,7 +46,7 @@ def resample(pts, step):
         res.append((a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u))
     return res, total
 
-def brush(pts, width, seed=1, land=0.07, lift=0.14, lift_to=0.3, down=0.32, waver=0.09, step=1.15, drift_k=0.12):
+def brush(pts, width, seed=1, land=0.07, lift=0.14, lift_to=0.3, down=0.32, waver=0.09, step=1.15, drift_k=0.12, land_from=0.25, cycles=1.0):
     """Outline of a brush stroke along pts (a fine polyline)."""
     pts, total = resample(pts, step)
     n = len(pts); left = []; right = []
@@ -57,11 +57,11 @@ def brush(pts, width, seed=1, land=0.07, lift=0.14, lift_to=0.3, down=0.32, wave
         tx, ty = tx / l, ty / l; nx, ny = -ty, tx
         s = i / (n - 1)
         w = width
-        w *= min(1.0, 0.25 + 0.75 * s / land) if s < land else 1.0               # the pen lands
+        w *= min(1.0, land_from + (1 - land_from) * s / land) if s < land else 1.0  # the pen lands
         if s > 1 - lift: w *= 1 - (1 - lift_to) * ((s - (1 - lift)) / lift) ** 1.4  # and lifts
         w *= 1 + down * max(0.0, ty)                                              # downstrokes swell
-        w *= 1 + waver * math.sin(2 * math.pi * (2.3 * s + ph[0])) + 0.5 * waver * math.sin(2 * math.pi * (6.1 * s + ph[1]))
-        drift = drift_k * min(width, 3.6) * math.sin(2 * math.pi * (3.7 * s + ph[2]))  # the hand isn't a ruler
+        w *= 1 + waver * math.sin(2 * math.pi * (2.3 * cycles * s + ph[0])) + 0.5 * waver * math.sin(2 * math.pi * (6.1 * cycles * s + ph[1]))
+        drift = drift_k * min(width, 3.6) * math.sin(2 * math.pi * (3.7 * cycles * s + ph[2]))  # the hand isn't a ruler
         cx, cy = p[0] + nx * drift, p[1] + ny * drift
         left.append((cx + nx * w / 2, cy + ny * w / 2)); right.append((cx - nx * w / 2, cy - ny * w / 2))
     end_c = ((left[-1][0] + right[-1][0]) / 2, (left[-1][1] + right[-1][1]) / 2)

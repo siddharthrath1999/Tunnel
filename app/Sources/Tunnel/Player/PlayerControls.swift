@@ -24,7 +24,8 @@ struct PlayerOverlay: View {
             if (model.loading || preview.loading) && !ended {
                 LoadingLight(still: rendering == .drawn).transition(.opacity)
             }
-            PulseView(pulse: preview.pulse ?? model.pulse)
+            PulseView(pulse: preview.pulse ?? model.pulse,
+                      raised: model.cornerShowing || preview.skip != nil || preview.upNext != nil)
             GlassBarControls(model: model, active: controls)
                 .opacity(controls ? 1 : 0)
             // Above the bar's solid zone, so a click on these buttons reaches them.
@@ -342,6 +343,8 @@ private struct EndScreen: View {
 /// skipped to, or the volume level.
 private struct PulseView: View {
     let pulse: Pulse?
+    /// Lifted clear of Skip Intro or Up Next while one shows (small windows put them level).
+    var raised = false
 
     var body: some View {
         GeometryReader { proxy in
@@ -352,6 +355,9 @@ private struct PulseView: View {
                     .tunnelGlass(.regular, in: Capsule())
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment(pulse))
                     .padding(.horizontal, proxy.size.width * 0.12)
+                    // Centred as always, unless the window is short enough for it to meet the corner's
+                    // buttons: then just enough room below keeps its middle 110 pt above their base.
+                    .padding(.bottom, raised ? max(0, 2 * (PlayerModel.cornerBottom + 110) - proxy.size.height) : 0)
                     .transition(.scale(scale: 0.8).combined(with: .opacity))
             }
         }

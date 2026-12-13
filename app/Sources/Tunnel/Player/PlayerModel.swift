@@ -89,6 +89,8 @@ final class PlayerModel {
     private(set) var markers: Markers?
     /// The episode after this one in the same folder, for Up Next.
     let nextEpisode: URL?
+    /// Listening for the intro and credits in the background (IntroFinder).
+    private(set) var listening = false
     /// How far Up Next's countdown has run (0 to 1), while it shows.
     private(set) var upNextProgress: Double?
     @ObservationIgnored private var upNextDismissed = false
@@ -187,6 +189,7 @@ final class PlayerModel {
             MainActor.assumeIsolated { self?.tick() }
         }
         NowPlaying.shared.show(self)
+        listenForIntroAndCredits()
     }
 
     func stop() {
@@ -301,6 +304,29 @@ final class PlayerModel {
 
     /// The end screen's Close.
     func requestClose() { onCloseRequest?() }
+
+    /// D20's third layer: when the chapters don't say where an episode's intro and credits are,
+    /// its sound is compared with its neighbours' in the background, and what's found shows up
+    /// as soon as it arrives (the Skip Intro button, the timeline, Up Next at the credits).
+    private func listenForIntroAndCredits() {
+        guard EpisodeNumber.parse(url) != nil, markers?.intro == nil || markers?.credits == nil else { return }
+        let url = self.url, started = Date()
+        listening = true
+        Trace.note("listening for the intro and credits")
+        IntroFinder.queue.async {
+            let found = IntroFinder.find(for: url)
+            DispatchQueue.main.async { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.listening = false
+                    self.markers = Markers.merging(self.markers, found)
+                    Trace.note(String(format: "listening done in %.1f s: intro %@, credits %@", Date().timeIntervalSince(started),
+                                      found?.intro.map { String(format: "%.1f–%.1f s", $0.lowerBound, $0.upperBound) } ?? "none",
+                                      found?.credits.map { String(format: "from %.1f s", $0) } ?? "none"))
+                }
+            }
+        }
+    }
 
     // MARK: Skip Intro and Up Next (decision D20)
 

@@ -1,6 +1,7 @@
 // Skip Intro and Up Next (decision D20): where a film's or an episode's recap,
 // intro and credits are, and which episode comes next. Chapter names come
-// first; community databases and Tunnel's own audio matching are the next layers.
+// first, then Tunnel's own audio matching (IntroFinder); community databases
+// are the layer still to come.
 import Foundation
 
 /// A chapter marker from the file.
@@ -12,7 +13,7 @@ struct Chapter: Equatable {
 
 /// Where the recap, the intro and the credits are, and what told us.
 struct Markers: Equatable {
-    enum Source: String { case chapters }
+    enum Source: String { case chapters, listening, chaptersAndListening }
     var recap: ClosedRange<Double>?
     var intro: ClosedRange<Double>?
     /// Where the credits start.
@@ -55,6 +56,17 @@ struct Markers: Equatable {
             guard let next = title.dropFirst(name.count).first else { return true }
             return !next.isLetter
         }
+    }
+
+    /// What listening found, filling in what the chapters didn't say.
+    static func merging(_ markers: Markers?, _ found: IntroFinder.Found?) -> Markers? {
+        guard let found, found.intro != nil || found.credits != nil else { return markers }
+        var merged = markers ?? Markers(source: .listening)
+        var used = false
+        if merged.intro == nil, let intro = found.intro { merged.intro = intro; used = true }
+        if merged.credits == nil, let credits = found.credits { merged.credits = credits; used = true }
+        if used, markers != nil { merged.source = .chaptersAndListening }
+        return merged
     }
 
     private init(source: Source) { self.source = source }

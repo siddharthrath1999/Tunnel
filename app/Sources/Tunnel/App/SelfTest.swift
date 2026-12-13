@@ -331,6 +331,11 @@ enum SelfTest {
             after(4) { NSApp.terminate(nil) }
             return
         }
+        if let folder = environment["TUNNEL_SNAPSHOT_MOTION"], let frame = environment["TUNNEL_SNAPSHOT_FRAME"] {
+            after(2) { motion(model, frame: URL(fileURLWithPath: frame), scene: environment["TUNNEL_MOTION_SCENE"] ?? "play",
+                              to: URL(fileURLWithPath: folder)) }
+            return
+        }
         if let folder = environment["TUNNEL_SNAPSHOT_DIR"], let frame = environment["TUNNEL_SNAPSHOT_FRAME"] {
             after(2) { snapshot(model, frame: URL(fileURLWithPath: frame), to: URL(fileURLWithPath: folder)) }
             after(5) { NSApp.terminate(nil) }
@@ -941,6 +946,124 @@ enum SelfTest {
                         .background(RoundedRectangle(cornerRadius: 18).fill(Color(white: 0.13)))
                         .environment(\.colorScheme, .dark),
                       to: folder.appendingPathComponent("menu.png"))
+            }
+        }
+    }
+
+    /// TUNNEL_SNAPSHOT_MOTION=<folder> with TUNNEL_SNAPSHOT_FRAME=<picture> and TUNNEL_MOTION_SCENE=play,
+    /// skip or upnext: the real player controls, drawn frame by frame (30 a second, 1920 x 1080) over
+    /// a slowly moving picture, for the website's loops. scripts/make-loops.sh turns them into video.
+    static func motion(_ model: PlayerModel, frame: URL, scene: String, to folder: URL) {
+        guard let image = NSImage(contentsOf: frame) else { return print("qa: no frame at \(frame.path)") }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        model.touch()
+        model.hoverTimeline(at: model.duration * 0.42)
+
+        struct Beat { var preview: OverlayPreview?; var opacity = 1.0; var cursor: CGPoint?; var pressed = false; var dip = 0.0; var shift = 0.0 }
+        func ease(_ x: Double) -> Double { let t = min(max(x, 0), 1); return t * t * (3 - 2 * t) }
+        func ramp(_ t: Double, _ a: Double, _ b: Double) -> Double { ease((t - a) / (b - a)) }
+        let skipButton = CGPoint(x: 1082, y: 571) // the Skip Intro button, in the 1280 x 720 scene
+
+        let length: Double
+        let beat: (Double) -> Beat
+        switch scene {
+        case "skip":
+            length = 7
+            beat = { t in
+                var b = Beat(preview: OverlayPreview(skip: "Skip Intro"))
+                if t < 0.8 { b.preview = nil }
+                b.opacity = t < 2.75 ? ramp(t, 0.8, 1.2) : 1 - ramp(t, 4.8, 5.2)
+                if t >= 2.75 { b.preview = t < 5.2 ? OverlayPreview() : nil }
+                if t >= 1.2 && t < 3.4 {
+                    let start = CGPoint(x: 760, y: 760), k = ramp(t, 1.3, 2.4)
+                    b.cursor = CGPoint(x: start.x + (skipButton.x - start.x) * k, y: start.y + (skipButton.y - start.y) * k)
+                    b.pressed = t >= 2.5 && t < 2.75
+                }
+                b.dip = t >= 2.75 ? 0.55 * (1 - ramp(t, 2.75, 3.1)) : 0
+                b.shift = t >= 2.75 ? 1 - ramp(t, 5.2, 7) : 0 // a new place in the episode, easing back for the loop
+                return b
+            }
+        case "upnext":
+            length = 6
+            beat = { t in
+                var b = Beat(preview: OverlayPreview(upNext: ramp(t, 0.9, 4.6) * 0.999))
+                if t < 0.5 || t >= 5.3 { b.preview = nil }
+                b.opacity = ramp(t, 0.5, 0.9) * (1 - ramp(t, 4.9, 5.3))
+                return b
+            }
+        default: // "play"
+            length = 7
+            beat = { t in
+                var b = Beat(preview: OverlayPreview())
+                if t < 1.0 || t >= 5.6 { b.preview = nil }
+                b.opacity = ramp(t, 1.0, 1.4) * (1 - ramp(t, 5.2, 5.6))
+                if t >= 1.8 && t < 4.0 {
+                    b.preview = OverlayPreview(hover: true, scrubFraction: 0.18 + 0.44 * ramp(t, 1.8, 3.9))
+                }
+                return b
+            }
+        }
+
+        func cursorShape() -> Path {
+            Path { p in
+                let points: [(Double, Double)] = [(0, 0), (0, 17), (4.2, 13.2), (7.2, 20), (9.8, 18.9), (6.9, 12.3), (12.6, 12.3)]
+                p.addLines(points.map { CGPoint(x: $0.0 * 1.35, y: $0.1 * 1.35) })
+                p.closeSubpath()
+            }
+        }
+        func view(at t: Double) -> some View {
+            let b = beat(t)
+            // TUNNEL_MOTION_STILL=1 keeps the picture still (for GIFs, which can't compress a moving picture).
+            let still = ProcessInfo.processInfo.environment["TUNNEL_MOTION_STILL"] != nil
+            let zoom = still ? 1.0 : 1.04 + 0.022 * sin(2 * .pi * t / length) + 0.05 * b.shift
+            return ZStack(alignment: .topLeading) {
+                Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+                    .frame(width: 1280, height: 720)
+                    .scaleEffect(zoom, anchor: UnitPoint(x: still ? 0.5 : 0.5 + 0.12 * b.shift, y: 0.5))
+                if let preview = b.preview {
+                    PlayerOverlay(model: model).environment(\.overlayPreview, preview).opacity(b.opacity)
+                }
+                if b.dip > 0 { Color.black.opacity(b.dip) }
+                if let cursor = b.cursor {
+                    ZStack {
+                        cursorShape().fill(Color.white)
+                        cursorShape().stroke(Color.black, lineWidth: 1.2)
+                    }
+                    .frame(width: 18, height: 28, alignment: .topLeading)
+                    .scaleEffect(b.pressed ? 0.86 : 1, anchor: .topLeading)
+                    .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
+                    .offset(x: cursor.x - 2, y: cursor.y - 2)
+                }
+            }
+            .frame(width: 1280, height: 720)
+            .clipped()
+            .environment(\.glassRendering, .drawn)
+        }
+
+        let count = Int(length * 30)
+        func render(_ range: Range<Int>, then done: @escaping @MainActor () -> Void) {
+            for index in range {
+                let renderer = ImageRenderer(content: view(at: Double(index) / 30))
+                renderer.scale = 1.5
+                guard let picture = renderer.cgImage,
+                      let jpeg = NSBitmapImageRep(cgImage: picture).representation(using: .jpeg, properties: [.compressionFactor: 0.93])
+                else { print("qa: frame \(index) failed"); continue }
+                try? jpeg.write(to: folder.appendingPathComponent(String(format: "frame-%04d.jpg", index)))
+            }
+            done()
+        }
+        after(1.5) {
+            if scene == "skip" {
+                let jump = Int(2.75 * 30)
+                render(0..<jump) {
+                    model.seek(to: 212) // after the intro, as Skip Intro does
+                    after(1.2) {
+                        model.touch()
+                        render(jump..<count) { print("qa: drew \(count) frames of \(scene)"); NSApp.terminate(nil) }
+                    }
+                }
+            } else {
+                render(0..<count) { print("qa: drew \(count) frames of \(scene)"); NSApp.terminate(nil) }
             }
         }
     }

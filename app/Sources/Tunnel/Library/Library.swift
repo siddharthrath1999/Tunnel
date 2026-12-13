@@ -89,6 +89,11 @@ final class Library {
                 hidden INTEGER DEFAULT 0,    -- "remove from library": hidden, undoable
                 resume REAL DEFAULT 0,
                 UNIQUE (drive_id, path));
+            CREATE TABLE IF NOT EXISTS details (   -- the viewer's own NFO files and artwork, read at each scan
+                item_id INTEGER PRIMARY KEY REFERENCES items(id), source TEXT, updated REAL,
+                title TEXT, year INTEGER, plot TEXT, genres TEXT, certification TEXT,
+                poster TEXT, backdrop TEXT, thumb TEXT, episode_title TEXT,
+                show_title TEXT, show_plot TEXT, show_poster TEXT, show_backdrop TEXT);
             CREATE TABLE IF NOT EXISTS scans (
                 id INTEGER PRIMARY KEY, folder_id INTEGER, started REAL, finished REAL, outcome TEXT);
             CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, at REAL, text TEXT);
@@ -185,6 +190,7 @@ final class Library {
             do {
                 let (id, change) = try file(url, on: volume, driveID: driveID)
                 seen.insert(id)
+                try keep(LocalDetails.read(for: url, isEpisode: EpisodeNumber.parse(url) != nil), for: id, on: volume)
                 switch change {
                 case .added: report.added += 1
                 case .unchanged: report.unchanged += 1
@@ -225,6 +231,18 @@ final class Library {
     }
 
     private enum Change { case added, unchanged, updated, relinked, back }
+
+    /// Keeps what's beside a file (paths inside its drive, so they still make sense when it comes back).
+    private func keep(_ details: LocalDetails, for id: Int64, on volume: Volume) throws {
+        func inside(_ url: URL?) -> String? { url.map { relativePath($0, in: volume) } }
+        try store.run("""
+            INSERT OR REPLACE INTO details (item_id, source, updated, title, year, plot, genres, certification, poster, backdrop,
+                                            thumb, episode_title, show_title, show_plot, show_poster, show_backdrop)
+            VALUES (?, 'local', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, id, now, details.title, details.year, details.plot, details.genres.isEmpty ? nil : details.genres.joined(separator: "\n"),
+            details.certification, inside(details.poster), inside(details.backdrop), inside(details.thumb), details.episodeTitle,
+            details.showTitle, details.showPlot, inside(details.showPoster), inside(details.showBackdrop))
+    }
 
     private func file(_ url: URL, on volume: Volume, driveID: Int64) throws -> (Int64, Change) {
         let inside = relativePath(url, in: volume)
@@ -424,7 +442,11 @@ struct LibraryEntry: Identifiable, Equatable, Sendable {
     let id: Int64
     /// Where it is now, or where it was when its drive was last connected.
     let url: URL
+    /// Where it is inside its drive ("Films/The Long Evening (2024)/The Long Evening.mkv").
+    let path: String
+    /// The film's title, or an episode's show.
     let title: String
+    /// The year for a film; "S1 · E2  Low Tide" for an episode.
     let detail: String?
     let episode: EpisodeNumber?
     let duration: Double?
@@ -432,6 +454,19 @@ struct LibraryEntry: Identifiable, Equatable, Sendable {
     let drive: String
     let connected: Bool
     let missing: Bool
+    /// "video 3840x2160, audio 6 ch, subtitles", from the engine.
+    let streams: String?
+    // From the viewer's own NFO files and artwork.
+    var plot: String?
+    var year: Int?
+    var genres: [String] = []
+    var certification: String?
+    var poster: URL?
+    var backdrop: URL?
+    var thumb: URL?
+    var showPlot: String?
+    var showPoster: URL?
+    var showBackdrop: URL?
 }
 
 /// A drive, or the Mac's own disk, as the sidebar shows it.
@@ -450,17 +485,43 @@ extension Library {
     func entries() throws -> [LibraryEntry] {
         let mounted = Dictionary(Volume.all().map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
         return try store.rows("""
-            SELECT i.id, i.path, i.duration, i.added, i.missing_since, d.name, d.uuid, d.mount
-            FROM items i JOIN drives d ON d.id = i.drive_id WHERE i.hidden = 0 ORDER BY i.added DESC, i.path
+            SELECT i.id, i.path, i.duration, i.added, i.missing_since, d.name, d.uuid, d.mount, i.streams,
+                   t.title, t.year, t.plot, t.genres, t.certification, t.poster, t.backdrop, t.thumb, t.episode_title,
+                   t.show_title, t.show_plot, t.show_poster, t.show_backdrop
+            FROM items i JOIN drives d ON d.id = i.drive_id LEFT JOIN details t ON t.item_id = i.id
+            WHERE i.hidden = 0 ORDER BY i.added DESC, i.path
             """).map { r in
             let path = r[1] as! String
             let volume = mounted[r[6] as! String]
             let base = volume?.url.path ?? (r[7] as? String ?? "/Volumes/\(r[5] as! String)")
+            func file(_ value: Any?) -> URL? {
+                (value as? String).map { URL(fileURLWithPath: (base as NSString).appendingPathComponent($0)) }
+            }
             let url = URL(fileURLWithPath: (base as NSString).appendingPathComponent(path))
-            let (title, detail) = PlayerModel.titles(for: url)
-            return LibraryEntry(id: r[0] as! Int64, url: url, title: title, detail: detail, episode: EpisodeNumber.parse(url),
+            let episode = EpisodeNumber.parse(url)
+            var (title, detail) = PlayerModel.titles(for: url)
+            // A film in its own "Title (Year)" folder: the folder knows the year when the file doesn't.
+            if episode == nil, detail == nil {
+                let (folderTitle, folderYear) = PlayerModel.titles(for: url.deletingLastPathComponent())
+                if folderYear != nil, folderTitle.lowercased().hasPrefix(title.lowercased()) || title.lowercased().hasPrefix(folderTitle.lowercased()) {
+                    (title, detail) = (folderTitle, folderYear)
+                }
+            }
+            let year = r[10] as? Int64
+            if let episode {
+                if let show = r[18] as? String { title = show }
+                if let name = r[17] as? String { detail = "S\(episode.season) · E\(episode.episode)  \(name)" }
+            } else {
+                if let own = r[9] as? String { title = own }
+                if let year { detail = String(year) }
+            }
+            return LibraryEntry(id: r[0] as! Int64, url: url, path: path, title: title, detail: detail, episode: episode,
                                 duration: r[2] as? Double, added: r[3] as? Double ?? 0, drive: r[5] as! String,
-                                connected: volume != nil, missing: r[4] != nil)
+                                connected: volume != nil, missing: r[4] != nil, streams: r[8] as? String,
+                                plot: r[11] as? String, year: year.map(Int.init) ?? detail.flatMap { Int($0) },
+                                genres: (r[12] as? String)?.components(separatedBy: "\n") ?? [], certification: r[13] as? String,
+                                poster: file(r[14]), backdrop: file(r[15]), thumb: file(r[16]),
+                                showPlot: r[19] as? String, showPoster: file(r[20]), showBackdrop: file(r[21]))
         }
     }
 

@@ -3,7 +3,8 @@
 # Next (TUNNEL_PROBE=episodes): two minutes each, with chapter markers named as
 # real releases name them (a cold open, "Intro", the episode, "Credits"); the
 # third has no chapters. Made on the Mac with Homebrew's ffmpeg: no downloads.
-# Output: testdata/episodes/Harbour Lights S01E0{1,2,3}.mkv
+# Output: testdata/episodes/Harbour Lights S01E0{1,2,3}.mkv, and links to prototype 7's season
+# as testdata/season/Lighthouse S01E0{1..6}.mkv when it's there.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/testdata/episodes"
@@ -51,3 +52,11 @@ for n in 1 2 3; do
   fi
 done
 ls -1 "$OUT"
+
+# Prototype 7's six-episode season (made by `P7Features make-clips`), linked under episode names in
+# testdata/season, for checking audio matching (TUNNEL_PROBE=matching).
+if ls "$ROOT"/testdata/p7/p7-episode-0[1-6].mkv >/dev/null 2>&1; then
+  mkdir -p "$ROOT/testdata/season"
+  for n in 1 2 3 4 5 6; do ln -sf "../p7/p7-episode-0$n.mkv" "$ROOT/testdata/season/Lighthouse S01E0$n.mkv"; done
+  ls -1 "$ROOT/testdata/season"
+fi

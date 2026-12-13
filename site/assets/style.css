@@ -140,7 +140,6 @@ h2.display { font-size: clamp(36px, 5vw, 64px); }
 
 /* ---------- The library, drawn in code ---------- */
 .libwin { display: grid; grid-template-columns: 190px 1fr; aspect-ratio: 16 / 11.2; text-align: left; font-size: 13px; }
-@media (max-width: 760px) { .libwin { grid-template-columns: 1fr; aspect-ratio: auto; } .libwin .side { display: none; } }
 .libwin .side { background: rgba(255, 255, 255, 0.035); border-right: 1px solid var(--line); padding: 46px 12px 12px; display: flex; flex-direction: column; gap: 3px; }
 .libwin .dots { position: absolute; top: 15px; left: 16px; display: flex; gap: 7px; }
 .libwin .dots i { width: 11px; height: 11px; border-radius: 50%; background: rgba(255, 255, 255, 0.16); }
@@ -175,6 +174,14 @@ h2.display { font-size: clamp(36px, 5vw, 64px); }
 .posters img:nth-child(4) { transition-delay: 0.24s; animation-delay: 4.5s; } .posters img:nth-child(5) { transition-delay: 0.32s; animation-delay: 6s; }
 .posters img:nth-child(6) { transition-delay: 0.4s; animation-delay: 7.5s; } .posters img:nth-child(7) { transition-delay: 0.48s; animation-delay: 9s; }
 @keyframes lift { 0%, 12%, 100% { transform: none; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45); } 4%, 8% { transform: translateY(-7px) scale(1.04); box-shadow: 0 22px 40px rgba(0, 0, 0, 0.6), 0 0 0 2px rgba(255, 181, 74, 0.55); } }
+@media (max-width: 760px) {
+  .libwin { grid-template-columns: 1fr; aspect-ratio: auto; }
+  .libwin .side { display: none; }
+  .libwin .main { padding-top: 40px; }
+  .cards { max-width: 100%; }
+  .posters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .posters img:nth-child(n + 5) { display: none; }
+}
 
 /* ---------- Drives that come and go ---------- */
 .drives { padding: clamp(22px, 4%, 40px); aspect-ratio: 5 / 4; display: flex; flex-direction: column; justify-content: center; gap: 26px; }

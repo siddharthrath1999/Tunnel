@@ -5,7 +5,7 @@ import SwiftUI
 
 @MainActor
 final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
-    let model: PlayerModel
+    private(set) var model: PlayerModel
     private let videoView = VideoView()
     private var pointerMonitor: Any?
     private var clickMonitor: Any?
@@ -40,6 +40,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     private func controlsOwn(_ point: CGPoint) -> Bool {
         guard let content = window?.contentView else { return false }
         if model.ended { return true }
+        if model.cornerShowing, !model.showPauseScreen, PlayerModel.cornerArea(in: content.bounds.size).contains(point) { return true }
         guard model.controlsVisible, !model.showPauseScreen else { return false }
         return point.y >= content.bounds.height - model.controlsBandHeight
     }
@@ -133,9 +134,16 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
             Trace.note("pointer exited signal; pointer really \(inside ? "inside" : "outside") the window")
             if !inside { self.model.pointerLeft() }
         }
+        wire(model)
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    /// Connects a film's model to this window (again for each episode Up Next plays).
+    private func wire(_ model: PlayerModel) {
         model.onSessionChange = { [weak self] session in
             guard let self else { return }
-            videoView.attach(session, videoSize: model.videoSize)
+            videoView.attach(session, videoSize: self.model.videoSize)
         }
         model.onControlsChange = { [weak self] visible in
             guard let self else { return }
@@ -145,9 +153,33 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         model.onToggleFullScreen = { [weak self] in self?.window?.toggleFullScreen(nil) }
         model.onCloseRequest = { [weak self] in self?.window?.close() }
         model.onPictureInPictureChange = { [weak self] active in self?.videoView.subtitlesEnabled = !active }
+        model.onPlayNext = { [weak self] url in self?.playNext(url) }
     }
 
-    required init?(coder: NSCoder) { fatalError("not used") }
+    /// Up Next: the next episode plays in this window, in full screen if this one was.
+    private func playNext(_ url: URL) {
+        let next: PlayerModel
+        do { next = try PlayerModel(url: url) } catch {
+            Trace.note("Up Next: can't open \(url.lastPathComponent): \(error)")
+            return
+        }
+        let previous = model
+        previous.stop()
+        model = next
+        wire(next)
+        overlay?.rootView = PlayerOverlay(model: next)
+        videoView.attach(next.session, videoSize: next.videoSize)
+        window?.title = url.lastPathComponent
+        if let size = next.videoSize { window?.contentAspectRatio = size }
+        next.setFullScreen(previous.isFullScreen)
+        // The sound carries on as the viewer left it: muted stays muted.
+        next.setVolume(previous.volume)
+        next.setMuted(previous.muted)
+        setChromeVisible(true)
+        videoView.subtitleLift = 128
+        next.start()
+        Trace.note("now playing the next episode: \(url.lastPathComponent)")
+    }
 
     override func showWindow(_ sender: Any?) {
         super.showWindow(sender)
@@ -257,6 +289,10 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         case 124: model.skip(10)                          // →
         case 126: model.setVolume(model.volume + 0.1, pulse: true) // ↑
         case 125: model.setVolume(model.volume - 0.1, pulse: true) // ↓
+        case 36, 76:                                      // return, enter: the button in the corner
+            if model.upNextProgress != nil { model.playNext(from: "the return key") }
+            else if model.skippable != nil { model.skipIntro() }
+            else { return false }
         case 53:                                          // esc
             if window?.styleMask.contains(.fullScreen) == true { window?.toggleFullScreen(nil) } else { return false }
         default:

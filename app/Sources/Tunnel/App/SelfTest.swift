@@ -111,6 +111,25 @@ enum SelfTest {
         let kept = ViewerMemory.resumePoint(for: film, duration: 6000)
         ViewerMemory.remember(5990, duration: 6000, for: film)
         check(kept == 1234 && ViewerMemory.resumePoint(for: film, duration: 6000) == nil, "a film's place is kept, and forgotten once it's finished")
+
+        // Skip Intro and Up Next: chapter names, and the next episode in a folder.
+        let anime = Markers.from(chapters: [Chapter(start: 0, end: 60, title: "Previously on"), Chapter(start: 60, end: 150, title: "OP"),
+                                            Chapter(start: 150, end: 1300, title: "Part A"), Chapter(start: 1300, end: 1390, title: "ED: Moonlight")], duration: 1440)
+        check(anime?.recap == 0...60 && anime?.intro == 60...150 && anime?.credits == 1300, "chapter names: Previously on, OP, ED → recap, intro, credits")
+        let numbered = (0..<8).map { Chapter(start: Double($0) * 600, end: Double($0 + 1) * 600, title: "Chapter \($0 + 1)") }
+        check(Markers.from(chapters: numbered, duration: 4800) == nil && Markers.from(chapters: [Chapter(start: 0, end: 300, title: "Editor's note")], duration: 4800) == nil,
+              "numbered chapters, or names that only start like one (Editor), say nothing")
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tunnel-episodes-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for name in ["Show.Name.S01E01.mkv", "Show.Name.S01E02.Low.Tide.mkv", "Show.Name.S01E10.mkv", "Show.Name.S02E01.mkv",
+                     "Other.Show.S01E03.mkv", "Show.Name.S01E03.srt"] {
+            FileManager.default.createFile(atPath: folder.appendingPathComponent(name).path, contents: Data())
+        }
+        let next = { (name: String) in Episodes.next(after: folder.appendingPathComponent(name))?.lastPathComponent }
+        check(next("Show.Name.S01E01.mkv") == "Show.Name.S01E02.Low.Tide.mkv" && next("Show.Name.S01E02.Low.Tide.mkv") == "Show.Name.S01E10.mkv"
+              && next("Show.Name.S01E10.mkv") == "Show.Name.S02E01.mkv" && next("Show.Name.S02E01.mkv") == nil,
+              "the next episode: E1, E2, E10, then season 2, then none (other shows and subtitle files left out)")
+        try? FileManager.default.removeItem(at: folder)
     }
 
     /// The viewer's side: clicks, skipping, pausing, media keys, full screen,
@@ -291,6 +310,7 @@ enum SelfTest {
         if environment["TUNNEL_PROBE"] == "clicks" { return probeClicks(player) }
         if environment["TUNNEL_PROBE"] == "titlebar" { return probeTitlebar(player) }
         if environment["TUNNEL_PROBE"] == "loading" { return probeLoading(player) }
+        if environment["TUNNEL_PROBE"] == "episodes" { return probeEpisodes(player) }
         if let folder = environment["TUNNEL_THUMBS_DIR"] { // preview pictures at three points, saved as images
             let reader = Thumbnails(path: model.url.path)
             for (i, fraction) in [0.2, 0.5, 0.8].enumerated() {
@@ -518,6 +538,82 @@ enum SelfTest {
         }
     }
 
+    /// TUNNEL_PROBE=episodes, on testdata/episodes/Harbour Lights S01E01.mkv (scripts/make-episode-clips.sh):
+    /// the chapters, a click on Skip Intro, Up Next at the credits, Watch credits, Up Next again after
+    /// seeking back (its buttons taking clicks with the controls hidden), and the countdown playing
+    /// the next episode in the same window.
+    static func probeEpisodes(_ player: PlayerWindowController) {
+        guard let window = player.window, let container = window.contentView else { return }
+        func post(_ type: NSEvent.EventType, _ point: NSPoint) { // through the app's queue, like a real mouse
+            NSApp.postEvent(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                               windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                                               clickCount: type == .mouseMoved ? 0 : 1, pressure: type == .leftMouseDown ? 1 : 0)!,
+                            atStart: false)
+        }
+        func click(_ point: NSPoint) { // window coordinates, from the bottom left
+            post(.mouseMoved, point)
+            after(0.25) { post(.leftMouseDown, point); after(0.15) { post(.leftMouseUp, point) } }
+        }
+        // The corner's buttons, from the layout: ending where the bar ends, bottom 124 pt up, about 42 pt tall;
+        // Skip Intro 140 pt wide; Next episode 184 and Watch credits 150, 10 pt apart.
+        let row = PlayerModel.cornerBottom + 20
+        func right(_ inset: CGFloat) -> NSPoint {
+            NSPoint(x: container.bounds.width - PlayerModel.cornerTrailing(in: container.bounds.width) - inset, y: row)
+        }
+        let first = player.model
+        after(2) {
+            check(first.markers?.intro == 8...23 && first.markers?.credits == 95, "chapters: the intro runs 8–23 s and the credits start at 95 s")
+            check(first.nextEpisode?.lastPathComponent == "Harbour Lights S01E02.mkv", "the next episode is S01E02, from the folder")
+            first.seek(to: 10)
+        }
+        after(3.5) {
+            check(first.skippable?.label == "Skip Intro", "in the intro, Skip Intro shows")
+            click(right(70))
+        }
+        after(5) {
+            check(first.time > 22 && first.time < 26.5 && first.isPlaying,
+                  String(format: "a click on Skip Intro jumps to the end of the intro and keeps playing (at %.1f s)", first.time))
+            first.seek(to: 93)
+        }
+        after(8) {
+            check(first.upNextProgress != nil, "at the credits, Up Next shows")
+            click(right(184 + 10 + 75))
+        }
+        after(9.5) {
+            check(first.upNextProgress == nil && first.isPlaying, "Watch credits puts Up Next away, and the credits play on")
+            first.seek(to: 90)
+        }
+        after(16.5) {
+            check(first.upNextProgress != nil, "seeking back before the credits brings Up Next back")
+            first.setMuted(true) // the next episode must keep it
+            let hidden = !first.controlsVisible
+            let owned = !(container.hitTest(right(92)) is VideoView)
+            check(owned, "Up Next's buttons take clicks" + (hidden ? " with the controls hidden" : " (the controls were showing)"))
+        }
+        after(28) {
+            let now = player.model
+            check(now !== first && now.url.lastPathComponent == "Harbour Lights S01E02.mkv" && now.isPlaying && window.isVisible,
+                  "the countdown plays the next episode, in the same window")
+            check(now.muted && now.volume == first.volume, "the next episode keeps the sound as it was left: muted, at the same volume")
+            check(now.markers?.intro == 8...23 && now.nextEpisode?.lastPathComponent == "Harbour Lights S01E03.mkv",
+                  "the next episode has its own chapters and its own next episode")
+            // Skip Intro with the controls faded away: the pointer rests on the picture, then a click on the button.
+            now.seek(to: 9)
+            post(.mouseMoved, NSPoint(x: container.bounds.midX, y: container.bounds.midY))
+        }
+        after(33.5) {
+            let now = player.model
+            check(!now.controlsVisible && now.skippable != nil, "in the next episode's intro, Skip Intro shows with the controls hidden")
+            click(right(70))
+        }
+        after(35) {
+            let now = player.model
+            check(now.time > 22 && now.time < 26.5 && now.isPlaying,
+                  String(format: "with the controls hidden, a click on Skip Intro still skips it, and the film plays on (at %.1f s)", now.time))
+            finish()
+        }
+    }
+
     /// TUNNEL_PROBE=loading: with the picture taken away (paused), the loading
     /// light comes on after half a second, not before; a seek brings the
     /// picture back and the light goes off.
@@ -601,6 +697,8 @@ enum SelfTest {
                 ("6-paused", OverlayPreview(pauseScreen: true)),
                 ("7-end", OverlayPreview(endScreen: true)),
                 ("9-loading", OverlayPreview(loading: true)),
+                ("10-skip-intro", OverlayPreview(skip: "Skip Intro")),
+                ("11-up-next", OverlayPreview(upNext: 0.35)),
             ]
             for (name, preview) in states {
                 write(scene(preview), to: folder.appendingPathComponent("player-\(name).png"))

@@ -20,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if players.isEmpty { showLibrary() }
             NSApp.activate()
             if SelfTest.mode == "library", let library { SelfTest.library(library) }
+            if SelfTest.mode == "library-demo", let library { SelfTest.libraryDemo(library) }
         }
     }
 
@@ -73,7 +74,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The library window: Home, films, shows and drives (or the first-run screen).
     private func showLibrary() {
         if library == nil {
-            if SelfTest.mode == "library" { SelfTest.emptyLibrary() } // the checks start from nothing
+            if SelfTest.mode == "library" || SelfTest.mode == "library-demo" { SelfTest.emptyLibrary() } // they start from nothing
             let model = LibraryModel()
             model.onPlay = { [weak self] url in self?.open(url) }
             library = LibraryWindowController(model: model)

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Installing Tunnel, and opening it the first time</title>
+  <meta name="description" content="How to install Tunnel on your Mac, and why macOS asks before opening it the first time: Tunnel isn't notarized by Apple.">
+  <meta name="theme-color" content="#09090b">
+  <link rel="icon" href="../assets/icon.png">
+  <meta property="og:title" content="Installing Tunnel">
+  <meta property="og:description" content="Three steps, and why macOS asks before opening Tunnel the first time.">
+  <meta property="og:image" content="https://siddharthrath1999.github.io/Tunnel/assets/social.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="../" aria-label="Tunnel home"><img src="../assets/tunnel-still.svg" alt="Tunnel" width="68" height="26"></a>
+      <nav aria-label="Main">
+        <a href="../#player">Features</a>
+        <a href="../#private">Privacy</a>
+        <a href="https://github.com/siddharthrath1999/Tunnel">GitHub</a>
+        <a class="button" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.1/Tunnel-0.1.0-beta.1.dmg">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap prose" style="padding: 56px 0 80px">
+    <p class="eyebrow">Install guide</p>
+    <h1 style="max-width: none; font-size: clamp(34px, 5vw, 52px)">Installing Tunnel</h1>
+    <p style="font-size: 19px">Tunnel is free, and it isn't notarized by Apple. So the first time you open it, macOS stops and asks. Here's how to get past that in a minute, and why it happens.</p>
+    <p><strong style="color: var(--text)">You'll need</strong> a Mac with Apple silicon (M1 or later) and macOS 26 Tahoe or later.</p>
+
+    <ol class="steps">
+      <li>
+        <h3>Download Tunnel</h3>
+        <p><a href="https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.1/Tunnel-0.1.0-beta.1.dmg">Tunnel 0.1.0 Beta 1</a> for Mac, a 5 MB disk image. Every version is on the <a href="https://github.com/siddharthrath1999/Tunnel/releases">releases page</a>.</p>
+      </li>
+      <li>
+        <h3>Drag Tunnel into Applications</h3>
+        <p>Open the disk image from your Downloads folder and drag Tunnel onto the Applications folder beside it. Then eject the disk image.</p>
+        <img class="screen window" style="margin: 16px 0 4px; max-width: 460px" src="../assets/shots/disk-image.jpg" width="660" height="500"
+             alt="The Tunnel disk image window: Tunnel on the left, an arrow, and the Applications folder on the right">
+      </li>
+      <li>
+        <h3>Open it, and let macOS know it's fine</h3>
+        <p>Open Tunnel from Applications. macOS says it <em>could not verify “Tunnel” is free of malware</em>. Click <span class="ui">Done</span>; don't move it to the Trash.</p>
+        <p>Open <span class="ui">System Settings</span> and choose <span class="ui">Privacy &amp; Security</span>. Scroll down to Security, where it says “Tunnel” was blocked, and click <span class="ui">Open Anyway</span>. Enter your password or use Touch ID.</p>
+        <p>macOS asks one last time: click <span class="ui">Open Anyway</span>. From now on, Tunnel opens like any other app.</p>
+      </li>
+    </ol>
+
+    <p class="note">The <span class="ui">Open Anyway</span> button only appears for about an hour after you first try to open Tunnel. If it isn't there, open Tunnel again, then go back to Privacy &amp; Security.</p>
+
+    <h2>If macOS says Tunnel “is damaged”</h2>
+    <p>Some Macs say that instead, for apps that aren't notarized. Nothing is wrong with the file. Open the <span class="ui">Terminal</span> app, paste this line and press Return:</p>
+    <pre><code>xattr -dr com.apple.quarantine /Applications/Tunnel.app</code></pre>
+    <p>It removes the “downloaded from the internet” mark from Tunnel, and only from Tunnel. Then open Tunnel as usual.</p>
+
+    <h2>Why does macOS warn about Tunnel?</h2>
+    <p>macOS opens apps freely when Apple has <em>notarized</em> them: the developer pays for the Apple Developer Program ($99 a year), signs the app with an Apple certificate, and Apple's servers check it for known malware.</p>
+    <p>Tunnel is a free project that makes no money, so it doesn't pay that fee. Without notarization, macOS can't tell who made Tunnel, so it asks you before opening it. The warning is about who vouches for the app, not about anything found in it.</p>
+
+    <h2>How do I know it's safe?</h2>
+    <ul>
+      <li><strong>All the code is public.</strong> You can read every line on <a href="https://github.com/siddharthrath1999/Tunnel">GitHub</a>, or build Tunnel yourself with the steps in its README.</li>
+      <li><strong>Check the download.</strong> Each release lists the disk image's SHA-256 checksum. To compare, run <code>shasum -a 256 ~/Downloads/Tunnel-0.1.0-beta.1.dmg</code> in Terminal.</li>
+      <li><strong>It keeps to itself.</strong> No account and no tracking. Tunnel only goes online for TMDB's posters and details, if you switch them on, and for links you choose to open.</li>
+    </ul>
+
+    <h2>Updating</h2>
+    <p>Choose <span class="ui">Tunnel › Check for Updates…</span> to see the latest release. Download it and drag the new Tunnel into Applications to replace the old one. Your library and settings stay as they are.</p>
+
+    <h2>Removing Tunnel</h2>
+    <p>Drag Tunnel from Applications to the Trash. To remove its library and pictures too, also delete these two folders (in Finder, choose <span class="ui">Go › Go to Folder…</span> and paste each one):</p>
+    <pre><code>~/Library/Application Support/app.tunnel.Tunnel
+~/Library/Caches/app.tunnel.Tunnel</code></pre>
+
+    <h2>Need a hand?</h2>
+    <p><a href="https://github.com/siddharthrath1999/Tunnel/issues/new/choose">Tell us what happened</a> on GitHub. It helps to include your Mac's model and macOS version.</p>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <nav aria-label="More">
+        <a href="../">Tunnel home</a>
+        <a href="https://github.com/siddharthrath1999/Tunnel">Source code</a>
+        <a href="https://github.com/siddharthrath1999/Tunnel/releases">All releases</a>
+        <a href="https://github.com/siddharthrath1999/Tunnel/blob/main/LEGAL.md">Licences</a>
+      </nav>
+      <p>Tunnel is free and open source under the Mozilla Public License 2.0. This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
+    </div>
+  </footer>
+</body>
+</html>

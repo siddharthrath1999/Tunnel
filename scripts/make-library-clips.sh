@@ -20,6 +20,13 @@ film() { # film <file> <tint> <tone>
 film "$OUT/Films/The Quiet Orchard (2026).mkv" 30 330
 film "$OUT/Films/Saltwater (2019).mkv" 150 370
 film "$OUT/Films/Long Way Home (2024).mp4" 260 410
+# For the TMDB check (TUNNEL_PROBE=tmdb): two real titles TMDB knows (a free film and a
+# public-domain one) and a made-up one it mustn't match. Our own short clips, under their names.
+mkdir -p "$ROOT/testdata/tmdb"
+film "$ROOT/testdata/tmdb/Big Buck Bunny (2008).mkv" 90 300
+film "$ROOT/testdata/tmdb/Night of the Living Dead (1968).mkv" 0 280
+film "$ROOT/testdata/tmdb/Qzxv Lumbering Teapot (2031).mkv" 300 260
+
 # One film with the details and artwork people keep beside their files (an NFO
 # file as Kodi and Jellyfin write it, a poster and a backdrop); the others have none.
 cat > "$OUT/Films/The Quiet Orchard (2026).nfo" <<'NFO'

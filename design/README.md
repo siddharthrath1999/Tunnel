@@ -12,7 +12,7 @@ Approved as decision D25: dark, cinematic and Mac-native, with a clean, effortle
 
 The canvas itself is a private Claude artifact linked from the project's Notion. Every film title, name and artwork in it is invented.
 
-## Round 2 (December 2026): the logo, open
+## Round 2 (December 2026): the logo, A chosen (D29)
 
 Four hand-drawn directions for Tunnel's mark, following decision D27: one imperfect pen line drawing a tunnel toward a warm light. Each draws itself when Tunnel opens, and its light breathes while something loads. Each board shows the mark drawing itself, in the Dock from 128 down to 16 pixels, in greyscale for Notion, next to the name for GitHub, and while loading.
 
@@ -22,3 +22,5 @@ Four hand-drawn directions for Tunnel's mark, following decision D27: one imperf
 - **D · Into the light:** a spiral winding into a warm centre.
 
 `round-2/source/` holds the hand-placed lines and the brush that draws them.
+
+The owner chose A. It is the app icon, draws itself on the welcome window, and breathes while a film loads. The name is written by the same hand, with the same pen, and `brand/` holds the files made from both: the name and mark together for light and dark pages (they draw themselves once, and show finished for anyone who turns motion off), the mark and the drawing name in Notion's greys, and the picture GitHub shows when the page is shared.

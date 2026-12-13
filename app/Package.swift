@@ -24,6 +24,7 @@ let package = Package(
                 .linkedLibrary("z"),
                 .linkedLibrary("c++"),     // HarfBuzz, inside libtunnel_capi (libass)
                 .linkedLibrary("iconv"),   // libass
+                .linkedLibrary("sqlite3"), // the library
                 .linkedFramework("CoreText"),
                 .linkedFramework("CoreGraphics"),
                 .linkedFramework("AppKit"),

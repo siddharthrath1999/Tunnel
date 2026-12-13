@@ -51,6 +51,24 @@ for n in 1 2 3; do
     ff -i "$WORK/e$n.mkv" -map 0 -map_chapters -1 -c copy "$OUT/Harbour Lights S01E0$n.mkv"
   fi
 done
+# The show's own details and poster, and one episode's, as Kodi and Jellyfin keep them.
+cat > "$OUT/tvshow.nfo" <<'NFO'
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<tvshow>
+  <title>Harbour Lights</title>
+  <year>2025</year>
+  <plot>A lighthouse keeper's family keeps the light burning on a stretch of coast the charts forgot.</plot>
+  <genre>Drama</genre>
+</tvshow>
+NFO
+cat > "$OUT/Harbour Lights S01E01.nfo" <<'NFO'
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<episodedetails>
+  <title>Low Tide</title>
+  <plot>The keeper finds something the sea gave back.</plot>
+</episodedetails>
+NFO
+ff -f lavfi -i "gradients=s=600x900:c0=0x0b1d3a:c1=0xe0a050:x0=300:y0=900:x1=300:y1=0:d=1" -frames:v 1 "$OUT/poster.jpg"
 ls -1 "$OUT"
 
 # Prototype 7's six-episode season (made by `P7Features make-clips`), linked under episode names in

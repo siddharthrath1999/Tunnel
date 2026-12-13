@@ -617,6 +617,93 @@ enum SelfTest {
         }
     }
 
+    // MARK: The library
+
+    /// Before the library opens for TUNNEL_SELFTEST=library: its own database and pictures, empty.
+    static func emptyLibrary() {
+        let database = LibraryModel.databaseURL.path
+        for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: database + suffix) }
+        try? FileManager.default.removeItem(at: CardPictures.folder)
+    }
+
+    /// TUNNEL_SELFTEST=library, with no film: the first-run screen; adding testdata/library/Films and
+    /// testdata/episodes (scripts/make-library-clips.sh and make-episode-clips.sh); films and shows sorted
+    /// out; a card picture made and kept; then prototype 6's drive image plugged in (read-only), its films
+    /// added, and pulled out like a cable: they stay, say which drive to connect, and are back when it is.
+    static func library(_ controller: LibraryWindowController) {
+        let model = controller.model
+        let testdata = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("testdata")
+        func hdiutil(_ arguments: [String]) -> String {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
+            process.arguments = arguments
+            let pipe = Pipe()
+            process.standardOutput = pipe
+            process.standardError = pipe
+            try? process.run()
+            process.waitUntilExit()
+            return String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        }
+        func driveAway() {
+            let image = testdata.appendingPathComponent("p6/drive-a.dmg").path
+            let attached = hdiutil(["attach", "-nobrowse", "-readonly", image])
+            guard let mount = attached.split(separator: "\n").last?.split(separator: "\t").last.map({ String($0).trimmingCharacters(in: .whitespaces) }),
+                  mount.hasPrefix("/Volumes/") else {
+                check(false, "prototype 6's drive image plugs in (\(attached.trimmingCharacters(in: .whitespacesAndNewlines)))")
+                return finish()
+            }
+            let name = (mount as NSString).lastPathComponent
+            model.addFolders([URL(fileURLWithPath: mount).appendingPathComponent("Movies")]) {
+                let before = model.entries.count
+                let onDrive = model.entries.filter { $0.drive == name }
+                check(onDrive.count >= 2 && onDrive.allSatisfy(\.connected),
+                      "a drive's films join the library: \(onDrive.map(\.title).joined(separator: ", ")) on “\(name)”")
+                _ = hdiutil(["detach", "-force", mount]) // like a cable coming out
+                after(2) {
+                    model.reload {
+                        let away = model.entries.filter { $0.drive == name }
+                        check(model.entries.count == before && away.count == onDrive.count && away.allSatisfy { !$0.connected },
+                              "pulled out, its films stay in the library, marked not connected")
+                        check(model.drives.first { $0.name == name }?.connected == false, "the sidebar shows “\(name)” as not connected")
+                        guard let film = away.first else { return finish() }
+                        model.play(film)
+                        after(1) {
+                            check(model.message?.title.hasPrefix("Connect '\(name)'") == true,
+                                  "playing one says which drive to connect: “\(model.message?.title ?? "nothing")”")
+                            model.message = nil
+                            _ = hdiutil(["attach", "-nobrowse", "-readonly", image])
+                            after(2) {
+                                model.reload {
+                                    check(model.entries.filter { $0.drive == name }.allSatisfy(\.connected), "plugged back in, they can play again")
+                                    _ = hdiutil(["detach", "-force", "/Volumes/\(name)"])
+                                    finish()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        after(1.5) {
+            check(model.loaded && model.isEmpty, "an empty library opens on the first-run screen")
+            model.addFolders([testdata.appendingPathComponent("library/Films"), testdata.appendingPathComponent("episodes")]) {
+                let films = model.films.map(\.title)
+                check(films == ["Long Way Home", "Saltwater", "The Quiet Orchard"], "three films, by title: \(films.joined(separator: ", "))")
+                let shows = model.shows
+                check(shows.count == 1 && shows[0].name == "Harbour Lights" && shows[0].episodes.compactMap { $0.episode?.episode } == [1, 2, 3],
+                      "one show, Harbour Lights, its episodes 1 to 3 in order")
+                check(model.drives.contains { $0.folders.sorted() == ["Films", "episodes"] }, "the folders' drive is listed with both folders")
+                if let first = model.films.first { model.pictures.load(first) }
+                after(4) {
+                    let id = model.films.first?.id ?? -1
+                    check(model.pictures.images[id] != nil && FileManager.default.fileExists(atPath: CardPictures.folder.appendingPathComponent("\(id).jpg").path),
+                          "a card's picture is made from the film, and kept")
+                    driveAway()
+                }
+            }
+        }
+    }
+
     /// TUNNEL_PROBE=matching, on testdata/season/Lighthouse S01E02.mkv (prototype 7's season, linked by
     /// scripts/make-episode-clips.sh; the theme plays at 95 s for 60 s, the end song from 1255 s): listening
     /// finds both while the episode plays on smoothly; with the fingerprints kept, finding them again is

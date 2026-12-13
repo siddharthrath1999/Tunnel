@@ -18,6 +18,8 @@ enum MainMenu {
 
         let file = submenu(in: main, title: "File")
         file.addItem(withTitle: "Open…", action: #selector(AppDelegate.openDocument(_:)), keyEquivalent: "o")
+        let add = file.addItem(withTitle: "Add Folder to Library…", action: #selector(AppDelegate.addFolderToLibrary(_:)), keyEquivalent: "o")
+        add.keyEquivalentModifierMask = [.command, .shift]
         file.addItem(.separator())
         file.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
 

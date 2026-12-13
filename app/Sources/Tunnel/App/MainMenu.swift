@@ -7,7 +7,8 @@ enum MainMenu {
         let main = NSMenu()
 
         let app = submenu(in: main, title: "Tunnel")
-        app.addItem(withTitle: "About Tunnel", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        app.addItem(withTitle: "About Tunnel", action: #selector(AppDelegate.showAbout(_:)), keyEquivalent: "")
+        app.addItem(withTitle: "Check for Updates…", action: #selector(AppDelegate.checkForUpdates(_:)), keyEquivalent: "")
         app.addItem(.separator())
         app.addItem(withTitle: "Settings…", action: #selector(AppDelegate.showSettings(_:)), keyEquivalent: ",")
         app.addItem(.separator())
@@ -49,6 +50,14 @@ enum MainMenu {
         window.addItem(.separator())
         window.addItem(withTitle: "Bring All to Front", action: #selector(NSApplication.arrangeInFront(_:)), keyEquivalent: "")
         NSApp.windowsMenu = window
+
+        let help = submenu(in: main, title: "Help")
+        help.addItem(withTitle: "Tunnel Website", action: #selector(AppDelegate.openWebsite(_:)), keyEquivalent: "")
+        help.addItem(withTitle: "Opening Tunnel for the First Time", action: #selector(AppDelegate.openInstallGuide(_:)), keyEquivalent: "")
+        help.addItem(.separator())
+        help.addItem(withTitle: "Report a Problem…", action: #selector(AppDelegate.reportProblem(_:)), keyEquivalent: "")
+        help.addItem(withTitle: "Tunnel on GitHub", action: #selector(AppDelegate.openGitHub(_:)), keyEquivalent: "")
+        NSApp.helpMenu = help
 
         return main
     }

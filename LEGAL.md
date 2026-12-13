@@ -17,7 +17,7 @@ This page records Tunnel's licence stack and the legal choices behind it. It is 
 
 Rust dependencies and their licences: `cargo tree -e normal --format "{p} {l}"`. Release builds will bundle their licence notices, including the libass libraries' licence files (kept in `third_party/libass/licences`) and the FreeType License's required credit: "Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved."
 
-**LGPL compliance.** Because Tunnel is open source, anyone can rebuild it, including against a modified FFmpeg, from this repository. Release builds will also ship the exact FFmpeg source and configuration used. *Open question:* whether signed, notarised builds need anything more for relinking; to confirm with a lawyer before the first public release.
+**LGPL compliance.** FFmpeg and FriBidi are linked statically. Because Tunnel is open source, anyone can rebuild it, including against a modified FFmpeg or FriBidi, from this repository; `scripts/build-ffmpeg.sh` holds the exact configure line. Each GitHub release attaches the exact source of every library in that build (FFmpeg 9.1 from its official tag, and the libass, FreeType, HarfBuzz and FriBidi archives the build scripts download with pinned checksums), and the About window credits them. Releases are signed ad hoc and not notarised by Apple (the project doesn't pay for Apple's Developer Program), which adds no relinking restriction. *Open question:* a lawyer's review of this before 1.0.
 
 ## Methods from GPL projects, written afresh
 
@@ -35,7 +35,7 @@ Tunnel prefers Apple's system decoders (VideoToolbox and AudioToolbox), which Ap
 
 Dolby, Dolby Vision, Dolby Atmos, DTS, HDR10+ and other format names are trademarks of their owners. Tunnel names formats in plain text only, uses no logos, and does not claim certification.
 
-## Data services (planned)
+## Data services
 
-- **TMDB:** "This product uses the TMDB API but is not endorsed or certified by TMDB." TMDB's free licence is non-commercial, which fits Tunnel being free.
+- **TMDB** (in use since beta 1, decision D30): off until the viewer switches it on; only a film's or show's title and year are sent. Tunnel shows TMDB's logo and its notice, "This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.", in Settings, on the first-run screen and in the About window, and keeps nothing from TMDB longer than six months, as its terms require. Tunnel uses a free, personal (non-commercial) TMDB key, which fits Tunnel being free with no ads or payments; taking donations or any income later would need TMDB's agreement first. The key is copied into the app at build time and is never in this repository.
 - **OpenSubtitles:** each person signs in with their own account; Tunnel stores no shared credentials.

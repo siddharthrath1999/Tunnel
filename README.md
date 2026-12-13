@@ -1,102 +1,136 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="design/brand/tunnel-on-dark.svg">
-    <img src="design/brand/tunnel-on-light.svg" alt="Tunnel" width="420">
+    <img src="design/brand/tunnel-on-light.svg" alt="Tunnel" width="380">
   </picture>
 </p>
 
+<h3 align="center">A free video player for your Mac.</h3>
+
 <p align="center">
-  <b>A free video player for your Mac.</b><br>
-  It plays almost anything, and gives your own films and shows the calm of a streaming service.
+  It plays almost anything, skips the intro for you,<br>
+  and turns your own films and drives into a calm, beautiful library.
 </p>
 
 <p align="center">
-  <a href="#what-its-like">What it's like</a> ·
-  <a href="#where-it-stands">Where it stands</a> ·
-  <a href="#build-it-yourself">Build it yourself</a> ·
-  <a href="docs/architecture.md">How it works</a>
+  <a href="https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.1/Tunnel-0.1.0-beta.1.dmg"><b>Download for Mac</b></a> ·
+  <a href="https://siddharthrath1999.github.io/Tunnel/">Website</a> ·
+  <a href="https://siddharthrath1999.github.io/Tunnel/install/">How to install</a> ·
+  <a href="#build-it-yourself">Build it yourself</a>
 </p>
 
-Tunnel is still being made, so there's nothing to download yet. The first beta will be the first release.
+<p align="center"><sub>Beta 1 · free and open source · Macs with Apple silicon, macOS 26 or later</sub></p>
+
+<p align="center">
+  <img src="site/assets/shots/player.jpg" alt="Tunnel playing The Last Lighthouse: a moonlit lighthouse fills the window, with one bar of controls at the bottom" width="860">
+</p>
 
 ## What it's like
 
-<p align="center">
-  <img src="docs/images/welcome.png" alt="Tunnel's welcome window: the hand-drawn mark, an Open button, and Continue watching with two part-watched films" width="480">
-</p>
+**The film comes first.** Nothing sits on the picture. Move the mouse and one bar of glass appears, with a timeline that previews where you're going, then fades away.
 
-**The film comes first.** Nothing sits on the picture. Move the mouse and one bar of glass appears with everything you need, then fades away.
+**Skip Intro and Up Next, for your own shows.** Tunnel finds the intro by listening to the season, and when the credits roll, the next episode is ready.
+
+**Your library, as calm as streaming.** Posters, stories and seasons from the files you already keep, and from TMDB if you switch it on. Drives can come and go: their films stay, and Tunnel tells you which drive to plug in.
 
 **It plays almost anything.** MKV and MP4; HEVC and H.264; HDR10 and Dolby Vision; Dolby Atmos, TrueHD and DTS; anime subtitles styled exactly as they were made. Your Mac's own media chips do the work, so it stays cool and quiet.
 
-**It picks up where you left off.** Close a film and it remembers your place. Unplug the drive mid-film and Tunnel waits; plug it back in and it carries on.
+**Yours alone.** No account, no ads, no tracking. Tunnel goes online only for what you switch on.
 
-**It's yours alone.** No account, no ads, no tracking.
+<table>
+  <tr>
+    <td width="50%"><img src="site/assets/shots/skip-intro.jpg" alt="An episode with a Skip Intro button above the controls"></td>
+    <td width="50%"><img src="site/assets/shots/library-home.jpg" alt="The library: a banner to continue a show, Continue Watching and Recently Added"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Skip Intro, always in the same corner</sub></td>
+    <td align="center"><sub>Home: carry on where you left off</sub></td>
+  </tr>
+  <tr>
+    <td><img src="site/assets/shots/library-films.jpg" alt="A grid of film posters with their years and running times"></td>
+    <td><img src="site/assets/shots/film-page.jpg" alt="A film's page with its backdrop, poster, details, story and a Play button"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Every film, by its poster</sub></td>
+    <td align="center"><sub>A page for each film and show</sub></td>
+  </tr>
+</table>
 
-**Coming next:** Skip Intro and Up Next for your own shows, a library that keeps track of your drives, and subtitles that find, sync and even write themselves, all on your Mac.
+<sub>The films in these pictures are made up, with art made for them.</sub>
 
-## Where it stands
+## Install
 
-- [x] Research, and a plan
-- [x] Seven test builds that prove the playback core
-- [x] The player: clean controls, with sound and picture in perfect step
-- [x] The logo, drawn by hand
-- [ ] Skip Intro and Up Next
-- [ ] The library
-- [ ] The first beta, when this page opens to everyone
+1. [Download Tunnel](https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.1/Tunnel-0.1.0-beta.1.dmg) and open the disk image.
+2. Drag Tunnel into Applications.
+3. Open it. The first time, macOS asks first: go to **System Settings › Privacy & Security** and click **Open Anyway**.
+
+Why the extra step? Tunnel isn't notarized by Apple: that needs a paid Apple Developer membership ($99 a year), and Tunnel is free and makes no money. The [install guide](https://siddharthrath1999.github.io/Tunnel/install/) walks through it, with what to do if macOS says the app is damaged and how to check your download.
+
+## What's next
+
+- [x] The player, Skip Intro and Up Next, and the library
+- [x] Beta 1
+- [ ] Subtitles that find, sync and even write themselves, all on your Mac
+- [ ] AV1 on every Apple silicon Mac, and more polish from your feedback
+
+Found a problem or have an idea? [Open an issue](https://github.com/siddharthrath1999/Tunnel/issues/new/choose).
 
 ## Build it yourself
 
-You'll need an Apple Silicon Mac with macOS 26 or later, Xcode 27 and a stable Rust toolchain.
+You'll need an Apple silicon Mac with macOS 26 or later, Xcode 27 and a stable Rust toolchain.
 
 ```bash
 scripts/build-ffmpeg.sh       # FFmpeg, built LGPL-only
 scripts/build-libass.sh       # libass, for styled subtitles
 scripts/build-app.sh --open   # builds Tunnel.app and opens it
+scripts/make-dmg.sh           # optional: the disk image, as released
 ```
 
+A build without a TMDB key works fully; it just has no TMDB switch. How releases are made: [docs/releasing.md](docs/releasing.md).
+
 <details>
-<summary>Tests, the self-test and the prototypes</summary>
+<summary>Tests and the self-test</summary>
 
 ```bash
 cargo test --release --workspace                              # the Rust engine
-scripts/make-sound-format-clips.sh                            # extra sound test films into testdata/
-TUNNEL_SELFTEST=1 build/Tunnel.app/Contents/MacOS/Tunnel testdata/p3-sdr-srt.mkv     # the player, as a viewer uses it
-TUNNEL_SELFTEST=sound build/Tunnel.app/Contents/MacOS/Tunnel testdata/sound-mp3.mkv  # seamless sound
-swift build -c release --package-path prototypes/p1-player    # the prototype test player
-swift build -c release --package-path prototypes/p6-library   # the drive and library prototype
-swift build -c release --package-path prototypes/p7-features  # the feature-speed prototype
+scripts/make-test-clips.sh && scripts/make-library-clips.sh   # test films into testdata/
+# the player, as a viewer uses it (muted), then the library
+open -W -n --env TUNNEL_SELFTEST=1 --env TUNNEL_TEST_VOLUME0=1 build/Tunnel.app --args "$PWD/testdata/p3-sdr-srt.mkv"
+open -W -n --env TUNNEL_SELFTEST=library build/Tunnel.app
 ```
 
-The self-test runs muted and needs no screen recording; [docs/architecture.md](docs/architecture.md) lists everything it checks. How to run the prototypes, and what they showed: [docs/prototypes.md](docs/prototypes.md).
+The self-tests run muted and need no screen recording; [docs/architecture.md](docs/architecture.md) lists what they check, and [docs/prototypes.md](docs/prototypes.md) the prototypes behind the player.
 
 </details>
 
 ## How it works
 
-Tunnel has two halves. A Rust engine reads your files with FFmpeg and keeps sound and picture in step; a Swift app hands every frame to the Mac's own playback pipeline, the one that does hardware decoding, HDR and picture-in-picture.
+A Rust engine reads your files with FFmpeg and keeps sound and picture in step; a Swift app hands every frame to the Mac's own playback pipeline, the one that does hardware decoding, HDR and picture in picture.
 
 <details>
 <summary>The layers</summary>
 
 | Layer | Technology |
 | --- | --- |
-| App | Swift and SwiftUI, macOS 26 and later, Apple Silicon only |
+| App | Swift and SwiftUI, macOS 26 and later, Apple silicon only |
 | Engine | Rust: reads files, keeps sound and picture in step, handles subtitles and the library |
 | File reading | FFmpeg, built LGPL-only |
-| Presentation | Apple's sample-buffer pipeline (display layer, audio renderer, synchronizer): hardware decoding, HDR and Dolby Vision mapping, picture-in-picture |
+| Presentation | Apple's sample-buffer pipeline: hardware decoding, HDR and Dolby Vision mapping, picture in picture |
 | Styled subtitles | libass |
+| Posters and details | Your own NFO files and artwork first; TMDB if you switch it on |
 
-The full design is in [docs/architecture.md](docs/architecture.md), and the research behind it in [docs/research](docs/research/). The logo's drawings and how they're made are in [design](design/).
+The full design is in [docs/architecture.md](docs/architecture.md), and the research behind it in [docs/research](docs/research/). The logo's drawings are in [design](design/).
 
 </details>
 
 ## Contributing
 
-Tunnel isn't open to contributions yet. When it is, [CONTRIBUTING.md](CONTRIBUTING.md) has the rules. The most important one: no GPL code.
+Tunnel is in beta, and bug reports and ideas are very welcome as [issues](https://github.com/siddharthrath1999/Tunnel/issues/new/choose). Before writing code, read [CONTRIBUTING.md](CONTRIBUTING.md); the most important rule is no GPL code.
 
-## Licence
+## Licence and credits
 
-Tunnel is licensed under the [Mozilla Public License 2.0](LICENSE). Third-party parts and their licences are listed in [LEGAL.md](LEGAL.md).
+Tunnel is licensed under the [Mozilla Public License 2.0](LICENSE). It's made with FFmpeg (LGPL 2.1 or later), libass, FreeType, HarfBuzz and FriBidi; the exact source of each is attached to every release. All third-party parts and their licences are in [LEGAL.md](LEGAL.md).
+
+This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
 
 Dolby, Dolby Vision and Dolby Atmos are trademarks of Dolby Laboratories. Tunnel is not affiliated with, endorsed or certified by Dolby.

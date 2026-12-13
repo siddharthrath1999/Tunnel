@@ -15,6 +15,9 @@ Tunnel is a free, open-source (MPL-2.0) video player for Apple Silicon Macs. A R
 | `scripts/make-sound-format-clips.sh` | Makes test films for the sound formats the app's self-test checks (MP3, MP2, Apple Lossless, HE-AAC, WMA) |
 | `design/` | Design rounds as canvas source files; round 1 approved (D25) |
 | `docs/research/` | The December 2026 research report and its notes |
+| `scripts/make-dmg.sh` | Packs `build/Tunnel.app` into the download disk image, with its window laid out by `scripts/dmg-art.swift` and `scripts/dmg-window.swift` (needs to run outside a sandbox) |
+| `scripts/pack-library-source.sh` | Packs the LGPL libraries' exact source for each release |
+| `docs/releasing.md` | How to make a release |
 | `scripts/build-ffmpeg.sh` | Builds the LGPL-only FFmpeg into `third_party/ffmpeg` and checks its licence |
 | `scripts/build-libass.sh` | Builds libass with FreeType, HarfBuzz and FriBidi into `third_party/libass` (styled subtitles) |
 | `LEGAL.md` | Licence stack, third-party licences, trademarks and data credits |

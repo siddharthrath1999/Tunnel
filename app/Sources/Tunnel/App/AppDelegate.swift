@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var players: [PlayerWindowController] = []
     private var library: LibraryWindowController?
+    private var settings: SettingsWindowController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if SelfTest.enabled { ViewerMemory.resetForTests() }
@@ -80,6 +81,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             library?.model.reload() // Continue Watching up to date
         }
         library?.showWindow(nil)
+    }
+
+    @objc func showSettings(_ sender: Any?) {
+        if library == nil { showLibrary() }
+        guard let model = library?.model else { return }
+        if settings == nil { settings = SettingsWindowController(library: model) }
+        settings?.showWindow(nil)
     }
 
     @objc func addFolderToLibrary(_ sender: Any?) {

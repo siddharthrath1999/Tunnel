@@ -658,6 +658,7 @@ enum SelfTest {
                 let onDrive = model.entries.filter { $0.drive == name }
                 check(onDrive.count >= 2 && onDrive.allSatisfy(\.connected),
                       "a drive's films join the library: \(onDrive.map(\.title).joined(separator: ", ")) on “\(name)”")
+                check(onDrive.first { $0.title == "Film One" }?.year == 2024, "a film in a “Title (Year)” folder takes its year from the folder")
                 _ = hdiutil(["detach", "-force", mount]) // like a cable coming out
                 after(2) {
                     model.reload {
@@ -693,11 +694,26 @@ enum SelfTest {
                 check(shows.count == 1 && shows[0].name == "Harbour Lights" && shows[0].episodes.compactMap { $0.episode?.episode } == [1, 2, 3],
                       "one show, Harbour Lights, its episodes 1 to 3 in order")
                 check(model.drives.contains { $0.folders.sorted() == ["Films", "episodes"] }, "the folders' drive is listed with both folders")
+                // The viewer's own details and artwork (scripts/make-library-clips.sh and make-episode-clips.sh write them).
+                let orchard = model.films.first { $0.title == "The Quiet Orchard" }
+                check(orchard?.plot?.hasPrefix("Two sisters") == true && orchard?.year == 2026 && orchard?.genres == ["Drama", "Mystery"]
+                      && orchard?.certification == "12A" && orchard?.poster != nil && orchard?.backdrop != nil,
+                      "a film's own NFO file and artwork are read: story, year, genres, rating, poster and backdrop")
+                let saltwater = model.films.first { $0.title == "Saltwater" }
+                check(saltwater?.plot == nil && saltwater?.poster == nil && saltwater?.year == 2019,
+                      "a film without them keeps the title and year from its name, and gets a frame for a poster")
+                let pilot = model.shows.first?.episodes.first
+                check(pilot?.detail == "S1 · E1  Low Tide" && pilot?.showPlot != nil && pilot?.showPoster != nil,
+                      "a show's own tvshow.nfo and poster are read, and an episode's own title: \(pilot?.detail ?? "none")")
+                if let orchard { model.pictures.loadArt("\(orchard.id)-poster", from: orchard.poster, longestSide: 720) }
                 if let first = model.films.first { model.pictures.load(first) }
                 after(4) {
                     let id = model.films.first?.id ?? -1
                     check(model.pictures.images[id] != nil && FileManager.default.fileExists(atPath: CardPictures.folder.appendingPathComponent("\(id).jpg").path),
                           "a card's picture is made from the film, and kept")
+                    let poster = "\(orchard?.id ?? -1)-poster"
+                    check(model.pictures.art[poster] != nil && FileManager.default.fileExists(atPath: CardPictures.folder.appendingPathComponent(poster + ".jpg").path),
+                          "a film's own poster is shown, and kept for when its drive is away")
                     driveAway()
                 }
             }

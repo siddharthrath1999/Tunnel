@@ -137,6 +137,9 @@ private struct LibraryDetail: View {
             .navigationDestination(for: String.self) { name in
                 if let show = model.shows.first(where: { $0.name == name }) { ShowView(model: model, show: show) }
             }
+            .navigationDestination(for: Int64.self) { id in
+                if let film = model.entries.first(where: { $0.id == id }) { FilmView(model: model, entry: film) }
+            }
         }
         .background(Color(red: 9 / 255, green: 9 / 255, blue: 11 / 255))
     }
@@ -157,7 +160,7 @@ private struct HomeView: View {
                 if !model.continueWatching.isEmpty {
                     Shelf(model: model, title: "Continue Watching", entries: model.continueWatching)
                 }
-                Shelf(model: model, title: "Recently Added", entries: model.recentlyAdded)
+                PosterShelf(model: model, title: "Recently Added", entries: model.recentlyAdded)
             }
             .padding(32)
         }
@@ -217,8 +220,8 @@ private struct EntryGrid: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text(title).font(.system(size: 28, weight: .bold))
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 18)], alignment: .leading, spacing: 22) {
-                    ForEach(entries) { entry in EntryCard(model: model, entry: entry) }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 18)], alignment: .leading, spacing: 24) {
+                    ForEach(entries) { entry in PosterCard(model: model, entry: entry) }
                 }
             }
             .padding(32)
@@ -233,19 +236,8 @@ private struct ShowsGrid: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text("Shows").font(.system(size: 28, weight: .bold))
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 210), spacing: 18)], alignment: .leading, spacing: 22) {
-                    ForEach(model.shows) { show in
-                        NavigationLink(value: show.name) {
-                            VStack(alignment: .leading, spacing: 8) {
-                                CardPicture(model: model, entry: show.episodes[0])
-                                    .aspectRatio(16 / 9, contentMode: .fit)
-                                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                                Text(show.name).font(.system(size: 15, weight: .semibold)).lineLimit(1)
-                                Text(count(show)).font(.system(size: 13)).foregroundStyle(.secondary)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                    }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 18)], alignment: .leading, spacing: 24) {
+                    ForEach(model.shows) { show in PosterCard(model: model, entry: show.episodes[0], subtitle: count(show)) }
                 }
             }
             .padding(32)
@@ -268,9 +260,14 @@ private struct ShowView: View {
         let current = season ?? show.seasons.first ?? 1
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 6) {
+                let first = show.episodes[0]
+                Banner(model: model, entry: first, key: "show-\(show.name)", backdrop: first.showBackdrop, poster: first.showPoster) {
                     Text(show.name).font(.system(size: 34, weight: .bold))
-                    Text(summary).font(.system(size: 15)).foregroundStyle(.secondary)
+                    Text(([summary] + (first.year.map { [String($0)] } ?? []) + first.genres.prefix(2)).joined(separator: " · "))
+                        .font(.system(size: 15)).foregroundStyle(.white.opacity(0.8))
+                }
+                if let plot = first.showPlot {
+                    Text(plot).font(.system(size: 15)).foregroundStyle(.white.opacity(0.85)).frame(maxWidth: 720, alignment: .leading)
                 }
                 if let next = show.episodes.first(where: { model.progress($0) != nil }) ?? show.episodes.first {
                     Button { model.play(next) } label: {
@@ -354,6 +351,188 @@ private struct EntryCard: View {
         .accessibilityLabel(entry.connected ? entry.title : "\(entry.title), on “\(entry.drive)”, not connected")
     }
 }
+
+/// A row of posters.
+private struct PosterShelf: View {
+    @Bindable var model: LibraryModel
+    let title: String
+    let entries: [LibraryEntry]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).font(.system(size: 20, weight: .semibold))
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 18) {
+                    ForEach(entries) { entry in PosterCard(model: model, entry: entry).frame(width: 160) }
+                }
+            }
+        }
+    }
+}
+
+/// A film's or a show's poster (2:3): the viewer's own artwork, else a frame from the film
+/// with its title over it. A film opens its page; a show, its seasons.
+private struct PosterCard: View {
+    @Bindable var model: LibraryModel
+    let entry: LibraryEntry
+    var subtitle: String?
+
+    var body: some View {
+        let isShow = entry.episode != nil
+        let key = isShow ? "show-\(entry.title)-poster" : "\(entry.id)-poster"
+        Group {
+            if isShow { NavigationLink(value: entry.title) { card(key: key, isShow: isShow) } }
+            else { NavigationLink(value: entry.id) { card(key: key, isShow: isShow) } }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(entry.connected ? entry.title : "\(entry.title), on “\(entry.drive)”, not connected")
+    }
+
+    private func card(key: String, isShow: Bool) -> some View {
+            VStack(alignment: .leading, spacing: 8) {
+                // A 2:3 box sized by the grid; the picture fills it and is cut to it, whatever its own shape.
+                Color(white: 0.12)
+                    .aspectRatio(2 / 3, contentMode: .fit)
+                    .overlay {
+                        if let art = model.pictures.art[key] {
+                            Image(nsImage: art).resizable().aspectRatio(contentMode: .fill)
+                        } else {
+                            CardPicture(model: model, entry: entry)
+                        }
+                    }
+                    // Without the viewer's own poster: the title over a shade, both held to the box.
+                    .overlay {
+                        if model.pictures.art[key] == nil {
+                            LinearGradient(colors: [.black.opacity(0.85), .clear], startPoint: .bottom, endPoint: .center)
+                        }
+                    }
+                    .overlay(alignment: .bottomLeading) {
+                        if model.pictures.art[key] == nil {
+                            Text(entry.title).font(.system(size: 17, weight: .bold)).foregroundStyle(.white).lineLimit(3).padding(12)
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                .opacity(entry.connected && !entry.missing ? 1 : 0.5)
+                .task(id: key) { model.pictures.loadArt(key, from: isShow ? entry.showPoster : entry.poster, longestSide: 720) }
+                Text(entry.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                Text(subtitle ?? (isShow ? "Show" : facts(entry) ?? " ")).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+                if !entry.connected { NotConnected(drive: entry.drive) }
+            }
+            .contentShape(Rectangle())
+    }
+}
+
+/// The top of a film or show page: the viewer's own backdrop (else a frame), their poster, and the words.
+private struct Banner<Words: View>: View {
+    @Bindable var model: LibraryModel
+    let entry: LibraryEntry
+    let key: String
+    let backdrop: URL?
+    let poster: URL?
+    @ViewBuilder let words: () -> Words
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            Group {
+                if let art = model.pictures.art[key + "-backdrop"] {
+                    Image(nsImage: art).resizable().aspectRatio(contentMode: .fill)
+                } else {
+                    CardPicture(model: model, entry: entry)
+                }
+            }
+            .frame(height: 340)
+            .frame(maxWidth: .infinity)
+            .clipped()
+            .overlay(LinearGradient(colors: [.black.opacity(0.85), .black.opacity(0.1)], startPoint: .bottom, endPoint: .top))
+            HStack(alignment: .bottom, spacing: 22) {
+                if let art = model.pictures.art[key + "-poster"] {
+                    Image(nsImage: art).resizable().aspectRatio(2 / 3, contentMode: .fill)
+                        .frame(width: 140, height: 210).clipShape(RoundedRectangle(cornerRadius: 10))
+                        .shadow(color: .black.opacity(0.5), radius: 12)
+                }
+                VStack(alignment: .leading, spacing: 8) { words() }.foregroundStyle(.white)
+            }
+            .padding(26)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 18))
+        .task(id: key) {
+            model.pictures.loadArt(key + "-backdrop", from: backdrop, longestSide: 1800)
+            model.pictures.loadArt(key + "-poster", from: poster, longestSide: 720)
+        }
+    }
+}
+
+/// A film (design round 1's film page): its picture, facts and story, Resume or Play, and where it is.
+private struct FilmView: View {
+    @Bindable var model: LibraryModel
+    let entry: LibraryEntry
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                Banner(model: model, entry: entry, key: "\(entry.id)", backdrop: entry.backdrop, poster: entry.poster) {
+                    Text(entry.title).font(.system(size: 34, weight: .bold))
+                    Text(filmFacts).font(.system(size: 15)).foregroundStyle(.white.opacity(0.8))
+                    if let quality = quality(entry) {
+                        Text(quality).font(.system(size: 12, weight: .semibold))
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .overlay(RoundedRectangle(cornerRadius: 5).stroke(.white.opacity(0.6)))
+                    }
+                }
+                if let plot = entry.plot {
+                    Text(plot).font(.system(size: 16)).foregroundStyle(.white.opacity(0.88)).frame(maxWidth: 720, alignment: .leading)
+                }
+                HStack(spacing: 12) {
+                    if let progress = model.progress(entry), let duration = entry.duration {
+                        Button { model.play(entry) } label: { Label("Resume", systemImage: "play.fill") }
+                            .buttonStyle(PillButtonStyle(prominent: true))
+                        Text(left(duration * (1 - progress))).font(.system(size: 14)).foregroundStyle(.secondary)
+                        Button { model.play(entry, fromStart: true) } label: { Label("Play from the start", systemImage: "arrow.counterclockwise") }
+                            .buttonStyle(PillButtonStyle())
+                    } else {
+                        Button { model.play(entry) } label: { Label("Play", systemImage: "play.fill") }
+                            .buttonStyle(PillButtonStyle(prominent: true))
+                    }
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("On “\(entry.drive)” · \((entry.path as NSString).deletingLastPathComponent)")
+                        .font(.system(size: 13)).foregroundStyle(.secondary)
+                    if !entry.connected { NotConnected(drive: entry.drive) }
+                }
+            }
+            .padding(32)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// "2024 · 2 h 12 min · Drama · 12A".
+    private var filmFacts: String {
+        var parts: [String] = []
+        if let year = entry.year { parts.append(String(year)) }
+        if let duration = entry.duration, duration > 0 { parts.append(length(duration)) }
+        parts += entry.genres.prefix(2)
+        if let certification = entry.certification { parts.append(certification) }
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// "4K", "1080p" or "720p", from the picture's size.
+private func quality(_ entry: LibraryEntry) -> String? {
+    guard let streams = entry.streams, let match = streams.range(of: #"video (\d+)x(\d+)"#, options: .regularExpression) else { return nil }
+    let size = streams[match].dropFirst(6).split(separator: "x").compactMap { Int($0) }
+    guard size.count == 2 else { return nil }
+    if size[0] >= 3800 || size[1] >= 2100 { return "4K" }
+    if size[0] >= 1900 || size[1] >= 1000 { return "1080p" }
+    if size[0] >= 1200 || size[1] >= 700 { return "720p" }
+    return nil
+}
+
+private func length(_ seconds: Double) -> String {
+    let minutes = Int((seconds / 60).rounded())
+    return minutes >= 60 ? "\(minutes / 60) h \(minutes % 60) min" : "\(max(1, minutes)) min"
+}
+
+private func left(_ seconds: Double) -> String { length(seconds) + " left" }
 
 /// The film's own picture, or a quiet stand-in until it's made (or while its drive is away).
 private struct CardPicture: View {

@@ -3,147 +3,228 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Tunnel: a free video player for your Mac</title>
-  <meta name="description" content="Tunnel plays almost anything, skips the intro for you, and turns your own films and drives into a calm library. Free and open source, with no account and no tracking.">
-  <meta name="theme-color" content="#09090b">
+  <title>Tunnel: every film you own, beautifully played</title>
+  <meta name="description" content="Tunnel is a free video player for your Mac. It plays almost anything, skips the intro for you, and turns your folders and drives into a calm library. No account, no tracking.">
+  <meta name="theme-color" content="#0a0a0c">
   <link rel="icon" href="assets/icon.png">
   <link rel="apple-touch-icon" href="assets/icon.png">
-  <meta property="og:title" content="Tunnel: a free video player for your Mac">
-  <meta property="og:description" content="Plays almost anything. Skips the intro. Turns your own films into a calm library. Free, open source, no tracking.">
+  <meta property="og:title" content="Tunnel: every film you own, beautifully played">
+  <meta property="og:description" content="A free video player for your Mac. Plays almost anything, skips the intro, and turns your folders and drives into a calm library.">
   <meta property="og:image" content="https://siddharthrath1999.github.io/Tunnel/assets/social.png">
   <meta property="og:url" content="https://siddharthrath1999.github.io/Tunnel/">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="assets/style.css">
+  <script>document.documentElement.classList.add("js"); setTimeout(() => { if (!window.tunnelReady) document.documentElement.classList.remove("js"); }, 2500);</script>
+  <script src="assets/main.js" defer></script>
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-download" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12.1 3.7c-.1 3.5.1 7.2-.1 11"/><path d="M7.5 10.5c1.6 1.5 3.1 3 4.6 4.5 1.5-1.5 3-3 4.5-4.4"/><path d="M4.7 15.9c-.1 1.5.1 3 .4 4.1 4.6.3 9.4.3 14-.1.3-1.3.4-2.7.3-4.1"/></g></symbol>
+  </svg>
+
   <header class="top">
     <div class="wrap">
-      <a class="brand" href="./" aria-label="Tunnel home"><img src="assets/tunnel-still.svg" alt="Tunnel" width="68" height="26"></a>
+      <a class="brand" href="./" aria-label="Tunnel"><img src="assets/tunnel-still.svg" alt="Tunnel" width="68" height="26"></a>
       <nav aria-label="Main">
-        <a href="#player">Features</a>
+        <a href="#player">Player</a>
+        <a href="#library">Library</a>
         <a href="#private">Privacy</a>
         <a href="install/">Install</a>
         <a href="https://github.com/siddharthrath1999/Tunnel">GitHub</a>
-        <a class="button" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.1/Tunnel-0.1.0-beta.1.dmg">Download</a>
+        <a class="download small" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.1/Tunnel-0.1.0-beta.1.dmg"><svg aria-hidden="true"><use href="#i-download"/></svg>Download</a>
       </nav>
     </div>
   </header>
 
   <main>
-    <div class="hero wrap">
-      <img class="lockup" src="assets/tunnel.svg" alt="Tunnel" width="330" height="127">
-      <h1>A free video player for your Mac.</h1>
-      <p class="lede">Tunnel plays almost anything, skips the intro for you, and turns your own films and drives into a calm, beautiful library. No account, no ads, no tracking.</p>
-      <div class="actions">
-        <a class="button" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.1/Tunnel-0.1.0-beta.1.dmg">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg>
-          Download for Mac
-        </a>
-        <a class="button quiet" href="https://github.com/siddharthrath1999/Tunnel">See the source</a>
-      </div>
-      <p class="meta">Beta 1 · Free · Macs with Apple silicon, macOS 26 or later · <a href="install/">How to install it</a></p>
-      <img class="screen" src="assets/shots/player.jpg" width="2000" height="1125"
-           alt="Tunnel playing a film called The Last Lighthouse: a moonlit lighthouse fills the window, with the title and one bar of controls at the bottom">
-    </div>
-
-    <section id="player">
+    <section class="hero">
       <div class="wrap">
-        <div class="feature">
-          <div class="copy">
-            <p class="eyebrow">The player</p>
-            <h2>The film comes first.</h2>
-            <p>Nothing sits on the picture. Move the mouse and one bar of glass appears with all you need: a timeline that previews where you're going, sound, subtitles and picture in picture. Then it fades away.</p>
-          </div>
-          <img class="screen" src="assets/shots/player-preview.jpg" width="2000" height="1125" loading="lazy"
-               alt="The player's controls with a small preview picture above the timeline, showing the scene at 47 minutes">
+        <img class="mark reveal" src="assets/tunnel.svg" alt="" width="190" height="73">
+        <h1 class="display reveal d1">Every film you own,<br>beautifully played.</h1>
+        <p class="lede reveal d2">Tunnel is a free video player for your Mac. It plays almost anything, skips the intro for you, and turns your folders and drives into a calm, beautiful library.</p>
+        <div class="reveal d3">
+          <a class="download" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.1/Tunnel-0.1.0-beta.1.dmg"><svg aria-hidden="true"><use href="#i-download"/></svg>Download for Mac</a>
+          <p class="fine">Free · Apple silicon · macOS 26 or later · Beta</p>
         </div>
 
-        <div class="feature flip">
-          <div class="copy">
-            <p class="eyebrow">Shows</p>
-            <h2>Skip Intro. Up Next.</h2>
-            <p>Tunnel finds a show's intro by <strong>listening to the season</strong>, and offers to skip it, always in the same corner. When the credits roll, the next episode is ready to go.</p>
+        <div class="stage reveal" role="img" aria-label="Tunnel playing The Last Lighthouse: a lighthouse sweeps its beam over a moonlit sea while the glass controls fade in and out">
+          <div class="scene">
+            <img class="plate" src="assets/art/lighthouse-plate.jpg" alt="" width="2400" height="1350">
+            <div class="stars"></div>
+            <div class="shimmer"></div>
+            <div class="lamp"></div>
+            <div class="beam"></div>
+            <div class="pui" aria-hidden="true">
+              <div class="pui-title"><b>The Last Lighthouse</b><span>2025</span></div>
+              <div class="pui-bar">
+                <svg class="play" viewBox="0 0 24 24"><rect x="6" y="4.5" width="4" height="15" rx="1.4" fill="#fff"/><rect x="14" y="4.5" width="4" height="15" rx="1.4" fill="#fff"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"><path d="M5.5 9.5A7.5 7.5 0 1 1 6.3 16"/><path d="M5 5.2v4.6h4.6"/><text x="12" y="15.3" fill="#fff" stroke="none" font-size="7" font-weight="700" text-anchor="middle" font-family="-apple-system, sans-serif">10</text></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"><path d="M18.5 9.5A7.5 7.5 0 1 0 17.7 16"/><path d="M19 5.2v4.6h-4.6"/><text x="12" y="15.3" fill="#fff" stroke="none" font-size="7" font-weight="700" text-anchor="middle" font-family="-apple-system, sans-serif">10</text></svg>
+                <span class="pui-time">38:24</span>
+                <div class="pui-track"><div class="pui-fill"></div></div>
+                <span class="pui-time">−1:13:36</span>
+                <svg class="hide-small" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="#fff"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>
+                <svg class="hide-small" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"><rect x="3.5" y="5.5" width="17" height="13" rx="3"/><path d="M7 12.5h5M14.5 12.5h2.5M7 15.5h3M12 15.5h5"/></svg>
+                <svg class="hide-small" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><rect x="12" y="11.5" width="6" height="4.5" rx="1" fill="#fff"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.5h5.5V10M10 19.5H4.5V14M19.5 4.5l-6 6M4.5 19.5l6-6"/></svg>
+              </div>
+            </div>
           </div>
-          <img class="screen" src="assets/shots/skip-intro.jpg" width="2000" height="1125" loading="lazy"
-               alt="An episode of The Cartographers with a Skip Intro button above the controls">
-        </div>
-
-        <div class="feature">
-          <div class="copy">
-            <p class="eyebrow">Carry on</p>
-            <h2>It remembers your place.</h2>
-            <p>Close a film and Tunnel keeps your place. Unplug the drive halfway through and it waits; plug it back in and it carries on from the same second.</p>
-          </div>
-          <img class="screen" src="assets/shots/player-resume.jpg" width="2000" height="1125" loading="lazy"
-               alt="The player offering to carry on from 1 hour 12 minutes, with a Start over button">
         </div>
       </div>
     </section>
 
-    <section id="library" class="band">
+    <section class="chapter" id="player">
       <div class="wrap">
-        <p class="eyebrow">Your library</p>
-        <h2>Your own films, as calm as streaming.</h2>
-        <p class="muted" style="max-width: 46em; font-size: 18px">Point Tunnel at a folder or a drive. It reads the posters, stories and seasons you already keep beside your files and, if you switch it on, fills in the rest from TMDB. Drives can come and go: their films stay in your library, and Tunnel tells you which drive to plug in.</p>
-        <img class="screen window" src="assets/shots/library-home.jpg" width="1180" height="760" loading="lazy"
-             alt="Tunnel's library: a large banner to continue The Cartographers, a Continue Watching row and Recently Added posters, with Home, Films, Shows and a drive in the sidebar">
-        <div class="pair" style="margin-top: 22px">
-          <figure>
-            <img class="screen window" style="margin-top: 0" src="assets/shots/library-films.jpg" width="1180" height="760" loading="lazy"
-                 alt="A grid of eight film posters, each with its year and running time">
-            <figcaption>Every film, by its poster</figcaption>
-          </figure>
-          <figure>
-            <img class="screen window" style="margin-top: 0" src="assets/shots/film-page.jpg" width="1180" height="562" loading="lazy"
-                 alt="The page for The Last Lighthouse: its backdrop, poster, year, running time, genres, rating, story and a Play button">
-            <figcaption>A page for each film and show</figcaption>
-          </figure>
+        <div class="head">
+          <p class="eyebrow reveal">The player</p>
+          <h2 class="display reveal d1">Press play. Nothing gets in the way.</h2>
+          <p class="reveal d2">Move the mouse and one bar of glass appears, with a preview of every moment as you glide along. Then it fades, and there's only the film.</p>
+        </div>
+        <div class="stage reveal"><video src="assets/loops/play.mp4" poster="assets/loops/play.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Tunnel's controls fading in over a film, with a preview picture gliding along the timeline"></video></div>
+      </div>
+    </section>
+
+    <section class="chapter" id="shows">
+      <div class="wrap">
+        <div class="head">
+          <p class="eyebrow reveal">Shows</p>
+          <h2 class="display reveal d1">It skips the intro for you.</h2>
+          <p class="reveal d2">Tunnel listens to a season to learn where each intro starts and ends. One click, and you're back in the story. When the credits roll, the next episode is ready.</p>
+        </div>
+        <div class="duo">
+          <figure class="reveal" style="margin:0"><div class="stage"><video src="assets/loops/skip.mp4" poster="assets/loops/skip.jpg" autoplay muted loop playsinline preload="metadata" aria-label="A click on Skip Intro jumps past an episode's intro"></video></div><figcaption class="caption"><b>Skip Intro</b>, always in the same corner</figcaption></figure>
+          <figure class="reveal d1" style="margin:0"><div class="stage"><video src="assets/loops/upnext.mp4" poster="assets/loops/upnext.jpg" autoplay muted loop playsinline preload="metadata" aria-label="As the credits roll, the Next episode button fills up"></video></div><figcaption class="caption"><b>Up Next</b>, when the credits roll</figcaption></figure>
         </div>
       </div>
     </section>
 
-    <section id="formats">
+    <section class="chapter" id="library">
       <div class="wrap">
-        <p class="eyebrow">Plays almost anything</p>
-        <h2>Bring your collection.</h2>
-        <p class="muted" style="max-width: 44em; font-size: 18px">Your Mac's own media chips do the decoding, so even 4K HDR plays cool and quiet. Anime subtitles keep the styling they were made with.</p>
+        <div class="head">
+          <p class="eyebrow reveal">Your library</p>
+          <h2 class="display reveal d1">Your shelf, as calm as streaming.</h2>
+          <p class="reveal d2">Point Tunnel at a folder or a drive. It finds the posters, stories and seasons you keep beside your files, and remembers where you stopped in every one.</p>
+        </div>
+        <div class="stage libwin reveal" role="img" aria-label="Tunnel's library: a banner to carry on with The Cartographers, Continue Watching with progress bars, and a row of film posters">
+          <div class="dots"><i></i><i></i><i></i></div>
+          <aside class="side">
+            <div class="search">Films and shows</div>
+            <div class="label">Library</div>
+            <div class="item on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 11l8-6.5 8 6.5V20h-5.5v-5.5h-5V20H4z"/></svg>Home</div>
+            <div class="item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7.5 5v14M16.5 5v14M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4"/></svg>Films<small>8</small></div>
+            <div class="item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8.5 20.5h7"/></svg>Shows<small>1</small></div>
+            <div class="label">Drives</div>
+            <div class="item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="7" width="17" height="10" rx="3"/><circle cx="16.5" cy="12" r="1.2" fill="currentColor"/></svg>Samsung T7</div>
+          </aside>
+          <div class="main">
+            <div class="banner"><img src="assets/art/cartographers-wide.jpg" alt="" width="1600" height="900"><div class="over"><small>Continue watching</small><b>The Cartographers</b><span class="pill">▶ Play S1 · E2</span></div></div>
+            <div class="shelf">
+              <h4>Continue Watching</h4>
+              <div class="cards">
+                <div class="card"><img src="assets/art/cartographers-wide.jpg" alt=""><div class="bar"><i style="--p:38%"></i></div><b>The Cartographers</b><span>S1 · E2 True North · 50 min</span></div>
+                <div class="card"><img src="assets/art/midnight-ferry-wide.jpg" alt=""><div class="bar"><i style="--p:36%"></i></div><b>Midnight Ferry</b><span>2026 · 1 h 55 min</span></div>
+              </div>
+            </div>
+            <div class="shelf">
+              <h4>Films</h4>
+              <div class="posters">
+                <img src="assets/art/golden-hour-diner.jpg" alt=""><img src="assets/art/midnight-ferry.jpg" alt=""><img src="assets/art/northbound.jpg" alt="">
+                <img src="assets/art/paper-moons.jpg" alt=""><img src="assets/art/salt-and-copper.jpg" alt=""><img src="assets/art/the-last-lighthouse.jpg" alt=""><img src="assets/art/the-glass-garden.jpg" alt="">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter" id="drives">
+      <div class="wrap split">
+        <div class="copy">
+          <p class="eyebrow reveal">Drives</p>
+          <h2 class="display reveal d1">Drives come and go. Your films stay.</h2>
+          <p class="reveal d2">Unplug a drive and its films stay on your shelf, marked as away. Tunnel tells you which drive to plug in, and plays the film the moment it's back.</p>
+        </div>
+        <div class="stage drives reveal" role="img" aria-label="A drive called Samsung T7 is unplugged: its films dim and say Connect Samsung T7, then light up again when it comes back">
+          <div class="drive-row">
+            <div class="drive">
+              <svg viewBox="0 0 40 40" fill="none" stroke="#f4eee4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="30" height="18" rx="5"/><path d="M11 24h9"/><circle cx="29" cy="20" r="1.6" fill="#f4eee4"/></svg>
+              <div><b>Samsung T7</b><div class="state"><span class="now">Connected</span><span class="away">Away · last seen today</span></div></div>
+            </div>
+            <div class="cable"><svg viewBox="0 0 160 40" preserveAspectRatio="none"><path d="M0 20 C40 20 50 10 80 14 S120 26 112 20" fill="none" stroke="rgba(244,238,228,.45)" stroke-width="2.2" stroke-linecap="round"/><g class="plug"><rect x="112" y="14" width="22" height="12" rx="3" fill="#f4eee4"/><path d="M134 17h8M134 23h8" stroke="#f4eee4" stroke-width="2" stroke-linecap="round"/></g></svg></div>
+            <div class="mac"><svg viewBox="0 0 58 46" fill="none" stroke="#f4eee4" stroke-width="2" stroke-linejoin="round"><rect x="8" y="5" width="42" height="28" rx="3"/><path d="M3 39h52l-3 3H6z" stroke-linecap="round"/></svg></div>
+          </div>
+          <div class="shelfrow">
+            <figure><img src="assets/art/signal-fires.jpg" alt=""><figcaption>Connect “Samsung T7”</figcaption></figure>
+            <figure><img src="assets/art/the-glass-garden.jpg" alt=""><figcaption>Connect “Samsung T7”</figcaption></figure>
+            <figure><img src="assets/art/northbound.jpg" alt=""><figcaption>Connect “Samsung T7”</figcaption></figure>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="chapter" id="formats">
+      <div class="wrap">
+        <div class="head">
+          <p class="eyebrow reveal">Plays almost anything</p>
+          <h2 class="display reveal d1">Bring your whole collection.</h2>
+          <p class="reveal d2">Your Mac's own media chips do the decoding, so even 4K HDR plays cool and quiet. Anime subtitles keep the look they were made with.</p>
+        </div>
         <ul class="chips" aria-label="Formats Tunnel plays">
-          <li>MKV</li><li>MP4</li><li>HEVC</li><li>H.264</li><li>4K</li><li>HDR10</li><li>Dolby Vision</li>
-          <li>Dolby Atmos</li><li>TrueHD</li><li>DTS</li><li>FLAC</li><li>Opus</li><li>Styled ASS subtitles</li><li>SRT subtitles</li>
-          <li>Picture in picture</li>
+          <li>4K</li><li>HDR10</li><li>Dolby Vision</li><li>Dolby Atmos</li><li>HEVC</li><li>H.264</li><li>MKV</li><li>MP4</li>
+          <li>TrueHD</li><li>DTS</li><li>FLAC</li><li>Opus</li><li>Styled ASS subtitles</li><li>SRT subtitles</li><li>Picture in picture</li>
         </ul>
       </div>
     </section>
 
-    <section id="private" class="band">
+    <section class="chapter" id="private">
       <div class="wrap">
-        <p class="eyebrow">Private by design</p>
-        <h2>Yours alone.</h2>
-        <div class="cards">
-          <div class="card"><h3>No account</h3><p>Open it and watch. There's nothing to sign up for.</p></div>
-          <div class="card"><h3>No tracking</h3><p>Tunnel collects nothing about you or what you watch. There are no analytics in it at all.</p></div>
-          <div class="card"><h3>Online only if you say so</h3><p>Posters from TMDB are off until you switch them on, and then only a title and a year go out.</p></div>
-          <div class="card"><h3>Free, and open</h3><p>No ads and no price. Anyone can read the code, under the Mozilla Public License.</p></div>
+        <div class="head">
+          <p class="eyebrow reveal">Private by design</p>
+          <h2 class="display reveal d1">Yours alone.</h2>
+        </div>
+        <div class="promises">
+          <div class="promise reveal">
+            <svg viewBox="0 0 48 48"><circle class="ink" pathLength="1" cx="24" cy="16.5" r="6.8"/><path class="ink" pathLength="1" d="M11.5 38.5c1.4-7.2 6.6-10.8 12.6-10.8s11 3.4 12.4 10.6"/><path class="ink warm late" pathLength="1" d="M8.5 8.8C18.6 19 29 29.4 39.4 39.6"/></svg>
+            <h3>No account</h3><p>Open it and watch. There's nothing to sign up for.</p>
+          </div>
+          <div class="promise reveal d1">
+            <svg viewBox="0 0 48 48"><path class="ink" pathLength="1" d="M4.8 24.2C10 16 16.3 12 24.1 12s14 4 19.1 12.1C38 32.1 31.8 36 24 36S9.9 32.2 4.8 24.2z"/><circle class="ink" pathLength="1" cx="24" cy="24" r="5.2"/><path class="ink warm late" pathLength="1" d="M8.6 8.6c10.2 10.3 20.6 20.6 30.9 30.9"/></svg>
+            <h3>No tracking</h3><p>Tunnel collects nothing about you or what you watch. There are no analytics in it at all.</p>
+          </div>
+          <div class="promise reveal d2">
+            <svg viewBox="0 0 48 48"><path class="ink" pathLength="1" d="M15.6 16.6h16.8a7.4 7.4 0 0 1 0 14.8H15.6a7.4 7.4 0 0 1 0-14.8z"/><g class="toggle-knob"><circle class="ink warm late" pathLength="1" cx="16.6" cy="24" r="4.6"/></g><path class="ink late" pathLength="1" d="M18 9.6c4-2.3 8-2.3 12 0M20.8 12.4c2.2-1.2 4.4-1.2 6.5 0"/></svg>
+            <h3>Online only if you say so</h3><p>Posters from TMDB stay off until you switch them on, and then only a title and a year go out.</p>
+          </div>
+          <div class="promise reveal d3">
+            <svg viewBox="0 0 48 48"><g class="beat"><path class="ink warm" pathLength="1" d="M24 39.4C14.2 31.6 8.2 25.4 8.3 18.4c.1-4.8 3.9-8.5 8.4-8.4 3.3.1 5.8 1.9 7.4 4.6 1.6-2.7 4.1-4.6 7.4-4.6 4.6 0 8.3 3.7 8.3 8.5 0 6.9-6 13.1-15.8 20.9z"/></g></svg>
+            <h3>Free, and open</h3><p>No price, no ads. Every line of code is public, under the Mozilla Public License.</p>
+          </div>
         </div>
       </div>
     </section>
 
-    <section id="install">
+    <section class="get" id="download">
       <div class="wrap">
-        <div class="feature">
-          <div class="copy">
-            <p class="eyebrow">Install</p>
-            <h2>Three steps, once.</h2>
-            <ol class="steps">
-              <li><h3>Download Tunnel</h3><p>One small disk image, about 5 MB.</p></li>
-              <li><h3>Drag it into Applications</h3><p>Then eject the disk image.</p></li>
-              <li><h3>Open it the first time</h3><p>macOS asks first, because Tunnel isn't notarized by Apple. <a href="install/">Here's how, and why.</a></p></li>
-            </ol>
-          </div>
-          <img class="screen window" src="assets/shots/disk-image.jpg" width="660" height="500" loading="lazy"
-               alt="The Tunnel disk image window: Tunnel on the left, an arrow, and the Applications folder on the right">
+        <h2 class="display reveal">Get Tunnel.</h2>
+        <p class="lede reveal d1">Free, for good. No account, no ads.</p>
+        <div class="reveal d2">
+          <a class="download" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.1/Tunnel-0.1.0-beta.1.dmg"><svg aria-hidden="true"><use href="#i-download"/></svg>Download for Mac</a>
+          <p class="fine">Beta 1 · 5 MB · Apple silicon · macOS 26 or later · <a href="https://github.com/siddharthrath1999/Tunnel/releases">All releases</a></p>
         </div>
-        <p class="note">Why isn't it notarized? Apple charges developers $99 a year for that. Tunnel is free and makes no money, so it doesn't pay, and macOS can't vouch for it. The code is all public instead: <a href="https://github.com/siddharthrath1999/Tunnel">read it</a>, or build Tunnel yourself.</p>
+        <div class="steps">
+          <div class="step reveal"><svg viewBox="0 0 36 36"><path class="ink" pathLength="1" d="M18.1 5.6c-.1 5 .1 10.4-.1 15.6M11.4 15.6c2.3 2.1 4.5 4.3 6.7 6.4 2.2-2.2 4.4-4.3 6.5-6.3"/><path class="ink warm late" pathLength="1" d="M6.8 23c-.1 2.2.1 4.4.5 6 6.7.4 13.6.4 20.3-.1.4-1.9.5-3.9.4-5.9"/></svg><b>Download</b><span>One small disk image.</span></div>
+          <div class="step reveal d1"><svg viewBox="0 0 36 36"><path class="ink" pathLength="1" d="M5.5 12.5h8l2.5 3h14.5v14H5.5z"/><path class="ink warm late" pathLength="1" d="M10 7c3.5-1.5 9-.5 11.5 4.5M21.6 7.9l.2 3.8-3.7.4"/></svg><b>Drag into Applications</b><span>Then eject the disk image.</span></div>
+          <div class="step reveal d2"><svg viewBox="0 0 36 36"><rect class="ink" pathLength="1" x="5.5" y="7.5" width="25" height="21" rx="4"/><path class="ink warm late" pathLength="1" d="M18 12.5v4.6M18 21.2v.4M14 17.2c-1.6.1-3 .1-4.4 0M26.4 17.2c-1.4.1-2.8.1-4.4 0"/></svg><b>Open it, once</b><span>macOS asks the first time. <a href="install/" style="color:var(--lamp)">Here's how.</a></span></div>
+        </div>
+
+        <div class="faq">
+          <details class="reveal"><summary>Why does macOS ask before opening Tunnel?</summary><p>Apple vouches for apps whose makers pay $99 a year to have them notarized. Tunnel is free and makes no money, so it skips that, and macOS asks you once. Open System Settings › Privacy &amp; Security and click Open Anyway. <a href="install/">The install guide</a> shows each step.</p></details>
+          <details class="reveal"><summary>Is it safe?</summary><p>Every line of Tunnel is public on <a href="https://github.com/siddharthrath1999/Tunnel">GitHub</a>, and each release lists its checksum so you can check your download. Tunnel collects nothing about you, and only goes online for posters if you switch that on.</p></details>
+          <details class="reveal"><summary>Which Macs does it run on?</summary><p>Macs with Apple silicon (M1 or later), on macOS 26 Tahoe or later.</p></details>
+          <details class="reveal"><summary>Does it move or copy my films?</summary><p>No. Your films stay exactly where they are. Tunnel keeps a small library of their details, and your place in each, on your Mac.</p></details>
+          <details class="reveal"><summary>What does it cost?</summary><p>Nothing. No ads, no subscription, no account.</p></details>
+        </div>
       </div>
     </section>
   </main>
@@ -152,13 +233,13 @@
     <div class="wrap">
       <nav aria-label="More">
         <a href="https://github.com/siddharthrath1999/Tunnel">Source code</a>
-        <a href="https://github.com/siddharthrath1999/Tunnel/releases">All releases</a>
+        <a href="https://github.com/siddharthrath1999/Tunnel/releases">Releases</a>
         <a href="install/">Install guide</a>
         <a href="https://github.com/siddharthrath1999/Tunnel/issues/new/choose">Report a problem</a>
         <a href="https://github.com/siddharthrath1999/Tunnel/blob/main/LEGAL.md">Licences</a>
       </nav>
       <p>Tunnel is free and open source under the Mozilla Public License 2.0. It's made with FFmpeg (LGPL 2.1 or later), libass, FreeType, HarfBuzz and FriBidi; their source is attached to every release.</p>
-      <p>This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB. Dolby, Dolby Vision and Dolby Atmos are trademarks of Dolby Laboratories; Tunnel is not affiliated with Dolby. The films and show in these pictures are made up, with art made for this page.</p>
+      <p>This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB. Dolby, Dolby Vision and Dolby Atmos are trademarks of Dolby Laboratories; Tunnel is not affiliated with Dolby. The films and show on this page are made up, with art made for it.</p>
     </div>
   </footer>
 </body>

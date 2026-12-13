@@ -85,6 +85,27 @@ final class PlayerModel {
     @ObservationIgnored private var waitingSince: Date?
     /// The volume level is popped up above the speaker.
     var volumeOpen = false { didSet { touch() } }
+    /// Where the recap, intro and credits are (decision D20): from the file's chapter names for now.
+    private(set) var markers: Markers?
+    /// The episode after this one in the same folder, for Up Next.
+    let nextEpisode: URL?
+    /// How far Up Next's countdown has run (0 to 1), while it shows.
+    private(set) var upNextProgress: Double?
+    @ObservationIgnored private var upNextDismissed = false
+    @ObservationIgnored private var upNextElapsed: Double = 0
+    @ObservationIgnored private var lastTick = Date()
+
+    /// Skip Intro and Up Next share one fixed spot: above the bar, ending where the bar ends
+    /// (the bar is at most 1040 pt wide, with 28 pt margins).
+    static func cornerTrailing(in width: CGFloat) -> CGFloat { max(28, (width - 1040) / 2) }
+    static let cornerBottom: CGFloat = 124
+    /// Up Next counts down this long from the credits, then plays the next episode.
+    static let upNextCountdown: Double = 10
+    /// The part of the window that spot's buttons can take (top-left coordinates): while one
+    /// shows, a click there belongs to the buttons, never to the picture, controls up or not.
+    static func cornerArea(in size: CGSize) -> CGRect {
+        CGRect(x: size.width - cornerTrailing(in: size.width) - 460, y: size.height - cornerBottom - 120, width: 460, height: 128)
+    }
 
     /// How tall the controls' strip along the bottom of the window is, in
     /// points. While the controls show, every click in it belongs to them and
@@ -104,6 +125,7 @@ final class PlayerModel {
     @ObservationIgnored var onPictureInPictureChange: ((Bool) -> Void)?
     @ObservationIgnored var onToggleFullScreen: (() -> Void)?
     @ObservationIgnored var onCloseRequest: (() -> Void)?
+    @ObservationIgnored var onPlayNext: ((URL) -> Void)?
 
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var lastActivity = Date()
@@ -125,6 +147,8 @@ final class PlayerModel {
         self.session = session
         duration = session.duration
         (title, detail) = PlayerModel.titles(for: url)
+        nextEpisode = Episodes.next(after: url)
+        markers = Markers.from(chapters: session.chapters, duration: session.duration)
         if let v = session.video, v.width > 0, v.height > 0 {
             let sar = v.sar_num > 0 && v.sar_den > 0 ? Double(v.sar_num) / Double(v.sar_den) : 1
             videoSize = CGSize(width: Double(v.width) * sar, height: Double(v.height))
@@ -278,6 +302,69 @@ final class PlayerModel {
     /// The end screen's Close.
     func requestClose() { onCloseRequest?() }
 
+    // MARK: Skip Intro and Up Next (decision D20)
+
+    /// The recap or intro the playhead is in, while there's still some of it to skip.
+    var skippable: (label: String, end: Double)? {
+        guard let markers, !ended, !showPauseScreen, scrubbing == nil else { return nil }
+        let position = seekTarget ?? time
+        if let recap = markers.recap, recap.contains(position), position < recap.upperBound - 1.5 { return ("Skip Recap", recap.upperBound) }
+        if let intro = markers.intro, intro.contains(position), position < intro.upperBound - 1.5 { return ("Skip Intro", intro.upperBound) }
+        return nil
+    }
+
+    /// Skip Intro or Up Next is showing in its corner.
+    var cornerShowing: Bool { upNextProgress != nil || skippable != nil }
+
+    /// "S1 · E2  Low Tide" for the next episode.
+    var nextEpisodeName: String? {
+        nextEpisode.map { let (show, detail) = PlayerModel.titles(for: $0); return detail ?? show }
+    }
+
+    func skipIntro() {
+        guard let skip = skippable else { return }
+        Trace.note(String(format: "%@: to %.1f s", skip.label, skip.end))
+        seek(to: skip.end)
+    }
+
+    /// "Watch credits": the episode plays to its very end, so nothing after the credits is cut.
+    func dismissUpNext() {
+        Trace.note("Up Next put away: watching the credits")
+        upNextDismissed = true
+        upNextProgress = nil
+        touch()
+    }
+
+    func playNext(from source: String) {
+        guard let next = nextEpisode else { return }
+        Trace.note("Up Next: \(next.lastPathComponent), from \(source)")
+        upNextDismissed = true
+        upNextProgress = nil
+        onPlayNext?(next)
+    }
+
+    /// From the credits (or the last ten seconds, when the file doesn't say where they
+    /// start) a card counts down to the next episode while the episode plays. Seeking back
+    /// before the credits puts it away and brings it back when they come round again.
+    private func updateUpNext() {
+        let now = Date()
+        let elapsed = now.timeIntervalSince(lastTick)
+        lastTick = now
+        guard nextEpisode != nil, duration > 0, !ended else { if upNextProgress != nil { upNextProgress = nil }; return }
+        let start = markers?.credits ?? max(0, duration - Self.upNextCountdown)
+        let position = scrubbing ?? seekTarget ?? time
+        if position < start - 1 { upNextDismissed = false }
+        guard position >= start, !upNextDismissed else { if upNextProgress != nil { upNextProgress = nil }; return }
+        if upNextProgress == nil {
+            upNextElapsed = 0
+            Trace.note(String(format: "Up Next shown at %.1f s", position))
+        }
+        if isPlaying, scrubbing == nil { upNextElapsed += elapsed }
+        let length = min(Self.upNextCountdown, max(1, duration - start))
+        upNextProgress = min(1, upNextElapsed / length)
+        if upNextElapsed >= length { playNext(from: "the countdown") }
+    }
+
     // MARK: Tracks
 
     func selectAudio(_ id: Int32) {
@@ -397,6 +484,9 @@ final class PlayerModel {
             ViewerMemory.remember(duration, duration: duration, for: url) // finished: nothing to resume
             setControls(true, "film ended")
         }
+        // The end of an episode plays the next one, unless the viewer chose to watch the credits.
+        if ended, nextEpisode != nil, !upNextDismissed { playNext(from: "the end of the episode"); return }
+        updateUpNext()
         if isPlaying != wasPlaying { NowPlaying.shared.update(self) }
         if isPlaying, Date().timeIntervalSince(lastSaved) > 10 { rememberPlace() }
         if let notice, notice.clearsItself, Date().timeIntervalSince(noticeShownAt) > notice.lasts { self.notice = nil }
@@ -431,7 +521,7 @@ final class PlayerModel {
     /// "Show Name" and "S1 · E2  Episode Title" from a file name like
     /// "Show.Name.S01E02.Episode.Title.1080p.mkv"; "Film Name" and its year
     /// from "Film Name (2026).mkv" or "Film.Name.2026.1080p.mkv".
-    static func titles(for url: URL) -> (String, String?) {
+    nonisolated static func titles(for url: URL) -> (String, String?) {
         let name = url.deletingPathExtension().lastPathComponent
         func groups(_ pattern: String) -> [String?]? {
             guard let regex = try? NSRegularExpression(pattern: pattern),
@@ -456,7 +546,7 @@ final class PlayerModel {
     }
 
     /// Dots and underscores become spaces; release tags (1080p, x265, WEB-DL...) are cut off.
-    static func clean(_ text: String) -> String {
+    nonisolated static func clean(_ text: String) -> String {
         var words = text.replacingOccurrences(of: "_", with: " ").replacingOccurrences(of: ".", with: " ")
         let tags = #"(?i)[ \[(-]*\b(2160p|1080p|720p|576p|480p|4k|uhd|hdr10?|dv|web[ -]?(dl|rip)?|blu[ -]?ray|bdrip|remux|x26[45]|h[ .]?26[45]|hevc|avc|aac|ddp?[0-9. ]*|dts.*|truehd|atmos|proper|repack)\b.*$"#
         if let regex = try? NSRegularExpression(pattern: tags) {

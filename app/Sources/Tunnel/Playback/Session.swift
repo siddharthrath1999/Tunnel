@@ -41,6 +41,8 @@ final class Session: @unchecked Sendable {
     var videoRenderer: AVSampleBufferVideoRenderer { displayLayer.sampleBufferRenderer }
 
     let duration: Double
+    /// The file's chapter markers, for Skip Intro and Up Next.
+    let chapters: [Chapter]
     private(set) var video: TNStreamInfo?
     private(set) var audio: TNStreamInfo?
     /// Every audio and subtitle stream in the file, for the track menu.
@@ -125,6 +127,12 @@ final class Session: @unchecked Sendable {
         self.path = path
         drive = Drive(path: path)
         duration = tn_demuxer_duration(handle)
+        chapters = (0..<tn_demuxer_chapter_count(handle)).compactMap { index in
+            var chapter = TNChapter()
+            guard tn_demuxer_chapter(handle, index, &chapter) == 0 else { return nil }
+            let title = cString(chapter.title)
+            return Chapter(start: chapter.start, end: chapter.end, title: title.isEmpty ? nil : title)
+        }
         for index in 0..<tn_demuxer_stream_count(handle) {
             var info = TNStreamInfo()
             guard tn_demuxer_stream_info(handle, index, &info) == 0 else { continue }

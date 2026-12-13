@@ -25,6 +25,8 @@ struct OverlayPreview {
     var pulse: Pulse?
     var resumeFrom: Double?
     var loading = false
+    var skip: String?
+    var upNext: Double?
 }
 
 private struct GlassRenderingKey: EnvironmentKey { static let defaultValue = GlassRendering.live }
@@ -341,6 +343,12 @@ private struct ScrubberTrack: View {
         let thick: CGFloat = active ? 10 : 6
         ZStack(alignment: .leading) {
             Capsule().fill(.white.opacity(0.3)).frame(height: thick)
+            // Where the recap, the intro and the credits are: a lighter stretch of the track.
+            ForEach(Array(markedStretches.enumerated()), id: \.offset) { _, stretch in
+                Capsule().fill(.white.opacity(0.32))
+                    .frame(width: max(thick, width * (stretch.upperBound - stretch.lowerBound) / model.duration), height: thick)
+                    .offset(x: width * stretch.lowerBound / model.duration)
+            }
             if let pointer {
                 Capsule().fill(.white.opacity(0.42)).frame(width: min(width, max(0, pointer)), height: thick)
             }
@@ -355,6 +363,11 @@ private struct ScrubberTrack: View {
                 .offset(x: width * fraction - 9)
         }
         .animation(.easeOut(duration: 0.18), value: active)
+    }
+
+    private var markedStretches: [ClosedRange<Double>] {
+        guard let markers = model.markers, model.duration > 0 else { return [] }
+        return [markers.recap, markers.intro, markers.credits.map { $0...model.duration }].compactMap { $0 }
     }
 }
 

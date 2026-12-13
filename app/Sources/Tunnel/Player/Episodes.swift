@@ -1,0 +1,100 @@
+// Skip Intro and Up Next (decision D20): where a film's or an episode's recap,
+// intro and credits are, and which episode comes next. Chapter names come
+// first; community databases and Tunnel's own audio matching are the next layers.
+import Foundation
+
+/// A chapter marker from the file.
+struct Chapter: Equatable {
+    let start: Double
+    let end: Double
+    let title: String?
+}
+
+/// Where the recap, the intro and the credits are, and what told us.
+struct Markers: Equatable {
+    enum Source: String { case chapters }
+    var recap: ClosedRange<Double>?
+    var intro: ClosedRange<Double>?
+    /// Where the credits start.
+    var credits: Double?
+    var source: Source
+
+    /// From chapter names, as releases name them: "Previously on" or "Recap";
+    /// "Intro", "Opening", "OP" or "Opening Credits"; "Credits", "End Credits",
+    /// "Ending", "ED" or "Outro". Numbered chapters ("Chapter 3") say nothing.
+    static func from(chapters: [Chapter], duration: Double) -> Markers? {
+        guard duration > 0 else { return nil }
+        var markers = Markers(source: .chapters)
+        for (i, chapter) in chapters.enumerated() {
+            guard let title = chapter.title else { continue }
+            let end = chapter.end > chapter.start ? chapter.end : (i + 1 < chapters.count ? chapters[i + 1].start : duration)
+            let length = end - chapter.start
+            if markers.recap == nil, named(title, recapNames), length >= 5, length <= 300, chapter.start < duration * 0.3 {
+                markers.recap = chapter.start...end
+            } else if markers.intro == nil, named(title, introNames), length >= 5, length <= 240, chapter.start < duration * 0.5 {
+                markers.intro = chapter.start...end
+            } else if markers.credits == nil, named(title, creditNames), chapter.start > duration * 0.6 {
+                markers.credits = chapter.start
+            }
+        }
+        return markers.recap == nil && markers.intro == nil && markers.credits == nil ? nil : markers
+    }
+
+    private static let recapNames = ["recap", "previously", "previously on"]
+    private static let introNames = ["intro", "opening", "op", "opening credits", "opening titles", "opening theme",
+                                     "title sequence", "main title", "main titles", "theme", "theme song"]
+    private static let creditNames = ["credits", "end credits", "ending credits", "closing credits", "ending", "ed",
+                                      "outro", "end titles", "end title"]
+
+    /// The title is one of the names, or starts with one followed by something
+    /// that isn't a letter: "OP", "OP1", "Opening (Song)", "ED: Song".
+    private static func named(_ title: String, _ names: [String]) -> Bool {
+        let title = title.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        return names.contains { name in
+            guard title.hasPrefix(name) else { return false }
+            guard let next = title.dropFirst(name.count).first else { return true }
+            return !next.isLetter
+        }
+    }
+
+    private init(source: Source) { self.source = source }
+}
+
+/// A show's episode, as its file name says ("Show.Name.S01E02.Title.mkv").
+struct EpisodeNumber: Equatable {
+    let show: String
+    let season: Int
+    let episode: Int
+
+    static func parse(_ url: URL) -> EpisodeNumber? {
+        let name = url.deletingPathExtension().lastPathComponent
+        guard let regex = try? NSRegularExpression(pattern: #"^(.*?)[ ._-]*[Ss](\d{1,2})[Ee](\d{1,3})"#),
+              let m = regex.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)),
+              let showRange = Range(m.range(at: 1), in: name),
+              let seasonRange = Range(m.range(at: 2), in: name),
+              let episodeRange = Range(m.range(at: 3), in: name),
+              let season = Int(name[seasonRange]), let episode = Int(name[episodeRange]) else { return nil }
+        return EpisodeNumber(show: PlayerModel.clean(String(name[showRange])).lowercased(), season: season, episode: episode)
+    }
+}
+
+enum Episodes {
+    static let videoExtensions: Set<String> = ["mkv", "mp4", "m4v", "mov", "avi", "webm", "ts", "m2ts", "mts", "wmv", "mpg", "mpeg"]
+
+    /// The episode after this one in the same folder: the next number in its
+    /// season, or the first of a later season. Nil for a film or the last episode.
+    static func next(after url: URL) -> URL? {
+        guard let this = EpisodeNumber.parse(url),
+              let names = try? FileManager.default.contentsOfDirectory(atPath: url.deletingLastPathComponent().path) else { return nil }
+        let folder = url.deletingLastPathComponent()
+        return names.compactMap { name -> (URL, EpisodeNumber)? in
+            let candidate = folder.appendingPathComponent(name)
+            guard videoExtensions.contains(candidate.pathExtension.lowercased()), !name.hasPrefix("."),
+                  let number = EpisodeNumber.parse(candidate), number.show == this.show,
+                  (number.season, number.episode) > (this.season, this.episode) else { return nil }
+            return (candidate, number)
+        }
+        .min { ($0.1.season, $0.1.episode) < ($1.1.season, $1.1.episode) }?
+        .0
+    }
+}

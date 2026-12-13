@@ -27,6 +27,8 @@ struct PlayerOverlay: View {
             PulseView(pulse: preview.pulse ?? model.pulse)
             GlassBarControls(model: model, active: controls)
                 .opacity(controls ? 1 : 0)
+            // Above the bar's solid zone, so a click on these buttons reaches them.
+            if !ended && !paused { CornerCard(model: model) }
             if ended { EndScreen(model: model).transition(.opacity) }
         }
         .animation(.easeOut(duration: 0.3), value: controls)
@@ -242,6 +244,71 @@ private struct PauseScreen: View {
     }
 }
 
+/// Skip Intro (or Skip Recap) and Up Next, in their one fixed spot: bottom right, above the
+/// bar. The window lets that spot's buttons take clicks even while the controls are hidden.
+private struct CornerCard: View {
+    @Bindable var model: PlayerModel
+    @Environment(\.overlayPreview) private var preview
+
+    var body: some View {
+        let upNext = preview.upNext ?? model.upNextProgress
+        let skip = preview.skip ?? model.skippable?.label
+        VStack(alignment: .trailing, spacing: 0) {
+            Spacer(minLength: 0)
+            if let upNext {
+                UpNextCard(model: model, next: model.nextEpisodeName ?? "S1 · E4  The Keeper’s Daughter", progress: upNext)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            } else if let skip {
+                Button { model.skipIntro() } label: { Text(skip).frame(width: 96) }
+                    .buttonStyle(PillButtonStyle())
+                    .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .trailing)))
+            }
+        }
+        // The bar's width and margins, so the card ends where the bar ends (PlayerModel.cornerTrailing).
+        .frame(maxWidth: 1040, alignment: .trailing)
+        .padding(.horizontal, 28)
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, PlayerModel.cornerBottom)
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: upNext != nil)
+        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: skip)
+    }
+}
+
+/// "Next: S1 · E2  Low Tide", then Watch credits and Next episode, whose fill counts down.
+/// The buttons keep fixed widths, so nothing shifts while the countdown runs.
+private struct UpNextCard: View {
+    @Bindable var model: PlayerModel
+    let next: String
+    let progress: Double
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 10) {
+            Text("Next: \(Text(next).fontWeight(.semibold).foregroundStyle(.white))")
+                .font(.system(size: 15))
+                .foregroundStyle(.white.opacity(0.78))
+                .lineLimit(1)
+                .frame(maxWidth: 420, alignment: .trailing)
+                .shadow(color: .black.opacity(0.6), radius: 6)
+            HStack(spacing: 10) {
+                Button { model.dismissUpNext() } label: { Text("Watch credits").frame(width: 106) }
+                    .buttonStyle(PillButtonStyle())
+                Button { model.playNext(from: "the Next episode button") } label: {
+                    Label("Next episode", systemImage: "forward.end.fill").lineLimit(1).frame(width: 140)
+                }
+                .buttonStyle(PillButtonStyle(prominent: true))
+                .overlay(alignment: .leading) {
+                    GeometryReader { proxy in
+                        Rectangle().fill(.black.opacity(0.16)).frame(width: proxy.size.width * progress)
+                    }
+                    .clipShape(Capsule())
+                    .allowsHitTesting(false)
+                }
+                .accessibilityLabel("Next episode, starts in \(max(1, Int((1 - progress) * PlayerModel.upNextCountdown + 0.99))) seconds")
+            }
+        }
+    }
+}
+
 /// The end of the film: watch it again, or close.
 private struct EndScreen: View {
     @Bindable var model: PlayerModel
@@ -255,8 +322,12 @@ private struct EndScreen: View {
                     Text(detail).font(.system(size: 17, weight: .medium)).foregroundStyle(.white.opacity(0.75))
                 }
                 HStack(spacing: 12) {
+                    if model.nextEpisode != nil {
+                        Button { model.playNext(from: "the end screen") } label: { Label("Next episode", systemImage: "forward.end.fill") }
+                            .buttonStyle(PillButtonStyle(prominent: true))
+                    }
                     Button { model.togglePlay(from: "Watch again") } label: { Label("Watch again", systemImage: "arrow.counterclockwise") }
-                        .buttonStyle(PillButtonStyle(prominent: true))
+                        .buttonStyle(PillButtonStyle(prominent: model.nextEpisode == nil))
                     Button { model.requestClose() } label: { Label("Close", systemImage: "xmark") }
                         .buttonStyle(PillButtonStyle())
                 }

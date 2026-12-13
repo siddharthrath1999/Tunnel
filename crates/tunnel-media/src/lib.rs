@@ -315,6 +315,15 @@ pub struct Packet<'a> {
     pub data: &'a [u8],
 }
 
+/// A chapter marker in a file (MKV and MP4 carry them): where it starts and
+/// ends, in seconds, and its name if it has one.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Chapter {
+    pub start: f64,
+    pub end: f64,
+    pub title: Option<String>,
+}
+
 /// An open media file.
 pub struct Demuxer {
     ctx: *mut ff::AVFormatContext,
@@ -388,6 +397,33 @@ impl Demuxer {
     /// enhancement layer carried, once the first RPU has been read.
     pub fn dolby_vision_enhancement_layer(&self, stream: usize) -> Option<dovi::EnhancementLayer> {
         self.converters.get(stream)?.as_ref()?.enhancement_layer()
+    }
+
+    /// The file's chapter markers, in the order the file lists them.
+    pub fn chapters(&self) -> Vec<Chapter> {
+        // SAFETY: `ctx` is open; the index is checked against its chapter count,
+        // and each chapter and its metadata live as long as the context.
+        unsafe {
+            let ctx = &*self.ctx;
+            if ctx.chapters.is_null() {
+                return Vec::new();
+            }
+            (0..ctx.nb_chapters as usize)
+                .filter_map(|i| {
+                    let chapter = (*ctx.chapters.add(i)).as_ref()?;
+                    let base = chapter.time_base;
+                    if base.den == 0 {
+                        return None;
+                    }
+                    let unit = base.num as f64 / base.den as f64;
+                    Some(Chapter {
+                        start: chapter.start as f64 * unit,
+                        end: chapter.end as f64 * unit,
+                        title: dict_value(chapter.metadata, c"title"),
+                    })
+                })
+                .collect()
+        }
     }
 
     /// The file's duration in seconds, or 0 when unknown.

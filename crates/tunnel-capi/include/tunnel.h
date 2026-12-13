@@ -89,6 +89,16 @@ void tn_demuxer_close(TNDemuxer *demuxer);
 int32_t tn_demuxer_stream_count(const TNDemuxer *demuxer);
 int32_t tn_demuxer_stream_info(const TNDemuxer *demuxer, int32_t index, TNStreamInfo *out);
 double tn_demuxer_duration(const TNDemuxer *demuxer);
+
+/* A chapter marker: start and end in seconds, and its name (empty if none). */
+typedef struct TNChapter {
+    double start;
+    double end;
+    char title[128];
+} TNChapter;
+int32_t tn_demuxer_chapter_count(const TNDemuxer *demuxer);
+/* Returns 0 on success, a negative error code otherwise. */
+int32_t tn_demuxer_chapter(const TNDemuxer *demuxer, int32_t index, TNChapter *out);
 /* Returns 0 with a packet, 1 at the end of the file, a negative error code otherwise. */
 int32_t tn_demuxer_read(TNDemuxer *demuxer, TNPacket *out);
 /* Moves to the keyframe at or before `seconds`. */

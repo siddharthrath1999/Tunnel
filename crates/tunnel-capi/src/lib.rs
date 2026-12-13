@@ -281,6 +281,51 @@ pub unsafe extern "C" fn tn_demuxer_duration(demuxer: *const TNDemuxer) -> f64 {
     unsafe { demuxer.as_ref() }.map_or(0.0, |d| d.inner.duration_seconds())
 }
 
+/// A chapter marker: start and end in seconds, and its name (empty if none).
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct TNChapter {
+    pub start: f64,
+    pub end: f64,
+    pub title: [c_char; 128],
+}
+
+/// How many chapter markers the file has.
+///
+/// # Safety
+/// `demuxer` must be null or a live demuxer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_demuxer_chapter_count(demuxer: *const TNDemuxer) -> i32 {
+    unsafe { demuxer.as_ref() }.map_or(0, |d| d.inner.chapters().len() as i32)
+}
+
+/// Chapter `index`, in the file's order.
+///
+/// # Safety
+/// `demuxer` must be a live demuxer; `out` must be a valid pointer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_demuxer_chapter(
+    demuxer: *const TNDemuxer,
+    index: i32,
+    out: *mut TNChapter,
+) -> i32 {
+    let (Some(demuxer), Some(out)) = (unsafe { demuxer.as_ref() }, unsafe { out.as_mut() }) else {
+        return ERR_INVALID_ARGUMENT;
+    };
+    let chapters = demuxer.inner.chapters();
+    let Some(chapter) = usize::try_from(index).ok().and_then(|i| chapters.get(i)) else {
+        return ERR_INVALID_ARGUMENT;
+    };
+    let mut c = TNChapter {
+        start: chapter.start,
+        end: chapter.end,
+        title: [0; 128],
+    };
+    fill(&mut c.title, chapter.title.as_deref().unwrap_or(""));
+    *out = c;
+    0
+}
+
 /// # Safety
 /// `demuxer` must be a live demuxer; `out` must be a valid pointer.
 #[unsafe(no_mangle)]

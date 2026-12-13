@@ -17,7 +17,12 @@ final class LibraryBox: @unchecked Sendable {
 
     func run<T: Sendable>(_ work: @escaping @Sendable (Library) throws -> T, then: @escaping @MainActor (T?) -> Void) {
         queue.async {
-            let value = self.library.flatMap { try? work($0) }
+            let value: T? = self.library.flatMap { library in
+                do { return try work(library) } catch {
+                    print("library: \(error)") // a failing read must never pass for an empty library
+                    return nil
+                }
+            }
             DispatchQueue.main.async { MainActor.assumeIsolated { then(value) } }
         }
     }
@@ -138,11 +143,13 @@ final class LibraryModel {
 
     // MARK: Doing
 
-    func play(_ entry: LibraryEntry) {
+    func play(_ entry: LibraryEntry, fromStart: Bool = false) {
         box.run({ library in try library.locate(entry.id) }) { [weak self] location in
             guard let self, let location else { return }
             switch location {
-            case .ready(let url): onPlay?(url)
+            case .ready(let url):
+                if fromStart { ViewerMemory.remember(0, duration: entry.duration ?? 0, for: url) } // the place is set aside
+                onPlay?(url)
             case .driveAway(let text):
                 message = LibraryMessage(title: text, detail: "Your place, artwork and history stay here while the drive is away.")
             case .missing(let text):
@@ -217,6 +224,39 @@ final class CardPictures {
     }
 
     var waiting: Int { queued.count + (reader == nil ? 0 : 1) }
+
+    /// The viewer's own posters and backdrops, by key ("12-poster", "show-Harbour Lights-backdrop").
+    private(set) var art: [String: NSImage] = [:]
+    @ObservationIgnored private var artAsked = Set<String>()
+
+    /// Loads one of the viewer's own pictures, scaled down and kept in the caches folder, so it
+    /// stays while its drive is away. Read off the main thread: drives can be slow.
+    func loadArt(_ key: String, from source: URL?, longestSide: Int) {
+        guard !artAsked.contains(key) else { return }
+        artAsked.insert(key)
+        let folder = Self.folder
+        let kept = folder.appendingPathComponent(key.replacingOccurrences(of: "/", with: "-") + ".jpg")
+        DispatchQueue.global(qos: .utility).async {
+            var picture: CGImage?
+            if let source, let made = CGImageSourceCreateWithURL(source as CFURL, nil) {
+                picture = CGImageSourceCreateThumbnailAtIndex(made, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                                                        kCGImageSourceThumbnailMaxPixelSize: longestSide,
+                                                                        kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary)
+                if let picture {
+                    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                    if let destination = CGImageDestinationCreateWithURL(kept as CFURL, UTType.jpeg.identifier as CFString, 1, nil) {
+                        CGImageDestinationAddImage(destination, picture, [kCGImageDestinationLossyCompressionQuality: 0.88] as CFDictionary)
+                        CGImageDestinationFinalize(destination)
+                    }
+                }
+            }
+            if picture == nil, let made = CGImageSourceCreateWithURL(kept as CFURL, nil) {
+                picture = CGImageSourceCreateImageAtIndex(made, 0, nil)
+            }
+            guard let picture else { return }
+            DispatchQueue.main.async { MainActor.assumeIsolated { self.art[key] = NSImage(cgImage: picture, size: .zero) } }
+        }
+    }
 
     private func file(for entry: LibraryEntry) -> URL { Self.folder.appendingPathComponent("\(entry.id).jpg") }
 

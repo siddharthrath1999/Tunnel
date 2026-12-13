@@ -11,7 +11,7 @@ Tunnel is a free, open-source (MPL-2.0) video player for Apple Silicon Macs. A R
 | `app/` | The Tunnel app (Swift): `Playback/` is the render layer proven in the prototypes, `Player/` the player window, `Library/` the library and its window, `App/` menus and opening files |
 | `scripts/build-app.sh` | Builds the engine and the app into `build/Tunnel.app` (signed ad hoc) |
 | `scripts/make-episode-clips.sh` | Makes three short episodes with chapter markers, and links prototype 7's season as `testdata/season`, for checking Skip Intro, Up Next and listening |
-| `scripts/make-library-clips.sh` | Makes three short films in `testdata/library/Films`, for checking the library |
+| `scripts/make-library-clips.sh` | Makes three short films in `testdata/library/Films` (one with its own NFO file, poster and backdrop), for checking the library |
 | `scripts/make-sound-format-clips.sh` | Makes test films for the sound formats the app's self-test checks (MP3, MP2, Apple Lossless, HE-AAC, WMA) |
 | `design/` | Design rounds as canvas source files; round 1 approved (D25) |
 | `docs/research/` | The December 2026 research report and its notes |

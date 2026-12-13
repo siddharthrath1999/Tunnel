@@ -190,14 +190,14 @@ h2.display { font-size: clamp(36px, 5vw, 64px); }
 .drive svg { width: 38px; height: 38px; }
 .drive b { display: block; font-size: 15px; }
 .drive .state { font-size: 12.5px; }
-.drive .state::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; background: #5ad17a; animation: led 8s steps(1) infinite; }
-.drive .state span:nth-child(2) { display: none; }
+.drive .state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #5ad17a; animation: led 8s steps(1) infinite; grid-area: 1 / 1; }
 .drive .now { animation: nowa 8s steps(1) infinite; } .drive .away { animation: awaya 8s steps(1) infinite; }
 @keyframes led { 0%, 30% { background: #5ad17a; } 31%, 75% { background: rgba(255, 255, 255, 0.3); } 76%, 100% { background: #5ad17a; } }
 @keyframes nowa { 0%, 30% { opacity: 1; } 31%, 75% { opacity: 0; } 76%, 100% { opacity: 1; } }
 @keyframes awaya { 0%, 30% { opacity: 0; } 31%, 75% { opacity: 1; } 76%, 100% { opacity: 0; } }
-.drive .state { position: relative; display: block; height: 20px; color: var(--muted); }
-.drive .state .now, .drive .state .away { position: absolute; left: 14px; top: 0; white-space: nowrap; }
+.drive .state { display: grid; grid-template-columns: 7px auto; align-items: center; column-gap: 7px; color: var(--muted); }
+.drive .state > span { grid-area: 1 / 2; white-space: nowrap; }
+@media (max-width: 560px) { .cable { display: none; } .drive-row { justify-content: space-between; } .shelfrow figcaption { font-size: 10px; } }
 .cable { flex: 1; height: 40px; position: relative; }
 .cable svg { width: 100%; height: 100%; overflow: visible; }
 .cable .plug { animation: plug 8s var(--ease) infinite; }

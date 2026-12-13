@@ -730,6 +730,21 @@ enum SelfTest {
         }
     }
 
+    /// TUNNEL_SELFTEST=library-demo TUNNEL_DEMO=<testdata/demo>: the demo library from
+    /// scripts/make-demo-library.sh, with a film and an episode part-watched, for pictures of Tunnel.
+    static func libraryDemo(_ controller: LibraryWindowController) {
+        guard let folder = ProcessInfo.processInfo.environment["TUNNEL_DEMO"] else { return print("demo: set TUNNEL_DEMO") }
+        let model = controller.model, demo = URL(fileURLWithPath: folder)
+        ViewerMemory.resetForTests()
+        let ferry = demo.appendingPathComponent("Films/Midnight Ferry (2026)/Midnight Ferry (2026).mkv")
+        let episode = demo.appendingPathComponent("Shows/The Cartographers/Season 1/The Cartographers S01E02.mkv")
+        ViewerMemory.remember(2460, duration: 6900, for: ferry)
+        ViewerMemory.remember(1130, duration: 3000, for: episode)
+        model.addFolders([demo.appendingPathComponent("Films"), demo.appendingPathComponent("Shows")]) {
+            print("demo: \(model.films.count) films, \(model.shows.count) shows, \(model.continueWatching.count) to carry on")
+        }
+    }
+
     /// TUNNEL_SELFTEST=library TUNNEL_PROBE=tmdb (needs this Mac's TMDB key and the internet): with
     /// TMDB switched on, testdata/tmdb's two real titles get TMDB's story, genres, year and poster, the
     /// made-up one gets nothing, and after six months everything from TMDB is forgotten with its pictures.

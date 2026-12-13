@@ -221,7 +221,13 @@ final class Session: @unchecked Sendable {
     }
 
     var currentTime: Double { synchronizer.currentTime().seconds }
-    var isPlaying: Bool { synchronizer.rate != 0 }
+    /// Whether the film is playing. A seek stops the clock for a moment while it
+    /// repositions; that stop isn't the viewer's, so it doesn't count (otherwise
+    /// the play button would flicker on every skip).
+    var isPlaying: Bool {
+        seekLock.lock(); defer { seekLock.unlock() }
+        return playingThroughSeek ?? (synchronizer.rate != 0)
+    }
     /// The first video frame's time: where the timeline starts.
     var startTime: CMTime { firstVideoTime ?? .zero }
 
@@ -280,10 +286,14 @@ final class Session: @unchecked Sendable {
     }
     private let seekLock = NSLock()
     private var latestSeek = 0
+    /// While a seek repositions: whether the film was playing before it (guarded by `seekLock`).
+    private var playingThroughSeek: Bool?
 
     /// Restarts reading and both renderers at `seconds`. Runs on `queue`.
     private func reposition(to seconds: Double) {
         let playing = synchronizer.rate != 0
+        seekLock.lock(); playingThroughSeek = playing; seekLock.unlock()
+        defer { seekLock.lock(); playingThroughSeek = nil; seekLock.unlock() }
         let target = CMTime(seconds: max(0, min(seconds, duration - 0.5)), preferredTimescale: 90_000)
         synchronizer.rate = 0
         run += 1

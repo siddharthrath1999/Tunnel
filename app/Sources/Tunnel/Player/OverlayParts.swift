@@ -24,6 +24,7 @@ struct OverlayPreview {
     var endScreen = false
     var pulse: Pulse?
     var resumeFrom: Double?
+    var loading = false
 }
 
 private struct GlassRenderingKey: EnvironmentKey { static let defaultValue = GlassRendering.live }

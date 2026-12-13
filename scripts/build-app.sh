@@ -14,6 +14,11 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp app/.build/release/Tunnel "$app/Contents/MacOS/Tunnel"
 cp app/Info.plist "$app/Contents/Info.plist"
+# The app icon: an Icon Composer document, compiled the way Xcode does (layered
+# Liquid Glass icon in Assets.car, plus a flat AppIcon.icns for older viewers).
+xcrun actool app/Resources/AppIcon.icon --compile "$app/Contents/Resources" --platform macosx \
+  --minimum-deployment-target 26.0 --app-icon AppIcon --output-partial-info-plist build/icon-partial.plist \
+  --output-format human-readable-text --errors > /dev/null
 printf 'APPL????' > "$app/Contents/PkgInfo"
 codesign --force --sign - "$app" 2>&1 | grep -v "replacing existing signature" || true
 echo "built $app"

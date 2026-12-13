@@ -125,6 +125,7 @@ enum SelfTest {
 
         after(2.5) {
             check(model.isPlaying && model.time > 0.5, String(format: "playing after start (%.1f s)", model.time))
+            check(model.session.isShowingPicture && !model.loading, "the picture is up and the loading light is off")
             let sound = trace.summary
             if !model.audioTracks.isEmpty { check(sound.pieces > 20 && sound.breaks == 0, "sound runs seamlessly: \(sound.text)") }
             model.touch() // wherever the real pointer rests, the controls show; their click areas settle a moment later
@@ -173,10 +174,12 @@ enum SelfTest {
             let target = min(20, model.duration / 4)
             model.seek(to: target)
             var seen: [Double] = []
-            for i in 0..<20 { after(Double(i) * 0.05) { seen.append(model.time) } }
+            var lit = false
+            for i in 0..<20 { after(Double(i) * 0.05) { seen.append(model.time); lit = lit || model.loading } }
             after(1.0) {
                 check(seen.allSatisfy { $0 >= target - 0.05 && $0 < target + 2 },
                       "after a seek the time never jumps back (\(seen.prefix(6).map { String(format: "%.1f", $0) }.joined(separator: " ")) …)")
+                check(!lit, "a quick seek doesn't flash the loading light")
             }
         }
         var before = 0.0
@@ -287,6 +290,7 @@ enum SelfTest {
         let environment = ProcessInfo.processInfo.environment
         if environment["TUNNEL_PROBE"] == "clicks" { return probeClicks(player) }
         if environment["TUNNEL_PROBE"] == "titlebar" { return probeTitlebar(player) }
+        if environment["TUNNEL_PROBE"] == "loading" { return probeLoading(player) }
         if let folder = environment["TUNNEL_THUMBS_DIR"] { // preview pictures at three points, saved as images
             let reader = Thumbnails(path: model.url.path)
             for (i, fraction) in [0.2, 0.5, 0.8].enumerated() {
@@ -514,6 +518,28 @@ enum SelfTest {
         }
     }
 
+    /// TUNNEL_PROBE=loading: with the picture taken away (paused), the loading
+    /// light comes on after half a second, not before; a seek brings the
+    /// picture back and the light goes off.
+    static func probeLoading(_ player: PlayerWindowController) {
+        let model = player.model
+        after(2) {
+            model.togglePlay()
+            after(0.5) {
+                model.session.removePictureForTest()
+                after(0.25) { check(!model.loading, "no loading light in the first half second") }
+                after(1.2) {
+                    check(!model.session.isShowingPicture && model.loading, "with no picture, the loading light comes on")
+                    model.seek(to: model.time)
+                    after(1.5) {
+                        check(model.session.isShowingPicture && !model.loading, "a seek brings the picture back and the light goes off")
+                        finish()
+                    }
+                }
+            }
+        }
+    }
+
     /// TUNNEL_PROBE=titlebar: what draws in the window's top strip.
     static func probeTitlebar(_ player: PlayerWindowController) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
@@ -574,6 +600,7 @@ enum SelfTest {
                 ("5-volume", OverlayPreview(pulse: Pulse(kind: .volume(0.6, muted: false)))),
                 ("6-paused", OverlayPreview(pauseScreen: true)),
                 ("7-end", OverlayPreview(endScreen: true)),
+                ("9-loading", OverlayPreview(loading: true)),
             ]
             for (name, preview) in states {
                 write(scene(preview), to: folder.appendingPathComponent("player-\(name).png"))

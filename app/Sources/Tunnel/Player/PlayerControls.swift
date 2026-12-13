@@ -11,6 +11,7 @@ import SwiftUI
 struct PlayerOverlay: View {
     @Bindable var model: PlayerModel
     @Environment(\.overlayPreview) private var preview
+    @Environment(\.glassRendering) private var rendering
 
     var body: some View {
         let ended = model.ended || preview.endScreen
@@ -20,6 +21,9 @@ struct PlayerOverlay: View {
             Shade(visible: controls || model.notice != nil)
             if paused { PauseScreen(model: model).transition(.opacity) }
             if let notice = model.notice { NoticeCard(notice: notice).transition(.opacity.combined(with: .scale(scale: 0.96))) }
+            if (model.loading || preview.loading) && !ended {
+                LoadingLight(still: rendering == .drawn).transition(.opacity)
+            }
             PulseView(pulse: preview.pulse ?? model.pulse)
             GlassBarControls(model: model, active: controls)
                 .opacity(controls ? 1 : 0)
@@ -29,7 +33,27 @@ struct PlayerOverlay: View {
         .animation(.easeInOut(duration: 0.5), value: paused)
         .animation(.easeInOut(duration: 0.35), value: ended)
         .animation(.easeOut(duration: 0.25), value: model.notice)
+        .animation(.easeInOut(duration: 0.4), value: model.loading)
         .environment(\.colorScheme, .dark)
+    }
+}
+
+/// While the picture is on its way: Tunnel's mark in the middle, its light
+/// breathing (still in the self-test's pictures).
+private struct LoadingLight: View {
+    let still: Bool
+
+    var body: some View {
+        TunnelMark(motion: still ? .still : .breathe)
+            .frame(width: 84, height: 84)
+            .background { // a soft darkness, so the mark reads on a bright picture too
+                Circle()
+                    .fill(RadialGradient(colors: [.black.opacity(0.55), .black.opacity(0)], center: .center, startRadius: 10, endRadius: 90))
+                    .frame(width: 180, height: 180)
+            }
+            .allowsHitTesting(false)
+            .accessibilityElement()
+            .accessibilityLabel("Loading")
     }
 }
 

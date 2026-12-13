@@ -230,6 +230,15 @@ final class Session: @unchecked Sendable {
     }
     /// The first video frame's time: where the timeline starts.
     var startTime: CMTime { firstVideoTime ?? .zero }
+    /// Whether there's a picture to show (always, for a file with no video):
+    /// false while the film's first frame is still on its way.
+    var isShowingPicture: Bool { video == nil || displayLayer.isReadyForDisplay }
+
+    /// For the self-test: takes the picture away, as when a frame is still on
+    /// its way. The next seek brings it back.
+    func removePictureForTest() {
+        queue.async { [self] in videoRenderer.flush(removingDisplayedImage: true, completionHandler: nil) }
+    }
 
     func setPlaying(_ playing: Bool) {
         queue.async { [self] in

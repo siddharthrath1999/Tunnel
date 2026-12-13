@@ -78,6 +78,11 @@ final class PlayerModel {
     private(set) var previewImage: CGImage?
     /// After a while paused and untouched: the title over a dimmed picture.
     private(set) var showPauseScreen = false
+    /// The picture has been on its way for over half a second (opening, or a
+    /// seek on a slow drive): the mark's light breathes in the middle meanwhile.
+    /// Quicker waits show nothing, so skipping never flashes it.
+    private(set) var loading = false
+    @ObservationIgnored private var waitingSince: Date?
     /// The volume level is popped up above the speaker.
     var volumeOpen = false { didSet { touch() } }
 
@@ -397,6 +402,13 @@ final class PlayerModel {
         if let notice, notice.clearsItself, Date().timeIntervalSince(noticeShownAt) > notice.lasts { self.notice = nil }
         if resumedFrom != nil, Date() > resumeOfferUntil { resumedFrom = nil } // the offer has passed
         if pulse != nil, Date().timeIntervalSince(pulseShownAt) > 0.9 { pulse = nil }
+        let waiting = !ended && notice == nil && !pictureInPictureActive && (seekTarget != nil || !session.isShowingPicture)
+        if !waiting { waitingSince = nil } else if waitingSince == nil { waitingSince = Date() }
+        let showLoading = waitingSince.map { Date().timeIntervalSince($0) > 0.5 } ?? false
+        if showLoading != loading {
+            loading = showLoading
+            Trace.note(showLoading ? "loading light on: waiting for the picture" : "loading light off")
+        }
         let idle = Date().timeIntervalSince(lastActivity)
         let pauseScreen = !isPlaying && !ended && idle > 6 && !menuOpen && scrubbing == nil && notice == nil
         if pauseScreen != showPauseScreen {

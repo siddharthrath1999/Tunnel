@@ -63,8 +63,10 @@ struct WelcomeView: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 14) {
-                TunnelMark()
-                    .frame(width: 116, height: 84)
+                // Direction A draws itself each time the window appears (still in snapshots).
+                TunnelMark(motion: rendering == .drawn ? .still : .draw)
+                    .frame(width: 104, height: 104)
+                    .padding(.vertical, -10)
                 Text("Tunnel")
                     .font(.system(size: 42, weight: .bold))
                     .tracking(-1)
@@ -169,30 +171,5 @@ private struct RecentRow: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .accessibilityLabel("\(film.title), \(film.left)")
-    }
-}
-
-/// The mark: screens nested like a tunnel, leading to a warm light.
-struct TunnelMark: View {
-    var body: some View {
-        GeometryReader { geometry in
-            let w = geometry.size.width, h = geometry.size.height
-            ZStack {
-                ForEach(0..<4) { i in
-                    let inset = CGFloat(i) * 0.12
-                    RoundedRectangle(cornerRadius: h * (0.23 - CGFloat(i) * 0.04))
-                        .strokeBorder(.white.opacity(0.28 + Double(i) * 0.16), lineWidth: 1.6)
-                        .frame(width: w * (1 - inset * 2), height: h * (1 - inset * 2.1))
-                }
-                Circle()
-                    .fill(RadialGradient(colors: [Color(red: 1, green: 0.9, blue: 0.7), Color.lamp.opacity(0.9), Color.lamp.opacity(0)],
-                                         center: .center, startRadius: 0, endRadius: h * 0.24))
-                    .frame(width: h * 0.48, height: h * 0.48)
-                RoundedRectangle(cornerRadius: 3)
-                    .fill(Color(red: 1, green: 0.83, blue: 0.54))
-                    .frame(width: w * 0.15, height: h * 0.13)
-            }
-            .frame(width: w, height: h)
-        }
     }
 }

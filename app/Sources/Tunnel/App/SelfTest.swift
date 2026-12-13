@@ -64,6 +64,8 @@ enum SelfTest {
         }
         let trace = self.trace
         player.model.session.traceAudio = { trace.add($0, $1) }
+        // The matching probe starts with no fingerprints kept (the tests' own folder, never the viewer's).
+        if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "matching" { try? FileManager.default.removeItem(at: IntroFinder.cacheFolder) }
     }
 
     static func run(_ player: PlayerWindowController) {
@@ -311,6 +313,7 @@ enum SelfTest {
         if environment["TUNNEL_PROBE"] == "titlebar" { return probeTitlebar(player) }
         if environment["TUNNEL_PROBE"] == "loading" { return probeLoading(player) }
         if environment["TUNNEL_PROBE"] == "episodes" { return probeEpisodes(player) }
+        if environment["TUNNEL_PROBE"] == "matching" { return probeMatching(player) }
         if let folder = environment["TUNNEL_THUMBS_DIR"] { // preview pictures at three points, saved as images
             let reader = Thumbnails(path: model.url.path)
             for (i, fraction) in [0.2, 0.5, 0.8].enumerated() {
@@ -612,6 +615,50 @@ enum SelfTest {
                   String(format: "with the controls hidden, a click on Skip Intro still skips it, and the film plays on (at %.1f s)", now.time))
             finish()
         }
+    }
+
+    /// TUNNEL_PROBE=matching, on testdata/season/Lighthouse S01E02.mkv (prototype 7's season, linked by
+    /// scripts/make-episode-clips.sh; the theme plays at 95 s for 60 s, the end song from 1255 s): listening
+    /// finds both while the episode plays on smoothly; with the fingerprints kept, finding them again is
+    /// quick; and the special, which has no theme, gets no intro.
+    static func probeMatching(_ player: PlayerWindowController) {
+        let model = player.model
+        let started = Date()
+        func describe(_ range: ClosedRange<Double>?) -> String { range.map { String(format: "%.1f–%.1f s", $0.lowerBound, $0.upperBound) } ?? "none" }
+        func waitForListening() {
+            if model.listening, Date().timeIntervalSince(started) < 120 { return after(0.5, waitForListening) }
+            let took = Date().timeIntervalSince(started)
+            let intro = model.markers?.intro, credits = model.markers?.credits
+            check(intro.map { abs($0.lowerBound - 95) < 1.5 && abs($0.upperBound - 155) < 1.5 } == true,
+                  String(format: "listening finds the intro at 95–155 s (%@), in %.1f s for five episodes read the first time", describe(intro), took))
+            check(credits.map { abs($0 - 1255) < 1.5 } == true, String(format: "listening finds the credits at 1255 s (%@)", credits.map { String(format: "%.1f s", $0) } ?? "none"))
+            check(model.markers?.source == .listening, "the episode has no chapters, so both come from listening")
+            let sound = trace.summary
+            check(model.isPlaying && sound.breaks == 0, "the episode played on while Tunnel listened: \(sound.text)")
+            let url = model.url, folder = url.deletingLastPathComponent()
+            let special = folder.appendingPathComponent("Lighthouse S01E06.mkv"), fourth = folder.appendingPathComponent("Lighthouse S01E04.mkv")
+            IntroFinder.queue.async {
+                var clock = Date()
+                let found = IntroFinder.find(for: url)
+                let reopened = Date().timeIntervalSince(clock)
+                let none = IntroFinder.find(for: special) // reads the special for the first time
+                clock = Date()
+                let next = IntroFinder.find(for: fourth) // every neighbour's fingerprints kept: matching only
+                let matching = Date().timeIntervalSince(clock)
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        check(found == IntroFinder.Found(intro: intro, credits: credits) && reopened < 0.2,
+                              String(format: "opening the episode again, the same intro and credits are there in %.2f s", reopened))
+                        check(next?.intro.map { abs($0.lowerBound - 30) < 1.5 && abs($0.upperBound - 90) < 1.5 } == true && matching < 4,
+                              String(format: "another episode, its neighbours' fingerprints kept: its intro at 30–90 s (%@) in %.1f s", describe(next?.intro), matching))
+                        check(none != nil && none?.intro == nil && none.map { abs(($0.credits ?? 0) - 1255) < 1.5 } == true,
+                              "the special, which has no theme, gets no intro, and its credits are found (\(describe(none?.intro)), \(none?.credits.map { String(format: "%.1f s", $0) } ?? "none"))")
+                        finish()
+                    }
+                }
+            }
+        }
+        after(1, waitForListening)
     }
 
     /// TUNNEL_PROBE=loading: with the picture taken away (paused), the loading

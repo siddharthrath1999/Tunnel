@@ -56,6 +56,20 @@ final class LibraryModel {
     var message: LibraryMessage?
     let pictures = CardPictures()
 
+    /// D30: TMDB fills in what the viewer's own files don't say, once they've switched it on.
+    var tmdbOn = ViewerMemory.tmdbOn {
+        didSet {
+            guard tmdbOn != oldValue else { return }
+            ViewerMemory.tmdbOn = tmdbOn
+            Trace.note("TMDB switched \(tmdbOn ? "on" : "off")")
+            if tmdbOn { fetchFromTMDB() } else { tmdbTask?.cancel(); tmdbTask = nil; tmdbActivity = nil }
+        }
+    }
+    /// This build has a TMDB key (the build copies it in).
+    var tmdbAvailable: Bool { TMDB.token != nil }
+    private(set) var tmdbActivity: String?
+    @ObservationIgnored private var tmdbTask: Task<Void, Never>?
+
     @ObservationIgnored var onPlay: ((URL) -> Void)?
     @ObservationIgnored private let box: LibraryBox
     @ObservationIgnored private var watcher: DriveWatcher?
@@ -78,7 +92,8 @@ final class LibraryModel {
         }, unmounting: { [weak self] _ in
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MainActor.assumeIsolated { self?.reload() } }
         })
-        reload()
+        // Nothing from TMDB is kept longer than six months (its terms); then the library shows.
+        forgetOldTMDB()
     }
 
     var isEmpty: Bool { loaded && entries.isEmpty && drives.allSatisfy { $0.folders.isEmpty } }
@@ -91,6 +106,7 @@ final class LibraryModel {
             if let result { (entries, drives) = result }
             loaded = true
             done?()
+            fetchFromTMDB()
         }
     }
 
@@ -187,6 +203,104 @@ final class LibraryModel {
         urls.filter { !folders.contains($0) }.forEach { onPlay?($0) }
     }
 
+    // MARK: TMDB (D30)
+
+    /// Asks TMDB about the films and shows whose own files leave out a poster or a story,
+    /// one at a time, in the background; stops quietly when offline and tries again later.
+    func fetchFromTMDB() {
+        guard tmdbOn, tmdbAvailable, tmdbTask == nil else { return }
+        var wanted: [String: (kind: TMDB.Kind, title: String, year: Int?, seasons: [Int])] = [:]
+        for entry in entries where !entry.missing {
+            let needs = entry.episode == nil ? entry.poster == nil || entry.plot == nil : entry.showPoster == nil || entry.showPlot == nil
+            guard needs else { continue }
+            let lookup = TMDB.lookup(for: entry)
+            let key = TMDB.key(lookup.kind, title: lookup.title, year: lookup.year)
+            var item = wanted[key] ?? (lookup.kind, lookup.title, lookup.year, [])
+            if let season = entry.episode?.season, !item.seasons.contains(season) { item.seasons.append(season) }
+            wanted[key] = item
+        }
+        guard !wanted.isEmpty else { return }
+        box.run({ library in try library.tmdbAsked() }) { [weak self] asked in
+            guard let self, tmdbOn, tmdbTask == nil, let asked else { return }
+            let now = Date().timeIntervalSince1970
+            let todo = wanted.filter { key, _ in
+                guard let before = asked[key] else { return true }
+                return now - before.fetched > (before.found ? TMDB.keepFor : TMDB.askAgainAfter)
+            }
+            guard !todo.isEmpty else { return }
+            tmdbActivity = "Fetching posters and details…"
+            tmdbTask = Task { [weak self] in
+                for (key, item) in todo {
+                    if Task.isCancelled { break }
+                    do {
+                        let details = try await TMDB.find(item.kind, title: item.title, year: item.year, seasons: item.seasons)
+                        if let details { await Self.download(details) }
+                        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+                            guard let self else { return done.resume() }
+                            self.box.run({ library in try library.keepTMDB(key, details) }) { _ in done.resume() }
+                        }
+                        Trace.note("TMDB: \(item.title): \(details == nil ? "no clear match" : "found")")
+                    } catch {
+                        Trace.note("TMDB: stopped (\(error.localizedDescription)); trying again later")
+                        break
+                    }
+                }
+                guard let self else { return }
+                tmdbTask = nil
+                tmdbActivity = nil
+                reload()
+            }
+        }
+    }
+
+    /// A found film's or show's poster and backdrop, kept with the rest of what TMDB sent.
+    private nonisolated static func download(_ details: TMDB.Details) async {
+        try? FileManager.default.createDirectory(at: TMDB.pictures, withIntermediateDirectories: true)
+        for (path, kind, width) in [(details.posterPath, "poster", "w500"), (details.backdropPath, "backdrop", "w1280")] {
+            let file = TMDB.picture(details.id, kind)
+            guard let path, !FileManager.default.fileExists(atPath: file.path),
+                  let data = try? await TMDB.image(path, width: width) else { continue }
+            try? data.write(to: file, options: .atomic)
+        }
+    }
+
+    /// Forgets what TMDB sent more than six months ago, with its pictures, then shows the library.
+    func forgetOldTMDB(then done: (@MainActor () -> Void)? = nil) {
+        let before = Date().timeIntervalSince1970 - TMDB.keepFor
+        box.run({ library in try library.forgetTMDB(before: before) }) { [weak self] forgotten in
+            if let forgotten, forgotten > 0 {
+                Trace.note("TMDB: forgot \(forgotten) older than six months")
+                self?.pictures.forgetArt()
+            }
+            self?.reload(then: done)
+        }
+    }
+
+    /// "Remove everything from TMDB": what it sent, and its pictures.
+    func forgetTMDB(then done: (@MainActor () -> Void)? = nil) {
+        tmdbTask?.cancel()
+        tmdbTask = nil
+        tmdbActivity = nil
+        box.run({ library in try library.forgetTMDB(before: nil) }) { [weak self] _ in
+            try? FileManager.default.removeItem(at: TMDB.pictures)
+            self?.pictures.forgetArt()
+            self?.reload(then: done)
+        }
+    }
+
+    /// For the self-test: makes everything from TMDB look `seconds` older.
+    func ageTMDBForTests(by seconds: Double, then done: @escaping @MainActor () -> Void) {
+        box.run({ library in try library.store.run("UPDATE tmdb SET fetched = fetched - ?", seconds) }) { _ in done() }
+    }
+
+    /// For the self-test: (found, not found).
+    func tmdbCounts(then done: @escaping @MainActor ((found: Int, unknown: Int)) -> Void) {
+        box.run({ library in try library.tmdbAsked() }) { asked in
+            let values = Array((asked ?? [:]).values)
+            done((values.filter(\.found).count, values.filter { !$0.found }.count))
+        }
+    }
+
     /// External drives plugged in now, for the first-run screen (not the Mac's own
     /// hidden volumes, such as Recovery).
     var drivesConnectedNow: [Volume] {
@@ -225,6 +339,11 @@ final class CardPictures {
 
     var waiting: Int { queued.count + (reader == nil ? 0 : 1) }
 
+    func forgetArt() {
+        art = [:]
+        artAsked = []
+    }
+
     /// The viewer's own posters and backdrops, by key ("12-poster", "show-Harbour Lights-backdrop").
     private(set) var art: [String: NSImage] = [:]
     @ObservationIgnored private var artAsked = Set<String>()
@@ -232,8 +351,11 @@ final class CardPictures {
     /// Loads one of the viewer's own pictures, scaled down and kept in the caches folder, so it
     /// stays while its drive is away. Read off the main thread: drives can be slow.
     func loadArt(_ key: String, from source: URL?, longestSide: Int) {
-        guard !artAsked.contains(key) else { return }
-        artAsked.insert(key)
+        let ask = key + "|" + (source?.path ?? "-")
+        guard !artAsked.contains(ask) else { return }
+        artAsked.insert(ask)
+        // TMDB's pictures live in its own six-month store; only the viewer's own art gets a kept copy.
+        let keepCopy = !(source?.path.hasPrefix(TMDB.pictures.path) ?? false)
         let folder = Self.folder
         let kept = folder.appendingPathComponent(key.replacingOccurrences(of: "/", with: "-") + ".jpg")
         DispatchQueue.global(qos: .utility).async {
@@ -242,7 +364,7 @@ final class CardPictures {
                 picture = CGImageSourceCreateThumbnailAtIndex(made, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true,
                                                                         kCGImageSourceThumbnailMaxPixelSize: longestSide,
                                                                         kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary)
-                if let picture {
+                if let picture, keepCopy {
                     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                     if let destination = CGImageDestinationCreateWithURL(kept as CFURL, UTType.jpeg.identifier as CFString, 1, nil) {
                         CGImageDestinationAddImage(destination, picture, [kCGImageDestinationLossyCompressionQuality: 0.88] as CFDictionary)
@@ -250,7 +372,8 @@ final class CardPictures {
                     }
                 }
             }
-            if picture == nil, let made = CGImageSourceCreateWithURL(kept as CFURL, nil) {
+            // The kept copy stands in while a drive is away (never for TMDB's own pictures).
+            if picture == nil, keepCopy, let made = CGImageSourceCreateWithURL(kept as CFURL, nil) {
                 picture = CGImageSourceCreateImageAtIndex(made, 0, nil)
             }
             guard let picture else { return }

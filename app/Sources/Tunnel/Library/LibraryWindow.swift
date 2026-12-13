@@ -413,7 +413,9 @@ private struct PosterCard: View {
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                 .opacity(entry.connected && !entry.missing ? 1 : 0.5)
-                .task(id: key) { model.pictures.loadArt(key, from: isShow ? entry.showPoster : entry.poster, longestSide: 720) }
+                .task(id: key + ((isShow ? entry.showPoster : entry.poster)?.path ?? "")) {
+                    model.pictures.loadArt(key, from: isShow ? entry.showPoster : entry.poster, longestSide: 720)
+                }
                 Text(entry.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
                 Text(subtitle ?? (isShow ? "Show" : facts(entry) ?? " ")).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
                 if !entry.connected { NotConnected(drive: entry.drive) }
@@ -455,7 +457,7 @@ private struct Banner<Words: View>: View {
             .padding(26)
         }
         .clipShape(RoundedRectangle(cornerRadius: 18))
-        .task(id: key) {
+        .task(id: key + (backdrop?.path ?? "") + (poster?.path ?? "")) {
             model.pictures.loadArt(key + "-backdrop", from: backdrop, longestSide: 1800)
             model.pictures.loadArt(key + "-poster", from: poster, longestSide: 720)
         }
@@ -634,9 +636,14 @@ private struct FirstRunView: View {
                 if let activity = model.activity {
                     HStack(spacing: 8) { ProgressView().controlSize(.small); Text(activity).foregroundStyle(.secondary) }
                 }
-                VStack(spacing: 6) {
+                VStack(spacing: 10) {
                     Text("Private by design").font(.system(size: 13, weight: .semibold))
-                    Text("Tunnel works without the internet and never tracks you.").font(.system(size: 13)).foregroundStyle(.secondary)
+                    Text("Tunnel works without the internet and never tracks you. It only goes online for what you switch on here.")
+                        .font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 520)
+                    if model.tmdbAvailable {
+                        Toggle("Fetch posters and details from TMDB", isOn: $model.tmdbOn).toggleStyle(.switch).fixedSize()
+                        TMDBCredit()
+                    }
                 }
                 Text("Just want to watch something? Drop a file onto this window to play it now.")
                     .font(.system(size: 13)).foregroundStyle(.secondary)
@@ -649,6 +656,19 @@ private struct FirstRunView: View {
             RadialGradient(colors: [Color(red: 0.2, green: 0.14, blue: 0.07), Color(red: 9 / 255, green: 9 / 255, blue: 11 / 255)],
                            center: .top, startRadius: 0, endRadius: 520)
         )
+    }
+}
+
+/// TMDB's logo and notice, as its terms ask, wherever its posters and details can appear.
+struct TMDBCredit: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            if let url = Bundle.main.url(forResource: "TMDB", withExtension: "svg"), let logo = NSImage(contentsOf: url) {
+                Image(nsImage: logo).resizable().scaledToFit().frame(height: 11)
+            }
+            Text(TMDB.notice).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: 520)
     }
 }
 

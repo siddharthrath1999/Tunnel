@@ -1,0 +1,15 @@
+name: An idea
+description: Something Tunnel could do, or do better.
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Tunnel to do?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: When would it help you?
+      description: A moment from watching something, if you can.

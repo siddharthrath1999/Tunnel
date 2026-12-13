@@ -1,0 +1,39 @@
+name: Something went wrong
+description: Tunnel did something unexpected, or a file won't play properly.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Thanks for helping make Tunnel better. Please don't attach films or other files you don't have the right to share."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Tunnel version
+      description: In Tunnel › About Tunnel.
+      placeholder: 0.1.0 (Beta 1)
+    validations:
+      required: true
+  - type: input
+    id: mac
+    attributes:
+      label: Your Mac and macOS version
+      placeholder: MacBook Air M2, macOS 26.2
+    validations:
+      required: true
+  - type: textarea
+    id: file
+    attributes:
+      label: About the file, if it's about playing something
+      description: The container (MKV, MP4…), video and sound formats, HDR or Dolby Vision, and subtitles. A MediaInfo summary is ideal.
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Screenshots help.

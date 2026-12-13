@@ -1,5 +1,5 @@
 // What Tunnel remembers between films, in the app's preferences: where each
-// film stopped, the volume, the viewer's subtitle habit and the player's look.
+// film stopped, the volume and the viewer's subtitle habit.
 // Tests get a store of their own, so they never touch the viewer's.
 import Foundation
 
@@ -22,15 +22,6 @@ enum ViewerMemory {
     static var subtitleLanguage: String? {
         get { defaults.string(forKey: "subtitleLanguage") }
         set { defaults.set(newValue, forKey: "subtitleLanguage") }
-    }
-
-    /// The player's look; changing it tells every open window.
-    static var look: PlayerLook {
-        get { PlayerLook(rawValue: defaults.string(forKey: "look") ?? "") ?? .clean }
-        set {
-            defaults.set(newValue.rawValue, forKey: "look")
-            NotificationCenter.default.post(name: .tunnelLookChanged, object: nil)
-        }
     }
 
     /// Whether the viewer picked subtitles for the deaf and hard of hearing.
@@ -86,6 +77,6 @@ enum ViewerMemory {
     /// Clears the test store, so every self-test starts from nothing.
     static func resetForTests() {
         guard defaults !== UserDefaults.standard else { return }
-        for key in ["volume", "subtitleLanguage", "subtitleSDH", "positions", "look"] { defaults.removeObject(forKey: key) }
+        for key in ["volume", "subtitleLanguage", "subtitleSDH", "positions"] { defaults.removeObject(forKey: key) }
     }
 }

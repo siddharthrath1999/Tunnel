@@ -2,7 +2,6 @@
 //   TUNNEL_SELFTEST=1 build/Tunnel.app/Contents/MacOS/Tunnel <film>      checks
 //   TUNNEL_SELFTEST=sound ...   whether the sound runs seamlessly
 //   TUNNEL_SELFTEST=qa ...      measurements, or drawings of the controls
-//   TUNNEL_LOOK=glassBar        runs in the Glass Bar look (default: Clean)
 //   TUNNEL_TEST_VOLUME0=1       plays at volume zero instead of muted: a muted
 //                               renderer skips sound, so only this shows Apple's
 //                               real audio schedule (log stream --level debug)
@@ -62,9 +61,6 @@ enum SelfTest {
             player.model.setVolume(0) // carried into any new session (track switches) too
         } else {
             player.model.setMuted(true)
-        }
-        if let look = ProcessInfo.processInfo.environment["TUNNEL_LOOK"].flatMap(PlayerLook.init(rawValue:)) {
-            ViewerMemory.look = look
         }
         let trace = self.trace
         player.model.session.traceAudio = { trace.add($0, $1) }
@@ -131,21 +127,49 @@ enum SelfTest {
             check(model.isPlaying && model.time > 0.5, String(format: "playing after start (%.1f s)", model.time))
             let sound = trace.summary
             if !model.audioTracks.isEmpty { check(sound.pieces > 20 && sound.breaks == 0, "sound runs seamlessly: \(sound.text)") }
-            if let container = player.window?.contentView {
+            model.touch() // wherever the real pointer rests, the controls show; their click areas settle a moment later
+            after(0.4) { if let container = player.window?.contentView {
                 let name = { (view: NSView?) in view.map { String(describing: type(of: $0)) } ?? "nothing" }
                 let middle = container.hitTest(NSPoint(x: container.bounds.midX, y: container.bounds.midY))
                 check(middle is VideoView, "a click in the middle of the picture reaches the picture (hit \(name(middle)))")
                 model.touch()
-                // The middle of the lowest row of controls, in the window's own coordinates.
-                if let overlay = container.subviews.compactMap({ $0 as? OverlayHostingView<PlayerOverlay> }).first,
-                   let row = overlay.regions.rects.max(by: { $0.maxY < $1.maxY }) {
-                    controlPoint = NSPoint(x: row.midX, y: overlay.bounds.height - row.midY)
+                // The middle of the glass bar (26 pt up from the bottom, 70 pt tall), in window coordinates.
+                controlPoint = NSPoint(x: container.bounds.midX, y: 26 + 35)
+                // No dead spots: every point of the controls' strip, edge to edge and bottom to top, belongs to
+                // the controls, and the picture refuses a click there even if one reaches it.
+                let band = model.controlsBandHeight
+                let video = container.subviews.compactMap { $0 as? VideoView }.first
+                var misses = 0
+                for y in stride(from: 1.0, to: band, by: 3) {
+                    for x in stride(from: 1.0, to: container.bounds.width, by: 6) {
+                        let p = NSPoint(x: x, y: y)
+                        if container.hitTest(p) is VideoView || video?.ignoresClick?(container.convert(p, to: nil)) != true { misses += 1 }
+                    }
                 }
-                let strip = container.hitTest(controlPoint)
-                check(!(strip is VideoView), "with the controls showing, a click on their row reaches them (hit \(name(strip)))")
-                let margin = container.hitTest(NSPoint(x: container.bounds.midX, y: 8))
-                check(margin is VideoView, "a click just below the controls still reaches the picture")
-            }
+                check(misses == 0, "every point of the controls' strip (every 6 × 3 pt) belongs to the controls" + (misses > 0 ? " (\(misses) misses)" : ""))
+                let above = container.hitTest(NSPoint(x: container.bounds.midX, y: band + 20))
+                check(above is VideoView, "a click just above the controls' strip still reaches the picture")
+                check(video?.acceptsFirstMouse(for: nil) == false, "a first click on the picture of a background window only brings it forward")
+                let strip = player.titlebarStripShowing
+                check(strip.showing == 0, "with the controls showing, the top has no frosted strip (\(strip.found) title-bar pieces, \(strip.showing) showing)")
+                // Real clicks on the bar where there's no button must not pause the film: its left end, and its edge.
+                if let window = player.window {
+                    let barWidth = min(container.bounds.width - 56, 1040)
+                    let point = NSPoint(x: (container.bounds.width - barWidth) / 2 + 6, y: 26 + 35)
+                    let make = { (type: NSEvent.EventType) in
+                        NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                           windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+                                           pressure: type == .leftMouseDown ? 1 : 0)!
+                    }
+                    let before = model.isPlaying
+                    NSApp.postEvent(make(.leftMouseUp), atStart: false)
+                    window.sendEvent(make(.leftMouseDown))
+                    after(0.5) {
+                        check(model.isPlaying == before, "a click on an empty part of the bar leaves the film playing")
+                        if model.isPlaying != before { model.togglePlay() }
+                    }
+                }
+            } }
             let target = min(20, model.duration / 4)
             model.seek(to: target)
             var seen: [Double] = []
@@ -261,6 +285,8 @@ enum SelfTest {
             DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { MainActor.assumeIsolated { step() } }
         }
         let environment = ProcessInfo.processInfo.environment
+        if environment["TUNNEL_PROBE"] == "clicks" { return probeClicks(player) }
+        if environment["TUNNEL_PROBE"] == "titlebar" { return probeTitlebar(player) }
         if let folder = environment["TUNNEL_THUMBS_DIR"] { // preview pictures at three points, saved as images
             let reader = Thumbnails(path: model.url.path)
             for (i, fraction) in [0.2, 0.5, 0.8].enumerated() {
@@ -317,6 +343,211 @@ enum SelfTest {
 
     /// Draws the controls as the window does, over a still from the film, so
     /// they can be looked at without screen recording.
+    /// TUNNEL_PROBE=clicks: the controls' strip checked point by point, where
+    /// every control is, and real clicks (sent through the window, as a mouse or
+    /// trackpad sends them) on the bar's empty parts and on the skip buttons'
+    /// very edges. Only the play button may pause the film.
+    static func probeClicks(_ player: PlayerWindowController) {
+        let model = player.model
+        guard let window = player.window, let container = window.contentView,
+              let overlay = container.subviews.compactMap({ $0 as? OverlayHostingView<PlayerOverlay> }).first,
+              let video = container.subviews.compactMap({ $0 as? VideoView }).first else { return }
+        func after(_ seconds: Double, _ step: @escaping @MainActor () -> Void) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { MainActor.assumeIsolated { step() } }
+        }
+        var failures = 0
+        func report(_ ok: Bool, _ what: String) {
+            if !ok { failures += 1 }
+            print("qa: \(ok ? "ok  " : "FAIL") \(what)")
+        }
+        /// A pointer event put on the app's own queue, so it takes the same path as one from a real mouse or trackpad.
+        func post(_ type: NSEvent.EventType, _ point: NSPoint) {
+            NSApp.postEvent(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                               windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                                               clickCount: type == .mouseMoved ? 0 : 1, pressure: type == .leftMouseDown ? 1 : 0)!,
+                            atStart: false)
+        }
+        /// A click like a person's: the pointer arrives, settles, presses, holds for 0.15 s and lets go.
+        func click(_ point: NSPoint) { // window coordinates, from the bottom left
+            post(.mouseMoved, point)
+            after(0.25) {
+                Trace.note("test click down at \(Int(point.x)),\(Int(point.y)) (from the bottom left), hit \(container.hitTest(point).map { String(describing: type(of: $0)).components(separatedBy: "<").first! } ?? "nothing")")
+                post(.leftMouseDown, point)
+                after(0.15) { Trace.note("test click up"); post(.leftMouseUp, point) }
+            }
+        }
+        after(2.5) {
+            model.seek(to: min(60, model.duration / 2)) // room to skip both ways
+            model.touch()
+        }
+        after(3.5) {
+            model.touch()
+            let size = container.bounds.size, band = model.controlsBandHeight
+            print("qa: window content \(Int(size.width)) × \(Int(size.height)) pt, title-bar inset \(Int(overlay.safeAreaInsets.top)) pt, controls' strip \(Int(band)) pt")
+            var misses = 0
+            for y in stride(from: 1.0, to: band, by: 2) {
+                for x in stride(from: 1.0, to: size.width, by: 4) {
+                    let p = NSPoint(x: x, y: y)
+                    if container.hitTest(p) is VideoView || video.ignoresClick?(container.convert(p, to: nil)) != true { misses += 1 }
+                }
+            }
+            report(misses == 0, "every point of the strip (every 4 × 2 pt) belongs to the controls" + (misses > 0 ? " (\(misses) misses)" : ""))
+            let above = stride(from: 10.0, to: size.width, by: 20).filter { !(container.hitTest(NSPoint(x: $0, y: band + 4)) is VideoView) }.count
+            report(above == 0, "just above the strip, every click reaches the picture")
+            // Real clicks: the bar's empty parts and edges, and buttons at their edges, where the old click
+            // areas (measured 32 pt too high, the height of the title bar) had a dead strip.
+            // Where things are, from the layout: the bar is 70 pt tall, 26 pt up, at most 1040 pt wide, with
+            // 10 pt inside each end and 4 pt between items; play 58 pt, the skips 52, the rest 50.
+            let barWidth = min(size.width - 56, 1040), x0 = (size.width - barWidth) / 2, cy = 26.0 + 35
+            enum Expect { case carriesOn, jumps(Double), opensMenu }
+            var steps: [(String, NSPoint, Expect)] = [
+                ("the bar's left end", NSPoint(x: x0 + 8, y: cy), .carriesOn),
+                ("the bar's right end", NSPoint(x: x0 + barWidth - 8, y: cy), .carriesOn),
+                ("the bar's bottom-left corner", NSPoint(x: x0 + 22, y: 26 + 3), .carriesOn),
+                ("the margin below the bar", NSPoint(x: x0 + 22, y: 10), .carriesOn),
+                ("the space beside the title", NSPoint(x: size.width / 2, y: 26 + 70 + 30), .carriesOn),
+            ]
+            let buttons: [(String, CGFloat, CGFloat, Expect)] = [ // name, centre, radius, what it does
+                ("Back 10 seconds", x0 + 10 + 58 + 4 + 26, 26, .jumps(-10)),
+                ("Forward 10 seconds", x0 + 10 + 58 + 4 + 52 + 4 + 26, 26, .jumps(10)),
+                ("Audio and subtitles", x0 + barWidth - 10 - 50 - 4 - 50 - 4 - 25, 25, .opensMenu),
+            ]
+            for (name, x, r, expect) in buttons {
+                steps.append(("\(name), its bottom edge", NSPoint(x: x, y: cy - r + 2), expect))
+                steps.append(("\(name), its bottom-left corner", NSPoint(x: x - r + 3, y: cy - r + 3), expect))
+                steps.append(("\(name), its middle", NSPoint(x: x, y: cy), expect))
+                steps.append(("\(name), its top edge", NSPoint(x: x, y: cy + r - 2), expect))
+            }
+            // What else happens during each click: real pointer moves from the queue, and menus still on screen.
+            var realMoves = 0
+            let watcher = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { event in
+                realMoves += 1
+                return event
+            }
+            _ = watcher
+            func menusShowing() -> Int { NSApp.windows.filter { $0.isVisible && String(describing: type(of: $0)).contains("Popover") }.count }
+            var at = 0.0
+            for (label, point, expect) in steps {
+                after(at) {
+                    model.touch()
+                    let before = (playing: model.isPlaying, time: model.time)
+                    realMoves = 0
+                    let menusAtClick = menusShowing()
+                    let pointer = window.convertPoint(fromScreen: NSEvent.mouseLocation)
+                    let pointerNote = window.contentView!.bounds.contains(pointer) ? "pointer in the window at \(Int(pointer.x)),\(Int(pointer.y))" : "pointer outside"
+                    defer { after(1.0) { if realMoves > 1 || menusAtClick > 0 { print("qa:      during it: \(realMoves) real pointer moves, \(menusAtClick) menus showing, \(pointerNote)") } } }
+                    click(point)
+                    after(1.0) {
+                        var ok = model.isPlaying == before.playing
+                        var note = ok ? "film carried on" : "FILM \(model.isPlaying ? "PLAYED" : "PAUSED")"
+                        switch expect {
+                        case .carriesOn: break
+                        case .jumps(let jump):
+                            let moved = model.time - before.time
+                            ok = ok && abs(moved - jump) < 2.5
+                            note += String(format: ", jumped %+.1f s", moved)
+                        case .opensMenu:
+                            ok = ok && model.menuOpen
+                            note += model.menuOpen ? ", menu opened" : ", NO MENU"
+                            model.menuOpen = false
+                        }
+                        report(ok, "a click on \(label) (\(Int(point.x)),\(Int(point.y))): \(note)")
+                        if model.isPlaying != before.playing { model.togglePlay() }
+                    }
+                }
+                at += 1.4
+            }
+            // Hover, with pointer moves sent through the app: the speaker opens the volume
+            // level, the level stays open while the pointer travels up into it, and closes once it leaves.
+            func move(_ point: NSPoint) {
+                let event = NSEvent.mouseEvent(with: .mouseMoved, location: point, modifierFlags: [],
+                                               timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                               context: nil, eventNumber: 0, clickCount: 0, pressure: 0)!
+                NSApp.postEvent(event, atStart: false) // through the app's queue, like a real pointer move
+            }
+            let speaker = NSPoint(x: x0 + barWidth - 10 - 3 * 50 - 3 * 4 - 25, y: cy)
+            after(at + 0.3) {
+                model.touch()
+                move(NSPoint(x: size.width / 2, y: size.height / 2))
+                after(0.3) { move(speaker) }
+                after(0.9) {
+                    report(model.volumeOpen, "resting on the speaker opens the volume level")
+                    // Up into the level (it sits 72 pt above the speaker's bottom, 150 pt tall), 6 pt at a time.
+                    for (i, y) in stride(from: cy, through: 26 + 9 + 72 + 75, by: 6).enumerated() {
+                        after(Double(i) * 0.03) { move(NSPoint(x: speaker.x, y: y)) }
+                    }
+                }
+                after(2.6) {
+                    report(model.volumeOpen, "moving up into the level keeps it open")
+                    move(NSPoint(x: size.width / 2, y: size.height / 2))
+                }
+                after(3.8) {
+                    report(!model.volumeOpen, "leaving the level closes it")
+                    // Another window takes the focus; then a first click on the picture only brings the
+                    // player forward, and a second one pauses as usual.
+                    let other = NSWindow(contentRect: NSRect(x: 40, y: 40, width: 240, height: 120), styleMask: [.titled],
+                                         backing: .buffered, defer: false)
+                    other.isReleasedWhenClosed = false
+                    other.makeKeyAndOrderFront(nil)
+                    let picture = NSPoint(x: size.width / 2, y: size.height / 2)
+                    after(0.5) {
+                        report(!window.isKeyWindow, "another window took the focus")
+                        let before = model.isPlaying
+                        click(picture)
+                        after(1.0) {
+                            report(model.isPlaying == before && window.isKeyWindow,
+                                   "a first click on the picture of a window that isn't in front brings it forward and leaves the film playing")
+                            if model.isPlaying != before { model.togglePlay() }
+                            let now = model.isPlaying
+                            click(picture)
+                            after(1.0) {
+                                report(model.isPlaying != now, "then a click on the picture \(now ? "pauses" : "plays") the film")
+                                if model.isPlaying != now { model.togglePlay() }
+                                other.close()
+                                print("qa: clicks and hover: \(failures == 0 ? "all passed" : "\(failures) failed")")
+                                NSApp.terminate(nil)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// TUNNEL_PROBE=titlebar: what draws in the window's top strip.
+    static func probeTitlebar(_ player: PlayerWindowController) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+            MainActor.assumeIsolated {
+                guard let window = player.window, let frame = window.contentView?.superview else { return }
+                print("qa: titlebar transparent \(window.titlebarAppearsTransparent), separator \(window.titlebarSeparatorStyle.rawValue), toolbar \(window.toolbar != nil), style \(window.styleMask.rawValue)")
+                func layers(_ layer: CALayer, _ depth: Int, _ indent: String) {
+                    for sub in layer.sublayers ?? [] where depth < 6 {
+                        let name = String(describing: type(of: sub))
+                        if name != "CALayer" || sub.backgroundColor != nil || sub.filters?.isEmpty == false || sub.compositingFilter != nil {
+                            print("qa: \(indent)  layer \(name) frame \(sub.frame.integral) hidden \(sub.isHidden) opacity \(sub.opacity)" +
+                                  (sub.filters.map { " filters \($0)" } ?? "") + (sub.compositingFilter.map { " compositing \($0)" } ?? ""))
+                        }
+                        layers(sub, depth + 1, indent + "  ")
+                    }
+                }
+                func walk(_ view: NSView, _ depth: Int) {
+                    let r = view.convert(view.bounds, to: nil)
+                    let top = window.frame.height - 80
+                    let indent = String(repeating: "  ", count: depth)
+                    if r.maxY > top, depth < 9 {
+                        print("qa: " + indent + String(describing: type(of: view)) +
+                              " frame \(r.integral) alpha \(view.alphaValue)\(view.isHidden ? " hidden" : "")" +
+                              ((view as? NSVisualEffectView).map { " material \($0.material.rawValue) state \($0.state.rawValue)" } ?? ""))
+                        if let layer = view.layer, !(view is OverlayHostingView<PlayerOverlay>), !(view is VideoView) { layers(layer, 0, indent) }
+                    }
+                    if !(view is OverlayHostingView<PlayerOverlay>) { view.subviews.forEach { walk($0, depth + 1) } }
+                }
+                walk(frame, 0)
+                NSApp.terminate(nil)
+            }
+        }
+    }
+
     /// Draws every state of both looks over a still from the film, so they can
     /// be looked at without screen recording. Liquid Glass can't be drawn into
     /// a picture, so a drawn stand-in takes its place.
@@ -327,7 +558,7 @@ enum SelfTest {
         func scene(_ preview: OverlayPreview) -> some View {
             ZStack {
                 Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
-                PlayerOverlay(model: model, regions: HitRegions())
+                PlayerOverlay(model: model)
             }
             .frame(width: 1280, height: 720)
             .clipped()
@@ -335,25 +566,23 @@ enum SelfTest {
             .environment(\.overlayPreview, preview)
         }
         after(1.5) {
-            for look in PlayerLook.allCases {
-                let states: [(String, OverlayPreview)] = [
-                    ("1-playing", OverlayPreview(look: look)),
-                    ("2-pointer", OverlayPreview(look: look, hover: true, scrubFraction: 0.42, volumeOpen: true)),
-                    ("3-resume", OverlayPreview(look: look, resumeFrom: 4323)),
-                    ("4-skip", OverlayPreview(look: look, pulse: Pulse(kind: .skip(30)))),
-                    ("5-volume", OverlayPreview(look: look, pulse: Pulse(kind: .volume(0.6, muted: false)))),
-                    ("6-paused", OverlayPreview(look: look, pauseScreen: true)),
-                    ("7-end", OverlayPreview(look: look, endScreen: true)),
-                ]
-                for (name, preview) in states {
-                    write(scene(preview), to: folder.appendingPathComponent("\(look.rawValue)-\(name).png"))
-                }
+            let states: [(String, OverlayPreview)] = [
+                ("1-playing", OverlayPreview()),
+                ("2-pointer", OverlayPreview(hover: true, scrubFraction: 0.42, volumeOpen: true)),
+                ("3-resume", OverlayPreview(resumeFrom: 4323)),
+                ("4-skip", OverlayPreview(pulse: Pulse(kind: .skip(30)))),
+                ("5-volume", OverlayPreview(pulse: Pulse(kind: .volume(0.6, muted: false)))),
+                ("6-paused", OverlayPreview(pauseScreen: true)),
+                ("7-end", OverlayPreview(endScreen: true)),
+            ]
+            for (name, preview) in states {
+                write(scene(preview), to: folder.appendingPathComponent("player-\(name).png"))
             }
             model.session.onNotice?(PlaybackNotice(title: "“Samsung T7” was disconnected",
                                                    message: "Stopped at 1:12:03. Plug the drive back in and it carries on from there.",
                                                    detail: nil))
             after(0.3) {
-                write(scene(OverlayPreview(look: .clean)), to: folder.appendingPathComponent("clean-8-notice.png"))
+                write(scene(OverlayPreview()), to: folder.appendingPathComponent("player-8-notice.png"))
                 let films = [RecentFilm(url: model.url, title: model.title, detail: model.detail, time: 4323, duration: model.duration),
                              RecentFilm(url: URL(fileURLWithPath: "/b.mkv"), title: "Lighthouse Keepers", detail: "S2 · E3  Low Tide", time: 1500, duration: 3300)]
                 write(WelcomeView(recent: films, open: {}, play: { _ in }, drop: { _ in })

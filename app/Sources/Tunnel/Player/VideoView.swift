@@ -17,6 +17,9 @@ final class VideoView: NSView {
 
     var onClick: (() -> Void)?
     var onDoubleClick: (() -> Void)?
+    /// Whether a click at this point (window coordinates) belongs to the
+    /// controls: the picture then ignores it, however the click reached it.
+    var ignoresClick: ((NSPoint) -> Bool)?
     /// Returns true when it handled the key.
     var onKey: ((NSEvent) -> Bool)?
     /// Off while picture in picture draws the captions into its frames instead.
@@ -131,9 +134,12 @@ final class VideoView: NSView {
     // MARK: Mouse and keys
 
     override var acceptsFirstResponder: Bool { true }
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    /// The first click on the picture of a window in the background only brings it forward, as
+    /// everywhere on the Mac: it doesn't pause the film. (The controls do act on a first click.)
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { false }
 
     override func mouseDown(with event: NSEvent) {
+        if ignoresClick?(event.locationInWindow) == true { return }
         if event.clickCount == 2 {
             onDoubleClick?()
             return

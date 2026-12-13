@@ -23,11 +23,6 @@ struct Pulse: Equatable {
     let kind: Kind
 }
 
-extension Notification.Name {
-    /// The viewer picked the other player look.
-    static let tunnelLookChanged = Notification.Name("app.tunnel.lookChanged")
-}
-
 /// The current session and preview reader, readable from Disk Arbitration's
 /// queue, which must close the file before it lets a drive go.
 final class SessionBox: @unchecked Sendable {
@@ -56,8 +51,8 @@ final class PlayerModel {
     private(set) var isPlaying = false
     private(set) var ended = false
     private(set) var controlsVisible = true
-    var hoveringControls = false { didSet { touch() } }
-    var menuOpen = false { didSet { touch() } }
+    var hoveringControls = false { didSet { if hoveringControls != oldValue { Trace.note("pointer \(hoveringControls ? "over" : "off") the controls") }; touch() } }
+    var menuOpen = false { didSet { if menuOpen != oldValue { Trace.note("audio and subtitles menu \(menuOpen ? "opened" : "closed")") }; touch() } }
     /// Where the viewer is dragging the playhead, until they let go.
     var scrubbing: Double?
     /// Where a seek is headed until the session gets there. The clock still
@@ -76,8 +71,6 @@ final class PlayerModel {
     /// Where the film carried on from when it opened part-watched, while
     /// "Start over" is still on offer.
     private(set) var resumedFrom: Double?
-    /// The look the viewer picked (View › Player Look), the same in every window.
-    private(set) var look: PlayerLook = ViewerMemory.look
     /// What a key or button just did, shown for a moment.
     private(set) var pulse: Pulse?
     /// The time under the pointer on the timeline, and the picture there.
@@ -85,6 +78,18 @@ final class PlayerModel {
     private(set) var previewImage: CGImage?
     /// After a while paused and untouched: the title over a dimmed picture.
     private(set) var showPauseScreen = false
+    /// The volume level is popped up above the speaker.
+    var volumeOpen = false { didSet { touch() } }
+
+    /// How tall the controls' strip along the bottom of the window is, in
+    /// points. While the controls show, every click in it belongs to them and
+    /// never to the picture: plain geometry, whatever the mouse or the event path.
+    var controlsBandHeight: CGFloat {
+        var height: CGFloat = 190                     // the bar, the title and their margins
+        if resumedFrom != nil { height += 64 }        // "Carrying on from…" above the title
+        if volumeOpen { height = max(height, 300) }   // the volume level above the bar
+        return height
+    }
 
     /// The video's shape, for sizing the window.
     let videoSize: CGSize?
@@ -104,7 +109,6 @@ final class PlayerModel {
     @ObservationIgnored private var pulseShownAt = Date.distantPast
     @ObservationIgnored private var resumeOfferUntil = Date.distantPast
     @ObservationIgnored private var thumbnails: Thumbnails?
-    @ObservationIgnored private var lookObserver: NSObjectProtocol?
     @ObservationIgnored private var pictureInPicture: PictureInPicture?
     @ObservationIgnored private var driveWatcher: DriveWatcher?
     @ObservationIgnored private let box = SessionBox()
@@ -138,9 +142,6 @@ final class PlayerModel {
                     box.session?.driveUnmounting(volume)
                 })
         }
-        lookObserver = NotificationCenter.default.addObserver(forName: .tunnelLookChanged, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.look = ViewerMemory.look }
-        }
     }
 
     /// Starts playing: from where the viewer left off, if they did.
@@ -165,7 +166,6 @@ final class PlayerModel {
         timer = nil
         session.setPlaying(false)
         NowPlaying.shared.clear(self)
-        if let lookObserver { NotificationCenter.default.removeObserver(lookObserver) }
         box.session = nil
         box.thumbnails = nil
         driveWatcher = nil
@@ -177,7 +177,8 @@ final class PlayerModel {
 
     // MARK: Playing
 
-    func togglePlay() {
+    func togglePlay(from source: String = "other") {
+        Trace.note("togglePlay from \(source): was \(isPlaying ? "playing" : "paused")")
         if ended {
             ended = false
             seek(to: 0)
@@ -197,6 +198,7 @@ final class PlayerModel {
     /// (and so does the "+30 s" pulse).
     func skip(_ seconds: Double) {
         let from = scrubbing ?? seekTarget ?? time
+        Trace.note(String(format: "skip %+.0f s from %.1f s", seconds, from))
         if case .skip(let total)? = pulse?.kind, Date().timeIntervalSince(pulseShownAt) < 0.9, (total < 0) == (seconds < 0) {
             showPulse(.skip(total + seconds))
         } else {
@@ -364,10 +366,11 @@ final class PlayerModel {
 
     /// The pointer left the window: hide the controls now if the film is playing.
     func pointerLeft() {
-        if isPlaying, !menuOpen, scrubbing == nil { setControls(false) }
+        if isPlaying, !menuOpen, scrubbing == nil { setControls(false, "pointer left the window") }
     }
 
-    private func setControls(_ visible: Bool) {
+    private func setControls(_ visible: Bool, _ reason: String = "pointer moved or a key") {
+        if visible != controlsVisible { Trace.note("controls \(visible ? "shown" : "hidden"): \(reason)") }
         controlsVisible = visible
         onControlsChange?(visible)
     }
@@ -387,7 +390,7 @@ final class PlayerModel {
             isPlaying = false
             ended = true
             ViewerMemory.remember(duration, duration: duration, for: url) // finished: nothing to resume
-            setControls(true)
+            setControls(true, "film ended")
         }
         if isPlaying != wasPlaying { NowPlaying.shared.update(self) }
         if isPlaying, Date().timeIntervalSince(lastSaved) > 10 { rememberPlace() }
@@ -398,10 +401,10 @@ final class PlayerModel {
         let pauseScreen = !isPlaying && !ended && idle > 6 && !menuOpen && scrubbing == nil && notice == nil
         if pauseScreen != showPauseScreen {
             showPauseScreen = pauseScreen
-            if pauseScreen { setControls(false) }
+            if pauseScreen { setControls(false, "pause screen") }
         }
         if controlsVisible, isPlaying, !hoveringControls, !menuOpen, scrubbing == nil, resumedFrom == nil, idle > 3 {
-            setControls(false)
+            setControls(false, "3 s without movement")
         }
     }
 

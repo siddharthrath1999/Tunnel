@@ -36,9 +36,7 @@ enum MainMenu {
 
         let view = submenu(in: main, title: "View")
         item(view, "Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])
-        view.addItem(.separator())
-        item(view, "Clean Look", #selector(PlayerWindowController.useCleanLook(_:)), "1", [.command])
-        item(view, "Glass Bar Look", #selector(PlayerWindowController.useGlassBarLook(_:)), "2", [.command])
+
         item(view, "Picture in Picture", #selector(PlayerWindowController.togglePictureInPicture(_:)), "p", [.command, .option])
 
         let window = submenu(in: main, title: "Window")

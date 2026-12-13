@@ -627,7 +627,7 @@ enum SelfTest {
 
     static func write<V: View>(_ view: V, to url: URL) {
         let renderer = ImageRenderer(content: view)
-        renderer.scale = 1
+        renderer.scale = Double(ProcessInfo.processInfo.environment["TUNNEL_SNAPSHOT_SCALE"] ?? "") ?? 1 // 2 for pictures on the web
         guard let image = renderer.cgImage,
               let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
         else { return print("qa: could not draw \(url.lastPathComponent)") }

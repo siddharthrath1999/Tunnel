@@ -1,0 +1,5 @@
+# GitHub's language bar: count Tunnel's code, not its design canvases, website or docs.
+design/** linguist-documentation
+site/** linguist-documentation
+docs/** linguist-documentation
+*.dc.html linguist-documentation

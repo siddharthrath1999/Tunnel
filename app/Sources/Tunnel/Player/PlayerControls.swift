@@ -400,7 +400,7 @@ private struct PulseView: View {
 }
 
 /// A calm message in the middle of the picture, on glass.
-private struct NoticeCard: View {
+struct NoticeCard: View {
     let notice: PlaybackNotice
 
     var body: some View {

@@ -1087,18 +1087,76 @@ enum SelfTest {
     }
 
     /// TUNNEL_SNAPSHOT_MOTION=<folder> with TUNNEL_SNAPSHOT_FRAME=<picture> and TUNNEL_MOTION_SCENE=play,
-    /// skip or upnext: the real player controls, drawn frame by frame (30 a second, 1920 x 1080) over
-    /// a slowly moving picture, for the website's loops. scripts/make-loops.sh turns them into video.
+    /// skip, upnext, sync or make: the real player controls, drawn frame by frame (30 a second, 1920 x 1080)
+    /// over a slowly moving picture, for the website's loops. scripts/make-loops.sh turns them into video.
+    /// sync and make show the subtitle superpowers: the Audio and Subtitles panel, drawn where its popover
+    /// opens; the work's progress; how it went; and the subtitles themselves, drawn by libass as on screen.
     static func motion(_ model: PlayerModel, frame: URL, scene: String, to folder: URL) {
         guard let image = NSImage(contentsOf: frame) else { return print("qa: no frame at \(frame.path)") }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         model.touch()
         model.hoverTimeline(at: model.duration * 0.42)
 
-        struct Beat { var preview: OverlayPreview?; var opacity = 1.0; var cursor: CGPoint?; var pressed = false; var dip = 0.0; var shift = 0.0 }
+        struct Beat {
+            var preview: OverlayPreview?; var opacity = 1.0; var cursor: CGPoint?; var pressed = false; var pointer = 1.0
+            var dip = 0.0; var shift = 0.0
+            // The subtitle scenes: the panel and the action the pointer is on, the notice, and the
+            // subtitles, raised clear of the bar while it shows.
+            var panel = 0.0; var hovered: String?; var notice = 0.0; var caption = 0.0; var lift = 0.0
+        }
         func ease(_ x: Double) -> Double { let t = min(max(x, 0), 1); return t * t * (3 - 2 * t) }
         func ramp(_ t: Double, _ a: Double, _ b: Double) -> Double { ease((t - a) / (b - a)) }
-        let skipButton = CGPoint(x: 1082, y: 571) // the Skip Intro button, in the 1280 x 720 scene
+        func glide(_ from: CGPoint, _ to: CGPoint, _ k: Double) -> CGPoint {
+            CGPoint(x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k)
+        }
+        // Places in the 1280 x 720 scene.
+        let skipButton = CGPoint(x: 1082, y: 571) // Skip Intro
+        let menuButton = CGPoint(x: 1017, y: 659) // Audio and Subtitles, on the bar
+        let panelBottom = 612.0, panelRight = 1264.0 // the panel opens above that button
+        let actionRows = ["Sync to the Speech": CGPoint(x: 1112, y: 549), "Make Subtitles on This Mac": CGPoint(x: 1124, y: 580)]
+
+        // The subtitle scenes: what the viewer asks for, what Tunnel says when it's done (as
+        // finishSync and finishMaking say it), and the moment in the film the subtitles are drawn at.
+        let action = scene == "sync" ? "Sync to the Speech" : "Make Subtitles on This Mac"
+        let fit = SubtitleSync.Fit(scale: 1, offset: 2.4, score: 0.85, runnerUp: 0.31)
+        let outcome = scene == "sync"
+            ? PlaybackNotice(title: "Subtitles lined up with the speech", message: SubtitleSync.describe(fit) + ".", detail: nil, symbol: "waveform")
+            : PlaybackNotice(title: "Subtitles made on this Mac", message: "They’re kept for this film, under Subtitles.", detail: nil, symbol: "captions.bubble")
+        let moment = CMTime(seconds: scene == "sync" ? 13 : 20, preferredTimescale: 1000)
+        var caption: Session.SubtitleFrame?
+        func refreshCaption() {
+            model.session.setSubtitleFrameSize(width: 1920, height: 1080)
+            _ = model.session.subtitleFrame(at: .zero) // nothing on screen then, so the next picture is always new
+            if let fresh = model.session.subtitleFrame(at: moment) { caption = fresh }
+        }
+        func addSubtitles(named name: String, _ text: String, origin: SubtitleFile.Origin) {
+            let file = folder.appendingPathComponent(name)
+            try? text.write(to: file, atomically: true, encoding: .utf8)
+            let id = (model.subtitleFiles.map(\.id).max() ?? SubtitleFiles.firstID - 1) + 1
+            model.subtitleFiles.append(SubtitleFile(id: id, url: file, language: "en", origin: origin))
+            model.selectSubtitle(id)
+        }
+        // Midnight Ferry's subtitle file runs 2.4 s early: at 0:13 it already shows the answer.
+        let early = """
+            1
+            00:00:10,000 --> 00:00:12,200
+            Is this the last ferry tonight?
+
+            2
+            00:00:12,400 --> 00:00:13,600
+            Last one.
+
+            3
+            00:00:14,200 --> 00:00:16,000
+            Then we wait.
+
+            """
+        let made = """
+            1
+            00:00:18,600 --> 00:00:21,400
+            This is relay four. Is anyone out there?
+
+            """
 
         let length: Double
         let beat: (Double) -> Beat
@@ -1127,6 +1185,30 @@ enum SelfTest {
                 b.opacity = ramp(t, 0.5, 0.9) * (1 - ramp(t, 4.9, 5.3))
                 return b
             }
+        case "sync", "make":
+            length = 10.2
+            beat = { t in
+                var b = Beat(preview: OverlayPreview())
+                if t < 0.5 || t >= 9 { b.preview = nil }
+                b.opacity = ramp(t, 0.5, 0.9) * (1 - ramp(t, 8.6, 9))
+                b.lift = ramp(t, 0.5, 0.8) * (1 - ramp(t, 8.6, 8.9))
+                b.caption = (scene == "sync" ? ramp(t, 0, 0.3) : ramp(t, 5.3, 5.5)) * (1 - ramp(t, 9.8, 10.2))
+                // The pointer opens Audio and Subtitles and asks for the action, then moves off. The panel
+                // closes as the sync lands, or after showing the new subtitles in its list.
+                let row = actionRows[action] ?? menuButton
+                let closing = scene == "sync" ? 5.35 : 5.8
+                if t >= 0.9 && t < closing + 0.5 {
+                    let start = CGPoint(x: 830, y: 450), away = CGPoint(x: row.x - 180, y: row.y - 90)
+                    b.cursor = t < 2.2 ? glide(start, menuButton, ramp(t, 0.9, 1.85))
+                        : t < 5.3 ? glide(menuButton, row, ramp(t, 2.2, 2.8)) : glide(row, away, ramp(t, 5.3, closing + 0.5))
+                    b.pressed = (t >= 1.9 && t < 2.05) || (t >= 2.9 && t < 3.05)
+                    b.pointer = 1 - ramp(t, closing + 0.2, closing + 0.5)
+                }
+                if t >= 2.7 && t < 3.05 { b.hovered = action }
+                b.panel = ramp(t, 2.05, 2.25) * (1 - ramp(t, closing, closing + 0.3))
+                b.notice = ramp(t, closing + 0.25, closing + 0.55) * (1 - ramp(t, 8.6, 9))
+                return b
+            }
         default: // "play"
             length = 7
             beat = { t in
@@ -1140,6 +1222,28 @@ enum SelfTest {
             }
         }
 
+        // The model's side of the subtitle scenes, frame by frame: the work's progress, then the
+        // sync itself (making them swaps in a new session, between the two halves of the drawing).
+        func prepare(_ t: Double) {
+            guard scene == "sync" || scene == "make" else { return }
+            if t >= 3.05 && t < 5.3 {
+                model.subtitleWork = SubtitleWork(title: scene == "sync" ? "Lining up with the speech…" : "Listening to the film…",
+                                                  progress: min(max((t - 3.1) / 2.05, 0), 1))
+            } else if t >= 5.3, model.subtitleWork != nil {
+                model.subtitleWork = nil
+                if scene == "sync" { model.session.setSubtitleTiming(scale: fit.scale, offset: fit.offset) }
+            }
+            refreshCaption()
+        }
+
+        struct Arrow: Shape { // the panel's arrow, pointing down at its button
+            func path(in rect: CGRect) -> Path {
+                Path { p in
+                    p.addLines([CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY), CGPoint(x: rect.midX, y: rect.maxY)])
+                    p.closeSubpath()
+                }
+            }
+        }
         func cursorShape() -> Path {
             Path { p in
                 let points: [(Double, Double)] = [(0, 0), (0, 17), (4.2, 13.2), (7.2, 20), (9.8, 18.9), (6.9, 12.3), (12.6, 12.3)]
@@ -1152,12 +1256,43 @@ enum SelfTest {
             // TUNNEL_MOTION_STILL=1 keeps the picture still (for GIFs, which can't compress a moving picture).
             let still = ProcessInfo.processInfo.environment["TUNNEL_MOTION_STILL"] != nil
             let zoom = still ? 1.0 : 1.04 + 0.022 * sin(2 * .pi * t / length) + 0.05 * b.shift
+            let panelFill = Color(white: 0.1).opacity(0.94)
             return ZStack(alignment: .topLeading) {
                 Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
                     .frame(width: 1280, height: 720)
                     .scaleEffect(zoom, anchor: UnitPoint(x: still ? 0.5 : 0.5 + 0.12 * b.shift, y: 0.5))
+                if b.caption > 0, let picture = caption?.image, let rect = caption?.rect { // under the controls, as on screen
+                    Image(decorative: picture, scale: 1.5)
+                        .offset(x: rect.minX / 1.5, y: rect.minY / 1.5 - 128 * b.lift)
+                        .opacity(b.caption)
+                }
                 if let preview = b.preview {
                     PlayerOverlay(model: model).environment(\.overlayPreview, preview).opacity(b.opacity)
+                }
+                if b.notice > 0 {
+                    NoticeCard(notice: outcome)
+                        .scaleEffect(0.96 + 0.04 * b.notice)
+                        .opacity(b.notice)
+                        .frame(width: 1280, height: 720)
+                }
+                if b.panel > 0 {
+                    VStack(alignment: .trailing, spacing: 0) {
+                        TrackMenu(model: model)
+                            .environment(\.overlayPreview, OverlayPreview(hoveredAction: b.hovered))
+                            .fixedSize()
+                            .background {
+                                RoundedRectangle(cornerRadius: 18, style: .continuous).fill(panelFill)
+                                RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(.white.opacity(0.14), lineWidth: 1)
+                            }
+                        Arrow().fill(panelFill)
+                            .frame(width: 24, height: 13)
+                            .offset(y: -1)
+                            .padding(.trailing, panelRight - menuButton.x - 12)
+                    }
+                    .shadow(color: .black.opacity(0.4), radius: 18, y: 8)
+                    .scaleEffect(0.96 + 0.04 * b.panel, anchor: .bottomTrailing)
+                    .opacity(b.panel)
+                    .frame(width: panelRight, height: panelBottom + 13, alignment: .bottomTrailing)
                 }
                 if b.dip > 0 { Color.black.opacity(b.dip) }
                 if let cursor = b.cursor {
@@ -1168,6 +1303,7 @@ enum SelfTest {
                     .frame(width: 18, height: 28, alignment: .topLeading)
                     .scaleEffect(b.pressed ? 0.86 : 1, anchor: .topLeading)
                     .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
+                    .opacity(b.pointer)
                     .offset(x: cursor.x - 2, y: cursor.y - 2)
                 }
             }
@@ -1179,6 +1315,7 @@ enum SelfTest {
         let count = Int(length * 30)
         func render(_ range: Range<Int>, then done: @escaping @MainActor () -> Void) {
             for index in range {
+                prepare(Double(index) / 30)
                 let renderer = ImageRenderer(content: view(at: Double(index) / 30))
                 renderer.scale = 1.5
                 guard let picture = renderer.cgImage,
@@ -1188,18 +1325,36 @@ enum SelfTest {
             }
             done()
         }
+        func finish() { print("qa: drew \(count) frames of \(scene)"); NSApp.terminate(nil) }
         after(1.5) {
-            if scene == "skip" {
+            switch scene {
+            case "skip":
                 let jump = Int(2.75 * 30)
                 render(0..<jump) {
                     model.seek(to: 212) // after the intro, as Skip Intro does
                     after(1.2) {
                         model.touch()
-                        render(jump..<count) { print("qa: drew \(count) frames of \(scene)"); NSApp.terminate(nil) }
+                        render(jump..<count, then: finish)
                     }
                 }
-            } else {
-                render(0..<count) { print("qa: drew \(count) frames of \(scene)"); NSApp.terminate(nil) }
+            case "sync", "make":
+                model.seek(to: moment.seconds)
+                if scene == "sync" { addSubtitles(named: "Midnight Ferry (2026).en.srt", early, origin: .beside) }
+                after(1.2) {
+                    model.touch()
+                    guard scene == "make" else { return render(0..<count, then: finish) }
+                    let jump = Int(5.3 * 30)
+                    render(0..<jump) {
+                        model.subtitleWork = nil
+                        addSubtitles(named: "en.srt", made, origin: .made) // where Make Subtitles on This Mac puts them
+                        after(1.2) {
+                            model.touch()
+                            render(jump..<count, then: finish)
+                        }
+                    }
+                }
+            default:
+                render(0..<count, then: finish)
             }
         }
     }

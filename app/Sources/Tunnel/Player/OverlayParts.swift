@@ -455,7 +455,7 @@ struct TrackMenu: View {
                 } else {
                     ActionRow(title: "Add a Subtitle File…", symbol: "doc.badge.plus") { model.chooseSubtitleFile() }
                     ActionRow(title: "Sync to the Speech", symbol: "waveform", enabled: model.selectedSubtitleFile != nil) { model.syncSubtitles() }
-                    ActionRow(title: "Make Subtitles on This Mac", symbol: "captions.bubble", enabled: !model.audioTracks.isEmpty) { model.makeSubtitles() }
+                    ActionRow(title: model.makeSubtitlesTitle, symbol: "captions.bubble", enabled: model.canMakeSubtitles) { model.makeSubtitles() }
                 }
             }
         }

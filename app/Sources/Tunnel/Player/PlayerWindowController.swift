@@ -336,6 +336,9 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
             return model.selectedSubtitle != nil || model.subtitleTracks.contains { $0.enabled }
         case #selector(togglePictureInPicture(_:)):
             item.title = model.pictureInPictureActive ? "Exit Picture in Picture" : "Picture in Picture"
+        case #selector(makeSubtitles(_:)):
+            item.title = model.makeSubtitlesTitle
+            return model.subtitleWork == nil && model.canMakeSubtitles
         default: break
         }
         return true

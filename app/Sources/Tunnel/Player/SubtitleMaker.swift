@@ -1,7 +1,9 @@
 // Making subtitles on this Mac: Apple's SpeechAnalyzer transcribes the film's soundtrack,
 // on the device, and its word timings are grouped into lines people can read (two lines
 // of up to 42 characters, at most 6 seconds, broken at pauses and sentence ends). The
-// result is saved as an SRT file for the film. From prototype 7's transcriber.
+// result is saved as an SRT file for the film. From prototype 7's transcriber. Apple's
+// newer speech model listens where it knows the language; its dictation model takes the
+// other languages it knows (decision D35).
 import AVFAudio
 import CoreMedia
 import Foundation
@@ -13,7 +15,7 @@ enum SubtitleMaker {
         case noFormat
         var description: String {
             switch self {
-            case .language(let name): "Tunnel can’t write subtitles in \(name) on this Mac yet."
+            case .language(let name): "Tunnel can’t listen to \(name) on this Mac yet."
             case .noFormat: "This Mac’s speech recognition couldn’t take the film’s sound."
             }
         }
@@ -25,30 +27,71 @@ enum SubtitleMaker {
         return Locale.current
     }
 
+    /// One of Apple's speech models, ready for a language.
+    enum Listener {
+        case speech(Locale)
+        case dictation(Locale)
+        var locale: Locale {
+            switch self {
+            case .speech(let locale), .dictation(let locale): locale
+            }
+        }
+    }
+
+    /// Which model can listen to `wanted`: the newer one where it knows the language, the
+    /// dictation one for the others it knows. Nil when neither can.
+    static func listener(for wanted: Locale) async -> Listener? {
+        if let locale = await SpeechTranscriber.supportedLocale(equivalentTo: wanted) { return .speech(locale) }
+        if let locale = await DictationTranscriber.supportedLocale(equivalentTo: wanted) { return .dictation(locale) }
+        return nil
+    }
+
     /// Transcribes `film` and saves the lines beside its other made subtitles. `status`
     /// gets what's happening and how far along (0 to 1). Returns the saved file.
     static func make(for film: URL, into folder: URL, locale wanted: Locale, status: @escaping @Sendable (String, Double) -> Void) async throws -> URL {
         let name = Locale.current.localizedString(forLanguageCode: wanted.language.languageCode?.identifier ?? "") ?? wanted.identifier
-        guard let locale = await SpeechTranscriber.supportedLocale(equivalentTo: wanted) else { throw Problem.language(name) }
-        let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [], attributeOptions: [.audioTimeRange])
-        let installed = await SpeechTranscriber.installedLocales
+        guard let listener = await listener(for: wanted) else { throw Problem.language(name) }
+        let locale = listener.locale
+        let limit = SubtitleText.rowLimit(for: locale.language.languageCode?.identifier ?? "")
+        let module: any SpeechModule
+        let installed: [Locale]
+        let collect: () -> Task<[Cue], Error>
+        switch listener {
+        case .speech:
+            let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [], attributeOptions: [.audioTimeRange])
+            module = transcriber
+            installed = await SpeechTranscriber.installedLocales
+            collect = {
+                Task {
+                    var cues: [Cue] = []
+                    for try await result in transcriber.results { cues.append(contentsOf: lines(from: words(in: result.text), limit: limit)) }
+                    return cues
+                }
+            }
+        case .dictation:
+            let transcriber = DictationTranscriber(locale: locale, contentHints: [], transcriptionOptions: [.punctuation],
+                                                   reportingOptions: [], attributeOptions: [.audioTimeRange])
+            module = transcriber
+            installed = await DictationTranscriber.installedLocales
+            collect = {
+                Task {
+                    var cues: [Cue] = []
+                    for try await result in transcriber.results { cues.append(contentsOf: lines(from: words(in: result.text), limit: limit)) }
+                    return cues
+                }
+            }
+        }
         if !installed.contains(where: { $0.identifier(.bcp47) == locale.identifier(.bcp47) }),
-           let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+           let request = try await AssetInventory.assetInstallationRequest(supporting: [module]) {
             status("Getting the \(name) speech model from Apple…", 0)
             try await request.downloadAndInstall()
         }
-        let analyzer = SpeechAnalyzer(modules: [transcriber], options: .init(priority: .userInitiated, modelRetention: .whileInUse))
-        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else { throw Problem.noFormat }
+        let analyzer = SpeechAnalyzer(modules: [module], options: .init(priority: .userInitiated, modelRetention: .whileInUse))
+        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [module]) else { throw Problem.noFormat }
         let sampler = try AudioSampler(path: film.path, rate: format.sampleRate)
         guard let converter = AVAudioConverter(from: sampler.format, to: format) else { throw Problem.noFormat }
 
-        let collector = Task { () -> [Cue] in
-            var cues: [Cue] = []
-            for try await result in transcriber.results {
-                cues.append(contentsOf: lines(from: words(in: result.text)))
-            }
-            return cues
-        }
+        let collector = collect()
         let feed = Feed(sampler: sampler, converter: converter, format: format, duration: sampler.duration, status: status)
         status("Listening to the film…", 0)
         try await analyzer.prepareToAnalyze(in: format)
@@ -60,7 +103,7 @@ enum SubtitleMaker {
         try Task.checkCancellation()
         let cues = try await collector.value.sorted { $0.start < $1.start }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let file = folder.appendingPathComponent((locale.language.languageCode?.identifier ?? "subtitles") + ".srt")
+        let file = folder.appendingPathComponent(SubtitleFiles.madeName(language: locale.language.languageCode?.identifier ?? "subtitles"))
         try cues.srt.write(to: file, atomically: true, encoding: .utf8)
         status("Done", 1)
         return file
@@ -112,35 +155,26 @@ enum SubtitleMaker {
         return words.filter { $0.end > 0 || $0.start > 0 }
     }
 
-    /// Words grouped into lines people can read.
-    static func lines(from words: [(text: String, start: Double, end: Double)]) -> [Cue] {
+    /// Words grouped into lines people can read: two rows of up to `limit` characters
+    /// (42, or 16 in Chinese and Japanese).
+    static func lines(from words: [(text: String, start: Double, end: Double)], limit: Int = 42) -> [Cue] {
         var cues: [Cue] = []
         var current: [(text: String, start: Double, end: Double)] = []
         func flush() {
             guard let first = current.first, let last = current.last else { return }
             let text = current.map(\.text).joined().trimmingCharacters(in: .whitespacesAndNewlines)
-            if !text.isEmpty { cues.append(Cue(start: first.start, end: max(last.end, first.start + 0.8), text: wrap(text))) }
+            if !text.isEmpty { cues.append(Cue(start: first.start, end: max(last.end, first.start + 0.8), text: SubtitleText.wrap(text, limit: limit))) }
             current = []
         }
         for word in words {
             if let first = current.first, let last = current.last {
                 let length = current.map(\.text).joined().count + word.text.count
-                let ended = last.text.trimmingCharacters(in: .whitespaces).last.map { ".?!".contains($0) } ?? false
-                if length > 84 || word.end - first.start > 6 || word.start - last.end > 0.9 || (ended && length > 30) { flush() }
+                let ended = last.text.trimmingCharacters(in: .whitespaces).last.map { ".?!。？！".contains($0) } ?? false
+                if length > 2 * limit || word.end - first.start > 6 || word.start - last.end > 0.9 || (ended && length > limit * 5 / 7) { flush() }
             }
             current.append(word)
         }
         flush()
         return cues
-    }
-
-    /// Two lines when it's longer than 42 characters, broken at the space nearest the middle.
-    static func wrap(_ text: String) -> String {
-        guard text.count > 42 else { return text }
-        let middle = text.count / 2
-        let spaces = text.indices.filter { text[$0] == " " }
-        guard let split = spaces.min(by: { abs(text.distance(from: text.startIndex, to: $0) - middle) < abs(text.distance(from: text.startIndex, to: $1) - middle) })
-        else { return text }
-        return text[..<split] + "\n" + text[text.index(after: split)...]
     }
 }

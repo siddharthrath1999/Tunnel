@@ -7,6 +7,7 @@
 // Clicks: the controls zone (title and bar) takes every click on it, used or
 // not, so only a click on the picture itself pauses the film.
 import SwiftUI
+import Translation
 
 struct PlayerOverlay: View {
     @Bindable var model: PlayerModel
@@ -38,6 +39,19 @@ struct PlayerOverlay: View {
         .animation(.easeOut(duration: 0.25), value: model.notice)
         .animation(.easeInOut(duration: 0.4), value: model.loading)
         .environment(\.colorScheme, .dark)
+        // Make Subtitles asks for languages to translate with here: macOS asks the
+        // viewer, then downloads them from Apple once.
+        .translationTask(model.languageRequest) { session in
+            Trace.note("subtitles: asking macOS for languages (it can ask the viewer: \(session.canRequestDownloads), Tunnel in front: \(NSApp.isActive))")
+            do {
+                try await session.prepareTranslation()
+                Trace.note("subtitles: macOS answered; ready: \(await session.isReady)")
+                model.languagesGot(nil)
+            } catch {
+                Trace.note("subtitles: macOS didn't get the languages: \(error)")
+                model.languagesGot(error)
+            }
+        }
     }
 }
 

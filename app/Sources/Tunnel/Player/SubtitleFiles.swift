@@ -4,12 +4,15 @@
 import Foundation
 
 struct SubtitleFile: Equatable {
-    enum Origin: Equatable { case beside, added, made }
+    /// Beside the film, added by the viewer, made on this Mac by listening, or translated on it.
+    enum Origin: Equatable { case beside, added, made, translated }
     let id: Int32
     let url: URL
     /// A language code ("en", "fra") when the file's name says one.
     let language: String?
     let origin: Origin
+    /// The language a translated file came from.
+    var from: String? = nil
 
     var name: String {
         guard let language, let named = Locale.current.localizedString(forLanguageCode: language) else {
@@ -22,6 +25,9 @@ struct SubtitleFile: Equatable {
         let kind = ["ass", "ssa"].contains(url.pathExtension.lowercased()) ? "Styled file" : "File"
         switch origin {
         case .made: return "Made on this Mac"
+        case .translated:
+            guard let from, let named = Locale.current.localizedString(forLanguageCode: from) else { return "Translated on this Mac" }
+            return "Translated from \(named) on this Mac"
         case .added: return "\(kind) · \(url.lastPathComponent)"
         case .beside: return "\(kind) beside the film"
         }
@@ -47,12 +53,30 @@ enum SubtitleFiles {
             guard stem.lowercased() == base || stem.lowercased().hasPrefix(base + ".") else { continue }
             found.append((url, language(in: String(stem.dropFirst(base.count))), .beside))
         }
+        var from: [URL: String] = [:]
         let made = madeFolder(for: film)
         for name in ((try? FileManager.default.contentsOfDirectory(atPath: made.path)) ?? []).sorted()
         where name.hasSuffix(".srt") {
-            found.append((made.appendingPathComponent(name), String(name.dropLast(4)), .made))
+            let url = made.appendingPathComponent(name), kind = madeKind(name)
+            from[url] = kind.from
+            found.append((url, kind.language, kind.from == nil ? .made : .translated))
         }
-        return found.enumerated().map { SubtitleFile(id: firstID + Int32($0.offset), url: $0.element.0, language: $0.element.1, origin: $0.element.2) }
+        return found.enumerated().map {
+            SubtitleFile(id: firstID + Int32($0.offset), url: $0.element.0, language: $0.element.1, origin: $0.element.2, from: from[$0.element.0])
+        }
+    }
+
+    /// What a made file's name says: "ja.srt" was heard in Japanese; "en.from-ja.srt" is
+    /// English translated from Japanese.
+    static func madeKind(_ name: String) -> (language: String, from: String?) {
+        let parts = name.split(separator: ".").map(String.init)
+        let from = parts.dropFirst().first { $0.hasPrefix("from-") }.map { String($0.dropFirst(5)) }
+        return (parts.first ?? name, from)
+    }
+
+    /// The name a made file gets.
+    static func madeName(language: String, from: String? = nil) -> String {
+        from.map { "\(language).from-\($0).srt" } ?? "\(language).srt"
     }
 
     /// The language a name's middle part gives: ".en", ".eng", ".English", ".pt-BR.forced".

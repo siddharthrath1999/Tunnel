@@ -316,6 +316,7 @@ enum SelfTest {
         if environment["TUNNEL_PROBE"] == "matching" { return probeMatching(player) }
         if environment["TUNNEL_PROBE"] == "subtitles" { return probeSubtitles(player) }
         if environment["TUNNEL_PROBE"] == "subtitles-make" { return probeMakingSubtitles(player) }
+        if environment["TUNNEL_PROBE"] == "subtitles-translate" { return probeTranslatingSubtitles(player) }
         if let folder = environment["TUNNEL_THUMBS_DIR"] { // preview pictures at three points, saved as images
             let reader = Thumbnails(path: model.url.path)
             for (i, fraction) in [0.2, 0.5, 0.8].enumerated() {
@@ -904,13 +905,14 @@ enum SelfTest {
     }
 
     /// TUNNEL_PROBE=subtitles-make, on testdata/subs/Short Talk.mkv (prototype 7's film, its first 75 s):
-    /// Make Subtitles on This Mac writes lines that match the spoken script (few wrong words), at the right
+    /// Make Subtitles in English (the film says nothing of its language) writes lines that match the spoken script (few wrong words), at the right
     /// times, in lines people can read, and shows them as a track.
     static func probeMakingSubtitles(_ player: PlayerWindowController) {
         let model = player.model
         let p7 = model.url.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("p7")
         let truth = srtCues(SubtitleFiles.read(p7.appendingPathComponent("p7-film-true.srt")) ?? "").filter { $0.end < 74 }
         try? FileManager.default.removeItem(at: SubtitleFiles.madeFolder(for: model.url))
+        PlayerModel.viewerLanguageForTests = "en"
         let started = Date()
         func waitForMaking() {
             if model.subtitleWork != nil, Date().timeIntervalSince(started) < 600 { return after(0.5, waitForMaking) }
@@ -919,7 +921,7 @@ enum SelfTest {
                 check(false, "subtitles are made on this Mac (\(model.notice?.message ?? "no message"))")
                 return finish()
             }
-            check(model.selectedSubtitle == made.id, String(format: "Make Subtitles on This Mac shows them as a track, “%@ · %@”, in %.1f s for 75 s of film", made.name, made.detail, took))
+            check(model.selectedSubtitle == made.id, String(format: "%@ shows them as a track, “%@ · %@”, in %.1f s for 75 s of film", model.makeSubtitlesTitle, made.name, made.detail, took))
             let cues = srtCues(text)
             let words = wordErrorRate(reference: truth.map(\.text).joined(separator: " "), hypothesis: cues.map(\.text).joined(separator: " "))
             check(cues.count >= truth.count / 2 && words < 0.15, String(format: "%d lines, matching the script: %.0f%% of words wrong", cues.count, words * 100))
@@ -934,6 +936,113 @@ enum SelfTest {
             model.makeSubtitles()
             after(1, waitForMaking)
         }
+    }
+
+    /// TUNNEL_PROBE=subtitles-translate, on testdata/subs/Quiet Words.mkv (scripts/make-subtitle-clips.sh: 75 s of
+    /// prototype 7's film, its sound marked English, with Spanish subtitles inside it): lines read as plain text,
+    /// from a styled file and from the film itself; sentences translated whole and shared back over their lines;
+    /// then, with Spanish and English on this Mac, Make Subtitles in English translates the film's Spanish
+    /// subtitles, and Make Subtitles in Spanish listens to the English and translates what it heard.
+    static func probeTranslatingSubtitles(_ player: PlayerWindowController) {
+        let model = player.model
+        let subs = model.url.deletingLastPathComponent()
+        let p7 = subs.deletingLastPathComponent().appendingPathComponent("p7")
+        let truth = srtCues(SubtitleFiles.read(p7.appendingPathComponent("p7-film-true.srt")) ?? "").filter { $0.end < 74 }
+        let spanish = srtCues(SubtitleFiles.read(subs.appendingPathComponent("source/quiet-words.es.srt")) ?? "")
+        try? FileManager.default.removeItem(at: SubtitleFiles.madeFolder(for: model.url))
+
+        let styled = FileManager.default.temporaryDirectory.appendingPathComponent("tunnel-probe-styled.ass")
+        try? """
+            [Script Info]
+            ScriptType: v4.00+
+
+            [Events]
+            Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+            Dialogue: 1,0:00:01.00,0:00:03.00,Default,,0,0,0,,{\\i1}Two{\\i0} layers,\\Nthe same words
+            Dialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,{\\bord6}Two layers,\\Nthe same words
+            Dialogue: 0,0:00:04.00,0:00:05.00,Sign,,0,0,0,,{\\p1}m 0 0 l 10 10{\\p0}
+            """.write(to: styled, atomically: true, encoding: .utf8)
+        let plain = SubtitleTranslator.lines(inFile: styled)
+        check(plain.map(\.text) == ["Two layers,\nthe same words"],
+              "a styled file's lines read as plain text, once each, its drawings left out: \(plain.map(\.text))")
+        let shared = SubtitleTranslator.share("We are not lost, we are just taking the long way.", over: [20, 31])
+        check(shared == ["We are not lost,", "we are just taking the long way."], "a sentence over two lines is shared back where it pauses: \(shared)")
+        let sentences = SubtitleTranslator.sentences(in: spanish)
+        check(sentences.count == spanish.count - 1 && sentences.filter { $0.lines.count == 2 }.count == 1,
+              "the \(spanish.count) Spanish lines are \(sentences.count) sentences: the one over two lines is translated whole")
+        let speakers = SubtitleTranslator.sentences(in: [Cue(start: 0, end: 2, text: "- Hola.\n- Buenas."), Cue(start: 2.1, end: 3, text: "Pasa")])
+        check(speakers.count == 2 && speakers[0].speakers && speakers[0].pieces == ["- Hola.", "- Buenas."], "a line with two speakers is translated row by row")
+        let japanese = SubtitleText.wrap("これは日本語の字幕のテストです。とても長い文になります。", limit: 16)
+        check(japanese == "これは日本語の字幕のテストです。\nとても長い文になります。",
+              "Japanese breaks into two rows where words end, after its full stop: \(japanese.replacingOccurrences(of: "\n", with: " / "))")
+
+        guard let stream = model.session.subtitleTracks.first(where: { cString($0.language) == "spa" }) else {
+            check(false, "the film's own Spanish subtitles are listed")
+            return finish()
+        }
+        let reading = Date()
+        let read = (try? SubtitleTranslator.lines(inStream: stream.index, of: model.url, isCancelled: { false }, progress: { _ in })) ?? []
+        check(read.count == spanish.count && zip(read, spanish).allSatisfy { abs($0.start - $1.start) < 0.01 && abs($0.end - $1.end) < 0.01 && $0.text == $1.text },
+              String(format: "the film's own Spanish lines read in full, at their times: %d of %d, in %.2f s", read.count, spanish.count, Date().timeIntervalSince(reading)))
+        PlayerModel.viewerLanguageForTests = "en"
+        check(model.makeSubtitlesTitle == "Make Subtitles in English", "the panel offers “\(model.makeSubtitlesTitle)”")
+        let sources = model.translationSources(into: "en", spoken: "en")
+        check(sources.first?.kind == .stream(stream.index), "for English it would translate \(sources.first?.description ?? "nothing")")
+
+        func waitForWork(_ started: Date, then step: @escaping @MainActor (Double) -> Void) {
+            if model.subtitleWork != nil, Date().timeIntervalSince(started) < 1200 { return after(0.5) { waitForWork(started, then: step) } }
+            step(Date().timeIntervalSince(started))
+        }
+        Task { @MainActor in
+            let ready = await SubtitleTranslator.readiness(from: "es", to: "en"), back = await SubtitleTranslator.readiness(from: "en", to: "es")
+            // TUNNEL_GET_LANGUAGES=1: when they aren't on this Mac, Make Subtitles asks macOS for them, as
+            // it would for a viewer, and someone answers macOS's question on screen.
+            let ask = ProcessInfo.processInfo.environment["TUNNEL_GET_LANGUAGES"] != nil
+            guard (ready == .ready && back == .ready) || ask else {
+                print("self-test: not checked: translating needs Spanish and English on this Mac (System Settings › General › Language & Region › Translation Languages)")
+                return finish()
+            }
+            if ready != .ready { print("self-test: asking macOS for Spanish and English: answer its question on screen") }
+            model.makeSubtitles()
+            waitForWork(Date()) { took in
+                guard let made = model.subtitleFiles.first(where: { $0.origin == .translated && $0.language == "en" }), let text = SubtitleFiles.read(made.url) else {
+                    check(false, "the Spanish subtitles are translated (\(model.notice?.message ?? "no message"))")
+                    return finish()
+                }
+                let cues = srtCues(text)
+                check(model.selectedSubtitle == made.id && made.detail == "Translated from Spanish on this Mac",
+                      String(format: "Make Subtitles in English translates the film's Spanish subtitles and shows them, “%@ · %@”, in %.1f s", made.name, made.detail, took))
+                let found = wordsFound(reference: truth.map(\.text).joined(separator: " "), hypothesis: cues.map(\.text).joined(separator: " "))
+                check(found > 0.6, String(format: "close to the English script: %.0f%% of its words found", found * 100))
+                check(cues.count == spanish.count && zip(cues, spanish).allSatisfy { abs($0.start - $1.start) < 0.01 && abs($0.end - $1.end) < 0.01 },
+                      "each line on its Spanish line's time, the sentence over two lines still over two: “\(cues.count > 9 ? cues[8].text + " / " + cues[9].text : "")”")
+                print("self-test:   " + cues.prefix(5).map { $0.text.replacingOccurrences(of: "\n", with: " ") }.joined(separator: " · "))
+                PlayerModel.viewerLanguageForTests = "es"
+                model.makeSubtitles()
+                waitForWork(Date()) { took in
+                    let heard = model.subtitleFiles.first { $0.origin == .made && $0.language == "en" }
+                    guard heard != nil, let made = model.subtitleFiles.first(where: { $0.origin == .translated && $0.language == "es" }),
+                          let text = SubtitleFiles.read(made.url) else {
+                        check(false, "the English is heard and translated (\(model.notice?.message ?? "no message"))")
+                        return finish()
+                    }
+                    let cues = srtCues(text)
+                    check(model.selectedSubtitle == made.id && made.detail == "Translated from English on this Mac",
+                          String(format: "Make Subtitles in Spanish listens to the English, translates it and shows it, “%@ · %@”, in %.1f s, keeping what it heard", made.name, made.detail, took))
+                    let found = wordsFound(reference: spanish.map(\.text).joined(separator: " "), hypothesis: cues.map(\.text).joined(separator: " "))
+                    check(found > 0.6, String(format: "close to the Spanish script: %.0f%% of its words found", found * 100))
+                    print("self-test:   " + cues.prefix(5).map { $0.text.replacingOccurrences(of: "\n", with: " ") }.joined(separator: " · "))
+                    finish()
+                }
+            }
+        }
+    }
+
+    /// The share of the reference's words found anywhere in the hypothesis, in any order.
+    static func wordsFound(reference: String, hypothesis: String) -> Double {
+        func words(_ text: String) -> [Substring] { text.lowercased().split { !$0.isLetter && !$0.isNumber } }
+        let have = Set(words(hypothesis)), want = words(reference)
+        return want.isEmpty ? 0 : Double(want.filter(have.contains).count) / Double(want.count)
     }
 
     /// The lines of an SRT file.
@@ -1113,15 +1222,16 @@ enum SelfTest {
         let skipButton = CGPoint(x: 1082, y: 571) // Skip Intro
         let menuButton = CGPoint(x: 1017, y: 659) // Audio and Subtitles, on the bar
         let panelBottom = 612.0, panelRight = 1264.0 // the panel opens above that button
-        let actionRows = ["Sync to the Speech": CGPoint(x: 1112, y: 549), "Make Subtitles on This Mac": CGPoint(x: 1124, y: 580)]
+        let actionRows = ["Sync to the Speech": CGPoint(x: 1112, y: 549), model.makeSubtitlesTitle: CGPoint(x: 1124, y: 580)]
 
         // The subtitle scenes: what the viewer asks for, what Tunnel says when it's done (as
         // finishSync and finishMaking say it), and the moment in the film the subtitles are drawn at.
-        let action = scene == "sync" ? "Sync to the Speech" : "Make Subtitles on This Mac"
+        let action = scene == "sync" ? "Sync to the Speech" : model.makeSubtitlesTitle
         let fit = SubtitleSync.Fit(scale: 1, offset: 2.4, score: 0.85, runnerUp: 0.31)
         let outcome = scene == "sync"
             ? PlaybackNotice(title: "Subtitles lined up with the speech", message: SubtitleSync.describe(fit) + ".", detail: nil, symbol: "waveform")
-            : PlaybackNotice(title: "Subtitles made on this Mac", message: "They’re kept for this film, under Subtitles.", detail: nil, symbol: "captions.bubble")
+            : PlaybackNotice(title: "\(PlayerModel.languageName(PlayerModel.viewerLanguage)) subtitles made on this Mac",
+                             message: "They’re kept for this film, under Subtitles.", detail: nil, symbol: "captions.bubble")
         let moment = CMTime(seconds: scene == "sync" ? 13 : 20, preferredTimescale: 1000)
         var caption: Session.SubtitleFrame?
         func refreshCaption() {
@@ -1346,7 +1456,7 @@ enum SelfTest {
                     let jump = Int(5.3 * 30)
                     render(0..<jump) {
                         model.subtitleWork = nil
-                        addSubtitles(named: "en.srt", made, origin: .made) // where Make Subtitles on This Mac puts them
+                        addSubtitles(named: "en.srt", made, origin: .made) // where Make Subtitles puts what it heard
                         after(1.2) {
                             model.touch()
                             render(jump..<count, then: finish)

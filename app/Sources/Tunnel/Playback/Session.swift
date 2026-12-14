@@ -27,10 +27,12 @@ struct PlaybackNotice: Equatable {
 }
 
 /// Which subtitle track to show: the file's own choice (a forced, then a
-/// default track; otherwise none), none, or a stream index.
+/// default track; otherwise none), none, a stream index, or a subtitle file's
+/// text (with its track id, and how it was lined up with the speech).
 enum SubtitleChoice {
     case auto, off
     case stream(Int32)
+    case file(id: Int32, text: String, scale: Double, offset: Double)
 }
 
 /// Everything mutable in a session is touched only on its serial `queue`.
@@ -98,6 +100,8 @@ final class Session: @unchecked Sendable {
     private(set) var dolbyVision: String?
 
     private(set) var subtitle: TNStreamInfo?
+    /// The subtitle file showing, if one is (its track id).
+    private(set) var subtitleFile: Int32?
     private var subtitles: OpaquePointer? // TNSubtitles
     private(set) var subtitleRedraws = 0
     /// Set while picture in picture needs captions burned into decoded frames.
@@ -187,9 +191,19 @@ final class Session: @unchecked Sendable {
             throw PlayerError.unsupported("file: no stream Apple's renderers can play yet")
         }
         let chosen: TNStreamInfo? = switch choice {
-        case .off: nil
+        case .off, .file: nil
         case .auto: subtitleTracks.first(where: \.is_forced) ?? subtitleTracks.first(where: \.is_default)
         case .stream(let index): subtitleTracks.first { $0.index == index }
+        }
+        if case .file(let id, let text, let scale, let offset) = choice {
+            var track: OpaquePointer?
+            if tn_subtitles_open_text(text, &track) == 0, let track {
+                tn_subtitles_set_timing(track, scale, offset)
+                subtitles = track
+                subtitleFile = id
+            } else {
+                notes.append("subtitles: the file had no lines Tunnel could read")
+            }
         }
         if let chosen {
             var track: OpaquePointer?
@@ -219,6 +233,49 @@ final class Session: @unchecked Sendable {
                 subtitles = track
                 subtitle = chosen
             }
+        }
+    }
+
+    /// Shows a subtitle file instead, before playback starts (like `chooseSubtitles`).
+    func chooseSubtitleFile(id: Int32, text: String, scale: Double, offset: Double) -> Bool {
+        queue.sync {
+            var track: OpaquePointer?
+            guard tn_subtitles_open_text(text, &track) == 0, let track else { return false }
+            if let subtitles { tn_subtitles_close(subtitles) }
+            tn_subtitles_set_timing(track, scale, offset)
+            subtitles = track
+            subtitle = nil
+            subtitleFile = id
+            return true
+        }
+    }
+
+    /// The showing subtitles' lines, start and end in their own time (seconds).
+    func subtitleCueTimes() -> [(Double, Double)] {
+        queue.sync {
+            guard let subtitles else { return [] }
+            let count = Int(tn_subtitles_cue_count(subtitles))
+            guard count > 0 else { return [] }
+            var flat = [Double](repeating: 0, count: count * 2)
+            let written = tn_subtitles_cue_times(subtitles, &flat, count)
+            return (0..<written).map { (flat[2 * $0], flat[2 * $0 + 1]) }
+        }
+    }
+
+    /// Whether a subtitle line is on screen at `seconds` (for the self-test).
+    func subtitlesShowing(at seconds: Double) -> Bool {
+        queue.sync {
+            guard let subtitles else { return false }
+            var out = TNSubtitleImage()
+            return tn_subtitles_render(subtitles, Int64(seconds * 1000), &out) == 1
+        }
+    }
+
+    /// Shows the subtitles at time × scale + offset: a sync to the speech, straight away.
+    func setSubtitleTiming(scale: Double, offset: Double) {
+        queue.sync {
+            guard let subtitles else { return }
+            tn_subtitles_set_timing(subtitles, scale, offset)
         }
     }
 

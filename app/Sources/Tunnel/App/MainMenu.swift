@@ -38,6 +38,9 @@ enum MainMenu {
         playback.addItem(.separator())
         item(playback, "Subtitles On", #selector(PlayerWindowController.toggleSubtitles(_:)), "c", [])
         item(playback, "Audio and Subtitles…", #selector(PlayerWindowController.showAudioAndSubtitles(_:)), "", [])
+        item(playback, "Add a Subtitle File…", #selector(PlayerWindowController.addSubtitleFile(_:)), "", [])
+        item(playback, "Sync Subtitles to the Speech", #selector(PlayerWindowController.syncSubtitles(_:)), "", [])
+        item(playback, "Make Subtitles on This Mac", #selector(PlayerWindowController.makeSubtitles(_:)), "", [])
 
         let view = submenu(in: main, title: "View")
         item(view, "Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])

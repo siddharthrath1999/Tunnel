@@ -321,6 +321,9 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     @objc func toggleMute(_ sender: Any?) { model.setMuted(!model.muted, pulse: true) }
     @objc func toggleSubtitles(_ sender: Any?) { model.toggleSubtitles() }
     @objc func showAudioAndSubtitles(_ sender: Any?) { model.touch(); model.menuOpen = true }
+    @objc func addSubtitleFile(_ sender: Any?) { model.chooseSubtitleFile() }
+    @objc func syncSubtitles(_ sender: Any?) { model.syncSubtitles() }
+    @objc func makeSubtitles(_ sender: Any?) { model.makeSubtitles() }
     @objc func togglePictureInPicture(_ sender: Any?) { model.togglePictureInPicture() }
     @objc func startOver(_ sender: Any?) { model.startOver() }
 

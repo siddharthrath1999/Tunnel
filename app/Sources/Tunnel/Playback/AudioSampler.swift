@@ -93,8 +93,29 @@ final class AudioSampler {
         return (samples, startTime ?? from)
     }
 
+    /// The whole soundtrack from the start, a block at a time, with how far it has got
+    /// (seconds). `body` returns false to stop early.
+    func readAll(_ body: (AVAudioPCMBuffer, Double) throws -> Bool) throws {
+        if startTime != nil {
+            tn_demuxer_seek(demuxer, 0)
+            converter.reset()
+            if let decoder { tn_audio_decoder_flush(decoder) }
+        }
+        stopAt = nil
+        finished = false
+        startTime = nil
+        var read = 0.0
+        while let block = try next() {
+            read += Double(block.frameLength) / output.sampleRate
+            if try !body(block, read) { break }
+        }
+    }
+
+    /// The format of what `next` and `readAll` give: mono 32-bit float at the chosen rate.
+    var format: AVAudioFormat { output }
+
     /// The next block of mono audio, or nil at the end.
-    private func next(frames: AVAudioFrameCount = 32_768) throws -> AVAudioPCMBuffer? {
+    func next(frames: AVAudioFrameCount = 32_768) throws -> AVAudioPCMBuffer? {
         guard !finished else { return nil }
         let block = AVAudioPCMBuffer(pcmFormat: output, frameCapacity: frames)!
         var error: NSError?

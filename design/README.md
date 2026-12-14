@@ -41,3 +41,5 @@ The website, redrawn after the owner's notes: say "video player" at a glance, no
 The films are Blender Studio's open films (© Blender Foundation, Creative Commons Attribution), fetched by `scripts/fetch-open-films.sh`; `round-3/clips.md` says where each clip was cut. The app's screens show our made-up demo library.
 
 After round 3 the owner asked for more, and for it to be built straight away rather than drawn first. The website now opens with "The video player your films deserve", shows Apple's logo on Download and the formats' own logos (the owner's choice, D38; their owners are named in the footer and `LEGAL.md`), puts each focused film's format over it, and adds a list of every format, where your films can live, and a grid of everything else Tunnel does.
+
+The owner then found the website's player didn't look like Tunnel's, and saw it shake and flicker. Every picture of the player is now a clip the app draws itself over the open films (`scripts/make-player-clips.sh`, and `scripts/make-loops.sh` for the subtitle scenes); nothing on the page moves with the scroll or blurs a playing film; and each film's format tag is true (Charge is now the 4K file).

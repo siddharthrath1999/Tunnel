@@ -46,7 +46,7 @@ The format logos come from the owner's pack (`site/assets/formats/`): Dolby Visi
 
 ## Film clips on the website
 
-The website shows short, silent clips (10 to 15 seconds) and stills from Blender Studio's open films, cut by `scripts/make-film-clips.sh` from the copies that `scripts/fetch-open-films.sh` fetches from Blender's own video site, video.blender.org. Each film is shared under a Creative Commons Attribution licence, which allows this with credit. The clips are shortened and have no sound, and they leave out the films' title logos, which the licences don't cover.
+The website shows short, silent clips (10 to 15 seconds) from Blender Studio's open films, cut from the copies that `scripts/fetch-open-films.sh` fetches from Blender's own video site, video.blender.org: plain by `scripts/make-film-clips.sh`, and with Tunnel's own player drawn over them, by the app itself, by `scripts/make-player-clips.sh`. Each film is shared under a Creative Commons Attribution licence, which allows this with credit. The clips are shortened and have no sound, and they leave out the films' title logos, which the licences don't cover.
 
 Credit: **(CC) Blender Foundation | [studio.blender.org](https://studio.blender.org)**
 

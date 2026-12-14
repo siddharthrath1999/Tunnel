@@ -972,6 +972,8 @@ enum SelfTest {
               "the \(spanish.count) Spanish lines are \(sentences.count) sentences: the one over two lines is translated whole")
         let speakers = SubtitleTranslator.sentences(in: [Cue(start: 0, end: 2, text: "- Hola.\n- Buenas."), Cue(start: 2.1, end: 3, text: "Pasa")])
         check(speakers.count == 2 && speakers[0].speakers && speakers[0].pieces == ["- Hola.", "- Buenas."], "a line with two speakers is translated row by row")
+        let english = SubtitleText.wrap("The market sells the best apples in the county.")
+        check(!english.split(separator: "\n")[0].hasSuffix(" the"), "a row doesn't end on a little word: \(english.replacingOccurrences(of: "\n", with: " / "))")
         let japanese = SubtitleText.wrap("これは日本語の字幕のテストです。とても長い文になります。", limit: 16)
         check(japanese == "これは日本語の字幕のテストです。\nとても長い文になります。",
               "Japanese breaks into two rows where words end, after its full stop: \(japanese.replacingOccurrences(of: "\n", with: " / "))")

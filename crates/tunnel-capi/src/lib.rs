@@ -617,6 +617,92 @@ pub unsafe extern "C" fn tn_subtitles_open(
     0
 }
 
+/// Opens a subtitle file the viewer has (SRT, WebVTT, ASS or SSA), given as
+/// UTF-8 text ending in a zero byte.
+///
+/// # Safety
+/// `text` must be a valid C string and `out` a valid pointer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_subtitles_open_text(
+    text: *const c_char,
+    out: *mut *mut TNSubtitles,
+) -> i32 {
+    if text.is_null() || out.is_null() {
+        return ERR_INVALID_ARGUMENT;
+    }
+    let text = unsafe { CStr::from_ptr(text) }.to_string_lossy();
+    let Ok(subtitles) = Subtitles::from_text(&text) else {
+        return ERR_UNSUPPORTED;
+    };
+    let track = TNSubtitles {
+        inner: Mutex::new(subtitles),
+        time_base: (1, 1000),
+    };
+    unsafe { *out = Box::into_raw(Box::new(track)) };
+    0
+}
+
+/// How many lines the track holds so far (all of them, for a file).
+///
+/// # Safety
+/// `subtitles` must come from `tn_subtitles_open` or `tn_subtitles_open_text`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_subtitles_cue_count(subtitles: *const TNSubtitles) -> i32 {
+    let Some(s) = (unsafe { subtitles.as_ref() }) else {
+        return 0;
+    };
+    s.inner
+        .lock()
+        .map(|inner| inner.cue_times().len() as i32)
+        .unwrap_or(0)
+}
+
+/// Writes each line's start and end (seconds, in the file's own time) into
+/// `out`, two numbers per line, for at most `capacity` lines. Returns how many.
+///
+/// # Safety
+/// `subtitles` must be a track from this library, and `out` must have room
+/// for `2 * capacity` numbers.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_subtitles_cue_times(
+    subtitles: *const TNSubtitles,
+    out: *mut f64,
+    capacity: usize,
+) -> usize {
+    let (Some(s), false) = (unsafe { subtitles.as_ref() }, out.is_null()) else {
+        return 0;
+    };
+    let Ok(inner) = s.inner.lock() else {
+        return 0;
+    };
+    let cues = inner.cue_times();
+    let count = cues.len().min(capacity);
+    let out = unsafe { std::slice::from_raw_parts_mut(out, count * 2) };
+    for (i, (start, end)) in cues.into_iter().take(count).enumerate() {
+        out[2 * i] = start;
+        out[2 * i + 1] = end;
+    }
+    count
+}
+
+/// Shows the lines at `time × scale + offset_seconds`: a sync to the speech.
+///
+/// # Safety
+/// `subtitles` must be a track from this library.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_subtitles_set_timing(
+    subtitles: *mut TNSubtitles,
+    scale: f64,
+    offset_seconds: f64,
+) {
+    let Some(s) = (unsafe { subtitles.as_ref() }) else {
+        return;
+    };
+    if let Ok(mut inner) = s.inner.lock() {
+        inner.set_timing(scale, offset_seconds);
+    }
+}
+
 /// # Safety
 /// `subtitles` must come from `tn_subtitles_open` and not be used afterwards.
 #[unsafe(no_mangle)]

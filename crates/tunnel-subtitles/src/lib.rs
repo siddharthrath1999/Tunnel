@@ -11,8 +11,10 @@ use std::ptr::NonNull;
 
 use tunnel_libass_sys as sys;
 
+mod file;
 mod srt;
 
+pub use file::{Event, Parsed, parse};
 pub use srt::{SRT_HEADER, srt_to_ass_text};
 
 /// The subtitle formats this crate renders.
@@ -74,6 +76,9 @@ pub struct Subtitles {
     events: Vec<Span>,
     /// The time range in which `bitmap` is known to stay the same.
     still: Option<(i64, i64)>,
+    /// True time = time in the file × scale + offset (after syncing to speech).
+    scale: f64,
+    offset_ms: f64,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -148,6 +153,8 @@ impl Subtitles {
                 bitmap: None,
                 events: Vec::new(),
                 still: None,
+                scale: 1.0,
+                offset_ms: 0.0,
             })
         }
     }
@@ -218,10 +225,57 @@ impl Subtitles {
         }
     }
 
+    /// A whole subtitle file the viewer has (SRT, WebVTT, ASS or SSA), as UTF-8 text.
+    pub fn from_text(text: &str) -> Result<Self, Error> {
+        let mut subtitles = match parse(text) {
+            Parsed::Ass { header, events } if !events.is_empty() => {
+                let mut s = Self::new(Format::Ass, header.as_bytes())?;
+                for e in events {
+                    s.add_packet(e.text.as_bytes(), e.start_ms, e.end_ms - e.start_ms);
+                }
+                s
+            }
+            Parsed::Srt(events) if !events.is_empty() => {
+                let mut s = Self::new(Format::Srt, &[])?;
+                for e in events {
+                    s.add_packet(e.text.as_bytes(), e.start_ms, e.end_ms - e.start_ms);
+                }
+                s
+            }
+            _ => return Err(Error("no subtitles found in the file".into())),
+        };
+        subtitles.still = None;
+        Ok(subtitles)
+    }
+
+    /// Every line's start and end in the file's own time, in seconds, in order:
+    /// what lining the subtitles up with the speech needs.
+    pub fn cue_times(&self) -> Vec<(f64, f64)> {
+        let mut cues: Vec<(f64, f64)> = self
+            .events
+            .iter()
+            .map(|e| (e.start as f64 / 1000.0, e.end as f64 / 1000.0))
+            .collect();
+        cues.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+        cues.dedup();
+        cues
+    }
+
+    /// Shows the lines at `time × scale + offset` instead of the file's own
+    /// times: how syncing to the speech corrects a file made for another release.
+    pub fn set_timing(&mut self, scale: f64, offset_seconds: f64) {
+        if scale.is_finite() && scale > 0.0 && offset_seconds.is_finite() {
+            self.scale = scale;
+            self.offset_ms = offset_seconds * 1000.0;
+            self.still = None;
+        }
+    }
+
     /// Renders the subtitles for `time_ms` (on the video's clock). While the
     /// picture can't change (no event starts, ends or animates), libass isn't
     /// called at all.
     pub fn render(&mut self, time_ms: i64) -> Rendered<'_> {
+        let time_ms = ((time_ms as f64 - self.offset_ms) / self.scale).round() as i64;
         if let Some((from, until)) = self.still
             && (from..until).contains(&time_ms)
         {

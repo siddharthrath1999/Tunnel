@@ -1202,12 +1202,47 @@ enum SelfTest {
     /// over a slowly moving picture, for the website's loops. scripts/make-loops.sh turns them into video.
     /// sync and make show the subtitle superpowers: the Audio and Subtitles panel, drawn where its popover
     /// opens; the work's progress; how it went; and the subtitles themselves, drawn by libass as on screen.
+    ///
+    /// film, peek and credits draw the player over a film itself, for the website's player pictures
+    /// (scripts/make-player-clips.sh): a picture for each frame (TUNNEL_MOTION_FRAMES, a folder of
+    /// frame-0000.jpg on) at the film's own rate (TUNNEL_MOTION_FPS), the time on screen running from
+    /// TUNNEL_MOTION_START, in a window of the film's shape (TUNNEL_MOTION_HEIGHT points high by 1280).
+    /// film: the controls come up for a while, then leave the film be. peek: the pointer runs along
+    /// the timeline, with the film's own picture under it. credits: Up Next as the credits roll.
     static func motion(_ model: PlayerModel, frame: URL, scene: String, to folder: URL) {
         guard let image = NSImage(contentsOf: frame) else { return print("qa: no frame at \(frame.path)") }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         PlayerModel.viewerLanguageForTests = "en" // the scenes' subtitles are in English, whatever the Mac's language
+        let environment = ProcessInfo.processInfo.environment
+        let fps = Double(environment["TUNNEL_MOTION_FPS"] ?? "") ?? 30
+        let filmFrames = environment["TUNNEL_MOTION_FRAMES"].map { URL(fileURLWithPath: $0) }
+        let start = Double(environment["TUNNEL_MOTION_START"] ?? "")
+        let width = 1280.0, height = Double(environment["TUNNEL_MOTION_HEIGHT"] ?? "") ?? 720
+        let windowed = ["film", "peek", "credits"].contains(scene)
+        let frameCount = filmFrames.map { frames in
+            ((try? FileManager.default.contentsOfDirectory(atPath: frames.path)) ?? [])
+                .filter { $0.hasPrefix("frame-") && $0.hasSuffix(".jpg") }.count
+        } ?? 0
+        if windowed && frameCount == 0 {
+            print("qa: \(scene) needs the film's frames in TUNNEL_MOTION_FRAMES")
+            return NSApp.terminate(nil)
+        }
+        if windowed, model.resumedFrom != nil { model.startOver() } // no "Carrying on from" over the website's films
         model.touch()
         model.hoverTimeline(at: model.duration * 0.42)
+        // Where macOS puts the window's three buttons, read from the player window itself: they show
+        // and hide with the controls, so the website's player pictures draw them too.
+        let windowButtons: [CGRect] = {
+            guard let window = NSApp.windows.first(where: { $0.standardWindowButton(.closeButton) != nil }),
+                  let content = window.contentView else { return [] }
+            return [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { kind in
+                guard let button = window.standardWindowButton(kind) else { return nil }
+                let box = button.convert(button.bounds, to: content)
+                return CGRect(x: box.minX, y: content.isFlipped ? box.minY : content.bounds.height - box.maxY,
+                              width: box.width, height: box.height)
+            }
+        }()
+        if windowed { print("qa: window buttons at \(windowButtons.map { "\(Int($0.midX)),\(Int($0.midY)) \(Int($0.width))x\(Int($0.height))" })") }
 
         struct Beat {
             var preview: OverlayPreview?; var opacity = 1.0; var cursor: CGPoint?; var pressed = false; var pointer = 1.0
@@ -1224,6 +1259,9 @@ enum SelfTest {
         // Places in the 1280 x 720 scene.
         let skipButton = CGPoint(x: 1082, y: 571) // Skip Intro
         let menuButton = CGPoint(x: 1017, y: 659) // Audio and Subtitles, on the bar
+        // The timeline on the bar, from after the time so far to before the time left (1280 wide).
+        let track = 380.0...852.0, barY = height - 61
+        func onTrack(_ f: Double) -> CGPoint { CGPoint(x: track.lowerBound + f * (track.upperBound - track.lowerBound), y: barY) }
         let panelBottom = 612.0, panelRight = 1264.0 // the panel opens above that button
         let actionRows = ["Sync to the Speech": CGPoint(x: 1112, y: 549), model.makeSubtitlesTitle: CGPoint(x: 1124, y: 580)]
 
@@ -1334,6 +1372,46 @@ enum SelfTest {
                 b.notice = ramp(t, closing + 0.25, closing + 0.55) * (1 - ramp(t, 8.6, 9))
                 return b
             }
+        case "film":
+            length = Double(frameCount) / fps
+            beat = { t in
+                var b = Beat(preview: OverlayPreview())
+                if t < 0.9 || t >= length - 1.9 { b.preview = nil }
+                b.opacity = ramp(t, 0.9, 1.3) * (1 - ramp(t, length - 2.3, length - 1.9))
+                return b
+            }
+        case "peek":
+            length = Double(frameCount) / fps
+            beat = { t in
+                var b = Beat(preview: OverlayPreview())
+                if t < 0.5 || t >= length - 1.4 { b.preview = nil }
+                b.opacity = ramp(t, 0.5, 0.9) * (1 - ramp(t, length - 1.8, length - 1.4))
+                let from = 0.14, to = 0.66
+                if t >= 1.0 && t < length - 2.2 {
+                    if t < 2.1 {
+                        b.cursor = glide(CGPoint(x: 700, y: height * 0.45), onTrack(from), ramp(t, 1.0, 1.9))
+                    } else if t < length - 3.5 {
+                        let f = from + (to - from) * ramp(t, 2.1, length - 3.6)
+                        b.preview = OverlayPreview(hover: true, scrubFraction: f)
+                        b.cursor = onTrack(f)
+                    } else {
+                        let last = onTrack(to)
+                        b.cursor = glide(last, CGPoint(x: last.x + 90, y: barY - 150), ramp(t, length - 3.5, length - 2.6))
+                    }
+                    b.pointer = 1 - ramp(t, length - 2.8, length - 2.3)
+                }
+                return b
+            }
+        case "credits":
+            length = Double(frameCount) / fps
+            let shows = max(0.5, length - PlayerModel.upNextCountdown - 0.5) // so it counts its ten seconds, as on screen
+            beat = { t in
+                let progress = min(max((t - shows) / PlayerModel.upNextCountdown, 0), 0.999)
+                var b = Beat(preview: OverlayPreview(upNext: progress, controlsHidden: true))
+                if t < shows || t >= length - 0.25 { b.preview = nil }
+                b.opacity = ramp(t, shows, shows + 0.35) * (1 - ramp(t, length - 0.55, length - 0.25))
+                return b
+            }
         default: // "play"
             length = 7
             beat = { t in
@@ -1376,15 +1454,18 @@ enum SelfTest {
                 p.closeSubpath()
             }
         }
-        func view(at t: Double) -> some View {
+        func view(at t: Double, picture: NSImage) -> some View {
             let b = beat(t)
-            // TUNNEL_MOTION_STILL=1 keeps the picture still (for GIFs, which can't compress a moving picture).
-            let still = ProcessInfo.processInfo.environment["TUNNEL_MOTION_STILL"] != nil
+            // TUNNEL_MOTION_STILL=1 keeps the picture still (for GIFs, which can't compress a moving picture);
+            // so does a film drawn frame by frame, which moves by itself.
+            let still = ProcessInfo.processInfo.environment["TUNNEL_MOTION_STILL"] != nil || filmFrames != nil
             let zoom = still ? 1.0 : 1.04 + 0.022 * sin(2 * .pi * t / length) + 0.05 * b.shift
             let panelFill = Color(white: 0.1).opacity(0.94)
+            let lights = [Color(red: 1, green: 0.373, blue: 0.341), Color(red: 0.996, green: 0.737, blue: 0.18),
+                          Color(red: 0.157, green: 0.784, blue: 0.251)]
             return ZStack(alignment: .topLeading) {
-                Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
-                    .frame(width: 1280, height: 720)
+                Image(nsImage: picture).resizable().aspectRatio(contentMode: .fill)
+                    .frame(width: width, height: height)
                     .scaleEffect(zoom, anchor: UnitPoint(x: still ? 0.5 : 0.5 + 0.12 * b.shift, y: 0.5))
                 if b.caption > 0, let picture = caption?.image, let rect = caption?.rect { // under the controls, as on screen
                     Image(decorative: picture, scale: 1.5)
@@ -1393,12 +1474,22 @@ enum SelfTest {
                 }
                 if let preview = b.preview {
                     PlayerOverlay(model: model).environment(\.overlayPreview, preview).opacity(b.opacity)
+                    if windowed && !preview.controlsHidden {
+                        ForEach(Array(windowButtons.prefix(3).enumerated()), id: \.offset) { index, box in
+                            let size = min(box.width, box.height) - 2
+                            Circle().fill(lights[index])
+                                .overlay(Circle().stroke(.black.opacity(0.2), lineWidth: 0.5))
+                                .frame(width: size, height: size)
+                                .offset(x: box.midX - size / 2, y: box.midY - size / 2)
+                                .opacity(b.opacity)
+                        }
+                    }
                 }
                 if b.notice > 0 {
                     NoticeCard(notice: outcome)
                         .scaleEffect(0.96 + 0.04 * b.notice)
                         .opacity(b.notice)
-                        .frame(width: 1280, height: 720)
+                        .frame(width: width, height: height)
                 }
                 if b.panel > 0 {
                     VStack(alignment: .trailing, spacing: 0) {
@@ -1432,21 +1523,57 @@ enum SelfTest {
                     .offset(x: cursor.x - 2, y: cursor.y - 2)
                 }
             }
-            .frame(width: 1280, height: 720)
+            .frame(width: width, height: height)
             .clipped()
             .environment(\.glassRendering, .drawn)
         }
 
-        let count = Int(length * 30)
+        let count = windowed ? frameCount : Int(length * fps)
+        func picture(_ index: Int) -> NSImage {
+            guard let filmFrames else { return image }
+            return NSImage(contentsOf: filmFrames.appendingPathComponent(String(format: "frame-%04d.jpg", index))) ?? image
+        }
+        func draw(_ index: Int) {
+            let t = Double(index) / fps
+            prepare(t)
+            if windowed {
+                model.touch() // the controls stay up while the scene wants them
+                if let start { model.showTimeForPictures(start + t) }
+            }
+            let renderer = ImageRenderer(content: view(at: t, picture: picture(index)))
+            renderer.scale = 1.5
+            guard let drawn = renderer.cgImage,
+                  let jpeg = NSBitmapImageRep(cgImage: drawn).representation(using: .jpeg, properties: [.compressionFactor: 0.93])
+            else { return print("qa: frame \(index) failed") }
+            try? jpeg.write(to: folder.appendingPathComponent(String(format: "frame-%04d.jpg", index)))
+        }
         func render(_ range: Range<Int>, then done: @escaping @MainActor () -> Void) {
-            for index in range {
-                prepare(Double(index) / 30)
-                let renderer = ImageRenderer(content: view(at: Double(index) / 30))
-                renderer.scale = 1.5
-                guard let picture = renderer.cgImage,
-                      let jpeg = NSBitmapImageRep(cgImage: picture).representation(using: .jpeg, properties: [.compressionFactor: 0.93])
-                else { print("qa: frame \(index) failed"); continue }
-                try? jpeg.write(to: folder.appendingPathComponent(String(format: "frame-%04d.jpg", index)))
+            for index in range { draw(index) }
+            done()
+        }
+        // The peek scene asks for the picture under the pointer as it moves, and waits for it to
+        // come, as the timeline does on screen.
+        func renderAsking(_ index: Int, asked: Double?, then done: @escaping @MainActor () -> Void) {
+            var index = index
+            while index < count {
+                let t = Double(index) / fps
+                if let f = beat(t).preview?.scrubFraction, asked.map({ abs($0 - f) >= 0.006 }) ?? true {
+                    let before = model.previewImage, at = index
+                    model.hoverTimeline(at: f * model.duration)
+                    var waited = 0.0
+                    func wait() {
+                        if model.previewImage !== before || waited >= 1.5 {
+                            draw(at)
+                            renderAsking(at + 1, asked: f, then: done)
+                        } else {
+                            waited += 0.03
+                            after(0.03, wait)
+                        }
+                    }
+                    return after(0.03, wait)
+                }
+                draw(index)
+                index += 1
             }
             done()
         }
@@ -1480,6 +1607,8 @@ enum SelfTest {
                         }
                     }
                 }
+            case "peek":
+                renderAsking(0, asked: nil, then: finish)
             default:
                 render(0..<count, then: finish)
             }

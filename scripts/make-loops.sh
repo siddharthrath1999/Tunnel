@@ -59,7 +59,7 @@ for scene in play skip upnext; do
 done
 
 # The subtitle superpowers: Sync to the Speech on Midnight Ferry, whose subtitle file runs early,
-# and Make Subtitles on This Mac on Signal Fires, which has none.
+# and Make Subtitles in English (the Mac's language) on Signal Fires, which has none.
 for scene in sync make; do
   want $scene || continue
   case $scene in sync) name="Midnight Ferry (2026)" ;; make) name="Signal Fires (2022)" ;; esac

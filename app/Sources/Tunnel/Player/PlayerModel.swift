@@ -5,6 +5,7 @@ import AppKit
 import AVFoundation
 import CTunnel
 import Observation
+import Translation
 
 /// A track in the audio or subtitles menu.
 struct Track: Identifiable, Equatable {
@@ -68,6 +69,10 @@ final class PlayerModel {
     var subtitleWork: SubtitleWork?
     @ObservationIgnored var subtitleTask: Task<Void, Never>?
     @ObservationIgnored var subtitleCancel: SubtitleCancel?
+    /// Two languages Make Subtitles needs macOS to download before it can translate; the
+    /// window's translation task asks for them, and macOS asks the viewer.
+    var languageRequest: TranslationSession.Configuration?
+    @ObservationIgnored var languagesWanted: CheckedContinuation<Void, Error>?
     /// The last sync's fit, for the self-test.
     @ObservationIgnored var lastSync: SubtitleSync.Fit?
     private(set) var selectedAudio: Int32?
@@ -572,7 +577,9 @@ final class PlayerModel {
             showPauseScreen = pauseScreen
             if pauseScreen { setControls(false, "pause screen") }
         }
-        if controlsVisible, isPlaying, !hoveringControls, !menuOpen, scrubbing == nil, resumedFrom == nil, idle > 3 {
+        // Not while macOS asks the viewer for translation languages: hiding the controls
+        // (and the pointer) closes its question.
+        if controlsVisible, isPlaying, !hoveringControls, !menuOpen, scrubbing == nil, resumedFrom == nil, languageRequest == nil, idle > 3 {
             setControls(false, "3 s without movement")
         }
     }
@@ -638,7 +645,21 @@ final class PlayerModel {
 
     /// The viewer's own language, from the Mac's settings.
     static var viewerLanguage: String {
-        Locale.preferredLanguages.first.flatMap { Locale(identifier: $0).language.languageCode?.identifier(.alpha2) } ?? "en"
+        if SelfTest.enabled, let language = viewerLanguageForTests { return language }
+        return Locale.preferredLanguages.first.flatMap { Locale(identifier: $0).language.languageCode?.identifier(.alpha2) } ?? "en"
+    }
+
+    /// The self-test's stand-in for the viewer's language.
+    static var viewerLanguageForTests: String?
+
+    /// A language's name as the Mac shows it: "French".
+    static func languageName(_ code: String) -> String {
+        Locale.current.localizedString(forLanguageCode: code)?.capitalized ?? code
+    }
+
+    /// Subtitles the engine can read as plain text, to translate them.
+    static func canReadLines(_ info: TNStreamInfo) -> Bool {
+        ["ass", "ssa", "subrip", "webvtt"].contains(cString(info.codec_name))
     }
 
     static func isSDH(_ info: TNStreamInfo) -> Bool {

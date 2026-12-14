@@ -19,7 +19,7 @@ const reveal = new IntersectionObserver((entries) => {
     reveal.unobserve(entry.target);
   }
 }, { threshold: 0.16, rootMargin: "0px 0px -6% 0px" });
-document.querySelectorAll(".reveal, .chips, .promise, .step").forEach((el) => reveal.observe(el));
+document.querySelectorAll(".reveal, .logos, .promise, .step").forEach((el) => reveal.observe(el));
 
 // What's on screen now: loops play, and the turning scenes turn, only then.
 const onScreen = new Set();
@@ -201,14 +201,25 @@ if (upnext && !reduce) {
   requestAnimationFrame(follow);
 }
 
-const chips = [...document.querySelectorAll(".chips li")];
-chips.forEach((chip, i) => (chip.style.transitionDelay = `${(i * 0.045).toFixed(3)}s`));
-if (chips.length && !reduce) {
+// The format logos come in one after another, then glow two at a time.
+const logos = [...document.querySelectorAll(".logos li")];
+logos.forEach((logo, i) => (logo.style.transitionDelay = `${(i * 0.045).toFixed(3)}s`));
+const wall = document.querySelector(".logos");
+if (wall) {
+  const settled = new MutationObserver(() => {
+    if (!wall.classList.contains("in")) return;
+    settled.disconnect();
+    setTimeout(() => logos.forEach((logo) => (logo.style.transitionDelay = "")), 1600); // so the glow isn't held back
+  });
+  settled.observe(wall, { attributes: true, attributeFilter: ["class"] });
+}
+if (logos.length && !reduce) {
   let turn = 0;
   setInterval(() => {
-    chips.forEach((chip) => chip.classList.remove("glow"));
-    chips[turn % chips.length].classList.add("glow");
-    chips[(turn + 6) % chips.length].classList.add("glow");
+    if (!wall.classList.contains("in")) return;
+    logos.forEach((logo) => logo.classList.remove("glow"));
+    logos[turn % logos.length].classList.add("glow");
+    logos[(turn + 8) % logos.length].classList.add("glow");
     turn += 1;
   }, 1500);
 }

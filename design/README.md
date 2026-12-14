@@ -25,6 +25,8 @@ Four hand-drawn directions for Tunnel's mark, following decision D27: one imperf
 
 The owner chose A. It is the app icon, draws itself on the welcome window, and breathes while a film loads. The name is written by the same hand, with the same pen, and `brand/` holds the files made from both: the name and mark together for light and dark pages (they draw themselves once, and show finished for anyone who turns motion off), the mark and the drawing name in Notion's greys, and the picture GitHub shows when the page is shared.
 
+For small sizes, such as the website's top bar, `round-2/source/lockup_small.py` draws the name and mark again with a thicker pen, looser letters and more space between them, so they still read at 32 pixels high: `brand/tunnel-small-on-dark.svg`.
+
 ## Round 3 (December 2026): the website, approved and built (D37)
 
 The website, redrawn after the owner's notes: say "video player" at a glance, no film twice, real films instead of made-up ones, a Mac on the Download button, GitHub's mark, and more depth and calmer motion.
@@ -37,3 +39,5 @@ The website, redrawn after the owner's notes: say "video player" at a glance, no
 - **The small things:** three drawn Macs for the button (no Apple logo: Apple keeps it for itself and its licensed partners), GitHub's mark as GitHub allows it, and how things move.
 
 The films are Blender Studio's open films (© Blender Foundation, Creative Commons Attribution), fetched by `scripts/fetch-open-films.sh`; `round-3/clips.md` says where each clip was cut. The app's screens show our made-up demo library.
+
+After round 3 the owner asked for more, and for it to be built straight away rather than drawn first. The website now opens with "The video player your films deserve", shows Apple's logo on Download and the formats' own logos (the owner's choice, D38; their owners are named in the footer and `LEGAL.md`), puts each focused film's format over it, and adds a list of every format, where your films can live, and a grid of everything else Tunnel does.

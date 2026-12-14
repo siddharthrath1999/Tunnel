@@ -1205,6 +1205,7 @@ enum SelfTest {
     static func motion(_ model: PlayerModel, frame: URL, scene: String, to folder: URL) {
         guard let image = NSImage(contentsOf: frame) else { return print("qa: no frame at \(frame.path)") }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        PlayerModel.viewerLanguageForTests = "en" // the scenes' subtitles are in English, whatever the Mac's language
         model.touch()
         model.hoverTimeline(at: model.duration * 0.42)
 
@@ -1228,12 +1229,15 @@ enum SelfTest {
 
         // The subtitle scenes: what the viewer asks for, what Tunnel says when it's done (as
         // finishSync and finishMaking say it), and the moment in the film the subtitles are drawn at.
+        // Making them, the viewer reads English and Signal Fires has only Spanish subtitles, so
+        // Tunnel translates those.
         let action = scene == "sync" ? "Sync to the Speech" : model.makeSubtitlesTitle
+        let viewer = PlayerModel.languageName(PlayerModel.viewerLanguage)
         let fit = SubtitleSync.Fit(scale: 1, offset: 2.4, score: 0.85, runnerUp: 0.31)
         let outcome = scene == "sync"
             ? PlaybackNotice(title: "Subtitles lined up with the speech", message: SubtitleSync.describe(fit) + ".", detail: nil, symbol: "waveform")
-            : PlaybackNotice(title: "\(PlayerModel.languageName(PlayerModel.viewerLanguage)) subtitles made on this Mac",
-                             message: "They’re kept for this film, under Subtitles.", detail: nil, symbol: "captions.bubble")
+            : PlaybackNotice(title: "\(viewer) subtitles, translated on this Mac",
+                             message: "From the Spanish subtitle file. They’re kept for this film, under Subtitles.", detail: nil, symbol: "captions.bubble")
         let moment = CMTime(seconds: scene == "sync" ? 13 : 20, preferredTimescale: 1000)
         var caption: Session.SubtitleFrame?
         func refreshCaption() {
@@ -1241,11 +1245,11 @@ enum SelfTest {
             _ = model.session.subtitleFrame(at: .zero) // nothing on screen then, so the next picture is always new
             if let fresh = model.session.subtitleFrame(at: moment) { caption = fresh }
         }
-        func addSubtitles(named name: String, _ text: String, origin: SubtitleFile.Origin) {
+        func addSubtitles(named name: String, _ text: String, language: String = "en", from: String? = nil, origin: SubtitleFile.Origin) {
             let file = folder.appendingPathComponent(name)
             try? text.write(to: file, atomically: true, encoding: .utf8)
             let id = (model.subtitleFiles.map(\.id).max() ?? SubtitleFiles.firstID - 1) + 1
-            model.subtitleFiles.append(SubtitleFile(id: id, url: file, language: "en", origin: origin))
+            model.subtitleFiles.append(SubtitleFile(id: id, url: file, language: language, origin: origin, from: from))
             model.selectSubtitle(id)
         }
         // Midnight Ferry's subtitle file runs 2.4 s early: at 0:13 it already shows the answer.
@@ -1263,10 +1267,17 @@ enum SelfTest {
             Then we wait.
 
             """
+        // Signal Fires' Spanish subtitle file, and the English that Apple's translation makes of it.
+        let spanish = """
+            1
+            00:00:18,600 --> 00:00:21,400
+            Relé cuatro llamando. ¿Hay alguien ahí fuera?
+
+            """
         let made = """
             1
             00:00:18,600 --> 00:00:21,400
-            This is relay four. Is anyone out there?
+            Relay four calling. Is there anyone out there?
 
             """
 
@@ -1304,7 +1315,9 @@ enum SelfTest {
                 if t < 0.5 || t >= 9 { b.preview = nil }
                 b.opacity = ramp(t, 0.5, 0.9) * (1 - ramp(t, 8.6, 9))
                 b.lift = ramp(t, 0.5, 0.8) * (1 - ramp(t, 8.6, 8.9))
-                b.caption = (scene == "sync" ? ramp(t, 0, 0.3) : ramp(t, 5.3, 5.5)) * (1 - ramp(t, 9.8, 10.2))
+                // Making them, the Spanish subtitles give way to the English ones as the translation lands.
+                let swap = scene == "make" ? (t < 5.3 ? 1 - ramp(t, 5.0, 5.3) : ramp(t, 5.3, 5.6)) : 1
+                b.caption = ramp(t, 0, 0.3) * swap * (1 - ramp(t, 9.8, 10.2))
                 // The pointer opens Audio and Subtitles and asks for the action, then moves off. The panel
                 // closes as the sync lands, or after showing the new subtitles in its list.
                 let row = actionRows[action] ?? menuButton
@@ -1339,7 +1352,7 @@ enum SelfTest {
         func prepare(_ t: Double) {
             guard scene == "sync" || scene == "make" else { return }
             if t >= 3.05 && t < 5.3 {
-                model.subtitleWork = SubtitleWork(title: scene == "sync" ? "Lining up with the speech…" : "Listening to the film…",
+                model.subtitleWork = SubtitleWork(title: scene == "sync" ? "Lining up with the speech…" : "Translating into \(viewer)…",
                                                   progress: min(max((t - 3.1) / 2.05, 0), 1))
             } else if t >= 5.3, model.subtitleWork != nil {
                 model.subtitleWork = nil
@@ -1452,13 +1465,15 @@ enum SelfTest {
             case "sync", "make":
                 model.seek(to: moment.seconds)
                 if scene == "sync" { addSubtitles(named: "Midnight Ferry (2026).en.srt", early, origin: .beside) }
+                else { addSubtitles(named: "Signal Fires (2022).es.srt", spanish, language: "es", origin: .beside) }
                 after(1.2) {
                     model.touch()
                     guard scene == "make" else { return render(0..<count, then: finish) }
                     let jump = Int(5.3 * 30)
                     render(0..<jump) {
                         model.subtitleWork = nil
-                        addSubtitles(named: "en.srt", made, origin: .made) // where Make Subtitles puts what it heard
+                        // where Make Subtitles puts what it translated
+                        addSubtitles(named: SubtitleFiles.madeName(language: "en", from: "es"), made, from: "es", origin: .translated)
                         after(1.2) {
                             model.touch()
                             render(jump..<count, then: finish)

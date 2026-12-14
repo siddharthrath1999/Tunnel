@@ -255,8 +255,9 @@ enum SubtitleText {
         return starts
     }
 
-    /// Two rows when it's longer than `limit`, broken where a word starts nearest the middle
-    /// (or just after a comma or full stop, when one is near it).
+    /// Two rows when it's longer than `limit`, broken where a word starts nearest the middle:
+    /// sooner just after a comma or full stop, and not after a little word ("the", "of"),
+    /// which belongs with the next row, while both rows still fit.
     static func wrap(_ text: String, limit: Int = 42) -> String {
         guard text.count > limit, !text.contains("\n") else { return text }
         let characters = Array(text), middle = Double(characters.count) / 2
@@ -264,9 +265,14 @@ enum SubtitleText {
             var before = cut - 1
             while before >= 0, characters[before] == " " { before -= 1 }
             let pause = before >= 0 && ",.;:!?…、。，！？".contains(characters[before])
-            return abs(Double(cut) - middle) - (pause ? min(8, Double(characters.count) * 0.15) : 0)
+            var start = before
+            while start > 0, characters[start - 1].isLetter { start -= 1 }
+            let little = characters[cut - 1] == " " && before >= 0 && characters[before].isLetter && before - start + 1 <= 3
+            return abs(Double(cut) - middle) - (pause ? min(8, Double(characters.count) * 0.15) : 0) + (little ? 6 : 0)
         }
-        guard let cut = wordStarts(in: text).min(by: { cost($0) < cost($1) }) else { return text }
+        let starts = wordStarts(in: text)
+        let fitting = starts.filter { max($0, characters.count - $0) <= limit + 2 }
+        guard let cut = (fitting.isEmpty ? starts : fitting).min(by: { cost($0) < cost($1) }) else { return text }
         let first = String(characters[..<cut]).trimmingCharacters(in: .whitespaces)
         let second = String(characters[cut...]).trimmingCharacters(in: .whitespaces)
         return first.isEmpty || second.isEmpty ? text : first + "\n" + second

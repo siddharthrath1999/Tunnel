@@ -36,6 +36,10 @@ None of these services is open in the open-data sense. Subtitles belong to the p
 3. Add SubSource the same way, and Jimaku for anime.
 4. Optionally, ask SubDL whether a free, open-source, non-commercial player can have one key for the app, so viewers wouldn't need their own account.
 
+## Decision
+
+The owner chose the simpler route on 14 December (decision D35): Tunnel makes subtitles on the Mac and uses no subtitle websites. One button, Make Subtitles in the viewer's language, translates the film's own subtitles when they're in another language, or listens to the film and translates what it hears. SubDL and the other sites aren't used; they can be looked at again if viewers ask. On macOS 27 this Mac's speech models listen to about 45 languages (the newer model about 24, the dictation model the rest), and its translation covers 25.
+
 ## Sources
 
 - SubDL: [developer page](https://subdl.com/developers) and [terms](https://subdl.com/terms), read 14 December 2026

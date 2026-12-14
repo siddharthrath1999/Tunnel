@@ -66,7 +66,8 @@ Why the extra step? Tunnel isn't notarized by Apple: that needs a paid Apple Dev
 
 - [x] The player, Skip Intro and Up Next, and the library
 - [x] Beta 1
-- [ ] Subtitles that find, sync and even write themselves, all on your Mac
+- [x] Subtitles that sync to the speech and write themselves, on your Mac (in the next beta)
+- [ ] Finding subtitles online
 - [ ] AV1 on every Apple silicon Mac, and more polish from your feedback
 
 Found a problem or have an idea? [Open an issue](https://github.com/siddharthrath1999/Tunnel/issues/new/choose).

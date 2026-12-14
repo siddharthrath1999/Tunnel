@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tunnel website: Skip Intro and Up Next</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#0a0a0c}
+a{color:inherit}a:hover{color:#fff}
+@keyframes s-up{0%,44%{opacity:0;transform:translateY(8px)}49%,95%{opacity:1;transform:none}100%{opacity:0}}
+@keyframes s-fill{0%,49%{width:0}95%,100%{width:100%}}
+.s-up{animation:s-up 13s cubic-bezier(.2,.7,.2,1) infinite}
+.s-fill{animation:s-fill 13s linear infinite}
+@media (prefers-reduced-motion: reduce){.s-up,.s-fill{animation:none}}
+</style>
+</helmet>
+<div style="position: relative; min-height: 900px; overflow: hidden; background: #0a0a0c; color: #f4eee4; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, sans-serif; font-size: 17px; line-height: 1.6; -webkit-font-smoothing: antialiased">
+  <header style="max-width: 760px; margin: 0 auto; padding: 96px 24px 0; text-align: center">
+    <p style="margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: rgba(244,238,228,.6)">Shows</p>
+    <h2 style="margin: 14px 0 0; font-family: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif; font-weight: 400; font-size: 52px; line-height: 1.1; letter-spacing: -.01em">It skips the intro for you.</h2>
+    <p style="margin: 16px 0 0; font-size: 18px; color: rgba(244,238,228,.72)">Tunnel listens to a season to learn where each intro starts and ends. One click, and you're back in the story. When the credits roll, the next episode is ready.</p>
+  </header>
+
+  <div style="max-width: 1168px; margin: 52px auto 0; padding: 0 24px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px">
+    <figure style="margin: 0">
+      <div role="img" aria-label="Skip Intro on The Cartographers, our own made-up show: the pointer clicks Skip Intro and the episode jumps past its intro" style="position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #000; box-shadow: 0 0 0 1px rgba(244,238,228,.12), 0 40px 100px -30px rgba(0,0,0,.9)">
+        <video src="/_blob/f5fac8ec2f3805d609cef6efbfeee64b" poster="/_blob/e84e000f8132f829a30c34015cadc0e9" autoplay muted loop playsinline style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover"></video>
+      </div>
+      <figcaption style="margin-top: 20px; text-align: center">
+        <span style="display: block; font-size: 16px"><b style="font-weight: 600">Skip Intro</b>, always in the same corner</span>
+        <span style="display: block; margin-top: 4px; font-size: 13px; color: rgba(244,238,228,.55)"><i style="font-family: ui-serif, 'New York', Georgia, serif; font-size: 15px; color: rgba(244,238,228,.8)">The Cartographers</i> · our own made-up show, with an intro made for it</span>
+      </figcaption>
+    </figure>
+
+    <figure style="margin: 0">
+      <div role="img" aria-label="Up Next on Caminandes 2: Gran Dillama: as the credits roll, Next episode fills up, ready to play Caminandes 3: Llamigos" style="position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #000; box-shadow: 0 0 0 1px rgba(244,238,228,.12), 0 40px 100px -30px rgba(0,0,0,.9)">
+        <video src="/_blob/1e7321f2c43f64a25452b803953a6965" poster="/_blob/38dcd4b38c79d63a4661afe410c27dc3" autoplay muted loop playsinline style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover"></video>
+        <div class="s-up" aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 50%, rgba(0,0,0,.5) 100%)">
+          <div style="position: absolute; left: 26px; bottom: 54px; line-height: 1.2"><b style="display: block; font-size: 15px; color: #fff">Caminandes</b><span style="font-size: 11px; color: rgba(255,255,255,.75)">S1 · E2</span></div>
+          <div style="position: absolute; right: 18px; bottom: 54px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px">
+            <span style="font-size: 10px; color: rgba(255,255,255,.85)">Next: <b>S1 · E3</b></span>
+            <div style="display: flex; gap: 8px">
+              <span style="padding: 5px 12px; border-radius: 999px; font-size: 11px; font-weight: 600; color: #fff; background: rgba(40,40,46,.6); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14)">Watch credits</span>
+              <span style="position: relative; overflow: hidden; padding: 5px 12px; border-radius: 999px; font-size: 11px; font-weight: 700; color: #1b140b; background: rgba(224,164,88,.72)"><i class="s-fill" style="position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #ffb54a"></i><span style="position: relative; display: inline-flex; align-items: center; gap: 5px"><svg viewBox="0 0 24 24" style="width: 10px; height: 10px" fill="currentColor"><path d="M4 4.5v15l11-7.5Z"/><rect x="16" y="4.5" width="3.5" height="15" rx="1"/></svg>Next episode</span></span>
+            </div>
+          </div>
+          <div style="position: absolute; left: 14px; right: 14px; bottom: 10px; height: 32px; border-radius: 999px; display: flex; align-items: center; gap: 11px; padding: 0 14px; background: rgba(30,30,36,.5); backdrop-filter: blur(18px) saturate(170%); -webkit-backdrop-filter: blur(18px) saturate(170%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1)">
+            <svg viewBox="0 0 24 24" style="width: 14px; height: 14px; flex: none"><rect x="6" y="4.5" width="4" height="15" rx="1.4" fill="#fff"/><rect x="14" y="4.5" width="4" height="15" rx="1.4" fill="#fff"/></svg>
+            <span style="font-size: 10px; font-weight: 600; color: #fff">1:59</span>
+            <span style="position: relative; flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.26)"><i style="position: absolute; left: 0; top: 0; bottom: 0; width: 81%; border-radius: 2px; background: #fff"></i></span>
+            <span style="font-size: 10px; font-weight: 600; color: #fff">−0:27</span>
+            <svg viewBox="0 0 24 24" style="width: 14px; height: 14px; flex: none" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.5h5.5V10M10 19.5H4.5V14M19.5 4.5l-6 6M4.5 19.5l6-6"/></svg>
+          </div>
+        </div>
+      </div>
+      <figcaption style="margin-top: 20px; text-align: center">
+        <span style="display: block; font-size: 16px"><b style="font-weight: 600">Up Next</b>, when the credits roll</span>
+        <span style="display: block; margin-top: 4px; font-size: 13px; color: rgba(244,238,228,.55)"><i style="font-family: ui-serif, 'New York', Georgia, serif; font-size: 15px; color: rgba(244,238,228,.8)">Caminandes 2: Gran Dillama</i> · Blender Studio · 2013</span>
+      </figcaption>
+    </figure>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

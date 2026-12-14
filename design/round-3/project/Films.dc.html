@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tunnel website: a reel of real films</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#0a0a0c}
+a{color:inherit}a:hover{color:#fff}
+.r-card{transition:transform 1.3s cubic-bezier(.2,.7,.2,1),filter 1.3s cubic-bezier(.2,.7,.2,1),opacity 1.3s ease}
+.r-cap{transition:opacity .6s ease,transform .8s cubic-bezier(.2,.7,.2,1)}
+@media (prefers-reduced-motion: reduce){.r-card,.r-cap{transition:none}}
+</style>
+</helmet>
+<div style="position: relative; min-height: 960px; overflow: hidden; background: #0a0a0c; color: #f4eee4; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, sans-serif; font-size: 17px; line-height: 1.6; -webkit-font-smoothing: antialiased">
+  <header style="position: relative; z-index: 2; max-width: 760px; margin: 0 auto; padding: 96px 24px 0; text-align: center">
+    <p style="margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: rgba(244,238,228,.6)">Plays almost anything</p>
+    <h2 style="margin: 14px 0 0; font-family: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif; font-weight: 400; font-size: 52px; line-height: 1.1; letter-spacing: -.01em">Every kind of film, played as it was made.</h2>
+    <p style="margin: 16px 0 0; font-size: 18px; color: rgba(244,238,228,.72)">4K and HDR, Dolby Vision and Dolby Atmos, anime subtitles in their own style. Your Mac's own media chips do the work, so it stays cool and quiet.</p>
+  </header>
+
+  <div style="position: relative; z-index: 1; margin-top: 56px; height: 360px; perspective: 1400px">
+    <sc-for list="{{cards}}" as="c" hint-placeholder-count="5">
+      <button class="r-card" type="button" onClick="{{c.pick}}" aria-label="{{c.label}}" style="position: absolute; left: 50%; top: 20px; width: min(720px, 62vw); aspect-ratio: 2.39 / 1; padding: 0; border: 0; border-radius: 14px; overflow: hidden; background: #000; cursor: pointer; box-shadow: 0 0 0 1px rgba(244,238,228,.12), 0 40px 110px -30px rgba(0,0,0,.95); transform: {{c.transform}}; filter: {{c.filter}}; opacity: {{c.opacity}}; z-index: {{c.z}}">
+        <video src="{{c.video}}" poster="{{c.poster}}" autoplay muted loop playsinline style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover"></video>
+      </button>
+    </sc-for>
+  </div>
+
+  <div class="r-cap" style="position: relative; z-index: 2; margin-top: 8px; display: flex; justify-content: center; align-items: center; gap: 14px; opacity: {{capOpacity}}">
+    <span style="font-family: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif; font-style: italic; font-size: 28px">{{title}}</span>
+    <span aria-hidden="true" style="width: 30px; height: 1px; background: rgba(244,238,228,.3)"></span>
+    <span style="font-size: 13px; letter-spacing: .04em; color: rgba(244,238,228,.6)">{{credit}}</span>
+  </div>
+  <div style="margin-top: 14px; display: flex; justify-content: center; gap: 8px" aria-hidden="true">
+    <sc-for list="{{dots}}" as="d" hint-placeholder-count="5">
+      <i style="display: block; width: {{d.w}}; height: 6px; border-radius: 3px; background: {{d.bg}}; transition: width .6s ease, background .6s ease"></i>
+    </sc-for>
+  </div>
+
+  <ul style="position: relative; z-index: 2; list-style: none; margin: 40px auto 0; padding: 0 24px; max-width: 900px; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px">
+    <li style="padding: 8px 16px; border-radius: 999px; font-size: 15px; color: rgba(244,238,228,.72); background: rgba(244,238,228,.04); box-shadow: inset 0 0 0 1px rgba(244,238,228,.1)">4K</li>
+    <li style="padding: 8px 16px; border-radius: 999px; font-size: 15px; color: rgba(244,238,228,.72); background: rgba(244,238,228,.04); box-shadow: inset 0 0 0 1px rgba(244,238,228,.1)">HDR10</li>
+    <li style="padding: 8px 16px; border-radius: 999px; font-size: 15px; color: #f4eee4; background: rgba(244,238,228,.04); box-shadow: inset 0 0 0 1px rgba(255,181,74,.55), 0 0 24px -6px rgba(255,181,74,.6)">Dolby Vision</li>
+    <li style="padding: 8px 16px; border-radius: 999px; font-size: 15px; color: #f4eee4; background: rgba(244,238,228,.04); box-shadow: inset 0 0 0 1px rgba(255,181,74,.55), 0 0 24px -6px rgba(255,181,74,.6)">Dolby Atmos</li>
+    <li style="padding: 8px 16px; border-radius: 999px; font-size: 15px; color: rgba(244,238,228,.72); background: rgba(244,238,228,.04); box-shadow: inset 0 0 0 1px rgba(244,238,228,.1)">HEVC</li>
+    <li style="padding: 8px 16px; border-radius: 999px; font-size: 15px; color: rgba(244,238,228,.72); background: rgba(244,238,228,.04); box-shadow: inset 0 0 0 1px rgba(244,238,228,.1)">H.264</li>
+    <li style="padding: 8px 16px; border-radius: 999px; font-size: 15px; color: rgba(244,238,228,.72); background: rgba(244,238,228,.04); box-shadow: inset 0 0 0 1px rgba(244,238,228,.1)">MKV and MP4</li>
+    <li style="padding: 8px 16px; border-radius: 999px; font-size: 15px; color: rgba(244,238,228,.72); background: rgba(244,238,228,.04); box-shadow: inset 0 0 0 1px rgba(244,238,228,.1)">TrueHD</li>
+    <li style="padding: 8px 16px; border-radius: 999px; font-size: 15px; color: rgba(244,238,228,.72); background: rgba(244,238,228,.04); box-shadow: inset 0 0 0 1px rgba(244,238,228,.1)">DTS</li>
+    <li style="padding: 8px 16px; border-radius: 999px; font-size: 15px; color: rgba(244,238,228,.72); background: rgba(244,238,228,.04); box-shadow: inset 0 0 0 1px rgba(244,238,228,.1)">Styled anime subtitles</li>
+    <li style="padding: 8px 16px; border-radius: 999px; font-size: 15px; color: rgba(244,238,228,.72); background: rgba(244,238,228,.04); box-shadow: inset 0 0 0 1px rgba(244,238,228,.1)">Picture in picture</li>
+  </ul>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { i: 0, cap: 1 };
+  }
+  componentDidMount() {
+    this.timer = setInterval(() => this.go((this.state.i + 1) % 5), 5200);
+  }
+  componentWillUnmount() {
+    clearInterval(this.timer);
+    clearTimeout(this.capTimer);
+  }
+  go(n) {
+    if (n === this.state.i) return;
+    clearTimeout(this.capTimer);
+    this.setState({ cap: 0 });
+    this.capTimer = setTimeout(() => this.setState({ i: n, cap: 1 }), 260);
+  }
+  renderVals() {
+    const films = [
+      { title: 'Sprite Fright', credit: 'Blender Studio · 2021', video: '/_blob/40ceda9a2cc62c6e63134be4fd0b8131', poster: '/_blob/ff3a18d3b7a7bf70cf897c5928cb1d12' },
+      { title: 'Tears of Steel', credit: 'Blender Foundation · 2012', video: '/_blob/c3001d675006775d2010c0458d1667e7', poster: '/_blob/3fe6054d1e3bd19ece7789774d0996ca' },
+      { title: 'Spring', credit: 'Blender Studio · 2019', video: '/_blob/1f25a577aae5c29b54c9e8220a374ec7', poster: '/_blob/121653203194ef794614fa67baeff621' },
+      { title: 'Charge', credit: 'Blender Studio · 2022', video: '/_blob/189cccfbc918c6a1b5c00cfed3d442d0', poster: '/_blob/0bc4f80a37620f4c7a6aafa944b35609' },
+      { title: 'Caminandes: Llamigos', credit: 'Blender Studio · 2016', video: '/_blob/86aab11c25d9ec6d9423e29de7938bf3', poster: '/_blob/bacb285720dc068a646d7ebd9a74a89b' }
+    ];
+    const i = this.state.i;
+    const cards = films.map((f, k) => {
+      let d = (k - i + 5) % 5;
+      if (d > 2) d -= 5;
+      const a = Math.abs(d);
+      const scale = [1, 0.74, 0.56][a];
+      return {
+        video: f.video,
+        poster: f.poster,
+        label: 'Show ' + f.title,
+        transform: 'translateX(calc(-50% + ' + (Math.sign(d) * [0, 68, 116][a]) + '%)) translateZ(' + (-a * 120) + 'px) rotateY(' + (-d * 16) + 'deg) scale(' + scale + ')',
+        filter: 'blur(' + (a * 4) + 'px) brightness(' + (1 - a * 0.28) + ')',
+        opacity: [1, 0.7, 0.3][a],
+        z: 10 - a,
+        pick: () => this.go(k)
+      };
+    });
+    return {
+      cards,
+      title: films[i].title,
+      credit: films[i].credit,
+      capOpacity: this.state.cap,
+      dots: films.map((f, k) => ({ w: k === i ? '22px' : '6px', bg: k === i ? '#ffb54a' : 'rgba(244,238,228,.25)' }))
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tunnel website: the player, up close</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#0a0a0c}
+a{color:inherit}a:hover{color:#fff}
+.q-glide{transition:left 1.1s cubic-bezier(.45,.05,.25,1)}
+.q-fade{transition:opacity .5s ease}
+@media (prefers-reduced-motion: reduce){.q-glide,.q-fade{transition:none}}
+</style>
+</helmet>
+<div style="position: relative; min-height: 960px; overflow: hidden; background: #0a0a0c; color: #f4eee4; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, sans-serif; font-size: 17px; line-height: 1.6; -webkit-font-smoothing: antialiased">
+  <video src="/_blob/2293d5e058d36d7d61a4693ac5327da0" autoplay muted loop playsinline aria-hidden="true" style="position: absolute; left: 50%; top: 340px; width: 1200px; max-width: 120%; transform: translateX(-50%) scale(1.1); filter: blur(100px) saturate(1.5); opacity: .5; pointer-events: none"></video>
+
+  <header style="position: relative; z-index: 2; max-width: 760px; margin: 0 auto; padding: 96px 24px 0; text-align: center">
+    <p style="margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: rgba(244,238,228,.6)">The player</p>
+    <h2 style="margin: 14px 0 0; font-family: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif; font-weight: 400; font-size: 52px; line-height: 1.1; letter-spacing: -.01em">Press play. Nothing gets in the way.</h2>
+    <p style="margin: 16px 0 0; font-size: 18px; color: rgba(244,238,228,.72)">Move the mouse and one bar of glass appears, with a preview of every moment as you glide along. Then it fades, and there's only the film.</p>
+  </header>
+
+  <figure style="position: relative; z-index: 2; margin: 48px auto 0; max-width: 1168px; padding: 0 24px">
+    <div role="img" aria-label="Tunnel playing Charge: as the pointer glides along the timeline, a small preview shows each moment of the film above it" style="position: relative; aspect-ratio: 1280 / 536; border-radius: 14px; overflow: hidden; background: #000; box-shadow: 0 0 0 1px rgba(244,238,228,.13), 0 50px 140px -40px rgba(0,0,0,.9)">
+      <video src="/_blob/2293d5e058d36d7d61a4693ac5327da0" poster="/_blob/0265edc31268cc9e845a6028272db7ab" autoplay muted loop playsinline style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover"></video>
+      <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(0,0,0,.55) 100%)"></div>
+      <div aria-hidden="true" style="position: absolute; left: 44px; bottom: 82px; line-height: 1.15"><b style="display: block; font-size: 21px; color: #fff">Charge</b><span style="font-size: 13px; color: rgba(255,255,255,.7)">2022</span></div>
+      <div aria-hidden="true" style="position: absolute; left: 28px; right: 28px; bottom: 18px; height: 54px; border-radius: 999px; display: flex; align-items: center; gap: 18px; padding: 0 24px; background: rgba(30,30,36,.5); backdrop-filter: blur(22px) saturate(170%); -webkit-backdrop-filter: blur(22px) saturate(170%); box-shadow: inset 0 1px 0 rgba(255,255,255,.2), inset 0 0 0 1px rgba(255,255,255,.1)">
+        <svg viewBox="0 0 24 24" style="width: 22px; height: 22px; flex: none"><rect x="6" y="4.5" width="4" height="15" rx="1.4" fill="#fff"/><rect x="14" y="4.5" width="4" height="15" rx="1.4" fill="#fff"/></svg>
+        <svg viewBox="0 0 24 24" style="width: 22px; height: 22px; flex: none" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"><path d="M5.5 9.5A7.5 7.5 0 1 1 6.3 16"/><path d="M5 5.2v4.6h4.6"/><text x="12" y="15.3" fill="#fff" stroke="none" font-size="7" font-weight="700" text-anchor="middle" font-family="-apple-system, sans-serif">10</text></svg>
+        <svg viewBox="0 0 24 24" style="width: 22px; height: 22px; flex: none" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"><path d="M18.5 9.5A7.5 7.5 0 1 0 17.7 16"/><path d="M19 5.2v4.6h-4.6"/><text x="12" y="15.3" fill="#fff" stroke="none" font-size="7" font-weight="700" text-anchor="middle" font-family="-apple-system, sans-serif">10</text></svg>
+        <span style="font-size: 13px; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums">2:40</span>
+        <span style="position: relative; flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,.26)">
+          <i style="position: absolute; left: 0; top: 0; bottom: 0; width: 61%; border-radius: 2px; background: #fff"></i>
+          <span class="q-glide" style="position: absolute; bottom: 22px; left: {{at}}; width: 0; height: 0">
+            <span style="position: absolute; left: -104px; bottom: 0; width: 208px; display: block">
+              <span style="position: relative; display: block; width: 208px; aspect-ratio: 360 / 151; border-radius: 9px; overflow: hidden; background: #111; box-shadow: 0 0 0 1px rgba(255,255,255,.22), 0 18px 40px rgba(0,0,0,.6)">
+                <sc-for list="{{thumbs}}" as="t" hint-placeholder-count="5">
+                  <img class="q-fade" src="{{t.src}}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: {{t.opacity}}">
+                </sc-for>
+              </span>
+              <span style="display: block; margin: 8px auto 0; width: max-content; padding: 2px 9px; border-radius: 999px; background: rgba(20,20,24,.75); font-size: 12px; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums">{{time}}</span>
+            </span>
+            <svg viewBox="0 0 24 24" style="position: absolute; left: -3px; top: 14px; width: 20px; height: 20px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5))"><path d="M4.5 2.5 18.5 14H11l-4 6.5Z" fill="#fff" stroke="#111" stroke-width="1.3" stroke-linejoin="round"/></svg>
+          </span>
+        </span>
+        <span style="font-size: 13px; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums">−1:42</span>
+        <svg viewBox="0 0 24 24" style="width: 22px; height: 22px; flex: none" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="#fff"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>
+        <svg viewBox="0 0 24 24" style="width: 22px; height: 22px; flex: none" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"><rect x="3.5" y="5.5" width="17" height="13" rx="3"/><path d="M7 12.5h5M14.5 12.5h2.5M7 15.5h3M12 15.5h5"/></svg>
+        <svg viewBox="0 0 24 24" style="width: 22px; height: 22px; flex: none" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><rect x="12" y="11.5" width="6" height="4.5" rx="1" fill="#fff"/></svg>
+        <svg viewBox="0 0 24 24" style="width: 22px; height: 22px; flex: none" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.5h5.5V10M10 19.5H4.5V14M19.5 4.5l-6 6M4.5 19.5l6-6"/></svg>
+      </div>
+    </div>
+    <figcaption style="margin-top: 30px; display: flex; justify-content: center; align-items: center; gap: 14px">
+      <span style="font-family: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif; font-style: italic; font-size: 24px">Charge</span>
+      <span aria-hidden="true" style="width: 30px; height: 1px; background: rgba(244,238,228,.3)"></span>
+      <span style="font-size: 13px; letter-spacing: .04em; color: rgba(244,238,228,.6)">Blender Studio · 2022</span>
+    </figcaption>
+  </figure>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { i: 0 };
+  }
+  componentDidMount() {
+    this.timer = setInterval(() => this.setState({ i: (this.state.i + 1) % 5 }), 1900);
+  }
+  componentWillUnmount() {
+    clearInterval(this.timer);
+  }
+  renderVals() {
+    const marks = [
+      { src: '/_blob/05965a483ba3c543151af2cd119be4bf', at: '9%', time: '0:24' },
+      { src: '/_blob/bbd57fb86b603da7c2fd25baa0d26dc4', at: '19%', time: '0:50' },
+      { src: '/_blob/401001714caf2e1f4d16fe55992e7a10', at: '38%', time: '1:40' },
+      { src: '/_blob/ab6f0b2e410955daef43a6cdfa19245b', at: '54%', time: '2:21' },
+      { src: '/_blob/03896462aadb867bacc6de124af5e138', at: '70%', time: '3:03' }
+    ];
+    const i = this.state.i;
+    return {
+      at: marks[i].at,
+      time: marks[i].time,
+      thumbs: marks.map((m, k) => ({ src: m.src, opacity: k === i ? 1 : 0 }))
+    };
+  }
+}
+</script>
+</body>
+</html>

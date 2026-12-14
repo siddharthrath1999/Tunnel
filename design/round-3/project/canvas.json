@@ -1,0 +1,94 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-15T00:40:00Z"
+  },
+  "title": "Tunnel website · design round 3",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1180,
+      "title": "1 · The first screen",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Phone.dc.html": {
+      "x": 1520,
+      "y": 0,
+      "w": 390,
+      "h": 844,
+      "title": "1 · On a phone",
+      "is_interactive": true
+    },
+    "Player.dc.html": {
+      "x": 0,
+      "y": 1300,
+      "w": 1440,
+      "h": 960,
+      "title": "2 · The player, up close",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Films.dc.html": {
+      "x": 1520,
+      "y": 1300,
+      "w": 1440,
+      "h": 960,
+      "title": "3 · A reel of real films",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Shows.dc.html": {
+      "x": 0,
+      "y": 2380,
+      "w": 1440,
+      "h": 900,
+      "title": "4 · Skip Intro and Up Next",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Screens.dc.html": {
+      "x": 1520,
+      "y": 2380,
+      "w": 1440,
+      "h": 1000,
+      "title": "5 · Every screen, with depth",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    "Details.dc.html": {
+      "x": 0,
+      "y": 3500,
+      "w": 1440,
+      "h": 980,
+      "title": "6 · Download, GitHub and motion",
+      "is_interactive": true
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Phone.dc.html",
+    "Player.dc.html",
+    "Films.dc.html",
+    "Shows.dc.html",
+    "Screens.dc.html",
+    "Details.dc.html"
+  ],
+  "notes": {
+    "title": {
+      "x": 0,
+      "y": -300,
+      "text": "Website · round 3",
+      "kind": "title1",
+      "maxW": 2960
+    }
+  },
+  "designSystems": []
+}

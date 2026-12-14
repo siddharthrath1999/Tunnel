@@ -24,3 +24,16 @@ Four hand-drawn directions for Tunnel's mark, following decision D27: one imperf
 `round-2/source/` holds the hand-placed lines and the brush that draws them.
 
 The owner chose A. It is the app icon, draws itself on the welcome window, and breathes while a film loads. The name is written by the same hand, with the same pen, and `brand/` holds the files made from both: the name and mark together for light and dark pages (they draw themselves once, and show finished for anyone who turns motion off), the mark and the drawing name in Notion's greys, and the picture GitHub shows when the page is shared.
+
+## Round 3 (December 2026): the website, waiting for the owner's OK
+
+The website, redrawn after the owner's notes: say "video player" at a glance, no film twice, real films instead of made-up ones, a Mac on the Download button, GitHub's mark, and more depth and calmer motion.
+
+- **The first screen:** a small "Free video player for Mac" label, "video player" picked out in the words below, Download for Mac with a Mac drawn in Tunnel's own pen, Source on GitHub, and the player rising onto the first screen, playing Spring, with the film's own light glowing around it. The film's name sits under it, the way a gallery names a picture. Its Tweaks try a second headline.
+- **The player, up close:** a different film, Charge, with the preview gliding along the timeline.
+- **A reel of real films:** short clips of Blender Studio's open films. The one in focus plays sharp, the others sit back softly blurred, and each is named underneath.
+- **Skip Intro and Up Next:** Up Next on Caminandes, a real series. Skip Intro stays on our own made-up show: the open films have no shared intro for Tunnel to find.
+- **Every screen, with depth:** Home, Films, a show's page and the Audio and Subtitles panel, layered in space, each coming into focus in turn.
+- **The small things:** three drawn Macs for the button (no Apple logo: Apple keeps it for itself and its licensed partners), GitHub's mark as GitHub allows it, and how things move.
+
+The films are Blender Studio's open films (© Blender Foundation, Creative Commons Attribution), fetched by `scripts/fetch-open-films.sh`; `round-3/clips.md` says where each clip was cut. The app's screens show our made-up demo library.

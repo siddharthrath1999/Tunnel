@@ -62,6 +62,14 @@ final class PlayerModel {
     private(set) var volume: Float = ViewerMemory.volume
     private(set) var audioTracks: [Track] = []
     private(set) var subtitleTracks: [Track] = []
+    /// Subtitle files for this film: beside it, added, or made on this Mac.
+    var subtitleFiles: [SubtitleFile] = []
+    /// What Tunnel is doing with subtitles (lining them up, making them), and how far along.
+    var subtitleWork: SubtitleWork?
+    @ObservationIgnored var subtitleTask: Task<Void, Never>?
+    @ObservationIgnored var subtitleCancel: SubtitleCancel?
+    /// The last sync's fit, for the self-test.
+    @ObservationIgnored var lastSync: SubtitleSync.Fit?
     private(set) var selectedAudio: Int32?
     private(set) var selectedSubtitle: Int32?
     private(set) var notice: PlaybackNotice? { didSet { noticeShownAt = Date() } }
@@ -146,6 +154,12 @@ final class PlayerModel {
         self.url = url
         let session = try Session(path: url.path)
         session.chooseSubtitles(PlayerModel.preferredSubtitle(in: session.subtitleTracks, audio: session.audio))
+        let files = SubtitleFiles.find(for: url)
+        subtitleFiles = files
+        if session.subtitle == nil, let file = PlayerModel.preferredFile(files), let text = SubtitleFiles.read(file.url) {
+            let timing = ViewerMemory.subtitleTiming(for: file.url) ?? (1, 0)
+            _ = session.chooseSubtitleFile(id: file.id, text: text, scale: timing.scale, offset: timing.offset)
+        }
         self.session = session
         duration = session.duration
         (title, detail) = PlayerModel.titles(for: url)
@@ -193,6 +207,7 @@ final class PlayerModel {
     }
 
     func stop() {
+        cancelSubtitleWork()
         rememberPlace()
         timer?.invalidate()
         timer = nil
@@ -404,17 +419,43 @@ final class PlayerModel {
         replaceSession(audio: selectedAudio, subtitle: id)
     }
 
+    /// Shows a subtitle track again from its source (after a file changed).
+    func reloadSubtitles(_ id: Int32) {
+        replaceSession(audio: selectedAudio, subtitle: id)
+    }
+
+    /// Shows a passing message over the film.
+    func post(_ notice: PlaybackNotice) {
+        self.notice = notice
+        touch()
+    }
+
+    /// What a track id asks the session to show.
+    private func subtitleChoice(_ id: Int32?) -> SubtitleChoice {
+        guard let id else { return .off }
+        guard let file = subtitleFiles.first(where: { $0.id == id }) else { return .stream(id) }
+        guard let text = SubtitleFiles.read(file.url) else { return .off }
+        let timing = ViewerMemory.subtitleTiming(for: file.url) ?? (1, 0)
+        return .file(id: id, text: text, scale: timing.scale, offset: timing.offset)
+    }
+
     /// C: subtitles off, or back on with the track the viewer would want.
     func toggleSubtitles() {
         if selectedSubtitle != nil {
             selectSubtitle(nil)
         } else if let track = PlayerModel.subtitleToTurnOn(in: session.subtitleTracks, audio: session.audio) {
             selectSubtitle(track.index)
+        } else if let file = PlayerModel.preferredFile(subtitleFiles) ?? subtitleFiles.first {
+            selectSubtitle(file.id)
         }
     }
 
     /// The viewer's choice becomes their habit: the same language next time, or none.
     private func rememberSubtitleChoice(_ id: Int32?) {
+        if let id, let file = subtitleFiles.first(where: { $0.id == id }) {
+            if let language = file.language { ViewerMemory.subtitleLanguage = PlayerModel.languageCode(language) }
+            return
+        }
         guard let id, let info = session.subtitleTracks.first(where: { $0.index == id }) else {
             ViewerMemory.subtitleLanguage = "off"
             return
@@ -430,7 +471,7 @@ final class PlayerModel {
         let at = scrubbing ?? seekTarget ?? session.currentTime
         let playing = session.isPlaying
         do {
-            let next = try Session(path: url.path, audio: audio, subtitles: subtitle.map { .stream($0) } ?? .off)
+            let next = try Session(path: url.path, audio: audio, subtitles: subtitleChoice(subtitle))
             session.setPlaying(false)
             session = next
             adopt(next)
@@ -456,9 +497,9 @@ final class PlayerModel {
         }
         subtitleTracks = session.subtitleTracks.map {
             Track(id: $0.index, name: PlayerModel.name(of: $0), detail: PlayerModel.subtitleDetail($0), enabled: PlayerModel.isText($0))
-        }
+        } + subtitleFiles.map { Track(id: $0.id, name: $0.name, detail: $0.detail) }
         selectedAudio = session.audio?.index
-        selectedSubtitle = session.subtitle?.index
+        selectedSubtitle = session.subtitle?.index ?? session.subtitleFile
         let pip = PictureInPicture(session: session)
         pip.onChange = { [weak self] active in
             guard let self else { return }

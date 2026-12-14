@@ -442,6 +442,19 @@ struct TrackMenu: View {
                     TrackRow(name: track.name, detail: track.detail, selected: model.selectedSubtitle == track.id,
                              enabled: track.enabled) { model.selectSubtitle(track.id) }
                 }
+                Rectangle().fill(.white.opacity(0.12)).frame(height: 1).padding(.horizontal, 10).padding(.vertical, 6)
+                if let work = model.subtitleWork {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(work.title).font(.system(size: 13, weight: .semibold))
+                        ProgressView(value: work.progress).tint(Color.lamp)
+                        Button("Stop") { model.cancelSubtitleWork() }.buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                } else {
+                    ActionRow(title: "Add a Subtitle File…", symbol: "doc.badge.plus") { model.chooseSubtitleFile() }
+                    ActionRow(title: "Sync to the Speech", symbol: "waveform", enabled: model.selectedSubtitleFile != nil) { model.syncSubtitles() }
+                    ActionRow(title: "Make Subtitles on This Mac", symbol: "captions.bubble", enabled: !model.audioTracks.isEmpty) { model.makeSubtitles() }
+                }
             }
         }
         .padding(18)
@@ -458,6 +471,32 @@ struct TrackMenu: View {
             rows()
         }
         .frame(width: 236, alignment: .leading)
+    }
+}
+
+/// A subtitle action in the panel: add a file, sync, make.
+private struct ActionRow: View {
+    let title: String
+    let symbol: String
+    var enabled = true
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: symbol).font(.system(size: 13, weight: .semibold)).frame(width: 16).foregroundStyle(Color.lamp)
+                Text(title).font(.system(size: 13.5))
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10).padding(.vertical, 6)
+            .background(RoundedRectangle(cornerRadius: 9).fill(.white.opacity(hovering && enabled ? 0.1 : 0)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.45)
+        .onHover { hovering = $0 }
     }
 }
 

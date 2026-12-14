@@ -80,8 +80,20 @@ enum ViewerMemory {
     }
 
     /// Clears the test store, so every self-test starts from nothing.
+    /// How a subtitle file was lined up with the speech: true time = its time × scale + offset.
+    static func subtitleTiming(for file: URL) -> (scale: Double, offset: Double)? {
+        guard let pair = (defaults.dictionary(forKey: "subtitleTimings") as? [String: [Double]])?[key(for: file)], pair.count == 2 else { return nil }
+        return (pair[0], pair[1])
+    }
+
+    static func rememberSubtitleTiming(_ timing: (scale: Double, offset: Double), for file: URL) {
+        var all = defaults.dictionary(forKey: "subtitleTimings") as? [String: [Double]] ?? [:]
+        all[key(for: file)] = [timing.scale, timing.offset]
+        defaults.set(all, forKey: "subtitleTimings")
+    }
+
     static func resetForTests() {
         guard defaults !== UserDefaults.standard else { return }
-        for key in ["volume", "subtitleLanguage", "subtitleSDH", "positions"] { defaults.removeObject(forKey: key) }
+        for key in ["volume", "subtitleLanguage", "subtitleSDH", "positions", "subtitleTimings"] { defaults.removeObject(forKey: key) }
     }
 }

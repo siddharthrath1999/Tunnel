@@ -117,6 +117,13 @@ typedef struct TNSubtitleImage {
 /* Opens a text subtitle stream (ASS or SRT) with the file's fonts; 0 or a negative error. */
 int32_t tn_subtitles_open(const TNDemuxer *demuxer, int32_t stream_index, TNSubtitles **out);
 void tn_subtitles_close(TNSubtitles *subtitles);
+/* A subtitle file the viewer has (SRT, WebVTT, ASS or SSA), as UTF-8 text ending in a zero byte. */
+int32_t tn_subtitles_open_text(const char *text, TNSubtitles **out);
+/* How many lines the track holds, and their start and end times (seconds, the file's own time). */
+int32_t tn_subtitles_cue_count(const TNSubtitles *subtitles);
+size_t tn_subtitles_cue_times(const TNSubtitles *subtitles, double *out, size_t capacity);
+/* Shows the lines at time x scale + offset_seconds (a sync to the speech). */
+void tn_subtitles_set_timing(TNSubtitles *subtitles, double scale, double offset_seconds);
 /* The video's rectangle on screen in pixels, and the video's own size. */
 void tn_subtitles_set_size(TNSubtitles *subtitles, int32_t frame_width, int32_t frame_height,
                            int32_t video_width, int32_t video_height);

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tunnel website: the first screen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#0a0a0c}
+a{color:inherit}a:hover{color:#fff}
+@keyframes t-rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes t-settle{from{opacity:0;transform:translateY(60px) rotateX(18deg)}to{opacity:1;transform:translateY(0) rotateX(7deg)}}
+@keyframes t-controls{0%,9%{opacity:0}15%,50%{opacity:1}58%,100%{opacity:0}}
+@keyframes t-glow{from{opacity:0}to{opacity:.62}}
+.t-rise{animation:t-rise 1s cubic-bezier(.2,.7,.2,1) both}
+.t-window{transform-origin:50% 0;animation:t-settle 1.8s cubic-bezier(.2,.7,.2,1) .35s both}
+.t-controls{animation:t-controls 12s cubic-bezier(.2,.7,.2,1) infinite}
+.t-glow{animation:t-glow 2.4s ease .6s both}
+@media (prefers-reduced-motion: reduce){.t-rise,.t-window,.t-controls,.t-glow{animation:none}}
+</style>
+</helmet>
+<div style="position: relative; min-height: 1180px; overflow: hidden; background: #0a0a0c; color: #f4eee4; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Inter, sans-serif; font-size: 17px; line-height: 1.6; -webkit-font-smoothing: antialiased">
+
+  <video class="t-glow" src="/_blob/3302092baddda3ab036c8712a8264c57" autoplay muted loop playsinline aria-hidden="true" style="position: absolute; left: 50%; top: 520px; width: 1240px; max-width: 120%; transform: translateX(-50%) scale(1.12); filter: blur(90px) saturate(1.6); opacity: .62; pointer-events: none"></video>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: radial-gradient(ellipse 75% 58% at 50% 66%, rgba(10,10,12,0) 0%, rgba(10,10,12,0) 42%, #0a0a0c 100%); pointer-events: none"></div>
+
+  <header style="position: relative; z-index: 3">
+    <div style="max-width: 1180px; margin: 0 auto; padding: 0 24px; height: 64px; display: flex; align-items: center; gap: 28px">
+      <a href="#" aria-label="Tunnel" style="display: block"><img src="/_blob/7ba82059b35c3a7e05f0661a535b1444" alt="Tunnel" style="height: 26px; width: auto; display: block"></a>
+      <nav aria-label="Main" style="margin-left: auto; display: flex; align-items: center; gap: 26px; font-size: 15px; color: rgba(244,238,228,.68)">
+        <a href="#" style="text-decoration: none">Player</a>
+        <a href="#" style="text-decoration: none">Films</a>
+        <a href="#" style="text-decoration: none">Library</a>
+        <a href="#" style="text-decoration: none">Privacy</a>
+        <a href="#" style="text-decoration: none">Install</a>
+        <a href="#" style="text-decoration: none; display: inline-flex; align-items: center; gap: 7px"><svg aria-hidden="true" viewBox="0 0 24 24" style="width: 17px; height: 17px" fill="currentColor"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>GitHub</a>
+        <a href="#" style="text-decoration: none; display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 999px; background: #f4eee4; color: #15120e; font-weight: 600; font-size: 14px"><svg aria-hidden="true" viewBox="0 0 24 24" style="width: 17px; height: 17px" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.1 5.9c-.2 3-.1 6 .1 8.9 4.6.3 9.2.2 13.7-.1.2-2.9.2-5.9 0-8.8-4.6-.3-9.2-.3-13.8 0Z"/><path d="M2.6 18.6c6.2.5 12.5.4 18.8-.1"/></svg>Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <section style="position: relative; z-index: 2; text-align: center; padding: 60px 24px 0">
+    <sc-if value="{{showLabel}}" hint-placeholder-val="{{ true }}">
+      <p class="t-rise" style="margin: 0 auto 20px; display: inline-flex; align-items: center; gap: 9px; padding: 6px 15px 6px 12px; border-radius: 999px; background: rgba(255,181,74,.09); box-shadow: inset 0 0 0 1px rgba(255,181,74,.32); color: #ffb54a; font-size: 13px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase"><svg aria-hidden="true" viewBox="0 0 24 24" style="width: 14px; height: 14px" fill="currentColor"><path d="M8.2 5.3c3.6 2 6.9 4.2 10.3 6.6-3.4 2.4-6.8 4.6-10.4 6.7-.2-4.4-.2-8.9.1-13.3Z"/></svg>Free video player for Mac</p>
+    </sc-if>
+    <h1 class="t-rise" style="margin: 0 auto; max-width: 960px; font-family: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif; font-weight: 400; font-size: 68px; line-height: 1.06; letter-spacing: -.012em; white-space: pre-line; animation-delay: .08s">{{headline}}</h1>
+    <p class="t-rise" style="margin: 18px auto 0; max-width: 680px; font-size: 19px; line-height: 1.6; color: rgba(244,238,228,.72); animation-delay: .16s">Tunnel is a free <b style="color: #ffb54a; font-weight: 600">video player</b> for your Mac. It plays almost anything, skips the intro for you, and turns your folders and drives into a calm, beautiful library.</p>
+    <div class="t-rise" style="margin-top: 28px; display: flex; justify-content: center; align-items: center; gap: 14px; flex-wrap: wrap; animation-delay: .24s">
+      <a href="#" style="display: inline-flex; align-items: center; gap: 10px; padding: 14px 26px; border-radius: 999px; background: #f4eee4; color: #15120e; text-decoration: none; font-weight: 600; font-size: 16px; box-shadow: 0 14px 44px -14px rgba(255,181,74,.55), inset 0 0 0 1px rgba(255,255,255,.4)"><svg aria-hidden="true" viewBox="0 0 24 24" style="width: 20px; height: 20px" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.1 5.9c-.2 3-.1 6 .1 8.9 4.6.3 9.2.2 13.7-.1.2-2.9.2-5.9 0-8.8-4.6-.3-9.2-.3-13.8 0Z"/><path d="M2.6 18.6c6.2.5 12.5.4 18.8-.1"/></svg>Download for Mac</a>
+      <a href="#" style="display: inline-flex; align-items: center; gap: 9px; padding: 13px 22px; border-radius: 999px; color: #f4eee4; text-decoration: none; font-weight: 500; font-size: 16px; box-shadow: inset 0 0 0 1px rgba(244,238,228,.22); background: rgba(244,238,228,.04)"><svg aria-hidden="true" viewBox="0 0 24 24" style="width: 18px; height: 18px" fill="currentColor"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>Source on GitHub</a>
+    </div>
+    <p class="t-rise" style="margin: 14px 0 0; font-size: 13px; color: rgba(244,238,228,.5); animation-delay: .3s">Free · Apple silicon · macOS 26 or later · Beta</p>
+  </section>
+
+  <figure style="position: relative; z-index: 2; margin: 44px auto 0; max-width: 1120px; padding: 0 24px; perspective: 1600px">
+    <div class="t-window" role="img" aria-label="Tunnel playing Spring: a girl and her dog look out over the mountains, then she turns and walks on, while the glass controls fade in and out" style="position: relative; aspect-ratio: 1440 / 603; border-radius: 14px; overflow: hidden; background: #000; box-shadow: 0 0 0 1px rgba(244,238,228,.13), 0 60px 160px -40px rgba(0,0,0,.9)">
+      <video src="/_blob/3302092baddda3ab036c8712a8264c57" poster="/_blob/5a87d15db479dd7d788ba07ef0e623e6" autoplay muted loop playsinline style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover"></video>
+      <div class="t-controls" aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.28) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 58%, rgba(0,0,0,.5) 100%)">
+        <div style="position: absolute; left: 16px; top: 14px; display: flex; gap: 8px"><i style="width: 12px; height: 12px; border-radius: 50%; background: #ff5f57"></i><i style="width: 12px; height: 12px; border-radius: 50%; background: #febc2e"></i><i style="width: 12px; height: 12px; border-radius: 50%; background: #28c840"></i></div>
+        <div style="position: absolute; left: 44px; bottom: 82px; line-height: 1.15"><b style="display: block; font-size: 21px; font-weight: 700; color: #fff">Spring</b><span style="font-size: 13px; color: rgba(255,255,255,.7)">2019</span></div>
+        <div style="position: absolute; left: 28px; right: 28px; bottom: 18px; height: 54px; border-radius: 999px; display: flex; align-items: center; gap: 18px; padding: 0 24px; background: rgba(30,30,36,.5); backdrop-filter: blur(22px) saturate(170%); -webkit-backdrop-filter: blur(22px) saturate(170%); box-shadow: inset 0 1px 0 rgba(255,255,255,.2), inset 0 0 0 1px rgba(255,255,255,.1)">
+          <svg viewBox="0 0 24 24" style="width: 22px; height: 22px; flex: none"><rect x="6" y="4.5" width="4" height="15" rx="1.4" fill="#fff"/><rect x="14" y="4.5" width="4" height="15" rx="1.4" fill="#fff"/></svg>
+          <svg viewBox="0 0 24 24" style="width: 22px; height: 22px; flex: none" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"><path d="M5.5 9.5A7.5 7.5 0 1 1 6.3 16"/><path d="M5 5.2v4.6h4.6"/><text x="12" y="15.3" fill="#fff" stroke="none" font-size="7" font-weight="700" text-anchor="middle" font-family="-apple-system, sans-serif">10</text></svg>
+          <svg viewBox="0 0 24 24" style="width: 22px; height: 22px; flex: none" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"><path d="M18.5 9.5A7.5 7.5 0 1 0 17.7 16"/><path d="M19 5.2v4.6h-4.6"/><text x="12" y="15.3" fill="#fff" stroke="none" font-size="7" font-weight="700" text-anchor="middle" font-family="-apple-system, sans-serif">10</text></svg>
+          <span style="font-size: 13px; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums">6:23</span>
+          <span style="position: relative; flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,.26)"><i style="position: absolute; left: 0; top: 0; bottom: 0; width: 82.5%; border-radius: 2px; background: #fff"></i><i style="position: absolute; left: 82.5%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4)"></i></span>
+          <span style="font-size: 13px; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums">−1:21</span>
+          <svg viewBox="0 0 24 24" style="width: 22px; height: 22px; flex: none" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="#fff"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>
+          <svg viewBox="0 0 24 24" style="width: 22px; height: 22px; flex: none" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"><rect x="3.5" y="5.5" width="17" height="13" rx="3"/><path d="M7 12.5h5M14.5 12.5h2.5M7 15.5h3M12 15.5h5"/></svg>
+          <svg viewBox="0 0 24 24" style="width: 22px; height: 22px; flex: none" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><rect x="12" y="11.5" width="6" height="4.5" rx="1" fill="#fff"/></svg>
+          <svg viewBox="0 0 24 24" style="width: 22px; height: 22px; flex: none" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.5h5.5V10M10 19.5H4.5V14M19.5 4.5l-6 6M4.5 19.5l6-6"/></svg>
+        </div>
+      </div>
+    </div>
+    <figcaption style="margin-top: 30px; display: flex; justify-content: center; align-items: center; gap: 14px">
+      <span style="font-family: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif; font-style: italic; font-size: 24px; color: #f4eee4">Spring</span>
+      <span aria-hidden="true" style="width: 30px; height: 1px; background: rgba(244,238,228,.3)"></span>
+      <span style="font-size: 13px; letter-spacing: .04em; color: rgba(244,238,228,.6)">Blender Studio · 2019 · free to share, CC BY</span>
+    </figcaption>
+  </figure>
+
+  <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 900px; z-index: 4; border-top: 1px dashed rgba(255,181,74,.45); pointer-events: none">
+    <span style="position: absolute; right: 18px; top: -24px; font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,181,74,.8)">A laptop's first screen ends here</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"headline":{"editor":"enum","options":["Every film you own,\nbeautifully played.","The video player\nyour films deserve."],"default":"Every film you own,\nbeautifully played.","section":"Words"},"showLabel":{"editor":"boolean","default":true,"section":"Words"},"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      headline: this.props.headline ?? 'Every film you own,\nbeautifully played.',
+      showLabel: this.props.showLabel ?? true
+    };
+  }
+}
+</script>
+</body>
+</html>

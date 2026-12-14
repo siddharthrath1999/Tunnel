@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tunnel website: every screen, with depth</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#0a0a0c}
+a{color:inherit}a:hover{color:#fff}
+.g-card{transition:transform 1.4s cubic-bezier(.2,.7,.2,1),filter 1.4s cubic-bezier(.2,.7,.2,1),opacity 1.2s ease}
+.g-tilt{transition:transform .9s cubic-bezier(.2,.7,.2,1)}
+.g-cap{transition:opacity .5s ease}
+@media (prefers-reduced-motion: reduce){.g-card,.g-tilt,.g-cap{transition:none}}
+</style>
+</helmet>
+<div style="position: relative; min-height: 1000px; overflow: hidden; background: #0a0a0c; color: #f4eee4; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, sans-serif; font-size: 17px; line-height: 1.6; -webkit-font-smoothing: antialiased">
+  <div aria-hidden="true" style="position: absolute; left: 50%; top: 380px; width: 1000px; height: 520px; transform: translateX(-50%); background: radial-gradient(closest-side, rgba(255,181,74,.16), rgba(255,181,74,0)); pointer-events: none"></div>
+
+  <header style="position: relative; z-index: 2; max-width: 760px; margin: 0 auto; padding: 96px 24px 0; text-align: center">
+    <p style="margin: 0; font-size: 13px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: rgba(244,238,228,.6)">Your library</p>
+    <h2 style="margin: 14px 0 0; font-family: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif; font-weight: 400; font-size: 52px; line-height: 1.1; letter-spacing: -.01em">Your shelf, as calm as streaming.</h2>
+    <p style="margin: 16px 0 0; font-size: 18px; color: rgba(244,238,228,.72)">Posters, stories and seasons from the files you already keep. Drives can come and go: their films stay, and Tunnel tells you which drive to plug in.</p>
+  </header>
+
+  <div onMouseMove="{{tilt}}" onMouseLeave="{{untilt}}" style="position: relative; z-index: 1; margin-top: 40px; height: 560px; perspective: 1700px">
+    <div class="g-tilt" style="position: absolute; inset: 0; transform-style: preserve-3d; transform: {{groupTransform}}">
+      <sc-for list="{{cards}}" as="c" hint-placeholder-count="4">
+        <button class="g-card" type="button" onClick="{{c.pick}}" aria-label="{{c.label}}" style="position: absolute; left: 50%; top: 96px; width: min(720px, 60vw); aspect-ratio: {{c.aspect}}; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: #111; cursor: pointer; box-shadow: 0 0 0 1px rgba(244,238,228,.14), 0 50px 120px -30px rgba(0,0,0,.95); transform: {{c.transform}}; filter: {{c.filter}}; opacity: {{c.opacity}}; z-index: {{c.z}}">
+          <img src="{{c.src}}" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+        </button>
+      </sc-for>
+    </div>
+  </div>
+
+  <div class="g-cap" style="position: relative; z-index: 2; margin-top: 6px; text-align: center; opacity: {{capOpacity}}">
+    <span style="font-family: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif; font-style: italic; font-size: 26px">{{name}}</span>
+    <span style="display: block; margin-top: 2px; font-size: 15px; color: rgba(244,238,228,.62)">{{line}}</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { f: 0, cap: 1, px: 0, py: 0 };
+  }
+  componentDidMount() {
+    this.timer = setInterval(() => this.go((this.state.f + 1) % 4), 4200);
+  }
+  componentWillUnmount() {
+    clearInterval(this.timer);
+    clearTimeout(this.capTimer);
+  }
+  go(n) {
+    if (n === this.state.f) return;
+    clearTimeout(this.capTimer);
+    this.setState({ cap: 0 });
+    this.capTimer = setTimeout(() => this.setState({ f: n, cap: 1 }), 240);
+  }
+  renderVals() {
+    const screens = [
+      { name: 'Home', line: 'Pick up where you left off, and see what’s new on your drives.', src: '/_blob/c3c7454ea802f2ad86a9fb9b1129c35d', aspect: '1180 / 760' },
+      { name: 'Films', line: 'Your shelf by poster: art from your folders, or from TMDB if you switch it on.', src: '/_blob/86283e306931d30e4ac99b86f71529e4', aspect: '1180 / 760' },
+      { name: 'A show’s page', line: 'Seasons and episodes, with your place in each.', src: '/_blob/0b2d4ed9ea12e049205850f1ad493f2c', aspect: '1180 / 760' },
+      { name: 'Audio and Subtitles', line: 'Every track and subtitle, and the ones Tunnel makes on your Mac.', src: '/_blob/bfab6ab65109d7b340915ea0f7503be3', aspect: '16 / 9' }
+    ];
+    const slots = [
+      { t: 'translate(-50%, 0) translateZ(0) rotateY(0deg)', f: 'blur(0px) brightness(1)', o: 1, z: 4 },
+      { t: 'translate(calc(-50% + 47%), -40px) translateZ(-300px) rotateY(-22deg)', f: 'blur(5px) brightness(.68)', o: 0.8, z: 3 },
+      { t: 'translate(-50%, -92px) translateZ(-620px) rotateY(0deg)', f: 'blur(10px) brightness(.5)', o: 0.5, z: 1 },
+      { t: 'translate(calc(-50% - 47%), -40px) translateZ(-300px) rotateY(22deg)', f: 'blur(5px) brightness(.68)', o: 0.8, z: 3 }
+    ];
+    const f = this.state.f;
+    const cards = screens.map((s, k) => {
+      const slot = slots[(k - f + 4) % 4];
+      return { src: s.src, aspect: s.aspect, label: 'Show ' + s.name, transform: slot.t, filter: slot.f, opacity: slot.o, z: slot.z, pick: () => this.go(k) };
+    });
+    return {
+      cards,
+      name: screens[f].name,
+      line: screens[f].line,
+      capOpacity: this.state.cap,
+      groupTransform: 'rotateX(' + (-this.state.py * 3).toFixed(2) + 'deg) rotateY(' + (this.state.px * 4).toFixed(2) + 'deg)',
+      tilt: (e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        this.setState({ px: ((e.clientX - r.left) / r.width - 0.5) * 2, py: ((e.clientY - r.top) / r.height - 0.5) * 2 });
+      },
+      untilt: () => this.setState({ px: 0, py: 0 })
+    };
+  }
+}
+</script>
+</body>
+</html>

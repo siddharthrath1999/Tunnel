@@ -8,8 +8,8 @@
 #
 # Scenes: play, skip, upnext, library, sync and make (all of them, unless some are named).
 # Out: site/assets/loops/<name>.mp4 (1920 x 1080, for the website), <name>.jpg (its first
-# frame) and <name>.gif (800 wide, for GitHub and Notion). sync and make, the subtitle
-# superpowers, are GIFs only: the website draws its own.
+# frame) and <name>.gif (800 wide, for GitHub and Notion). The website's pictures of the player
+# over real films come from scripts/make-player-clips.sh.
 #
 # While macOS is still asking whether a new build may read the external drive, the app
 # can't open the films there: point TUNNEL_APP, TUNNEL_DEMO and TUNNEL_FRAMES at copies on
@@ -53,6 +53,9 @@ for scene in play skip upnext; do
   shoot "$FRAMES/$scene" "$scene" "$picture" "$film"
   ff -framerate 30 -i "$FRAMES/$scene/frame-%04d.jpg" -c:v libx264 -preset slow -crf 21 -pix_fmt yuv420p -movflags +faststart -an "$OUT/$scene.mp4"
   cp "$FRAMES/$scene/frame-0000.jpg" "$OUT/$scene.jpg"
+  # A moment with the controls up, for people who ask their Mac for less motion.
+  case $scene in skip) at=2 ;; *) at=3 ;; esac
+  ff -ss $at -i "$OUT/$scene.mp4" -frames:v 1 -vf "scale=1600:-2:flags=lanczos" -q:v 3 "$OUT/$scene-still.jpg"
   # For GitHub and Notion: the same, with the picture still, so the GIF stays small.
   shoot "$FRAMES/$scene-still" "$scene" "$picture" "$film" still
   gif "$FRAMES/$scene-still/frame-%04d.jpg" "$OUT/$scene.gif" -framerate 30
@@ -63,7 +66,13 @@ done
 for scene in sync make; do
   want $scene || continue
   case $scene in sync) name="Midnight Ferry (2026)" ;; make) name="Signal Fires (2022)" ;; esac
-  rm -rf "$FRAMES/$scene-still"
+  # For the website: the picture drifts slowly under the controls.
+  rm -rf "$FRAMES/$scene" "$FRAMES/$scene-still"
+  shoot "$FRAMES/$scene" "$scene" "$DEMO/Films/$name/fanart.jpg" "$DEMO/Films/$name/$name.mkv"
+  ff -framerate 30 -i "$FRAMES/$scene/frame-%04d.jpg" -vf "scale=1600:-2:flags=lanczos,format=yuv420p" -c:v libx264 -preset slow -crf 22 -movflags +faststart -an "$OUT/$scene.mp4"
+  cp "$FRAMES/$scene/frame-0000.jpg" "$OUT/$scene.jpg"
+  ff -ss 7.2 -i "$OUT/$scene.mp4" -frames:v 1 -q:v 3 "$OUT/$scene-still.jpg"
+  # For GitHub and Notion: the same, with the picture still, so the GIF stays small.
   shoot "$FRAMES/$scene-still" "$scene" "$DEMO/Films/$name/fanart.jpg" "$DEMO/Films/$name/$name.mkv" still
   gif "$FRAMES/$scene-still/frame-%04d.jpg" "$OUT/$scene.gif" -framerate 30
 done

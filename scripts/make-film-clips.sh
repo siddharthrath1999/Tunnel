@@ -4,10 +4,10 @@
 #
 #   scripts/fetch-open-films.sh && scripts/make-film-clips.sh
 #
-# Out, in site/assets/clips/: each clip as a silent H.264 MP4 that fades in and out, so its
-# loop is soft, with a still a second in as its poster (<name>.jpg); and the stills of Charge
-# that the player's timeline preview shows. design/round-3/clips.md says why each moment was
-# picked. The films' title logos, which their licence doesn't cover, are left out.
+# Out, in site/assets/clips/: the reel's clips, each a silent H.264 MP4 that fades in and out,
+# so its loop is soft, with a still a second in as its poster (<name>.jpg). The clips with the
+# player over them come from scripts/make-player-clips.sh. design/round-3/clips.md says why each
+# moment was picked. The films' title logos, which their licence doesn't cover, are left out.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 FILMS="$ROOT/testdata/open-films"
@@ -27,16 +27,9 @@ clip() { # clip <film> <start s> <length s> <width> <name>
   echo "$name: $(( $(stat -f %z "$OUT/$name.mp4") / 1024 )) KB"
 }
 
-clip "Spring (2019)" 383 12 1600 spring                 # the first screen: the girl and her dog, then the valley
-clip "Charge (2022)" 160 12 1280 charge                 # the player, up close: by the fire
 clip "Sprite Fright (2021)" 164 10 960 reel-sprite-fright
 clip "Tears of Steel (2012)" 25 10 960 reel-tears-of-steel
 clip "Spring (2019)" 346 10 960 reel-spring
 clip "Charge (2022)" 46 10 960 reel-charge
 clip "Caminandes S01E03 Llamigos" 6 10 960 reel-llamigos
-clip "Caminandes S01E02 Gran Dillama" 113 13 960 up-next   # its credits roll six seconds in
-
-for at in 24 50 100 141 183; do  # what the timeline preview shows as the pointer glides along
-  ff -ss "$at" -i "$FILMS/Charge (2022).mp4" -frames:v 1 -vf "scale=480:-2:flags=lanczos" -q:v 4 "$OUT/charge-at-$at.jpg"
-done
 ls -l "$OUT" | tail -n +2

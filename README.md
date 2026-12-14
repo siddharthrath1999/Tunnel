@@ -48,6 +48,14 @@
     <td align="center"><sub>Skip Intro, always in the same corner</sub></td>
     <td align="center"><sub>Up Next, when the credits roll</sub></td>
   </tr>
+  <tr>
+    <td width="50%"><img src="site/assets/loops/sync.gif" alt="Subtitles running early: Sync to the Speech, in the Audio and Subtitles panel, lines them up with the voices and says it moved them 2.4 seconds later"></td>
+    <td width="50%"><img src="site/assets/loops/make.gif" alt="A film with no subtitles: Make Subtitles on This Mac listens to it, then shows its new English subtitles"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Sync to the Speech, in seconds</sub></td>
+    <td align="center"><sub>Subtitles made on your Mac, when a film has none</sub></td>
+  </tr>
 </table>
 
 <p align="center">

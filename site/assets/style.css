@@ -254,22 +254,29 @@ h2.display { font-size: clamp(36px, 5vw, 64px); }
 .meter { position: absolute; left: 18px; right: 18px; bottom: 5px; height: 2px; border-radius: 2px; background: rgba(255, 255, 255, 0.16); overflow: hidden; opacity: 0; transition: opacity 0.4s; }
 .meter i { position: absolute; inset: 0 auto 0 0; width: 100%; border-radius: 2px; background: var(--ink); }
 .syncer .note-chip { left: 50%; bottom: 8%; translate: -50% 0; }
-[data-step="fade"] .note-chip, [data-step="early"] .note-chip { opacity: 0; transform: translateY(8px); }
-[data-step="listen"] .note-chip .busy, [data-step="align"] .note-chip .busy, [data-step="listen"] .meter, [data-step="align"] .meter { opacity: 1; }
-[data-step="listen"] .note-chip .ok, [data-step="align"] .note-chip .ok { opacity: 0; }
-[data-step="fade"] .meter i, [data-step="early"] .meter i { width: 0; transition: none; }
+[data-step="fade"] .note-chip, [data-step="early"] .note-chip, [data-step="foreign"] .note-chip { opacity: 0; transform: translateY(8px); }
+[data-step="listen"] .note-chip .busy, [data-step="align"] .note-chip .busy, [data-step="translate"] .note-chip .busy,
+[data-step="listen"] .meter, [data-step="align"] .meter, [data-step="translate"] .meter { opacity: 1; }
+[data-step="listen"] .note-chip .ok, [data-step="align"] .note-chip .ok, [data-step="translate"] .note-chip .ok { opacity: 0; }
+[data-step="fade"] .meter i, [data-step="early"] .meter i, [data-step="foreign"] .meter i { width: 0; transition: none; }
 .syncer[data-step="listen"] .meter i { transition: width 2.3s linear; }
-.maker[data-step="listen"] .meter i { transition: width 4.4s linear; }
+.maker[data-step="translate"] .meter i { transition: width 2.4s linear; }
 
-/* Words that arrive one by one as the Mac listens */
+/* Subtitles in your language: the film's Spanish line gives way to English, word by word */
 .maker .still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: drift 20s ease-in-out infinite alternate; }
 .maker::after { content: ""; position: absolute; inset: 45% 0 0 0; background: linear-gradient(transparent, rgba(0, 0, 0, 0.6)); }
 .maker .note-chip { left: 50%; top: 8%; translate: -50% 0; }
+.maker .busy path { transform-origin: left center; animation-name: write; }
+.maker .busy path:first-child { animation: none; }
+@keyframes write { to { transform: scaleX(0.35); } }
 .sub { position: absolute; z-index: 1; left: 6%; right: 6%; bottom: 9%; margin: 0; text-align: center; color: #fff; font-weight: 600;
   font-size: clamp(15px, 3.6cqw, 25px); line-height: 1.25; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.6); }
 .sub span { display: inline-block; transition: opacity 0.5s var(--ease), transform 0.5s var(--ease), filter 0.5s var(--ease); }
-.maker[data-step="fade"] .sub span { opacity: 0; transform: translateY(0.3em); filter: blur(5px); transition-duration: 0.4s; }
-.maker[data-step="listen"] .sub span { transition-delay: calc(0.6s + var(--i) * 0.5s); }
+.sub.from { opacity: 0; filter: blur(5px); transition: opacity 0.5s var(--ease), filter 0.5s var(--ease); }
+.maker[data-step="foreign"] .sub.from, .maker[data-step="translate"] .sub.from { opacity: 1; filter: none; }
+.maker[data-step="fade"] .sub.to span, .maker[data-step="foreign"] .sub.to span, .maker[data-step="translate"] .sub.to span {
+  opacity: 0; transform: translateY(0.3em); filter: blur(5px); transition-duration: 0.4s; }
+.maker[data-step="done"] .sub.to span { transition-delay: calc(0.3s + var(--i) * 0.09s); }
 
 /* ---------- Formats ---------- */
 .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 0; margin: 0 auto; list-style: none; max-width: 880px; }

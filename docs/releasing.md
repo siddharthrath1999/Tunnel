@@ -9,6 +9,6 @@ Tunnel is signed ad hoc and not notarized: the project doesn't pay for Apple's D
 5. Tag and publish on GitHub, attaching both files and their `.sha256` files:
    `gh release create v<version> --title "Tunnel <version>" --notes-file <notes> build/Tunnel-*.dmg* build/Tunnel-*-library-source.tar*`
    (add `--prerelease` for a beta).
-6. Point the website's download button (`site/index.html`) and the README at the new file.
+6. Once the release is up, point everything at the new file: the website's download buttons and the version and size it mentions (`site/index.html`, `site/install/index.html`), the README, and the version shown in `.github/ISSUE_TEMPLATE/problem.yml`. Raise the `?v=` number on the website's stylesheet and script links when they change, so visitors get the new ones straight away.
 
 The app's TMDB key comes from `TMDB_TOKEN_FILE` or `Keys and Secrets/tmdb-token.txt` beside the projects folder; it's never in the repository. A build without it simply has no TMDB switch.

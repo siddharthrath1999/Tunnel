@@ -29,6 +29,8 @@ struct OverlayPreview {
     var upNext: Double?
     /// A subtitle action in the Audio and Subtitles panel, lit as if the pointer were on it.
     var hoveredAction: String?
+    /// The controls hidden, as when the pointer has been still a while (Up Next still shows).
+    var controlsHidden = false
 }
 
 private struct GlassRenderingKey: EnvironmentKey { static let defaultValue = GlassRendering.live }

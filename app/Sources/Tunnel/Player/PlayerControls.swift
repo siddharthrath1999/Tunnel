@@ -17,7 +17,7 @@ struct PlayerOverlay: View {
     var body: some View {
         let ended = model.ended || preview.endScreen
         let paused = (model.showPauseScreen || preview.pauseScreen) && !ended
-        let controls = model.controlsVisible && !ended && !paused
+        let controls = model.controlsVisible && !ended && !paused && !preview.controlsHidden
         ZStack {
             Shade(visible: controls || model.notice != nil)
             if paused { PauseScreen(model: model).transition(.opacity) }

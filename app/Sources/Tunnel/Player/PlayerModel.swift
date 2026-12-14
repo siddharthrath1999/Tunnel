@@ -521,6 +521,10 @@ final class PlayerModel {
     func toggleFullScreen() { onToggleFullScreen?() }
     func setFullScreen(_ on: Bool) { isFullScreen = on }
 
+    /// The self-test's moving pictures for the website draw a film frame by frame, faster or
+    /// slower than it plays: the time on screen goes with each frame instead of the clock.
+    func showTimeForPictures(_ seconds: Double) { time = min(max(0, seconds), duration) }
+
     /// The pointer moved, or the viewer did something: show the controls.
     func touch() {
         lastActivity = Date()

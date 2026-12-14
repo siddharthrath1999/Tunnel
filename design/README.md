@@ -25,7 +25,7 @@ Four hand-drawn directions for Tunnel's mark, following decision D27: one imperf
 
 The owner chose A. It is the app icon, draws itself on the welcome window, and breathes while a film loads. The name is written by the same hand, with the same pen, and `brand/` holds the files made from both: the name and mark together for light and dark pages (they draw themselves once, and show finished for anyone who turns motion off), the mark and the drawing name in Notion's greys, and the picture GitHub shows when the page is shared.
 
-## Round 3 (December 2026): the website, waiting for the owner's OK
+## Round 3 (December 2026): the website, approved and built (D37)
 
 The website, redrawn after the owner's notes: say "video player" at a glance, no film twice, real films instead of made-up ones, a Mac on the Download button, GitHub's mark, and more depth and calmer motion.
 

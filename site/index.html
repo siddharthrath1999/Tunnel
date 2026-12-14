@@ -13,13 +13,16 @@
   <meta property="og:image" content="https://siddharthrath1999.github.io/Tunnel/assets/social.png">
   <meta property="og:url" content="https://siddharthrath1999.github.io/Tunnel/">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="assets/style.css?v=5">
+  <link rel="stylesheet" href="assets/style.css?v=6">
   <script>document.documentElement.classList.add("js"); setTimeout(() => { if (!window.tunnelReady) document.documentElement.classList.remove("js"); }, 2500);</script>
-  <script src="assets/main.js?v=5" defer></script>
+  <script src="assets/main.js?v=6" defer></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <symbol id="i-download" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12.1 3.7c-.1 3.5.1 7.2-.1 11"/><path d="M7.5 10.5c1.6 1.5 3.1 3 4.6 4.5 1.5-1.5 3-3 4.5-4.4"/><path d="M4.7 15.9c-.1 1.5.1 3 .4 4.1 4.6.3 9.4.3 14-.1.3-1.3.4-2.7.3-4.1"/></g></symbol>
+    <symbol id="i-mac" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.1 5.9c-.2 3-.1 6 .1 8.9 4.6.3 9.2.2 13.7-.1.2-2.9.2-5.9 0-8.8-4.6-.3-9.2-.3-13.8 0Z"/><path d="M2.6 18.6c6.2.5 12.5.4 18.8-.1"/></g></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8.2 5.3c3.6 2 6.9 4.2 10.3 6.6-3.4 2.4-6.8 4.6-10.4 6.7-.2-4.4-.2-8.9.1-13.3Z"/></symbol>
   </svg>
 
   <header class="top">
@@ -27,11 +30,12 @@
       <a class="brand" href="./" aria-label="Tunnel"><img src="assets/tunnel-still.svg" alt="Tunnel" width="68" height="26"></a>
       <nav aria-label="Main">
         <a href="#player">Player</a>
+        <a href="#films">Films</a>
         <a href="#library">Library</a>
         <a href="#private">Privacy</a>
         <a href="install/">Install</a>
-        <a href="https://github.com/siddharthrath1999/Tunnel">GitHub</a>
-        <a class="download small" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.3/Tunnel-0.1.0-beta.3.dmg"><svg aria-hidden="true"><use href="#i-download"/></svg>Download</a>
+        <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>GitHub</a>
+        <a class="download small" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.3/Tunnel-0.1.0-beta.3.dmg"><svg aria-hidden="true"><use href="#i-mac"/></svg>Download</a>
       </nav>
     </div>
   </header>
@@ -39,30 +43,32 @@
   <main>
     <section class="hero">
       <div class="wrap">
-        <img class="mark reveal" src="assets/tunnel.svg" alt="" width="190" height="73">
+        <p class="label reveal"><svg aria-hidden="true"><use href="#i-play"/></svg>Free video player for Mac</p>
         <h1 class="display reveal d1">Every film you own,<br>beautifully played.</h1>
-        <p class="lede reveal d2">Tunnel is a free video player for your Mac. It plays almost anything, skips the intro for you, and turns your folders and drives into a calm, beautiful library.</p>
+        <p class="lede reveal d2">Tunnel is a free <span class="hi">video player</span> for your Mac. It plays almost anything, skips the intro for you, and turns your folders and drives into a calm, beautiful library.</p>
         <div class="reveal d3">
-          <a class="download" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.3/Tunnel-0.1.0-beta.3.dmg"><svg aria-hidden="true"><use href="#i-download"/></svg>Download for Mac</a>
+          <div class="cta">
+            <a class="download" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.3/Tunnel-0.1.0-beta.3.dmg"><svg aria-hidden="true"><use href="#i-mac"/></svg>Download for Mac</a>
+            <a class="ghost" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>Source on GitHub</a>
+          </div>
           <p class="fine">Free · Apple silicon · macOS 26 or later · Beta</p>
         </div>
 
-        <div class="stage reveal" role="img" aria-label="Tunnel playing The Last Lighthouse: a lighthouse sweeps its beam over a moonlit sea while the glass controls fade in and out">
-          <div class="scene">
-            <img class="plate" src="assets/art/lighthouse-plate.jpg" alt="" width="2400" height="1350">
-            <div class="stars"></div>
-            <div class="shimmer"></div>
-            <div class="lamp"></div>
-            <div class="beam"></div>
-            <div class="pui" aria-hidden="true">
-              <div class="pui-title"><b>The Last Lighthouse</b><span>2025</span></div>
+        <figure class="screen reveal d3">
+          <div class="ambient" aria-hidden="true"></div>
+          <div class="window" role="img" aria-label="Tunnel playing Spring: a girl and her dog look out over the mountains, then walk on, while the glass controls fade in and out">
+            <video src="assets/clips/spring.mp4" poster="assets/clips/spring.jpg" autoplay muted loop playsinline preload="auto"></video>
+            <div class="shade comes-and-goes"></div>
+            <div class="lights comes-and-goes"><i></i><i></i><i></i></div>
+            <div class="pui comes-and-goes" aria-hidden="true">
+              <div class="pui-title"><b>Spring</b><span>2019</span></div>
               <div class="pui-bar">
-                <svg class="play" viewBox="0 0 24 24"><rect x="6" y="4.5" width="4" height="15" rx="1.4" fill="#fff"/><rect x="14" y="4.5" width="4" height="15" rx="1.4" fill="#fff"/></svg>
+                <svg viewBox="0 0 24 24"><rect x="6" y="4.5" width="4" height="15" rx="1.4" fill="#fff"/><rect x="14" y="4.5" width="4" height="15" rx="1.4" fill="#fff"/></svg>
                 <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"><path d="M5.5 9.5A7.5 7.5 0 1 1 6.3 16"/><path d="M5 5.2v4.6h4.6"/><text x="12" y="15.3" fill="#fff" stroke="none" font-size="7" font-weight="700" text-anchor="middle" font-family="-apple-system, sans-serif">10</text></svg>
                 <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"><path d="M18.5 9.5A7.5 7.5 0 1 0 17.7 16"/><path d="M19 5.2v4.6h-4.6"/><text x="12" y="15.3" fill="#fff" stroke="none" font-size="7" font-weight="700" text-anchor="middle" font-family="-apple-system, sans-serif">10</text></svg>
-                <span class="pui-time">38:24</span>
-                <div class="pui-track"><div class="pui-fill"></div></div>
-                <span class="pui-time">−1:13:36</span>
+                <span class="pui-time">6:23</span>
+                <div class="pui-track"><div class="pui-fill" style="--p:82.5%"></div></div>
+                <span class="pui-time">−1:21</span>
                 <svg class="hide-small" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="#fff"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>
                 <svg class="hide-small" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"><rect x="3.5" y="5.5" width="17" height="13" rx="3"/><path d="M7 12.5h5M14.5 12.5h2.5M7 15.5h3M12 15.5h5"/></svg>
                 <svg class="hide-small" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><rect x="12" y="11.5" width="6" height="4.5" rx="1" fill="#fff"/></svg>
@@ -70,7 +76,8 @@
               </div>
             </div>
           </div>
-        </div>
+          <figcaption class="credit"><i>Spring</i><span class="rule"></span><small>Blender Studio · 2019</small></figcaption>
+        </figure>
       </div>
     </section>
 
@@ -81,7 +88,56 @@
           <h2 class="display reveal d1">Press play. Nothing gets in the way.</h2>
           <p class="reveal d2">Move the mouse and one bar of glass appears, with a preview of every moment as you glide along. Then it fades, and there's only the film.</p>
         </div>
-        <div class="stage reveal"><video src="assets/loops/play.mp4" poster="assets/loops/play.jpg" autoplay muted loop playsinline preload="metadata" aria-label="Tunnel's controls fading in over a film, with a preview picture gliding along the timeline"></video></div>
+        <figure class="reveal" style="margin:0">
+          <div class="stage wide" role="img" aria-label="Tunnel playing Charge: as the pointer glides along the timeline, a small preview shows each moment of the film above it">
+            <video src="assets/clips/charge.mp4" poster="assets/clips/charge.jpg" autoplay muted loop playsinline preload="metadata"></video>
+            <div class="shade"></div>
+            <div class="pui" aria-hidden="true">
+              <div class="pui-title"><b>Charge</b><span>2022</span></div>
+              <div class="pui-bar">
+                <svg viewBox="0 0 24 24"><rect x="6" y="4.5" width="4" height="15" rx="1.4" fill="#fff"/><rect x="14" y="4.5" width="4" height="15" rx="1.4" fill="#fff"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"><path d="M5.5 9.5A7.5 7.5 0 1 1 6.3 16"/><path d="M5 5.2v4.6h4.6"/><text x="12" y="15.3" fill="#fff" stroke="none" font-size="7" font-weight="700" text-anchor="middle" font-family="-apple-system, sans-serif">10</text></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"><path d="M18.5 9.5A7.5 7.5 0 1 0 17.7 16"/><path d="M19 5.2v4.6h-4.6"/><text x="12" y="15.3" fill="#fff" stroke="none" font-size="7" font-weight="700" text-anchor="middle" font-family="-apple-system, sans-serif">10</text></svg>
+                <span class="pui-time">2:40</span>
+                <div class="pui-track"><div class="pui-fill" style="--p:61%"></div><div class="peek" data-peek aria-hidden="true">
+                  <div class="frame"><span class="pic"><img src="assets/clips/charge-at-24.jpg" data-at="9%" data-time="0:24" alt=""><img src="assets/clips/charge-at-50.jpg" data-at="19%" data-time="0:50" alt=""><img src="assets/clips/charge-at-100.jpg" data-at="38%" data-time="1:40" alt=""><img class="on" src="assets/clips/charge-at-141.jpg" data-at="54%" data-time="2:21" alt=""><img src="assets/clips/charge-at-183.jpg" data-at="70%" data-time="3:03" alt=""></span><span class="at">2:21</span></div>
+                  <svg class="pointer" viewBox="0 0 24 24"><path d="M4.5 2.5 18.5 14H11l-4 6.5Z" fill="#fff" stroke="#111" stroke-width="1.3" stroke-linejoin="round"/></svg>
+                </div></div>
+                <span class="pui-time">−1:42</span>
+                <svg class="hide-small" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="#fff"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>
+                <svg class="hide-small" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"><rect x="3.5" y="5.5" width="17" height="13" rx="3"/><path d="M7 12.5h5M14.5 12.5h2.5M7 15.5h3M12 15.5h5"/></svg>
+                <svg class="hide-small" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><rect x="12" y="11.5" width="6" height="4.5" rx="1" fill="#fff"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.5h5.5V10M10 19.5H4.5V14M19.5 4.5l-6 6M4.5 19.5l6-6"/></svg>
+              </div>
+            </div>
+          </div>
+          <figcaption class="credit"><i>Charge</i><span class="rule"></span><small>Blender Studio · 2022</small></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="chapter" id="films">
+      <div class="wrap">
+        <div class="head">
+          <p class="eyebrow reveal">Plays almost anything</p>
+          <h2 class="display reveal d1">Every kind of film, played as it was made.</h2>
+          <p class="reveal d2">4K and HDR, Dolby Vision and Dolby Atmos, anime subtitles in their own style. Your Mac's own media chips do the work, so it stays cool and quiet.</p>
+        </div>
+      </div>
+      <div class="reel reveal" data-reel>
+      <button class="film" type="button" data-pos="0" data-title="Sprite Fright" data-credit="Blender Studio · 2021" aria-label="Sprite Fright"><video src="assets/clips/reel-sprite-fright.mp4" poster="assets/clips/reel-sprite-fright.jpg" muted loop playsinline preload="none"></video></button>
+      <button class="film" type="button" data-pos="1" data-title="Tears of Steel" data-credit="Blender Foundation · 2012" aria-label="Tears of Steel"><video src="assets/clips/reel-tears-of-steel.mp4" poster="assets/clips/reel-tears-of-steel.jpg" muted loop playsinline preload="none"></video></button>
+      <button class="film" type="button" data-pos="2" data-title="Spring" data-credit="Blender Studio · 2019" aria-label="Spring"><video src="assets/clips/reel-spring.mp4" poster="assets/clips/reel-spring.jpg" muted loop playsinline preload="none"></video></button>
+      <button class="film" type="button" data-pos="-2" data-title="Charge" data-credit="Blender Studio · 2022" aria-label="Charge"><video src="assets/clips/reel-charge.mp4" poster="assets/clips/reel-charge.jpg" muted loop playsinline preload="none"></video></button>
+      <button class="film" type="button" data-pos="-1" data-title="Caminandes: Llamigos" data-credit="Blender Studio · 2016" aria-label="Caminandes: Llamigos"><video src="assets/clips/reel-llamigos.mp4" poster="assets/clips/reel-llamigos.jpg" muted loop playsinline preload="none"></video></button>
+      </div>
+      <div class="wrap">
+        <p class="credit" data-reel-credit aria-live="polite"><i>Sprite Fright</i><span class="rule"></span><small>Blender Studio · 2021</small></p>
+        <div class="ticks" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i></div>
+        <ul class="chips" aria-label="Formats Tunnel plays">
+          <li>4K</li><li>HDR10</li><li>Dolby Vision</li><li>Dolby Atmos</li><li>HEVC</li><li>H.264</li><li>MKV</li><li>MP4</li>
+          <li>TrueHD</li><li>DTS</li><li>FLAC</li><li>Opus</li><li>Styled ASS subtitles</li><li>SRT subtitles</li><li>WebVTT subtitles</li><li>Picture in picture</li>
+        </ul>
       </div>
     </section>
 
@@ -93,8 +149,27 @@
           <p class="reveal d2">Tunnel listens to a season to learn where each intro starts and ends. One click, and you're back in the story. When the credits roll, the next episode is ready.</p>
         </div>
         <div class="duo">
-          <figure class="reveal" style="margin:0"><div class="stage"><video src="assets/loops/skip.mp4" poster="assets/loops/skip.jpg" autoplay muted loop playsinline preload="metadata" aria-label="A click on Skip Intro jumps past an episode's intro"></video></div><figcaption class="caption"><b>Skip Intro</b>, always in the same corner</figcaption></figure>
-          <figure class="reveal d1" style="margin:0"><div class="stage"><video src="assets/loops/upnext.mp4" poster="assets/loops/upnext.jpg" autoplay muted loop playsinline preload="metadata" aria-label="As the credits roll, the Next episode button fills up"></video></div><figcaption class="caption"><b>Up Next</b>, when the credits roll</figcaption></figure>
+          <figure class="reveal" style="margin:0"><div class="stage"><video src="assets/loops/skip.mp4" poster="assets/loops/skip.jpg" autoplay muted loop playsinline preload="metadata" aria-label="A click on Skip Intro jumps past an episode's intro"></video></div><figcaption class="caption"><b>Skip Intro</b>, always in the same corner<small><i>The Cartographers</i> · our own made-up show, with an intro made for it</small></figcaption></figure>
+          <figure class="reveal d1" style="margin:0">
+            <div class="stage" data-upnext role="img" aria-label="Up Next on Caminandes 2: as the credits roll, Next episode fills up, ready to play Caminandes 3">
+              <video src="assets/clips/up-next.mp4" poster="assets/clips/up-next.jpg" autoplay muted loop playsinline preload="metadata"></video>
+              <div class="upnext" aria-hidden="true">
+                <div class="shade"></div>
+                <div class="offer"><small>Next: <b>S1 · E3</b></small><div><span>Watch credits</span><span class="next"><i></i><b><svg viewBox="0 0 24 24" fill="currentColor" style="width:1em;height:1em;vertical-align:-0.12em;margin-right:0.35em"><path d="M4 4.5v15l11-7.5Z"/><rect x="16" y="4.5" width="3.5" height="15" rx="1"/></svg>Next episode</b></span></div></div>
+                <div class="pui">
+                  <div class="pui-title"><b>Caminandes</b><span>S1 · E2</span></div>
+                  <div class="pui-bar">
+                    <svg viewBox="0 0 24 24"><rect x="6" y="4.5" width="4" height="15" rx="1.4" fill="#fff"/><rect x="14" y="4.5" width="4" height="15" rx="1.4" fill="#fff"/></svg>
+                    <span class="pui-time">1:59</span>
+                    <div class="pui-track"><div class="pui-fill" style="--p:81%"></div></div>
+                    <span class="pui-time">−0:27</span>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.5h5.5V10M10 19.5H4.5V14M19.5 4.5l-6 6M4.5 19.5l6-6"/></svg>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption class="caption"><b>Up Next</b>, when the credits roll<small><i>Caminandes 2: Gran Dillama</i> · Blender Studio · 2013</small></figcaption>
+          </figure>
         </div>
       </div>
     </section>
@@ -136,35 +211,18 @@
           <h2 class="display reveal d1">Your shelf, as calm as streaming.</h2>
           <p class="reveal d2">Point Tunnel at a folder or a drive. It finds the posters, stories and seasons you keep beside your files, and remembers where you stopped in every one.</p>
         </div>
-        <div class="stage libwin reveal" role="img" aria-label="Tunnel's library: a banner to carry on with The Cartographers, Continue Watching with progress bars, and a row of film posters">
-          <div class="dots"><i></i><i></i><i></i></div>
-          <aside class="side">
-            <div class="search">Films and shows</div>
-            <div class="label">Library</div>
-            <div class="item on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 11l8-6.5 8 6.5V20h-5.5v-5.5h-5V20H4z"/></svg>Home</div>
-            <div class="item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7.5 5v14M16.5 5v14M3.5 9.5h4M3.5 14.5h4M16.5 9.5h4M16.5 14.5h4"/></svg>Films<small>8</small></div>
-            <div class="item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8.5 20.5h7"/></svg>Shows<small>1</small></div>
-            <div class="label">Drives</div>
-            <div class="item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="7" width="17" height="10" rx="3"/><circle cx="16.5" cy="12" r="1.2" fill="currentColor"/></svg>Samsung T7</div>
-          </aside>
-          <div class="main">
-            <div class="banner"><img src="assets/art/cartographers-wide.jpg" alt="" width="1600" height="900"><div class="over"><small>Continue watching</small><b>The Cartographers</b><span class="pill">▶ Play S1 · E2</span></div></div>
-            <div class="shelf">
-              <h4>Continue Watching</h4>
-              <div class="cards">
-                <div class="card"><img src="assets/art/cartographers-wide.jpg" alt=""><div class="bar"><i style="--p:38%"></i></div><b>The Cartographers</b><span>S1 · E2 True North · 50 min</span></div>
-                <div class="card"><img src="assets/art/midnight-ferry-wide.jpg" alt=""><div class="bar"><i style="--p:36%"></i></div><b>Midnight Ferry</b><span>2026 · 1 h 55 min</span></div>
-              </div>
-            </div>
-            <div class="shelf">
-              <h4>Films</h4>
-              <div class="posters">
-                <img src="assets/art/golden-hour-diner.jpg" alt=""><img src="assets/art/midnight-ferry.jpg" alt=""><img src="assets/art/northbound.jpg" alt="">
-                <img src="assets/art/paper-moons.jpg" alt=""><img src="assets/art/salt-and-copper.jpg" alt=""><img src="assets/art/the-last-lighthouse.jpg" alt=""><img src="assets/art/the-glass-garden.jpg" alt="">
-              </div>
-            </div>
-          </div>
+      </div>
+      <div class="gallery reveal" data-gallery>
+        <div class="glow-behind" aria-hidden="true"></div>
+        <div class="space">
+          <button class="shot" type="button" data-pos="0" data-name="Home" data-line="Pick up where you left off, and see what’s new on your drives." aria-label="Home"><img src="assets/shots/library-home.jpg" alt="Tunnel’s Home: carry on with a show, Continue Watching, and what was added lately" width="1180" height="760" loading="lazy"></button>
+          <button class="shot" type="button" data-pos="1" data-name="Films" data-line="Your shelf by poster: art from your folders, or from TMDB if you switch it on." aria-label="Films"><img src="assets/shots/library-films.jpg" alt="Tunnel’s Films: a shelf of posters" width="1180" height="760" loading="lazy"></button>
+          <button class="shot" type="button" data-pos="2" data-name="A show’s page" data-line="Seasons and episodes, with your place in each." aria-label="A show’s page"><img src="assets/shots/show-page.jpg" alt="A show’s page in Tunnel: its seasons and episodes" width="1180" height="760" loading="lazy"></button>
+          <button class="shot" type="button" data-pos="3" data-name="Audio and Subtitles" data-line="Every track and subtitle, and the ones Tunnel makes on your Mac." aria-label="Audio and Subtitles"><img src="assets/shots/player-panel.jpg" alt="The player’s Audio and Subtitles panel, offering Make Subtitles in English" width="1280" height="720" loading="lazy"></button>
         </div>
+      </div>
+      <div class="wrap">
+        <p class="gallery-caption" data-gallery-caption aria-live="polite"><i>Home</i><span>Pick up where you left off, and see what’s new on your drives.</span></p>
       </div>
     </section>
 
@@ -193,19 +251,6 @@
       </div>
     </section>
 
-    <section class="chapter" id="formats">
-      <div class="wrap">
-        <div class="head">
-          <p class="eyebrow reveal">Plays almost anything</p>
-          <h2 class="display reveal d1">Bring your whole collection.</h2>
-          <p class="reveal d2">Your Mac's own media chips do the decoding, so even 4K HDR plays cool and quiet. Anime subtitles keep the look they were made with.</p>
-        </div>
-        <ul class="chips" aria-label="Formats Tunnel plays">
-          <li>4K</li><li>HDR10</li><li>Dolby Vision</li><li>Dolby Atmos</li><li>HEVC</li><li>H.264</li><li>MKV</li><li>MP4</li>
-          <li>TrueHD</li><li>DTS</li><li>FLAC</li><li>Opus</li><li>Styled ASS subtitles</li><li>SRT subtitles</li><li>WebVTT subtitles</li><li>Picture in picture</li>
-        </ul>
-      </div>
-    </section>
 
     <section class="chapter" id="private">
       <div class="wrap">
@@ -239,7 +284,7 @@
         <h2 class="display reveal">Get Tunnel.</h2>
         <p class="lede reveal d1">Free, for good. No account, no ads.</p>
         <div class="reveal d2">
-          <a class="download" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.3/Tunnel-0.1.0-beta.3.dmg"><svg aria-hidden="true"><use href="#i-download"/></svg>Download for Mac</a>
+          <a class="download" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.3/Tunnel-0.1.0-beta.3.dmg"><svg aria-hidden="true"><use href="#i-mac"/></svg>Download for Mac</a>
           <p class="fine">Beta 3 · 5 MB · Apple silicon · macOS 26 or later · <a href="https://github.com/siddharthrath1999/Tunnel/releases">All releases</a></p>
         </div>
         <div class="steps">
@@ -262,14 +307,14 @@
   <footer>
     <div class="wrap">
       <nav aria-label="More">
-        <a href="https://github.com/siddharthrath1999/Tunnel">Source code</a>
+        <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>Source code</a>
         <a href="https://github.com/siddharthrath1999/Tunnel/releases">Releases</a>
         <a href="install/">Install guide</a>
         <a href="https://github.com/siddharthrath1999/Tunnel/issues/new/choose">Report a problem</a>
         <a href="https://github.com/siddharthrath1999/Tunnel/blob/main/LEGAL.md">Licences</a>
       </nav>
       <p>Tunnel is free and open source under the Mozilla Public License 2.0. It's made with FFmpeg (LGPL 2.1 or later), libass, FreeType, HarfBuzz and FriBidi; their source is attached to every release.</p>
-      <p>This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB. Dolby, Dolby Vision and Dolby Atmos are trademarks of Dolby Laboratories; Tunnel is not affiliated with Dolby. The films and show on this page are made up, with art made for it.</p>
+      <p>This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB. Dolby, Dolby Vision and Dolby Atmos are trademarks of Dolby Laboratories; Tunnel is not affiliated with Dolby. The film clips are from Blender Studio’s open films, (CC) Blender Foundation | <a href="https://studio.blender.org">studio.blender.org</a>, shared under <a href="https://github.com/siddharthrath1999/Tunnel/blob/main/LEGAL.md#film-clips-on-the-website">Creative Commons Attribution</a>: Spring, Charge, Sprite Fright, Tears of Steel and Caminandes. The Cartographers, the subtitle scenes and the library’s films are made up, with art made for them.</p>
     </div>
   </footer>
 </body>

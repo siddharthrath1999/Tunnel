@@ -13,13 +13,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.2/Tunnel-0.1.0-beta.2.dmg"><b>Download for Mac</b></a> ·
+  <a href="https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.3/Tunnel-0.1.0-beta.3.dmg"><b>Download for Mac</b></a> ·
   <a href="https://siddharthrath1999.github.io/Tunnel/">Website</a> ·
   <a href="https://siddharthrath1999.github.io/Tunnel/install/">How to install</a> ·
   <a href="#build-it-yourself">Build it yourself</a>
 </p>
 
-<p align="center"><sub>Beta 2 · free and open source · Macs with Apple silicon, macOS 26 or later</sub></p>
+<p align="center"><sub>Beta 3 · free and open source · Macs with Apple silicon, macOS 26 or later</sub></p>
 
 <p align="center">
   <img src="site/assets/loops/play.gif" alt="Tunnel playing The Last Lighthouse: the glass controls fade in, a preview glides along the timeline, and they fade away again" width="860">
@@ -31,7 +31,7 @@
 
 **Skip Intro and Up Next, for your own shows.** Tunnel finds the intro by listening to the season, and when the credits roll, the next episode is ready.
 
-**Subtitles that keep time.** Tunnel finds the subtitle files beside a film and puts them back in step with the voices when they run early or late. When a film has none, it can write them on your Mac, and nothing leaves it.
+**Subtitles that keep time.** Tunnel finds the subtitle files beside a film and puts them back in step with the voices when they run early or late. When none are in your language, it makes them on your Mac: it translates the film's own, or listens and writes them. Nothing leaves your Mac.
 
 **Your library, as calm as streaming.** Posters, stories and seasons from the files you already keep, and from TMDB if you switch it on. Drives can come and go: their films stay, and Tunnel tells you which drive to plug in.
 
@@ -50,11 +50,11 @@
   </tr>
   <tr>
     <td width="50%"><img src="site/assets/loops/sync.gif" alt="Subtitles running early: Sync to the Speech, in the Audio and Subtitles panel, lines them up with the voices and says it moved them 2.4 seconds later"></td>
-    <td width="50%"><img src="site/assets/loops/make.gif" alt="A film with no subtitles: Make Subtitles on This Mac listens to it, then shows its new English subtitles"></td>
+    <td width="50%"><img src="site/assets/loops/make.gif" alt="A film with only Spanish subtitles: Make Subtitles in English, in the Audio and Subtitles panel, translates them on the Mac, and the English subtitles take their place"></td>
   </tr>
   <tr>
     <td align="center"><sub>Sync to the Speech, in seconds</sub></td>
-    <td align="center"><sub>Subtitles made on your Mac, when a film has none</sub></td>
+    <td align="center"><sub>Subtitles in your language, made on your Mac</sub></td>
   </tr>
 </table>
 
@@ -66,7 +66,7 @@
 
 ## Install
 
-1. [Download Tunnel](https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.2/Tunnel-0.1.0-beta.2.dmg) and open the disk image.
+1. [Download Tunnel](https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.3/Tunnel-0.1.0-beta.3.dmg) and open the disk image.
 2. Drag Tunnel into Applications.
 3. Open it. The first time, macOS asks first: go to **System Settings › Privacy & Security** and click **Open Anyway**.
 
@@ -77,7 +77,7 @@ Why the extra step? Tunnel isn't notarized by Apple: that needs a paid Apple Dev
 - [x] The player, Skip Intro and Up Next, and the library
 - [x] Beta 1
 - [x] Beta 2: subtitle files, subtitles that sync to the speech, and subtitles made on your Mac
-- [ ] Subtitles in your language, made and translated on your Mac: no accounts, nothing sent away
+- [x] Beta 3: subtitles in your language, made and translated on your Mac, with no accounts and nothing sent away
 - [ ] AV1 on every Apple silicon Mac, and more polish from your feedback
 
 Found a problem or have an idea? [Open an issue](https://github.com/siddharthrath1999/Tunnel/issues/new/choose).

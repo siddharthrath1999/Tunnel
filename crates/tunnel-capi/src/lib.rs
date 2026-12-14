@@ -1,7 +1,7 @@
 //! The C interface between Tunnel's Rust engine and its Swift app.
 //! The matching header is `include/tunnel.h`; keep the two in sync.
 
-use std::ffi::{CStr, OsStr, c_char};
+use std::ffi::{CStr, CString, OsStr, c_char};
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::ptr;
@@ -9,7 +9,7 @@ use std::sync::Mutex;
 
 use tunnel_media::audio::AudioDecoder;
 use tunnel_media::{Codec, Demuxer, Error, MediaKind, NO_TIMESTAMP, StreamInfo};
-use tunnel_subtitles::{Format, Subtitles};
+use tunnel_subtitles::{Format, Lines, Subtitles};
 
 /// An open file. Opaque to C.
 pub struct TNDemuxer {
@@ -812,6 +812,142 @@ pub unsafe extern "C" fn tn_subtitles_render(
 #[unsafe(no_mangle)]
 pub extern "C" fn tn_stream_info_size() -> i32 {
     std::mem::size_of::<TNStreamInfo>() as i32
+}
+
+// MARK: Subtitle lines (decision D35)
+
+/// Subtitle lines as plain text, for translating them: from a file the viewer
+/// has, or read packet by packet from a film's own text subtitle stream.
+/// Opaque to C; use from one thread at a time.
+pub struct TNSubtitleLines {
+    inner: Lines,
+    /// The text `tn_subtitle_lines_get` last handed out.
+    current: CString,
+}
+
+/// A new, empty set of lines. Free it with `tn_subtitle_lines_free`.
+#[unsafe(no_mangle)]
+pub extern "C" fn tn_subtitle_lines_new() -> *mut TNSubtitleLines {
+    Box::into_raw(Box::new(TNSubtitleLines {
+        inner: Lines::new(),
+        current: CString::default(),
+    }))
+}
+
+/// # Safety
+/// `lines` must come from `tn_subtitle_lines_new` (or be null).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_subtitle_lines_free(lines: *mut TNSubtitleLines) {
+    if !lines.is_null() {
+        drop(unsafe { Box::from_raw(lines) });
+    }
+}
+
+/// Adds every line of a subtitle file (SRT, WebVTT, ASS or SSA) given as
+/// UTF-8 text ending in a zero byte.
+///
+/// # Safety
+/// `lines` must be live and `text` a valid C string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_subtitle_lines_add_file(
+    lines: *mut TNSubtitleLines,
+    text: *const c_char,
+) {
+    let (Some(l), false) = (unsafe { lines.as_mut() }, text.is_null()) else {
+        return;
+    };
+    l.inner
+        .add_file(&unsafe { CStr::from_ptr(text) }.to_string_lossy());
+}
+
+/// Adds `packet` if it belongs to text subtitle stream `stream_index` (ASS,
+/// SRT or WebVTT) of `demuxer`. Returns 1 if it held a line, 0 otherwise.
+///
+/// # Safety
+/// `lines` and `demuxer` must be live; `packet` must come from
+/// `tn_demuxer_read` on that demuxer, with its data still valid.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_subtitle_lines_add_packet(
+    lines: *mut TNSubtitleLines,
+    demuxer: *const TNDemuxer,
+    stream_index: i32,
+    packet: *const TNPacket,
+) -> i32 {
+    let (Some(l), Some(d), Some(p)) = (
+        unsafe { lines.as_mut() },
+        unsafe { demuxer.as_ref() },
+        unsafe { packet.as_ref() },
+    ) else {
+        return 0;
+    };
+    if p.stream_index != stream_index || p.data.is_null() || p.size <= 0 || p.pts == NO_TIMESTAMP {
+        return 0;
+    }
+    let streams = d.inner.streams();
+    let Some(info) = usize::try_from(stream_index)
+        .ok()
+        .and_then(|i| streams.get(i))
+    else {
+        return 0;
+    };
+    let ass = match info.codec {
+        Codec::Ass => true,
+        Codec::Srt | Codec::WebVtt => false,
+        _ => return 0,
+    };
+    let (num, den) = info.time_base;
+    let to_ms = |t: i64| (t as i128 * num as i128 * 1000 / den.max(1) as i128) as i64;
+    let start = to_ms(p.pts);
+    let end = if p.duration > 0 {
+        start + to_ms(p.duration)
+    } else {
+        start + 3_000
+    };
+    // SAFETY: the caller guarantees the packet data is valid.
+    let data = unsafe { std::slice::from_raw_parts(p.data, p.size as usize) };
+    l.inner.add_packet(ass, start, end, data);
+    1
+}
+
+/// How many lines there are, in time order, each kept once.
+///
+/// # Safety
+/// `lines` must be live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_subtitle_lines_count(lines: *mut TNSubtitleLines) -> i32 {
+    unsafe { lines.as_mut() }.map_or(0, |l| l.inner.lines().len() as i32)
+}
+
+/// Line `index`: its start and end in seconds, and its text (UTF-8, with
+/// `\n` between rows), valid until the next call with `lines`. Null if
+/// there's no such line.
+///
+/// # Safety
+/// `lines` must be live; `start` and `end` must be valid pointers.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_subtitle_lines_get(
+    lines: *mut TNSubtitleLines,
+    index: i32,
+    start: *mut f64,
+    end: *mut f64,
+) -> *const c_char {
+    let (Some(l), false, false) = (unsafe { lines.as_mut() }, start.is_null(), end.is_null())
+    else {
+        return ptr::null();
+    };
+    let Some(line) = usize::try_from(index)
+        .ok()
+        .and_then(|i| l.inner.lines().get(i))
+        .cloned()
+    else {
+        return ptr::null();
+    };
+    unsafe {
+        *start = line.start_ms as f64 / 1000.0;
+        *end = line.end_ms as f64 / 1000.0;
+    }
+    l.current = CString::new(line.text.replace('\0', "")).unwrap_or_default();
+    l.current.as_ptr()
 }
 
 // MARK: Analysis (prototype 7)

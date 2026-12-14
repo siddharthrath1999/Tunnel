@@ -12,9 +12,11 @@ use std::ptr::NonNull;
 use tunnel_libass_sys as sys;
 
 mod file;
+mod lines;
 mod srt;
 
 pub use file::{Event, Parsed, parse};
+pub use lines::{Line, Lines, plain_from_ass, plain_from_srt};
 pub use srt::{SRT_HEADER, srt_to_ass_text};
 
 /// The subtitle formats this crate renders.

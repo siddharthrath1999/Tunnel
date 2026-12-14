@@ -131,6 +131,23 @@ void tn_subtitles_add_packet(TNSubtitles *subtitles, const TNPacket *packet);
 /* 1 with `out` filled when subtitles are on screen at `time_ms`, 0 when none are. */
 int32_t tn_subtitles_render(TNSubtitles *subtitles, int64_t time_ms, TNSubtitleImage *out);
 
+/* Subtitle lines as plain text, for translating them (decision D35): from a
+ * subtitle file, or read packet by packet from a film's own text subtitle
+ * stream. Styling is dropped; words drawn twice are kept once. Use from one
+ * thread at a time. */
+typedef struct TNSubtitleLines TNSubtitleLines;
+TNSubtitleLines *tn_subtitle_lines_new(void);
+void tn_subtitle_lines_free(TNSubtitleLines *lines);
+/* Every line of a subtitle file (SRT, WebVTT, ASS or SSA), as UTF-8 text ending in a zero byte. */
+void tn_subtitle_lines_add_file(TNSubtitleLines *lines, const char *text);
+/* Adds a packet from tn_demuxer_read if it belongs to text subtitle stream `stream_index`; 1 if it held a line. */
+int32_t tn_subtitle_lines_add_packet(TNSubtitleLines *lines, const TNDemuxer *demuxer, int32_t stream_index,
+                                     const TNPacket *packet);
+/* How many lines, in time order. */
+int32_t tn_subtitle_lines_count(TNSubtitleLines *lines);
+/* Line `index`: start and end in seconds, and its text (UTF-8, rows split by \n), valid until the next call. */
+const char *tn_subtitle_lines_get(TNSubtitleLines *lines, int32_t index, double *start, double *end);
+
 /* Audio decoding (prototype 4): FFmpeg decodes what Apple can't take from these
  * containers (TrueHD, DTS, FLAC, Opus, Vorbis, PCM) to interleaved float. */
 typedef struct TNAudioDecoder TNAudioDecoder;

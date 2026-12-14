@@ -35,7 +35,26 @@ Tunnel prefers Apple's system decoders (VideoToolbox and AudioToolbox), which Ap
 
 Dolby, Dolby Vision, Dolby Atmos, DTS, HDR10+ and other format names are trademarks of their owners. Tunnel names formats in plain text only, uses no logos, and does not claim certification.
 
+Apple licenses its logo only to its partners, so Tunnel's website shows a Mac drawn in Tunnel's own pen instead. GitHub's mark appears only as a link to Tunnel's GitHub page, unchanged and smaller than Tunnel's own, as GitHub's logo policy allows.
+
 ## Data services
 
 - **TMDB** (in use since beta 1, decision D30): off until the viewer switches it on; only a film's or show's title and year are sent. Tunnel shows TMDB's logo and its notice, "This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.", in Settings, on the first-run screen and in the About window, and keeps nothing from TMDB longer than six months, as its terms require. Tunnel uses a free, personal (non-commercial) TMDB key, which fits Tunnel being free with no ads or payments; taking donations or any income later would need TMDB's agreement first. The key is copied into the app at build time and is never in this repository.
-- **OpenSubtitles:** each person signs in with their own account; Tunnel stores no shared credentials.
+- **Subtitle websites:** none (decision D35). Tunnel makes and translates subtitles on the Mac with Apple's own speech recognition and translation; macOS downloads a language from Apple the first time, after asking.
+
+## Film clips on the website
+
+The website shows short, silent clips (10 to 15 seconds) and stills from Blender Studio's open films, cut by `scripts/make-film-clips.sh` from the copies that `scripts/fetch-open-films.sh` fetches from Blender's own video site, video.blender.org. Each film is shared under a Creative Commons Attribution licence, which allows this with credit. The clips are shortened and have no sound, and they leave out the films' title logos, which the licences don't cover.
+
+Credit: **(CC) Blender Foundation | [studio.blender.org](https://studio.blender.org)**
+
+| Film | Year | Licence |
+| --- | --- | --- |
+| Spring | 2019 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Charge | 2022 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Sprite Fright | 2021 | Creative Commons Attribution (its project page names [version 1.0](https://creativecommons.org/licenses/by/1.0/)) |
+| Tears of Steel | 2012 | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| Caminandes 2: Gran Dillama | 2013 | Creative Commons Attribution, as its end credits say |
+| Caminandes 3: Llamigos | 2016 | Creative Commons Attribution, as its end credits say |
+
+The Cartographers, the subtitle scenes and the library's films on the website are made up, with art made for them.

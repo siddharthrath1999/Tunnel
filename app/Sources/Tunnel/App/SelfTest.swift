@@ -314,6 +314,8 @@ enum SelfTest {
         if environment["TUNNEL_PROBE"] == "loading" { return probeLoading(player) }
         if environment["TUNNEL_PROBE"] == "episodes" { return probeEpisodes(player) }
         if environment["TUNNEL_PROBE"] == "matching" { return probeMatching(player) }
+        if environment["TUNNEL_PROBE"] == "subtitles" { return probeSubtitles(player) }
+        if environment["TUNNEL_PROBE"] == "subtitles-make" { return probeMakingSubtitles(player) }
         if let folder = environment["TUNNEL_THUMBS_DIR"] { // preview pictures at three points, saved as images
             let reader = Thumbnails(path: model.url.path)
             for (i, fraction) in [0.2, 0.5, 0.8].enumerated() {
@@ -839,6 +841,140 @@ enum SelfTest {
             }
         }
         after(1, waitForListening)
+    }
+
+    /// TUNNEL_PROBE=subtitles, on testdata/subs/Spoken Word.mkv (scripts/make-subtitle-clips.sh: prototype 7's
+    /// spoken film, with a copy of its subtitles 2.4 s early beside it): the file beside the film is listed in
+    /// its language; chosen, its lines show; Sync to the Speech moves them 2.4 s later, within a tenth of a second
+    /// of the truth, straight away and remembered; and a file timed for a 25 fps release, added by hand, is
+    /// stretched to fit as well.
+    static func probeSubtitles(_ player: PlayerWindowController) {
+        let model = player.model
+        let p7 = model.url.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("p7")
+        let truth = srtCues(SubtitleFiles.read(p7.appendingPathComponent("p7-film-true.srt")) ?? "")
+        func error(_ fit: SubtitleSync.Fit) -> (mean: Double, worst: Double) {
+            let starts = model.session.subtitleCueTimes().map { $0.0 * fit.scale + fit.offset }
+            let errors = zip(starts, truth.map(\.start)).map { abs($0 - $1) }
+            return errors.isEmpty ? (.infinity, .infinity) : (errors.reduce(0, +) / Double(errors.count), errors.max()!)
+        }
+        func waitForSync(_ started: Date, then step: @escaping @MainActor (Double) -> Void) {
+            if model.subtitleWork != nil, Date().timeIntervalSince(started) < 600 { return after(0.5) { waitForSync(started, then: step) } }
+            step(Date().timeIntervalSince(started))
+        }
+        after(1.5) {
+            guard let beside = model.subtitleFiles.first(where: { $0.origin == .beside }) else {
+                check(false, "a subtitle file beside the film is listed")
+                return finish()
+            }
+            check(beside.language == "en" && model.subtitleTracks.contains { $0.id == beside.id && $0.name == "English" },
+                  "a subtitle file beside the film is listed: “\(beside.name)”, \(beside.detail)")
+            model.selectSubtitle(beside.id)
+            after(1) {
+                let lines = model.session.subtitleCueTimes().count
+                check(model.selectedSubtitle == beside.id && lines == truth.count && model.session.subtitlesShowing(at: 1.0),
+                      "chosen, its \(lines) lines show at their own times: the first at 0.6 s, 2.4 s early")
+                model.syncSubtitles()
+                waitForSync(Date()) { took in
+                    let fit = model.lastSync
+                    let off = fit.map(error) ?? (.infinity, .infinity)
+                    check(fit.map { $0.found && abs($0.offset - 2.4) < 0.05 && abs($0.scale - 1) < 0.0005 } == true && off.mean < 0.1,
+                          String(format: "Sync to the Speech moves them %.2f s later (score %.2f), %.3f s from the truth on average, worst %.2f s, in %.1f s",
+                                 fit?.offset ?? .nan, fit?.score ?? .nan, off.mean, off.worst, took))
+                    check(!model.session.subtitlesShowing(at: 1.0) && model.session.subtitlesShowing(at: 3.5),
+                          "the change shows straight away: nothing at 1.0 s, the first line at 3.5 s")
+                    check(ViewerMemory.subtitleTiming(for: beside.url).map { abs($0.offset - 2.4) < 0.05 } == true, "and it's remembered for this file")
+                    model.addSubtitleFile(p7.appendingPathComponent("p7-film-download-25fps.srt"))
+                    after(1) {
+                        let added = model.subtitleFiles.last
+                        check(added?.origin == .added && model.selectedSubtitle == added?.id,
+                              "a file added by hand is listed and shown: \(added?.detail ?? "none")")
+                        model.syncSubtitles()
+                        waitForSync(Date()) { took in
+                            let fit = model.lastSync
+                            let off = fit.map(error) ?? (.infinity, .infinity)
+                            check(fit.map { $0.found && abs($0.scale - 25 / 23.976) < 0.001 } == true && off.mean < 0.1,
+                                  String(format: "one timed for a 25 fps release is stretched to fit (scale %.4f, score %.2f): %.3f s from the truth on average, in %.1f s (the speech was kept)",
+                                         fit?.scale ?? .nan, fit?.score ?? .nan, off.mean, took))
+                            finish()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// TUNNEL_PROBE=subtitles-make, on testdata/subs/Short Talk.mkv (prototype 7's film, its first 75 s):
+    /// Make Subtitles on This Mac writes lines that match the spoken script (few wrong words), at the right
+    /// times, in lines people can read, and shows them as a track.
+    static func probeMakingSubtitles(_ player: PlayerWindowController) {
+        let model = player.model
+        let p7 = model.url.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("p7")
+        let truth = srtCues(SubtitleFiles.read(p7.appendingPathComponent("p7-film-true.srt")) ?? "").filter { $0.end < 74 }
+        try? FileManager.default.removeItem(at: SubtitleFiles.madeFolder(for: model.url))
+        let started = Date()
+        func waitForMaking() {
+            if model.subtitleWork != nil, Date().timeIntervalSince(started) < 600 { return after(0.5, waitForMaking) }
+            let took = Date().timeIntervalSince(started)
+            guard let made = model.subtitleFiles.first(where: { $0.origin == .made }), let text = SubtitleFiles.read(made.url) else {
+                check(false, "subtitles are made on this Mac (\(model.notice?.message ?? "no message"))")
+                return finish()
+            }
+            check(model.selectedSubtitle == made.id, String(format: "Make Subtitles on This Mac shows them as a track, “%@ · %@”, in %.1f s for 75 s of film", made.name, made.detail, took))
+            let cues = srtCues(text)
+            let words = wordErrorRate(reference: truth.map(\.text).joined(separator: " "), hypothesis: cues.map(\.text).joined(separator: " "))
+            check(cues.count >= truth.count / 2 && words < 0.15, String(format: "%d lines, matching the script: %.0f%% of words wrong", cues.count, words * 100))
+            let starts = truth.map { line in cues.map { abs($0.start - line.start) }.min() ?? .infinity }
+            let late = starts.reduce(0, +) / Double(max(1, starts.count))
+            check(late < 0.6, String(format: "at the right times: each spoken line has one starting %.2f s from it on average", late))
+            let readable = cues.allSatisfy { cue in cue.text.split(separator: "\n").count <= 2 && cue.text.split(separator: "\n").allSatisfy { $0.count <= 44 } && cue.end - cue.start <= 6.5 }
+            check(readable, "in lines people can read: at most two lines of about 42 characters, at most 6 seconds each")
+            finish()
+        }
+        after(1.5) {
+            model.makeSubtitles()
+            after(1, waitForMaking)
+        }
+    }
+
+    /// The lines of an SRT file.
+    static func srtCues(_ text: String) -> [Cue] {
+        func time(_ s: String) -> Double? {
+            let parts = s.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".").split(separator: ":")
+            guard parts.count == 3, let h = Double(parts[0]), let m = Double(parts[1]), let sec = Double(parts[2]) else { return nil }
+            return h * 3600 + m * 60 + sec
+        }
+        return text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n\n").compactMap { block in
+            let lines = block.split(separator: "\n", omittingEmptySubsequences: true).map(String.init)
+            guard let timing = lines.firstIndex(where: { $0.contains("-->") }) else { return nil }
+            let ends = lines[timing].components(separatedBy: "-->")
+            guard ends.count == 2, let start = time(ends[0]), let end = time(ends[1]) else { return nil }
+            return Cue(start: start, end: end, text: lines[(timing + 1)...].joined(separator: "\n"))
+        }
+    }
+
+    /// The share of words a transcript gets wrong against what was said (from prototype 7).
+    static func wordErrorRate(reference: String, hypothesis: String) -> Double {
+        var ids: [Substring: Int32] = [:]
+        func words(_ text: String) -> [Int32] {
+            text.lowercased().split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map { word in
+                if let id = ids[word] { return id }
+                let id = Int32(ids.count)
+                ids[word] = id
+                return id
+            }
+        }
+        let r = words(reference), h = words(hypothesis)
+        guard !r.isEmpty else { return h.isEmpty ? 0 : 1 }
+        guard !h.isEmpty else { return 1 }
+        var previous = [Int32](0...Int32(h.count)), current = [Int32](repeating: 0, count: h.count + 1)
+        for i in 1...r.count {
+            current[0] = Int32(i)
+            for j in 1...h.count {
+                current[j] = min(previous[j - 1] + (r[i - 1] == h[j - 1] ? 0 : 1), previous[j] + 1, current[j - 1] + 1)
+            }
+            swap(&previous, &current)
+        }
+        return Double(previous[h.count]) / Double(r.count)
     }
 
     /// TUNNEL_PROBE=loading: with the picture taken away (paused), the loading

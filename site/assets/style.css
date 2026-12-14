@@ -211,6 +211,66 @@ h2.display { font-size: clamp(36px, 5vw, 64px); }
 @keyframes dim { 0%, 28% { filter: none; opacity: 1; } 34%, 72% { filter: grayscale(0.85) brightness(0.6); opacity: 0.85; } 79%, 100% { filter: none; opacity: 1; } }
 @keyframes badge { 0%, 30% { opacity: 0; transform: translateY(6px); } 36%, 72% { opacity: 1; transform: none; } 78%, 100% { opacity: 0; transform: translateY(6px); } }
 
+/* ---------- Subtitles: put in step with the voices, or made on the Mac ----------
+   main.js steps each scene through its story (data-step); with no step set, a scene
+   shows how its story ends. */
+.syncer, .maker { aspect-ratio: 16 / 10; container-type: inline-size; }
+.syncer::before { content: ""; position: absolute; inset: -40px; background: url(art/midnight-ferry-wide.jpg) center / cover; filter: blur(30px) brightness(0.3) saturate(1.3); }
+.lane { position: absolute; left: 8%; right: 8%; }
+.lane-name { position: absolute; left: 0; bottom: calc(100% + 10px); font-size: 11px; line-height: 1; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 600; color: var(--faint); }
+.voices { top: 22%; height: 26%; }
+.wave { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; }
+.wave i { width: 0.85%; height: calc(var(--h) * 100%); min-height: 2px; border-radius: 9px; background: var(--lamp); }
+.listening { position: absolute; inset: -16% 0; opacity: 0; pointer-events: none; }
+.listening::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 2px; border-radius: 2px; background: #fff6e6; box-shadow: 0 0 14px 3px rgba(255, 220, 160, 0.55); }
+.syncer[data-step="listen"] .listening { animation: listen-across 2.3s ease-in-out; }
+@keyframes listen-across { from { opacity: 0; transform: none; } 12%, 88% { opacity: 1; } to { opacity: 0; transform: translateX(100%); } }
+.guides { position: absolute; left: 8%; right: 8%; top: 48%; height: 14%; transition: opacity 0.6s; }
+.guides i { position: absolute; top: 0; bottom: 0; left: var(--x); border-left: 1.5px dashed rgba(255, 181, 74, 0.55); }
+.subs { top: 62%; height: clamp(20px, 6cqw, 32px); }
+.cues { position: absolute; inset: 0; transition: transform 1.2s var(--ease), opacity 0.5s; }
+.cues b { position: absolute; top: 0; bottom: 0; left: var(--x); width: var(--w); display: grid; place-items: center; overflow: hidden; white-space: nowrap;
+  border-radius: 8px; background: var(--ink); color: #15120e; font-size: clamp(9px, 2cqw, 12.5px); font-weight: 600;
+  box-shadow: 0 0 0 1.5px var(--lamp), 0 0 22px -4px rgba(255, 181, 74, 0.8); transition: box-shadow 0.6s var(--ease); }
+@container (max-width: 400px) { .cues b { color: transparent; } .subs { top: 59%; } .guides { height: 11%; } .syncer .note-chip { bottom: 6%; } }
+.syncer[data-step]:not([data-step="done"]) .cues b { box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4); }
+.syncer[data-step]:not([data-step="done"]) .guides { opacity: 0; }
+.syncer[data-step="fade"] .cues { opacity: 0; }
+.syncer[data-step="early"] .cues { transform: translateX(-14%); transition: opacity 0.6s; }
+.syncer[data-step="listen"] .cues { transform: translateX(-14%); }
+
+/* A note on glass, like the player's: busy with a meter, then done */
+.note-chip { position: absolute; z-index: 1; display: grid; padding: 9px 16px 12px; border-radius: 999px; white-space: nowrap;
+  font-size: clamp(11px, 2.1cqw, 13.5px); font-weight: 600; color: #fff;
+  background: rgba(36, 36, 42, 0.55); backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 10px 30px rgba(0, 0, 0, 0.35);
+  transition: opacity 0.5s var(--ease), transform 0.5s var(--ease); }
+.note-chip > span { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: opacity 0.45s var(--ease); }
+.note-chip svg { width: 1.3em; height: 1.3em; flex: none; }
+.note-chip .busy { opacity: 0; }
+.note-chip .busy path { transform-box: fill-box; transform-origin: center; animation: bob 0.8s ease-in-out infinite alternate; }
+.note-chip .busy path:nth-child(2) { animation-delay: -0.5s; } .note-chip .busy path:nth-child(3) { animation-delay: -0.2s; } .note-chip .busy path:nth-child(4) { animation-delay: -0.65s; }
+@keyframes bob { to { transform: scaleY(0.4); } }
+.meter { position: absolute; left: 18px; right: 18px; bottom: 5px; height: 2px; border-radius: 2px; background: rgba(255, 255, 255, 0.16); overflow: hidden; opacity: 0; transition: opacity 0.4s; }
+.meter i { position: absolute; inset: 0 auto 0 0; width: 100%; border-radius: 2px; background: var(--ink); }
+.syncer .note-chip { left: 50%; bottom: 8%; translate: -50% 0; }
+[data-step="fade"] .note-chip, [data-step="early"] .note-chip { opacity: 0; transform: translateY(8px); }
+[data-step="listen"] .note-chip .busy, [data-step="align"] .note-chip .busy, [data-step="listen"] .meter, [data-step="align"] .meter { opacity: 1; }
+[data-step="listen"] .note-chip .ok, [data-step="align"] .note-chip .ok { opacity: 0; }
+[data-step="fade"] .meter i, [data-step="early"] .meter i { width: 0; transition: none; }
+.syncer[data-step="listen"] .meter i { transition: width 2.3s linear; }
+.maker[data-step="listen"] .meter i { transition: width 4.4s linear; }
+
+/* Words that arrive one by one as the Mac listens */
+.maker .still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: drift 20s ease-in-out infinite alternate; }
+.maker::after { content: ""; position: absolute; inset: 45% 0 0 0; background: linear-gradient(transparent, rgba(0, 0, 0, 0.6)); }
+.maker .note-chip { left: 50%; top: 8%; translate: -50% 0; }
+.sub { position: absolute; z-index: 1; left: 6%; right: 6%; bottom: 9%; margin: 0; text-align: center; color: #fff; font-weight: 600;
+  font-size: clamp(15px, 3.6cqw, 25px); line-height: 1.25; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.6); }
+.sub span { display: inline-block; transition: opacity 0.5s var(--ease), transform 0.5s var(--ease), filter 0.5s var(--ease); }
+.maker[data-step="fade"] .sub span { opacity: 0; transform: translateY(0.3em); filter: blur(5px); transition-duration: 0.4s; }
+.maker[data-step="listen"] .sub span { transition-delay: calc(0.6s + var(--i) * 0.5s); }
+
 /* ---------- Formats ---------- */
 .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 0; margin: 0 auto; list-style: none; max-width: 880px; }
 .chips li { padding: 8px 16px; border-radius: 999px; font-size: 15px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); color: var(--muted);

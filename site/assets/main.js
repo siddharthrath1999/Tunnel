@@ -53,3 +53,23 @@ if (chips.length && !reduce) {
     turn += 1;
   }, 1500);
 }
+
+// The subtitle scenes tell their story on a loop while they're on screen: each step is set
+// on the scene for a while, and the stylesheet does the moving. Without this script, or
+// with less motion asked for, they simply show how the story ends.
+const stories = new Map();
+const storyline = new IntersectionObserver((entries) => {
+  for (const { target, isIntersecting } of entries) {
+    clearTimeout(stories.get(target));
+    if (!isIntersecting) continue;
+    const steps = target.dataset.story.split(" ").map((step) => step.split(":"));
+    let turn = 0;
+    const next = () => {
+      const [name, ms] = steps[turn++ % steps.length];
+      target.dataset.step = name;
+      stories.set(target, setTimeout(next, Number(ms)));
+    };
+    next();
+  }
+}, { threshold: 0.25 });
+if (!reduce) document.querySelectorAll("[data-story]").forEach((scene) => storyline.observe(scene));

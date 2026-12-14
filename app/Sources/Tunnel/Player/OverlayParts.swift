@@ -27,6 +27,8 @@ struct OverlayPreview {
     var loading = false
     var skip: String?
     var upNext: Double?
+    /// A subtitle action in the Audio and Subtitles panel, lit as if the pointer were on it.
+    var hoveredAction: String?
 }
 
 private struct GlassRenderingKey: EnvironmentKey { static let defaultValue = GlassRendering.live }
@@ -446,7 +448,7 @@ struct TrackMenu: View {
                 if let work = model.subtitleWork {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(work.title).font(.system(size: 13, weight: .semibold))
-                        ProgressView(value: work.progress).tint(Color.lamp)
+                        WorkProgress(progress: work.progress)
                         Button("Stop") { model.cancelSubtitleWork() }.buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(.secondary)
                     }
                     .padding(.horizontal, 10).padding(.vertical, 4)
@@ -474,6 +476,29 @@ struct TrackMenu: View {
     }
 }
 
+/// How far the subtitle work has got, in Lamp. The self-test's pictures draw
+/// it themselves, as they can't draw the system's progress bar.
+private struct WorkProgress: View {
+    let progress: Double
+    @Environment(\.glassRendering) private var rendering
+
+    var body: some View {
+        switch rendering {
+        case .live:
+            ProgressView(value: progress).tint(Color.lamp)
+        case .drawn:
+            Capsule().fill(.white.opacity(0.16))
+                .overlay(alignment: .leading) {
+                    GeometryReader { space in
+                        Capsule().fill(Color.lamp).frame(width: max(6, space.size.width * min(max(progress, 0), 1)))
+                    }
+                }
+                .frame(height: 6)
+                .padding(.vertical, 4)
+        }
+    }
+}
+
 /// A subtitle action in the panel: add a file, sync, make.
 private struct ActionRow: View {
     let title: String
@@ -481,8 +506,10 @@ private struct ActionRow: View {
     var enabled = true
     let action: () -> Void
     @State private var hovering = false
+    @Environment(\.overlayPreview) private var preview
 
     var body: some View {
+        let lit = (hovering || preview.hoveredAction == title) && enabled
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: symbol).font(.system(size: 13, weight: .semibold)).frame(width: 16).foregroundStyle(Color.lamp)
@@ -490,7 +517,7 @@ private struct ActionRow: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 10).padding(.vertical, 6)
-            .background(RoundedRectangle(cornerRadius: 9).fill(.white.opacity(hovering && enabled ? 0.1 : 0)))
+            .background(RoundedRectangle(cornerRadius: 9).fill(.white.opacity(lit ? 0.1 : 0)))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

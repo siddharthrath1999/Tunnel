@@ -4,24 +4,33 @@
 # demo library's art (scripts/make-demo-library.sh), plus a tour of the library window from
 # pictures of it in site/assets/shots. Uses Homebrew's ffmpeg as a tool; nothing is downloaded.
 #
-#   scripts/build-app.sh && scripts/make-demo-library.sh && scripts/make-loops.sh
+#   scripts/build-app.sh && scripts/make-demo-library.sh && scripts/make-loops.sh [scene...]
 #
+# Scenes: play, skip, upnext, library, sync and make (all of them, unless some are named).
 # Out: site/assets/loops/<name>.mp4 (1920 x 1080, for the website), <name>.jpg (its first
-# frame) and <name>.gif (800 wide, for GitHub and Notion).
+# frame) and <name>.gif (800 wide, for GitHub and Notion). sync and make, the subtitle
+# superpowers, are GIFs only: the website draws its own.
+#
+# While macOS is still asking whether a new build may read the external drive, the app
+# can't open the films there: point TUNNEL_APP, TUNNEL_DEMO and TUNNEL_FRAMES at copies on
+# the Mac's own disk.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 FFMPEG="${FFMPEG:-/opt/homebrew/bin/ffmpeg}"
 ff() { "$FFMPEG" -nostdin -hide_banner -loglevel error -y "$@"; }
-APP="$ROOT/build/Tunnel.app"
-FRAMES="$ROOT/build/loops"
+APP="${TUNNEL_APP:-$ROOT/build/Tunnel.app}"
+DEMO="${TUNNEL_DEMO:-$ROOT/testdata/demo}"
+FRAMES="${TUNNEL_FRAMES:-$ROOT/build/loops}"
 OUT="$ROOT/site/assets/loops"
 LOGS="${TMPDIR:-/tmp}/tunnel-loops"
 mkdir -p "$FRAMES" "$OUT" "$LOGS"
 
-FILM="$ROOT/testdata/demo/Films/The Last Lighthouse (2025)"
-SHOW="$ROOT/testdata/demo/Shows/The Cartographers"
+FILM="$DEMO/Films/The Last Lighthouse (2025)"
+SHOW="$DEMO/Shows/The Cartographers"
 [ -d "$FILM" ] || { echo "Run scripts/make-demo-library.sh first." >&2; exit 1; }
+ONLY=" $* "
+want() { [ "$ONLY" = "  " ] || [[ "$ONLY" == *" $1 "* ]]; }
 
 shoot() { # shoot <frames folder> <scene> <picture> <film> [still]: the app draws the frames
   local still=()
@@ -37,6 +46,7 @@ gif() { # gif <input> <out> [input options]: 800 wide, 15 a second, with its own
 }
 
 for scene in play skip upnext; do
+  want $scene || continue
   case $scene in play) picture="$FILM/fanart.jpg"; film="$FILM/The Last Lighthouse (2025).mkv" ;;
                  *) picture="$SHOW/fanart.jpg"; film="$SHOW/Season 1/The Cartographers S01E02.mkv" ;; esac
   # For the website: the picture drifts slowly under the controls.
@@ -48,7 +58,18 @@ for scene in play skip upnext; do
   gif "$FRAMES/$scene-still/frame-%04d.jpg" "$OUT/$scene.gif" -framerate 30
 done
 
+# The subtitle superpowers: Sync to the Speech on Midnight Ferry, whose subtitle file runs early,
+# and Make Subtitles on This Mac on Signal Fires, which has none.
+for scene in sync make; do
+  want $scene || continue
+  case $scene in sync) name="Midnight Ferry (2026)" ;; make) name="Signal Fires (2022)" ;; esac
+  rm -rf "$FRAMES/$scene-still"
+  shoot "$FRAMES/$scene-still" "$scene" "$DEMO/Films/$name/fanart.jpg" "$DEMO/Films/$name/$name.mkv" still
+  gif "$FRAMES/$scene-still/frame-%04d.jpg" "$OUT/$scene.gif" -framerate 30
+done
+
 # The library: Home, Films and a show's page, each easing in, with soft dissolves between them.
+want library || { ls -l "$OUT" | tail -n +2; exit 0; }
 S=site/assets/shots
 ff -loop 1 -t 3.2 -i "$S/library-home.jpg" -loop 1 -t 3.2 -i "$S/library-films.jpg" -loop 1 -t 3.2 -i "$S/show-page.jpg" -loop 1 -t 3.2 -i "$S/library-home.jpg" \
    -filter_complex "[0]scale=1180:760,setsar=1,fps=30[a];[1]scale=1180:760,setsar=1,fps=30[b];[2]scale=1180:760,setsar=1,fps=30[c];[3]scale=1180:760,setsar=1,fps=30[d];\

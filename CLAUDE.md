@@ -32,7 +32,7 @@ Tunnel is a free, open-source (MPL-2.0) video player for Apple Silicon Macs. A R
 
 - **No GPL or AGPL code or dependencies.** Don't copy from mpv, IINA, alass, Intro Skipper or other GPL projects. Study them, then write our own.
 - **FFmpeg stays LGPL-only.** Never configure it with `--enable-gpl` or `--enable-nonfree`; the build script refuses to finish if either slips in.
-- **Plain format names.** Write "Dolby Vision" and "Dolby Atmos" as text; never use Dolby logos.
+- **Plain format names in the app.** Write "Dolby Vision" and "Dolby Atmos" as text; the app uses no format logos. The website shows the formats' own logos and Apple's logo by the owner's choice (D38): keep its footer's trademark notice and `LEGAL.md` in step with them.
 - **Apple Silicon and macOS 26+ only.** The renderer code must support both the macOS 26 enqueue API and the macOS 27 Receiver API.
 - **No media in git.** Test clips live in `testdata/` (ignored). Scripts make them, or download free samples with pinned checksums (`scripts/fetch-dv-samples.sh`).
 - **Privacy.** No telemetry. No network request without a visible, user-controlled reason.

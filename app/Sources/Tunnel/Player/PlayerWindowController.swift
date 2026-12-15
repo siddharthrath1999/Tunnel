@@ -55,8 +55,9 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     }
     var onClose: (() -> Void)?
 
-    init(url: URL) throws {
+    init(url: URL, start: PlayStart = .usual) throws {
         model = try PlayerModel(url: url)
+        model.startChoice = start
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 720),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                               backing: .buffered, defer: false)
@@ -186,6 +187,10 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         hideTitlebarStrip()
         window?.makeFirstResponder(videoView)
         model.start()
+        // "Open films in full screen" (Settings).
+        if Preferences.shared.openFullScreen, window?.styleMask.contains(.fullScreen) == false {
+            DispatchQueue.main.async { [weak self] in self?.window?.toggleFullScreen(nil) }
+        }
     }
 
     func windowDidBecomeKey(_ notification: Notification) {
@@ -285,8 +290,8 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         guard flags.isEmpty else { return false }
         switch event.keyCode {
         case 49: model.togglePlay(from: "the space key")    // space
-        case 123: model.skip(-10)                         // ←
-        case 124: model.skip(10)                          // →
+        case 123: model.skip(-model.skipSeconds)          // ←
+        case 124: model.skip(model.skipSeconds)           // →
         case 126: model.setVolume(model.volume + 0.1, pulse: true) // ↑
         case 125: model.setVolume(model.volume - 0.1, pulse: true) // ↓
         case 36, 76:                                      // return, enter: the button in the corner
@@ -298,8 +303,8 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         default:
             switch event.charactersIgnoringModifiers?.lowercased() {
             case "k": model.togglePlay(from: "the k key")
-            case "j": model.skip(-10)
-            case "l": model.skip(10)
+            case "j": model.skip(-model.skipSeconds)
+            case "l": model.skip(model.skipSeconds)
             case "f": window?.toggleFullScreen(nil)
             case "m": model.setMuted(!model.muted, pulse: true)
             case "c": model.toggleSubtitles()
@@ -314,8 +319,8 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     // MARK: Menu commands (the Playback and View menus send these)
 
     @objc func togglePlayback(_ sender: Any?) { model.togglePlay(from: "the Playback menu") }
-    @objc func skipBackward(_ sender: Any?) { model.skip(-10) }
-    @objc func skipForward(_ sender: Any?) { model.skip(10) }
+    @objc func skipBackward(_ sender: Any?) { model.skip(-model.skipSeconds) }
+    @objc func skipForward(_ sender: Any?) { model.skip(model.skipSeconds) }
     @objc func volumeUp(_ sender: Any?) { model.setVolume(model.volume + 0.1, pulse: true) }
     @objc func volumeDown(_ sender: Any?) { model.setVolume(model.volume - 0.1, pulse: true) }
     @objc func toggleMute(_ sender: Any?) { model.setMuted(!model.muted, pulse: true) }
@@ -330,6 +335,8 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
         case #selector(togglePlayback(_:)): item.title = model.isPlaying ? "Pause" : "Play"
+        case #selector(skipBackward(_:)): item.title = MainMenu.skipTitle(back: true)
+        case #selector(skipForward(_:)): item.title = MainMenu.skipTitle(back: false)
         case #selector(toggleMute(_:)): item.title = model.muted ? "Turn Sound On" : "Mute"
         case #selector(toggleSubtitles(_:)):
             item.title = model.selectedSubtitle == nil ? "Subtitles On" : "Subtitles Off"

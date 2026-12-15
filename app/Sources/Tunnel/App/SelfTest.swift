@@ -621,6 +621,28 @@ enum SelfTest {
             let now = player.model
             check(now.time > 22 && now.time < 26.5 && now.isPlaying,
                   String(format: "with the controls hidden, a click on Skip Intro still skips it, and the film plays on (at %.1f s)", now.time))
+            // Settings: intros skipped by themselves, and Up Next waiting for a click.
+            Preferences.shared.skipIntros = true
+            Preferences.shared.playNextEpisode = false
+            now.seek(to: 6)
+        }
+        after(40) {
+            let now = player.model
+            check(now.time > 22 && now.time < 28 && now.isPlaying,
+                  String(format: "with “Skip intros automatically” on, the intro skips itself (at %.1f s)", now.time))
+            now.seek(to: 12) // back into it: the viewer wants to see it
+        }
+        after(42.5) {
+            let now = player.model
+            check(now.time > 13 && now.time < 17 && now.skippable != nil,
+                  String(format: "going back into an intro that skipped itself plays it, with Skip Intro on offer (at %.1f s)", now.time))
+            now.seek(to: 96)
+        }
+        after(55) {
+            let now = player.model
+            check(now.url.lastPathComponent == "Harbour Lights S01E02.mkv",
+                  "with “Play the next episode automatically” off, the episode stays (\(now.url.lastPathComponent))")
+            check(now.upNextProgress == 0 || now.ended, "Up Next waits for a click: no countdown, and nothing plays by itself at the end")
             finish()
         }
     }
@@ -640,12 +662,13 @@ enum SelfTest {
     /// added, and pulled out like a cable: they stay, say which drive to connect, and are back when it is.
     static func library(_ controller: LibraryWindowController) {
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "tmdb" { return libraryTMDB(controller) }
+        if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "smooth" { return librarySmooth(controller) }
         let model = controller.model
         let testdata = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("testdata")
         func driveAway() {
             let image = testdata.appendingPathComponent("p6/drive-a.dmg").path
             let attached = hdiutil(["attach", "-nobrowse", "-readonly", image])
-            guard let mount = attached.split(separator: "\n").last?.split(separator: "\t").last.map({ String($0).trimmingCharacters(in: .whitespaces) }),
+            guard let mount = mountPoint(attached),
                   mount.hasPrefix("/Volumes/") else {
                 check(false, "prototype 6's drive image plugs in (\(attached.trimmingCharacters(in: .whitespacesAndNewlines)))")
                 return finish()
@@ -671,7 +694,7 @@ enum SelfTest {
                                   "playing one opens the drive-away page: “\(model.away?.headline ?? "nothing")” (\(model.away?.facts ?? ""))")
                             // "Play when it's connected": caught here, so nothing really plays.
                             var played: URL?
-                            model.onPlay = { played = $0 }
+                            model.onPlay = { url, _ in played = url }
                             if let away = model.away { model.playWhenConnected(away.entry) }
                             _ = hdiutil(["attach", "-nobrowse", "-readonly", image])
                             after(2) {
@@ -683,8 +706,10 @@ enum SelfTest {
                                     model.searchText = "lighthouse keeper"
                                     check(model.searchResults.map(\.title) == ["Harbour Lights"], "searching a show's story finds the show")
                                     model.searchText = ""
-                                    _ = hdiutil(["detach", "-force", "/Volumes/\(name)"])
-                                    finish()
+                                    manage(model, drive: name, testdata: testdata) {
+                                        _ = hdiutil(["detach", "-force", "/Volumes/\(name)"])
+                                        finish()
+                                    }
                                 }
                             }
                         }
@@ -700,7 +725,7 @@ enum SelfTest {
                 let shows = model.shows
                 check(shows.count == 1 && shows[0].name == "Harbour Lights" && shows[0].episodes.compactMap { $0.episode?.episode } == [1, 2, 3],
                       "one show, Harbour Lights, its episodes 1 to 3 in order")
-                check(model.drives.contains { $0.folders.sorted() == ["Films", "episodes"] }, "the folders' drive is listed with both folders")
+                check(model.drives.contains { $0.folders.map(\.name).sorted() == ["Films", "episodes"] }, "the folders' drive is listed with both folders")
                 // The viewer's own details and artwork (scripts/make-library-clips.sh and make-episode-clips.sh write them).
                 let orchard = model.films.first { $0.title == "The Quiet Orchard" }
                 check(orchard?.plot?.hasPrefix("Two sisters") == true && orchard?.year == 2026 && orchard?.genres == ["Drama", "Mystery"]
@@ -712,19 +737,245 @@ enum SelfTest {
                 let pilot = model.shows.first?.episodes.first
                 check(pilot?.detail == "S1 · E1  Low Tide" && pilot?.showPlot != nil && pilot?.showPoster != nil,
                       "a show's own tvshow.nfo and poster are read, and an episode's own title: \(pilot?.detail ?? "none")")
-                if let orchard { model.pictures.loadArt("\(orchard.id)-poster", from: orchard.poster, longestSide: 720) }
-                if let first = model.films.first { model.pictures.load(first) }
-                after(4) {
-                    let id = model.films.first?.id ?? -1
-                    check(model.pictures.images[id] != nil && FileManager.default.fileExists(atPath: CardPictures.folder.appendingPathComponent("\(id).jpg").path),
-                          "a card's picture is made from the film, and kept")
-                    let poster = "\(orchard?.id ?? -1)-poster"
-                    check(model.pictures.art[poster] != nil && FileManager.default.fileExists(atPath: CardPictures.folder.appendingPathComponent(poster + ".jpg").path),
-                          "a film's own poster is shown, and kept for when its drive is away")
-                    driveAway()
+                Task { @MainActor in
+                    var poster: NSImage?, frame: NSImage?
+                    if let orchard { poster = await model.pictures.art("\(orchard.id)-poster", from: orchard.poster, longestSide: 720) }
+                    if let first = model.films.first { frame = await model.pictures.frame(for: first) }
+                    after(1) { // the kept copies are written off the main thread
+                        let id = model.films.first?.id ?? -1
+                        check(frame != nil && model.pictures.cachedFrame(id) != nil
+                              && FileManager.default.fileExists(atPath: CardPictures.folder.appendingPathComponent("\(id).jpg").path),
+                              "a card's picture is made from the film, and kept")
+                        let key = "\(orchard?.id ?? -1)-poster"
+                        check(poster != nil && model.pictures.cachedArt(key, from: orchard?.poster) != nil
+                              && FileManager.default.fileExists(atPath: CardPictures.folder.appendingPathComponent(key + ".jpg").path),
+                              "a film's own poster is shown, and kept for when its drive is away")
+                        driveAway()
+                    }
                 }
             }
         }
+    }
+
+    /// The viewer tidying their library: a film removed and put back; the episodes folder removed
+    /// (its show goes, its files stay, its pictures go); Films changed to the folder around it (the
+    /// same films, with their history); a drive removed; then the last folder, which forgets its
+    /// drive and brings back the first-run screen.
+    private static func manage(_ model: LibraryModel, drive name: String, testdata: URL, then done: @escaping @MainActor () -> Void) {
+        guard let orchard = model.films.first(where: { $0.title == "The Quiet Orchard" }) else {
+            check(false, "The Quiet Orchard is in the library, to remove")
+            return done()
+        }
+        // The films from this Mac's folders (the drive image's two are in the library too).
+        func ours() -> [LibraryEntry] { model.films.filter { $0.drive != name } }
+        model.hide([orchard]) {
+            check(ours().count == 2 && model.hiddenCount == 1 && !model.films.contains { $0.id == orchard.id },
+                  "“Remove from Library” takes a film out, and Settings can count it")
+            model.unhideAll {
+                check(ours().count == 3 && model.hiddenCount == 0, "“Put back” brings it back")
+                guard let episodes = model.drives.flatMap(\.folders).first(where: { $0.name == "episodes" }),
+                      let episode = model.shows.first?.episodes.first else {
+                    check(false, "the episodes folder is listed")
+                    return done()
+                }
+                // A stand-in for the card picture made for one of its episodes: it must go with it.
+                let picture = CardPictures.folder.appendingPathComponent("\(episode.id).jpg")
+                try? FileManager.default.createDirectory(at: CardPictures.folder, withIntermediateDirectories: true)
+                FileManager.default.createFile(atPath: picture.path, contents: Data([0xFF]))
+                let folderPath = testdata.appendingPathComponent("episodes").path
+                let filesBefore = try? FileManager.default.contentsOfDirectory(atPath: folderPath).count
+                model.removeFolder(episodes.id) {
+                    let filesAfter = try? FileManager.default.contentsOfDirectory(atPath: folderPath).count
+                    check(model.shows.isEmpty && ours().count == 3 && model.folder(episodes.id) == nil,
+                          "removing the episodes folder takes its show out of the library; the films stay")
+                    check(filesBefore != nil && filesBefore == filesAfter, "no file in that folder was touched (\(filesAfter ?? 0) still there)")
+                    after(1) {
+                        check(!FileManager.default.fileExists(atPath: picture.path), "the removed episodes' card pictures are deleted too")
+                        guard let films = model.drives.flatMap(\.folders).first(where: { $0.name == "Films" }) else {
+                            check(false, "the Films folder is listed")
+                            return done()
+                        }
+                        let ids = Set(model.films.map(\.id))
+                        model.changeFolder(films.id, to: testdata.appendingPathComponent("library")) {
+                            let folders = model.drives.flatMap(\.folders).map(\.name)
+                            check(Set(model.films.map(\.id)) == ids && folders.contains("library") && !folders.contains("Films"),
+                                  "changing Films to the folder around it keeps the same three films, with their history")
+                            guard let away = model.drives.first(where: { $0.name == name }) else {
+                                check(false, "“\(name)” is listed")
+                                return done()
+                            }
+                            model.removeDrive(away.id) {
+                                check(!model.drives.contains { $0.name == name } && !model.entries.contains { $0.drive == name },
+                                      "removing “\(name)” takes the drive and its films out of the library")
+                                guard let library = model.drives.flatMap(\.folders).first(where: { $0.name == "library" }) else {
+                                    check(false, "the library folder is listed")
+                                    return done()
+                                }
+                                model.removeFolder(library.id) {
+                                    check(model.drives.isEmpty && model.entries.isEmpty && model.isEmpty,
+                                          "removing the last folder forgets its drive too, and the first-run screen is back")
+                                    done()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: How smooth the library is
+
+    /// Counts the window's frames: the longest gap between two is how long it froze.
+    final class FrameClock: NSObject {
+        private var link: CADisplayLink?
+        private var last: CFTimeInterval = 0
+        private(set) var worst: Double = 0
+        /// Frames that came more than 50 ms after the one before (a stutter anyone sees).
+        private(set) var late = 0
+
+        init(_ view: NSView) {
+            super.init()
+            link = view.displayLink(target: self, selector: #selector(tick(_:)))
+            link?.add(to: .main, forMode: .common)
+        }
+
+        @objc func tick(_ link: CADisplayLink) {
+            let now = CACurrentMediaTime()
+            if last > 0 {
+                worst = max(worst, now - last)
+                if now - last > 0.05 { late += 1 }
+            }
+            last = now
+        }
+
+        func reset() { worst = 0; late = 0; last = CACurrentMediaTime() }
+        func stop() { link?.invalidate() }
+    }
+
+    private final class Lines { var all: [String] = [] }
+
+    /// TUNNEL_SELFTEST=library TUNNEL_PROBE=smooth: a big library (400 films and 4 shows of 50
+    /// episodes, APFS clones of one test film, so they take no space; 60 part-watched), then how long
+    /// adding it takes, the longest the window freezes while moving between Home, Films, Shows and a
+    /// search and while scrolling, and how long Play waits while every folder is looked through again.
+    static func librarySmooth(_ controller: LibraryWindowController) {
+        let model = controller.model
+        let testdata = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("testdata")
+        let source = testdata.appendingPathComponent("library/Films/Saltwater (2019).mkv")
+        let big = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("tunnel-big-library")
+        let films = big.appendingPathComponent("Films"), shows = big.appendingPathComponent("Shows")
+        let files = FileManager.default
+        try? files.removeItem(at: big)
+        try? files.createDirectory(at: films, withIntermediateDirectories: true)
+        try? files.createDirectory(at: shows, withIntermediateDirectories: true)
+        let words = ["Quiet", "Harbour", "Long", "Silver", "Night", "Paper", "Glass", "Winter", "Hidden", "Last",
+                     "Red", "Salt", "River", "Northern", "Distant", "Golden", "Small", "Broken", "Open", "Wild"]
+        let nouns = ["Orchard", "Lights", "Road", "Ferry", "Garden", "Signal", "House", "Island", "Letters", "Summer",
+                     "Tide", "Season", "Station", "Bridge", "Kingdom", "Machine", "Voices", "Coast", "Hours", "Dream"]
+        var made = 0
+        for i in 0..<400 where (try? files.copyItem(at: source, to: films.appendingPathComponent("\(words[i % 20]) \(nouns[i / 20]) (\(1960 + i % 60)).mkv"))) != nil {
+            made += 1
+        }
+        for show in ["Alpha", "Bravo", "Charlie", "Delta"] {
+            for episode in 0..<50 {
+                let name = String(format: "Show %@ S%02dE%02d.mkv", show, episode / 10 + 1, episode % 10 + 1)
+                if (try? files.copyItem(at: source, to: shows.appendingPathComponent(name))) != nil { made += 1 }
+            }
+        }
+        guard made == 600, let view = controller.window?.contentView else {
+            check(false, "the big library is made (\(made) of 600 files)")
+            return finish()
+        }
+        let clock = FrameClock(view)
+        let lines = Lines()
+        func report(_ line: String) { lines.all.append(line); print("smooth: \(line)") }
+        func done() {
+            clock.stop()
+            try? files.removeItem(at: big)
+            finish()
+        }
+        // Each step, then a second and a half for the window to settle, measured.
+        func walk(_ steps: [(String, @MainActor () -> Void)], then next: @escaping @MainActor () -> Void) {
+            guard let (name, action) = steps.first else { return next() }
+            clock.reset()
+            action()
+            after(1.5) {
+                report(String(format: "%@: longest freeze %.0f ms, %d stutters", name, clock.worst * 1000, clock.late))
+                walk(Array(steps.dropFirst()), then: next)
+            }
+        }
+        func type(_ text: String) {
+            for count in 1...text.count {
+                after(0.12 * Double(count - 1)) { model.searchText = String(text.prefix(count)) }
+            }
+        }
+        /// Scrolls the biggest scroll view in the window down, a little every frame, like a trackpad.
+        func scroll() {
+            func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
+            guard let scroller = all(view).compactMap({ $0 as? NSScrollView })
+                .max(by: { ($0.documentView?.frame.height ?? 0) < ($1.documentView?.frame.height ?? 0) }) else { return }
+            for frame in 0..<75 {
+                after(Double(frame) / 60) {
+                    let clip = scroller.contentView
+                    clip.scroll(to: NSPoint(x: clip.bounds.origin.x, y: clip.bounds.origin.y + 40))
+                    scroller.reflectScrolledClipView(clip)
+                }
+            }
+        }
+        let started = Date()
+        clock.reset()
+        model.addFolders([films, shows]) {
+            report(String(format: "adding %d films and episodes took %.1f s (longest freeze meanwhile %.0f ms)",
+                          model.entries.count, Date().timeIntervalSince(started), clock.worst * 1000))
+            for entry in model.entries.filter({ $0.episode == nil }).prefix(40) + model.entries.filter({ $0.episode != nil }).prefix(20) {
+                ViewerMemory.remember(1000, duration: 6000, for: entry.url)
+            }
+            let reading = Date()
+            model.reload {
+                report(String(format: "reading the library back took %.0f ms", Date().timeIntervalSince(reading) * 1000))
+                after(3) {
+                    walk([("Films", { model.section = .films }),
+                          ("scrolling Films", { scroll() }),
+                          ("Shows", { model.section = .shows }),
+                          ("Home", { model.section = .home }),
+                          ("Films again", { model.section = .films }),
+                          ("a film's page", { if let film = model.films.dropFirst(7).first { model.pages = [.film(film.id)] } }),
+                          ("back to Films", { model.pages = [] }),
+                          ("typing a search", { type("Silver") }),
+                          ("clearing the search", { model.searchText = "" }),
+                          ("Home again", { model.section = .home })]) {
+                        // Play while every folder is looked through again (as when any disk is plugged in).
+                        guard let film = model.films.first(where: \.connected) else { return done() }
+                        var asked = Date(), opened = false
+                        model.onPlay = { _, _ in
+                            guard !opened else { return }
+                            opened = true
+                            report(String(format: "Play while every folder is looked through again: the film opened after %.2f s", Date().timeIntervalSince(asked)))
+                            after(0.5) { done() }
+                        }
+                        model.refresh()
+                        after(0.3) {
+                            asked = Date()
+                            model.play(film)
+                        }
+                        after(90) {
+                            guard !opened else { return }
+                            report("Play while every folder is looked through again: nothing opened in 90 s")
+                            done()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Where hdiutil mounted an image: the line naming a folder in /Volumes (its lines come in any
+    /// order, and macOS 27 adds a warning that the command is old).
+    private static func mountPoint(_ output: String) -> String? {
+        output.split(separator: "\n").lazy.compactMap { line in
+            line.split(separator: "\t").last.map { String($0).trimmingCharacters(in: .whitespaces) }
+        }.first { $0.hasPrefix("/Volumes/") }
     }
 
     /// Runs hdiutil (to plug a drive image in, or pull it out like a cable) and says what it said.
@@ -757,7 +1008,7 @@ enum SelfTest {
             print("demo: \(model.films.count) films, \(model.shows.count) shows, \(model.continueWatching.count) to carry on")
             guard let image = ProcessInfo.processInfo.environment["TUNNEL_DEMO_AWAY"] else { return }
             let attached = hdiutil(["attach", "-nobrowse", "-readonly", image])
-            guard let mount = attached.split(separator: "\n").last?.split(separator: "\t").last.map({ String($0).trimmingCharacters(in: .whitespaces) }),
+            guard let mount = mountPoint(attached),
                   mount.hasPrefix("/Volumes/") else { return print("demo: the drive image didn't plug in: \(attached)") }
             let name = (mount as NSString).lastPathComponent
             model.addFolders([URL(fileURLWithPath: mount).appendingPathComponent("Films")]) {
@@ -900,6 +1151,15 @@ enum SelfTest {
                 let lines = model.session.subtitleCueTimes().count
                 check(model.selectedSubtitle == beside.id && lines == truth.count && model.session.subtitlesShowing(at: 1.0),
                       "chosen, its \(lines) lines show at their own times: the first at 0.6 s, 2.4 s early")
+                // Settings' subtitle size reaches the film that's playing: the line grows (wider, or onto two lines).
+                let standard = model.session.subtitleSize(at: 1.0)
+                Preferences.shared.subtitleSize = 1.5
+                after(0.3) {
+                let largest = model.session.subtitleSize(at: 1.0)
+                Preferences.shared.subtitleSize = 1
+                let grew = standard.flatMap { s in largest.map { max($0.width / s.width, $0.height / s.height) } } ?? 0
+                check(grew > 1.35, String(format: "the subtitle size in Settings reaches the playing film: %.0f × %.0f px, then %.0f × %.0f px at Largest",
+                                         standard?.width ?? 0, standard?.height ?? 0, largest?.width ?? 0, largest?.height ?? 0))
                 model.syncSubtitles()
                 waitForSync(Date()) { took in
                     let fit = model.lastSync
@@ -925,6 +1185,7 @@ enum SelfTest {
                             finish()
                         }
                     }
+                }
                 }
             }
         }

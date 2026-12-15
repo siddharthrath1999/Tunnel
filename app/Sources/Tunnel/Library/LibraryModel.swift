@@ -46,7 +46,7 @@ struct AwayItem: Identifiable {
 }
 
 /// A show, from its episodes.
-struct LibraryShow: Identifiable {
+struct LibraryShow: Identifiable, Equatable {
     let name: String
     let episodes: [LibraryEntry]
     var id: String { name }
@@ -55,18 +55,39 @@ struct LibraryShow: Identifiable {
 
 @MainActor @Observable
 final class LibraryModel {
-    enum Section: Hashable { case home, films, shows, drive(Int64) }
+    enum Section: Hashable { case home, films, shows, drive(Int64), folder(Int64) }
+    /// A page opened from a card: a film's, or a show's.
+    enum Page: Hashable { case film(Int64), show(String) }
 
-    private(set) var entries: [LibraryEntry] = []
+    private(set) var entries: [LibraryEntry] = [] { didSet { organise() } }
     private(set) var drives: [DriveSummary] = []
     private(set) var loaded = false
+    /// Films and episodes the viewer removed from the library, which Settings can put back.
+    private(set) var hiddenCount = 0
     /// What's being added right now, in a few words.
     private(set) var activity: String?
-    var section: Section? = .home
+    /// The sidebar's choice; choosing anything goes back to the top of it.
+    var section: Section? = .home { didSet { if section != oldValue { pages = [] } } }
+    /// The pages opened on top of the section (a film, a show).
+    var pages: [Page] = []
     var message: LibraryMessage?
     var away: AwayItem?
     /// What the search field at the top of the sidebar holds.
-    var searchText = ""
+    var searchText = "" { didSet { if searchText.isEmpty != oldValue.isEmpty { pages = [] } } }
+
+    // Worked out once each time the library changes, not each time the window draws.
+    /// Films, by title.
+    private(set) var films: [LibraryEntry] = []
+    /// Shows, by name, each with its episodes in order.
+    private(set) var shows: [LibraryShow] = []
+    /// Newest first; a show appears once, as its first episode.
+    private(set) var recentlyAdded: [LibraryEntry] = []
+    /// Started and not finished, most recently watched first.
+    private(set) var continueWatching: [LibraryEntry] = []
+    /// How far the viewer got in each film or episode they left part-way (0 to 1).
+    private(set) var progressByID: [Int64: Double] = [:]
+    @ObservationIgnored private var showsByName: [String: LibraryShow] = [:]
+    @ObservationIgnored private var entriesByID: [Int64: LibraryEntry] = [:]
     @ObservationIgnored private var playWhenBack: Int64?
     let pictures = CardPictures()
 
@@ -84,7 +105,7 @@ final class LibraryModel {
     private(set) var tmdbActivity: String?
     @ObservationIgnored private var tmdbTask: Task<Void, Never>?
 
-    @ObservationIgnored var onPlay: ((URL) -> Void)?
+    @ObservationIgnored var onPlay: ((URL, PlayStart) -> Void)?
     @ObservationIgnored private let box: LibraryBox
     @ObservationIgnored private var watcher: DriveWatcher?
 
@@ -100,14 +121,63 @@ final class LibraryModel {
 
     init() {
         box = LibraryBox(path: Self.databaseURL.path)
-        // A drive coming or going changes what can play; a drive coming back is looked through again.
-        watcher = DriveWatcher(mounted: { [weak self] _ in
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.refresh() } }
+        // A drive coming or going changes what can play; a drive of the library's coming back is
+        // looked through again (only that drive: other disks, such as disk images, change nothing).
+        watcher = DriveWatcher(mounted: { [weak self] volume in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.driveAppeared(volume) } }
         }, unmounting: { [weak self] _ in
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MainActor.assumeIsolated { self?.reload() } }
         })
+        // Where the viewer stopped changes as they watch: Continue Watching follows, a moment later.
+        placesObserver = NotificationCenter.default.addObserver(forName: ViewerMemory.placesChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.placesChanged() }
+        }
         // Nothing from TMDB is kept longer than six months (its terms); then the library shows.
         forgetOldTMDB()
+    }
+
+    @ObservationIgnored private var placesObserver: NSObjectProtocol?
+    @ObservationIgnored private var placesPending = false
+    @ObservationIgnored private var lookAgainSoon: [String: DispatchWorkItem] = [:]
+
+    private func placesChanged() {
+        guard !placesPending else { return }
+        placesPending = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.placesPending = false
+                self.updateProgress()
+            }
+        }
+    }
+
+    /// A disk was mounted (or renamed). One of the library's drives: it can play again at once, and
+    /// its folders are looked through for new films, if the viewer wants that. Anything else: nothing to do.
+    private func driveAppeared(_ url: URL) {
+        guard let uuid = Volume(url: url)?.uuid else { return }
+        lookAgainSoon[uuid]?.cancel() // macOS can say so more than once
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.lookAgainSoon[uuid] = nil
+                let scan = Preferences.shared.lookWhenConnected
+                self.box.run({ library -> Int64? in
+                    try library.refreshDrives() // a new name is noticed
+                    return try library.driveID(uuid: uuid)
+                }) { [weak self] found in
+                    guard let self, let id = found ?? nil else { return }
+                    reload() // its films can play now ("Play when it's connected" too)
+                    guard scan else { return }
+                    box.run({ library in try library.refresh(drive: id).map(\.description) }) { [weak self] reports in
+                        reports?.forEach { Trace.note("library: \($0)") }
+                        self?.reload()
+                    }
+                }
+            }
+        }
+        lookAgainSoon[uuid] = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: work)
     }
 
     var isEmpty: Bool { loaded && entries.isEmpty && drives.allSatisfy { $0.folders.isEmpty } }
@@ -115,15 +185,27 @@ final class LibraryModel {
     // MARK: Reading
 
     func reload(then done: (@MainActor () -> Void)? = nil) {
-        box.run({ library in (try library.entries(), try library.drives()) }) { [weak self] result in
+        box.run({ library in (try library.entries(), try library.drives(), try library.hiddenCount()) }) { [weak self] result in
             guard let self else { return }
-            if let result { (entries, drives) = result }
-            loaded = true
+            // Only what changed is replaced, so the window redraws only what changed.
+            if let result {
+                if result.0 != entries { entries = result.0 } else { updateProgress() }
+                if result.1 != drives { drives = result.1 }
+                if result.2 != hiddenCount { hiddenCount = result.2 }
+            }
+            if !loaded { loaded = true }
+            leaveSectionIfGone()
             // "Play when it's connected": its drive is back.
-            if let id = playWhenBack, let entry = entries.first(where: { $0.id == id }), entry.connected {
-                playWhenBack = nil
-                Trace.note("library: \(entry.title)'s drive is back; playing")
-                play(entry)
+            if let id = playWhenBack {
+                if let entry = entries.first(where: { $0.id == id }) {
+                    if entry.connected {
+                        playWhenBack = nil
+                        Trace.note("library: \(entry.title)'s drive is back; playing")
+                        play(entry)
+                    }
+                } else {
+                    playWhenBack = nil // the viewer removed it from the library meanwhile
+                }
             }
             done?()
             fetchFromTMDB()
@@ -135,57 +217,104 @@ final class LibraryModel {
         box.run({ library in try library.refresh().count }) { [weak self] _ in self?.reload(then: done) }
     }
 
-    var films: [LibraryEntry] { entries.filter { $0.episode == nil }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending } }
-
-    var shows: [LibraryShow] {
-        Dictionary(grouping: entries.filter { $0.episode != nil }) { $0.title }
+    /// Films, shows and Recently Added, worked out again when the library changes.
+    private func organise() {
+        let byTitle = { (a: LibraryEntry, b: LibraryEntry) in a.title.localizedStandardCompare(b.title) == .orderedAscending }
+        let newFilms = entries.filter { $0.episode == nil }.sorted(by: byTitle)
+        let newShows = Dictionary(grouping: entries.filter { $0.episode != nil }) { $0.title }
             .map { name, episodes in
                 LibraryShow(name: name, episodes: episodes.sorted { ($0.episode!.season, $0.episode!.episode) < ($1.episode!.season, $1.episode!.episode) })
             }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-    }
-
-    /// Newest first; a show appears once, as its first episode.
-    var recentlyAdded: [LibraryEntry] {
-        let firstEpisodes = Dictionary(uniqueKeysWithValues: shows.map { ($0.name, $0.episodes[0]) })
+        showsByName = Dictionary(newShows.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+        entriesByID = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var seenShows = Set<String>()
-        var result: [LibraryEntry] = []
-        for entry in entries where result.count < 18 {
-            if entry.episode == nil { result.append(entry); continue }
-            guard seenShows.insert(entry.title).inserted, let first = firstEpisodes[entry.title] else { continue }
-            result.append(first)
+        var recent: [LibraryEntry] = []
+        for entry in entries where recent.count < 18 {
+            if entry.episode == nil { recent.append(entry); continue }
+            guard seenShows.insert(entry.title).inserted, let first = showsByName[entry.title]?.episodes.first else { continue }
+            recent.append(first)
         }
-        return result
+        if newFilms != films { films = newFilms }
+        if newShows != shows { shows = newShows }
+        if recent != recentlyAdded { recentlyAdded = recent }
+        updateProgress()
     }
 
-    /// Started and not finished, most recently played first.
-    var continueWatching: [LibraryEntry] {
-        let recent = NSDocumentController.shared.recentDocumentURLs.map(\.path)
-        return entries.filter { progress($0) != nil }
-            .sorted { (recent.firstIndex(of: $0.url.path) ?? .max) < (recent.firstIndex(of: $1.url.path) ?? .max) }
+    /// Continue Watching and each card's progress line, from where the viewer stopped: read from
+    /// what Tunnel kept, by each file's name and size, without asking any drive.
+    private func updateProgress() {
+        let places = ViewerMemory.places()
+        var progress: [Int64: Double] = [:]
+        var watched: [Int64: Double] = [:]
+        for entry in entries {
+            guard let place = places[ViewerMemory.key(name: entry.url.lastPathComponent, size: entry.size)], place.duration > 0 else { continue }
+            progress[entry.id] = place.time / place.duration
+            watched[entry.id] = place.saved
+        }
+        let carryOn = entries.filter { progress[$0.id] != nil }
+            .sorted { (watched[$0.id] ?? 0, $1.id) > (watched[$1.id] ?? 0, $0.id) } // most recently watched first
+        if progress != progressByID { progressByID = progress }
+        if carryOn != continueWatching { continueWatching = carryOn }
     }
+
+    func show(named name: String) -> LibraryShow? { showsByName[name] }
+    func entry(_ id: Int64) -> LibraryEntry? { entriesByID[id] }
 
     /// How far the viewer got (0 to 1), while it's worth carrying on.
-    func progress(_ entry: LibraryEntry) -> Double? {
-        guard let place = ViewerMemory.place(for: entry.url), place.duration > 0,
-              ViewerMemory.isWorthResuming(place.time, duration: place.duration) else { return nil }
-        return place.time / place.duration
-    }
+    func progress(_ entry: LibraryEntry) -> Double? { progressByID[entry.id] }
 
     func entries(on drive: Int64) -> [LibraryEntry] {
-        guard let name = drives.first(where: { $0.id == drive })?.name else { return [] }
-        return entries.filter { $0.drive == name }
+        entries.filter { $0.driveID == drive }
+    }
+
+    func entries(inFolder id: Int64) -> [LibraryEntry] {
+        guard let folder = folder(id) else { return [] }
+        return entries.filter { $0.driveID == folder.driveID && folder.holds($0.path) }
+    }
+
+    /// What a drive's or a folder's page shows: its films by title, then one card for each show.
+    func cards(for items: [LibraryEntry]) -> [LibraryEntry] {
+        let films = items.filter { $0.episode == nil }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        var seen = Set<String>()
+        let shows = items.filter { $0.episode != nil }
+            .sorted { a, b in
+                if a.title != b.title { return a.title.localizedStandardCompare(b.title) == .orderedAscending }
+                return (a.episode!.season, a.episode!.episode) < (b.episode!.season, b.episode!.episode)
+            }
+            .filter { seen.insert($0.title).inserted }
+        return films + shows
+    }
+
+    func folder(_ id: Int64) -> FolderSummary? {
+        drives.lazy.flatMap(\.folders).first { $0.id == id }
+    }
+
+    /// The sidebar's drive or folder is gone (the viewer removed it): back to Home.
+    private func leaveSectionIfGone() {
+        switch section {
+        case .drive(let id)? where !drives.contains(where: { $0.id == id && !$0.folders.isEmpty }): section = .home
+        case .folder(let id)? where folder(id) == nil: section = .home
+        default: break
+        }
     }
 
     // MARK: Doing
 
-    func play(_ entry: LibraryEntry, fromStart: Bool = false) {
+    /// Plays a film or episode: `start` says whether it carries on where the viewer stopped (as their
+    /// setting says, always for Resume, or never for Play from the Start).
+    func play(_ entry: LibraryEntry, start: PlayStart = .usual) {
+        // The usual case: its drive is here and the file is where it was. Play at once, without
+        // waiting for the library (which may be busy looking through a drive).
+        if entry.connected, FileManager.default.fileExists(atPath: entry.url.path) {
+            onPlay?(entry.url, start)
+            return
+        }
         box.run({ library in try library.locate(entry.id) }) { [weak self] location in
             guard let self, let location else { return }
             switch location {
             case .ready(let url):
-                if fromStart { ViewerMemory.remember(0, duration: entry.duration ?? 0, for: url) } // the place is set aside
-                onPlay?(url)
+                onPlay?(url, start)
             case .driveAway(let text):
                 box.run({ library in try library.driveFacts(for: entry.id) }) { [weak self] facts in
                     self?.away = AwayItem(entry: entry, headline: text, facts: Self.describe(facts ?? nil))
@@ -253,7 +382,160 @@ final class LibraryModel {
     func drop(_ urls: [URL]) {
         let folders = urls.filter { (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true }
         addFolders(folders)
-        urls.filter { !folders.contains($0) }.forEach { onPlay?($0) }
+        urls.filter { !folders.contains($0) }.forEach { onPlay?($0, .usual) }
+    }
+
+    // MARK: Drives and folders (the viewer's choice; Tunnel never touches a file)
+
+    /// Looks through a drive's folders again.
+    func lookAgain(_ drive: DriveSummary, then done: (@MainActor () -> Void)? = nil) {
+        activity = "Looking through “\(drive.name)”…"
+        box.run({ library in try library.refresh(drive: drive.id).map(\.description) }) { [weak self] reports in
+            guard let self else { return }
+            reports?.forEach { Trace.note("library: \($0)") }
+            activity = nil
+            reload(then: done)
+        }
+    }
+
+    /// Looks through one folder again.
+    func lookAgain(_ folder: FolderSummary, then done: (@MainActor () -> Void)? = nil) {
+        activity = "Looking through “\(folder.name)”…"
+        box.run({ library in try library.scan(folder: folder.id).description }) { [weak self] report in
+            guard let self else { return }
+            if let report { Trace.note("library: \(report)") }
+            activity = nil
+            reload(then: done)
+        }
+    }
+
+    /// Asks first, then takes the folder and its films out of the library (the files stay).
+    func askToRemove(_ folder: FolderSummary) {
+        let drive = drives.first { $0.id == folder.driveID }
+        let what = Self.describe(entries(inFolder: folder.id))
+        confirm("Remove “\(folder.name)” from your library?",
+                (what.isEmpty ? "Nothing from it is in your library yet." : "\(what) from it will leave Tunnel.")
+                + " The files stay on \(drive?.isThisMac == true ? "your Mac" : "“\(drive?.name ?? "the drive")”"). Tunnel never deletes anything.",
+                button: "Remove") { [weak self] in self?.removeFolder(folder.id) }
+    }
+
+    /// Asks first, then takes the drive, its folders and their films out of the library.
+    func askToRemove(_ drive: DriveSummary) {
+        let what = Self.describe(entries(on: drive.id))
+        confirm("Remove “\(drive.name)” from your library?",
+                (what.isEmpty ? "Its folders will leave Tunnel." : "Its folders and the \(what) from them will leave Tunnel.")
+                + " Nothing on the drive is deleted. If you add it again, Tunnel remembers where you stopped.",
+                button: "Remove") { [weak self] in self?.removeDrive(drive.id) }
+    }
+
+    func removeFolder(_ id: Int64, then done: (@MainActor () -> Void)? = nil) {
+        box.run({ library in try library.removeFolder(id) }) { [weak self] gone in
+            guard let self else { return }
+            Trace.note("library: removed a folder, with \(gone?.count ?? 0) items")
+            pictures.forget(gone ?? [])
+            reload(then: done)
+        }
+    }
+
+    func removeDrive(_ id: Int64, then done: (@MainActor () -> Void)? = nil) {
+        box.run({ library in try library.removeDrive(id) }) { [weak self] gone in
+            guard let self else { return }
+            Trace.note("library: removed a drive, with \(gone?.count ?? 0) items")
+            pictures.forget(gone ?? [])
+            reload(then: done)
+        }
+    }
+
+    /// "Change Folder…": the viewer picks the folder to use instead.
+    func chooseNewPlace(for folder: FolderSummary) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = folder.url?.deletingLastPathComponent() ?? drives.first { $0.id == folder.driveID }?.url
+        panel.prompt = "Use This Folder"
+        panel.message = "Choose the folder to use instead of “\(folder.name)”. Films in both keep where you stopped."
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        changeFolder(folder.id, to: url)
+    }
+
+    func changeFolder(_ id: Int64, to url: URL, then done: (@MainActor () -> Void)? = nil) {
+        activity = "Adding “\(url.lastPathComponent)”…"
+        box.run({ library in try library.changeFolder(id, to: url) }) { [weak self] result in
+            guard let self else { return }
+            if let result {
+                Trace.note("library: \(result.report); \(result.gone.count) items left with the old folder")
+                pictures.forget(result.gone)
+            }
+            activity = nil
+            reload(then: done)
+        }
+    }
+
+    func showInFinder(_ folder: FolderSummary) {
+        guard let url = folder.url else { return }
+        if folder.path.isEmpty { NSWorkspace.shared.open(url) } else { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+    }
+
+    func showInFinder(_ drive: DriveSummary) {
+        if let url = drive.url { NSWorkspace.shared.open(url) }
+    }
+
+    func showInFinder(_ entry: LibraryEntry) {
+        guard entry.connected, !entry.missing else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([entry.url])
+    }
+
+    /// "Remove from Library" on a film, an episode or a whole show: hidden; Settings can put them back.
+    func hide(_ items: [LibraryEntry], then done: (@MainActor () -> Void)? = nil) {
+        let ids = items.map(\.id)
+        box.run({ library in for id in ids { try library.hide(id) } }) { [weak self] _ in self?.reload(then: done) }
+    }
+
+    /// Puts back everything the viewer removed from the library.
+    func unhideAll(then done: (@MainActor () -> Void)? = nil) {
+        box.run({ library in try library.unhideAll() }) { [weak self] _ in self?.reload(then: done) }
+    }
+
+    /// "Clear Continue Watching" in Settings: asks first, then forgets where the viewer stopped in everything.
+    func askToClearContinueWatching() {
+        confirm("Clear Continue Watching?", "Tunnel forgets where you stopped in every film and episode. Nothing else changes.",
+                button: "Clear") { [weak self] in
+            ViewerMemory.forgetAllPlaces()
+            self?.updateProgress()
+        }
+    }
+
+    /// "Remove from Continue Watching": forgets where the viewer stopped.
+    func forgetPlace(_ entry: LibraryEntry) {
+        ViewerMemory.forgetPlace(name: entry.url.lastPathComponent, size: entry.size)
+        updateProgress()
+    }
+
+    /// "3 films and 12 episodes", "1 film", or nothing.
+    static func describe(_ items: [LibraryEntry]) -> String {
+        let films = items.filter { $0.episode == nil }.count, episodes = items.count - films
+        var parts: [String] = []
+        if films > 0 { parts.append(films == 1 ? "1 film" : "\(films) films") }
+        if episodes > 0 { parts.append(episodes == 1 ? "1 episode" : "\(episodes) episodes") }
+        return parts.joined(separator: " and ")
+    }
+
+    /// A question before something the viewer can't undo with a click.
+    private func confirm(_ title: String, _ detail: String, button: String, then action: @escaping @MainActor () -> Void) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = detail
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: button).hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel")
+        if let window = NSApp.keyWindow, window.isVisible {
+            alert.beginSheetModal(for: window) { response in
+                MainActor.assumeIsolated { if response == .alertFirstButtonReturn { action() } }
+            }
+        } else if alert.runModal() == .alertFirstButtonReturn {
+            action()
+        }
     }
 
     // MARK: TMDB (D30)
@@ -365,14 +647,24 @@ final class LibraryModel {
     }
 }
 
-/// The picture on each card: a frame from the film, made once and kept in the
-/// caches folder, so a card keeps its picture while its drive is away.
-@MainActor @Observable
+/// The picture on each card: a frame from the film, made once and kept in the caches
+/// folder, so a card keeps its picture while its drive is away; and the viewer's own posters
+/// and backdrops. Each card asks for its own picture and gets it without the others redrawing;
+/// files are read off the main thread, so scrolling never waits for a disk.
+@MainActor
 final class CardPictures {
-    private(set) var images: [Int64: NSImage] = [:]
-    @ObservationIgnored private var queued: [LibraryEntry] = []
-    @ObservationIgnored private var asked = Set<Int64>()
-    @ObservationIgnored private var reader: Thumbnails?
+    private let frames = NSCache<NSNumber, NSImage>()
+    private let arts = NSCache<NSString, NSImage>()
+    private var waiting: [Int64: [CheckedContinuation<NSImage?, Never>]] = [:]
+    private var queued: [LibraryEntry] = []
+    private var reader: Thumbnails?
+    /// Films no frame could be made from (this time the app runs).
+    private var cantMake = Set<Int64>()
+
+    init() {
+        frames.totalCostLimit = 192 << 20
+        arts.totalCostLimit = 320 << 20
+    }
 
     static let folder: URL = {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
@@ -380,63 +672,104 @@ final class CardPictures {
         return caches.appendingPathComponent("app.tunnel.Tunnel/\(tests ? "Pictures (tests)" : "Pictures")", isDirectory: true)
     }()
 
-    /// Asks for an entry's picture (from a card's task, never while drawing).
-    func load(_ entry: LibraryEntry) {
-        guard !asked.contains(entry.id) else { return }
-        asked.insert(entry.id)
-        if let image = NSImage(contentsOf: file(for: entry)) { images[entry.id] = image; return }
-        guard entry.connected, !entry.missing else { return }
-        queued.append(entry)
-        next()
-    }
+    /// The frame already in memory, so a card that comes back into view shows it at once.
+    func cachedFrame(_ id: Int64) -> NSImage? { frames.object(forKey: NSNumber(value: id)) }
 
-    var waiting: Int { queued.count + (reader == nil ? 0 : 1) }
-
-    func forgetArt() {
-        art = [:]
-        artAsked = []
-    }
-
-    /// The viewer's own posters and backdrops, by key ("12-poster", "show-Harbour Lights-backdrop").
-    private(set) var art: [String: NSImage] = [:]
-    @ObservationIgnored private var artAsked = Set<String>()
-
-    /// Loads one of the viewer's own pictures, scaled down and kept in the caches folder, so it
-    /// stays while its drive is away. Read off the main thread: drives can be slow.
-    func loadArt(_ key: String, from source: URL?, longestSide: Int) {
-        let ask = key + "|" + (source?.path ?? "-")
-        guard !artAsked.contains(ask) else { return }
-        artAsked.insert(ask)
-        // TMDB's pictures live in its own six-month store; only the viewer's own art gets a kept copy.
-        let keepCopy = !(source?.path.hasPrefix(TMDB.pictures.path) ?? false)
-        let folder = Self.folder
-        let kept = folder.appendingPathComponent(key.replacingOccurrences(of: "/", with: "-") + ".jpg")
-        DispatchQueue.global(qos: .utility).async {
-            var picture: CGImage?
-            if let source, let made = CGImageSourceCreateWithURL(source as CFURL, nil) {
-                picture = CGImageSourceCreateThumbnailAtIndex(made, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true,
-                                                                        kCGImageSourceThumbnailMaxPixelSize: longestSide,
-                                                                        kCGImageSourceCreateThumbnailWithTransform: true] as CFDictionary)
-                if let picture, keepCopy {
-                    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                    if let destination = CGImageDestinationCreateWithURL(kept as CFURL, UTType.jpeg.identifier as CFString, 1, nil) {
-                        CGImageDestinationAddImage(destination, picture, [kCGImageDestinationLossyCompressionQuality: 0.88] as CFDictionary)
-                        CGImageDestinationFinalize(destination)
-                    }
-                }
-            }
-            // The kept copy stands in while a drive is away (never for TMDB's own pictures).
-            if picture == nil, keepCopy, let made = CGImageSourceCreateWithURL(kept as CFURL, nil) {
-                picture = CGImageSourceCreateImageAtIndex(made, 0, nil)
-            }
-            guard let picture else { return }
-            DispatchQueue.main.async { MainActor.assumeIsolated { self.art[key] = NSImage(cgImage: picture, size: .zero) } }
+    /// An entry's frame: kept from before, else made from the film (one film at a time, so a big
+    /// library doesn't open hundreds of files at once).
+    func frame(for entry: LibraryEntry) async -> NSImage? {
+        if let image = cachedFrame(entry.id) { return image }
+        if let image = await Self.read(file(for: entry.id)) {
+            keep(image, for: entry.id)
+            return image
+        }
+        if let image = cachedFrame(entry.id) { return image } // made meanwhile, for another card
+        guard entry.connected, !entry.missing, !cantMake.contains(entry.id) else { return nil }
+        return await withCheckedContinuation { continuation in
+            waiting[entry.id, default: []].append(continuation)
+            guard waiting[entry.id]?.count == 1 else { return }
+            queued.append(entry)
+            next()
         }
     }
 
-    private func file(for entry: LibraryEntry) -> URL { Self.folder.appendingPathComponent("\(entry.id).jpg") }
+    /// Forgets the pictures of items that left the library: a new item may get the same number.
+    func forget(_ ids: [Int64]) {
+        guard !ids.isEmpty else { return }
+        let gone = Set(ids)
+        for id in gone { frames.removeObject(forKey: NSNumber(value: id)) }
+        cantMake.subtract(gone)
+        let folder = Self.folder
+        DispatchQueue.global(qos: .utility).async {
+            for id in gone {
+                for name in ["\(id).jpg", "\(id)-poster.jpg", "\(id)-backdrop.jpg"] {
+                    try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+                }
+            }
+        }
+    }
 
-    /// One at a time, so a big library doesn't open hundreds of files at once.
+    func forgetArt() { arts.removeAllObjects() }
+
+    /// The art already in memory, so a card shows it at once.
+    func cachedArt(_ key: String, from source: URL?) -> NSImage? { arts.object(forKey: Self.artKey(key, source)) }
+
+    /// One of the viewer's own pictures (or TMDB's), scaled down. The viewer's own are kept in the
+    /// caches folder, so they stay while a drive is away. Read off the main thread: drives can be slow.
+    func art(_ key: String, from source: URL?, longestSide: Int) async -> NSImage? {
+        let cacheKey = Self.artKey(key, source)
+        if let image = arts.object(forKey: cacheKey) { return image }
+        // TMDB's pictures live in its own six-month store; only the viewer's own art gets a kept copy.
+        let keepCopy = !(source?.path.hasPrefix(TMDB.pictures.path) ?? false)
+        let kept = Self.folder.appendingPathComponent(key.replacingOccurrences(of: "/", with: "-") + ".jpg")
+        guard let image = await Self.readArt(source, kept: kept, keepCopy: keepCopy, longestSide: longestSide) else { return nil }
+        arts.setObject(image, forKey: cacheKey, cost: Self.cost(image))
+        return image
+    }
+
+    private static func artKey(_ key: String, _ source: URL?) -> NSString { (key + "|" + (source?.path ?? "-")) as NSString }
+
+    private static func cost(_ image: NSImage) -> Int {
+        guard let picture = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return 1 << 20 }
+        return picture.bytesPerRow * picture.height
+    }
+
+    private func keep(_ image: NSImage, for id: Int64) {
+        frames.setObject(image, forKey: NSNumber(value: id), cost: Self.cost(image))
+    }
+
+    private func file(for id: Int64) -> URL { Self.folder.appendingPathComponent("\(id).jpg") }
+
+    /// A kept picture, decoded off the main thread.
+    private nonisolated static func read(_ url: URL) async -> NSImage? {
+        guard FileManager.default.fileExists(atPath: url.path), let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let picture = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+        else { return nil }
+        return NSImage(cgImage: picture, size: .zero)
+    }
+
+    private nonisolated static func readArt(_ source: URL?, kept: URL, keepCopy: Bool, longestSide: Int) async -> NSImage? {
+        var picture: CGImage?
+        if let source, FileManager.default.fileExists(atPath: source.path), let made = CGImageSourceCreateWithURL(source as CFURL, nil) {
+            picture = CGImageSourceCreateThumbnailAtIndex(made, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                                                    kCGImageSourceThumbnailMaxPixelSize: longestSide,
+                                                                    kCGImageSourceCreateThumbnailWithTransform: true,
+                                                                    kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+            if let picture, keepCopy {
+                try? FileManager.default.createDirectory(at: kept.deletingLastPathComponent(), withIntermediateDirectories: true)
+                if let destination = CGImageDestinationCreateWithURL(kept as CFURL, UTType.jpeg.identifier as CFString, 1, nil) {
+                    CGImageDestinationAddImage(destination, picture, [kCGImageDestinationLossyCompressionQuality: 0.88] as CFDictionary)
+                    CGImageDestinationFinalize(destination)
+                }
+            }
+        }
+        // The kept copy stands in while a drive is away (never for TMDB's own pictures).
+        if picture == nil, keepCopy, FileManager.default.fileExists(atPath: kept.path), let made = CGImageSourceCreateWithURL(kept as CFURL, nil) {
+            picture = CGImageSourceCreateImageAtIndex(made, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+        }
+        return picture.map { NSImage(cgImage: $0, size: .zero) }
+    }
+
     private func next() {
         guard reader == nil, !queued.isEmpty else { return }
         let entry = queued.removeFirst()
@@ -444,15 +777,27 @@ final class CardPictures {
         self.reader = reader
         reader.picture(at: (entry.duration ?? 600) * 0.15) { [weak self] picture in
             guard let self else { return }
+            var image: NSImage?
             if let picture {
-                images[entry.id] = NSImage(cgImage: picture, size: .zero)
-                try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
-                if let destination = CGImageDestinationCreateWithURL(file(for: entry) as CFURL, UTType.jpeg.identifier as CFString, 1, nil) {
-                    CGImageDestinationAddImage(destination, picture, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
-                    CGImageDestinationFinalize(destination)
+                let made = NSImage(cgImage: picture, size: .zero)
+                image = made
+                keep(made, for: entry.id)
+                let file = file(for: entry.id)
+                DispatchQueue.global(qos: .utility).async { // written off the main thread
+                    try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    if let destination = CGImageDestinationCreateWithURL(file as CFURL, UTType.jpeg.identifier as CFString, 1, nil) {
+                        CGImageDestinationAddImage(destination, picture, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
+                        CGImageDestinationFinalize(destination)
+                    }
                 }
+            } else {
+                cantMake.insert(entry.id)
             }
+            waiting.removeValue(forKey: entry.id)?.forEach { $0.resume(returning: image) }
+            // Closing the film and its decoder can take a moment: not on the main thread.
+            let finished = self.reader
             self.reader = nil
+            DispatchQueue.global(qos: .utility).async { withExtendedLifetime(finished) {} }
             next()
         }
     }

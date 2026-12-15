@@ -178,11 +178,12 @@ private struct PlaybackButtons: View {
     var body: some View {
         ControlButton(symbol: model.isPlaying ? "pause.fill" : "play.fill", label: model.isPlaying ? "Pause" : "Play",
                       size: 30, diameter: 58) { model.togglePlay(from: "the play button") }
-        ControlButton(symbol: "gobackward.10", label: "Back 10 seconds", size: 26, diameter: 52, spin: .counterClockwise) {
-            model.skip(-10)
+        let seconds = Int(model.skipSeconds)
+        ControlButton(symbol: "gobackward.\(seconds)", label: "Back \(seconds) seconds", size: 26, diameter: 52, spin: .counterClockwise) {
+            model.skip(-model.skipSeconds)
         }
-        ControlButton(symbol: "goforward.10", label: "Forward 10 seconds", size: 26, diameter: 52, spin: .clockwise) {
-            model.skip(10)
+        ControlButton(symbol: "goforward.\(seconds)", label: "Forward \(seconds) seconds", size: 26, diameter: 52, spin: .clockwise) {
+            model.skip(model.skipSeconds)
         }
     }
 }
@@ -318,7 +319,9 @@ private struct UpNextCard: View {
                     .clipShape(Capsule())
                     .allowsHitTesting(false)
                 }
-                .accessibilityLabel("Next episode, starts in \(max(1, Int((1 - progress) * PlayerModel.upNextCountdown + 0.99))) seconds")
+                .accessibilityLabel(Preferences.shared.playNextEpisode
+                                    ? "Next episode, starts in \(max(1, Int((1 - progress) * PlayerModel.upNextCountdown + 0.99))) seconds"
+                                    : "Next episode")
             }
         }
     }
@@ -390,6 +393,12 @@ private struct PulseView: View {
                     .contentTransition(.numericText(value: seconds))
             }
             .foregroundStyle(.white)
+        case .skipped(let words):
+            HStack(spacing: 10) {
+                Image(systemName: "forward.fill").font(.system(size: 22, weight: .semibold))
+                Text(words).font(.system(size: 21, weight: .bold))
+            }
+            .foregroundStyle(.white)
         case .volume(let level, let muted):
             HStack(spacing: 12) {
                 Image(systemName: muted ? "speaker.slash.fill" : "speaker.wave.3.fill", variableValue: muted ? nil : Double(level))
@@ -408,7 +417,7 @@ private struct PulseView: View {
     private func alignment(_ pulse: Pulse) -> Alignment {
         switch pulse.kind {
         case .skip(let seconds): seconds < 0 ? .leading : .trailing
-        case .volume: .trailing
+        case .skipped, .volume: .trailing
         }
     }
 }

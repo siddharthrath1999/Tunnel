@@ -29,7 +29,8 @@ final class Store {
         guard sqlite3_open(path, &db) == SQLITE_OK else {
             throw StoreError(description: "can't open \(path)")
         }
-        try exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;")
+        // NORMAL with WAL: safe from corruption, and a write no longer waits for the disk to confirm it.
+        try exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;")
     }
 
     /// Runs `body`; if the file changed underneath, reopens it and tries again,

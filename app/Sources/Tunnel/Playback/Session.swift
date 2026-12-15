@@ -102,7 +102,13 @@ final class Session: @unchecked Sendable {
     private(set) var subtitle: TNStreamInfo?
     /// The subtitle file showing, if one is (its track id).
     private(set) var subtitleFile: Int32?
-    private var subtitles: OpaquePointer? // TNSubtitles
+    private var subtitles: OpaquePointer? { // TNSubtitles
+        didSet { if let subtitles, subtitles != oldValue { tn_subtitles_set_text_scale(subtitles, subtitleTextScale) } }
+    }
+    /// How big plain subtitles are (1: Tunnel's own size); styled subtitles keep their own sizes.
+    var subtitleTextScale: Double = 1 {
+        didSet { if let subtitles, subtitleTextScale != oldValue { tn_subtitles_set_text_scale(subtitles, subtitleTextScale) } }
+    }
     private(set) var subtitleRedraws = 0
     /// Set while picture in picture needs captions burned into decoded frames.
     private var burnIn: BurnIn?
@@ -116,9 +122,10 @@ final class Session: @unchecked Sendable {
     /// Bumped by every seek, so samples read for an earlier run are never shown.
     private var run = 0
 
-    /// `audio` picks an audio stream by index (default: the file's default, else the first).
+    /// `audio` picks an audio stream by index (default: one in `audioLanguage` when the film has
+    /// it, else the file's default, else the first).
     init(path: String, dolbyVision mode: DolbyVisionMode = .auto, audio audioChoice: Int32? = nil,
-         subtitles choice: SubtitleChoice = .auto, legacyFeeding: Bool = false) throws {
+         audioLanguage: String? = nil, subtitles choice: SubtitleChoice = .auto, legacyFeeding: Bool = false) throws {
         dolbyVisionMode = mode
         if #available(macOS 27, *), !legacyFeeding { usesReceivers = true } else { usesReceivers = false }
         guard tn_stream_info_size() == MemoryLayout<TNStreamInfo>.size else {
@@ -155,7 +162,11 @@ final class Session: @unchecked Sendable {
             }
         }
         // The chosen audio stream first, then the others if it can't be played.
-        let preferred = audioTracks.first { $0.index == audioChoice } ?? audioTracks.first(where: \.is_default) ?? audioTracks.first
+        let inLanguage = audioLanguage.flatMap { language in
+            audioTracks.first { PlayerModel.languageCode(cString($0.language)) == language && canPlaySound($0) }
+        }
+        let preferred = audioTracks.first { $0.index == audioChoice } ?? inLanguage
+            ?? audioTracks.first(where: \.is_default) ?? audioTracks.first
         let ordered = (preferred.map { [$0] } ?? []) + audioTracks.filter { $0.index != preferred?.index }
         for info in ordered where audio == nil {
             do {
@@ -268,6 +279,17 @@ final class Session: @unchecked Sendable {
             guard let subtitles else { return false }
             var out = TNSubtitleImage()
             return tn_subtitles_render(subtitles, Int64(seconds * 1000), &out) == 1
+        }
+    }
+
+    /// For the self-test: how big the subtitles at `seconds` are drawn, in pixels (nil when none show).
+    func subtitleSize(at seconds: Double) -> CGSize? {
+        queue.sync {
+            guard let subtitles else { return nil }
+            tn_subtitles_set_text_scale(subtitles, subtitleTextScale) // a fresh drawing, not the one kept
+            var out = TNSubtitleImage()
+            guard tn_subtitles_render(subtitles, Int64(seconds * 1000), &out) == 1 else { return nil }
+            return CGSize(width: Int(out.width), height: Int(out.height))
         }
     }
 

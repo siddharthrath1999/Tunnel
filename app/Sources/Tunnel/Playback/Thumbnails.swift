@@ -28,7 +28,8 @@ final class Thumbnails: @unchecked Sendable {
     private var order: [Int] = []
     private var idleClose: DispatchWorkItem?
     private var unusable = false
-    private let context = CIContext(options: [.cacheIntermediates: false])
+    /// One for every reader, made on first use off the main thread: making one takes a while.
+    private static let context = CIContext(options: [.cacheIntermediates: false])
 
     init(path: String) { self.path = path }
 
@@ -139,7 +140,7 @@ final class Thumbnails: @unchecked Sendable {
         resize.scale = Float(scale)
         resize.aspectRatio = Float(pixelAspect)
         guard let small = resize.outputImage, let sRGB = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
-        return context.createCGImage(small, from: small.extent.integral, format: .RGBA8, colorSpace: sRGB)
+        return Self.context.createCGImage(small, from: small.extent.integral, format: .RGBA8, colorSpace: sRGB)
     }
 
     private func scheduleClose() {

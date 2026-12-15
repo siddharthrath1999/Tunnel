@@ -1,8 +1,9 @@
 // The library (from prototype 6): remembers every drive by its ID (which
 // survives renaming), keeps everything while a drive is away, and always says
-// which drive to connect. There is no code path that deletes an item: a file
-// that disappears is marked missing, and "remove from library" only hides it,
-// undoably. Used only from LibraryModel's queue.
+// which drive to connect. A file that disappears is only marked missing, and
+// "remove from library" on a film only hides it, undoably. Items leave the
+// library only when the viewer removes the folder or drive they came from, and
+// their files are never touched. Used only from LibraryModel's queue.
 import CryptoKit
 import CTunnel
 import Foundation
@@ -147,18 +148,100 @@ final class Library {
 
     /// Adds a folder on any drive and scans it.
     func addFolder(_ url: URL) throws -> ScanReport {
+        try scan(folder: try folderRow(for: url))
+    }
+
+    /// The folder's row, added if it's new (its drive too).
+    private func folderRow(for url: URL) throws -> Int64 {
         guard let volume = Volume.containing(url) else { throw StoreError(description: "\(url.path) isn't on a drive with an ID") }
         let driveID = try remember(volume)
         let inside = relativePath(url, in: volume)
         try store.run("INSERT OR IGNORE INTO folders (drive_id, path) VALUES (?, ?)", driveID, inside)
-        let folderID = try store.rows("SELECT id FROM folders WHERE drive_id = ? AND path = ?", driveID, inside)[0][0] as! Int64
-        return try scan(folder: folderID)
+        return try store.rows("SELECT id FROM folders WHERE drive_id = ? AND path = ?", driveID, inside)[0][0] as! Int64
     }
 
     /// Re-checks every folder: connected drives are walked again, the others left alone.
     func refresh(pausePerFile: TimeInterval = 0) throws -> [ScanReport] {
         try refreshDrives()
         return try store.rows("SELECT id FROM folders ORDER BY id").map { try scan(folder: $0[0] as! Int64, pausePerFile: pausePerFile) }
+    }
+
+    /// Re-checks the folders on one drive (when it's plugged in, or the viewer asks).
+    func refresh(drive driveID: Int64) throws -> [ScanReport] {
+        try store.rows("SELECT id FROM folders WHERE drive_id = ? ORDER BY id", driveID).map { try scan(folder: $0[0] as! Int64) }
+    }
+
+    /// The known drive with this ID, if the viewer added a folder from it.
+    func driveID(uuid: String) throws -> Int64? {
+        try store.rows("SELECT d.id FROM drives d WHERE d.uuid = ? AND EXISTS (SELECT 1 FROM folders f WHERE f.drive_id = d.id)", uuid).first?[0] as? Int64
+    }
+
+    // MARK: Removing folders and drives (the viewer's choice; files are never touched)
+
+    /// Takes a folder out of the library, with every film and episode from it that no other
+    /// folder of the viewer's holds. A drive left without folders is forgotten too.
+    /// Returns the items taken out, so their pictures can go as well.
+    @discardableResult
+    func removeFolder(_ id: Int64) throws -> [Int64] {
+        guard let row = try store.rows("SELECT f.drive_id, f.path, d.name FROM folders f JOIN drives d ON d.id = f.drive_id WHERE f.id = ?", id).first
+        else { return [] }
+        let driveID = row[0] as! Int64, path = row[1] as! String, driveName = row[2] as! String
+        return try store.transaction {
+            try store.run("DELETE FROM folders WHERE id = ?", id)
+            try store.run("DELETE FROM scans WHERE folder_id = ?", id)
+            let others = try store.rows("SELECT path FROM folders WHERE drive_id = ?", driveID).map { $0[0] as! String }
+            let gone: [Int64]
+            if others.isEmpty {
+                gone = try forgetDrive(driveID) // nothing else from that drive is in the library
+            } else {
+                gone = try store.rows("""
+                    SELECT id, path FROM items WHERE drive_id = ? AND (? = '' OR substr(path, 1, length(?) + 1) = ? || '/')
+                    """, driveID, path, path, path).filter { item in
+                    let inside = item[1] as! String
+                    return !others.contains { $0.isEmpty || inside.hasPrefix($0 + "/") } // another folder holds it
+                }.map { $0[0] as! Int64 }
+                try deleteItems(gone)
+            }
+            note("Removed \(path.isEmpty ? "all of '\(driveName)'" : "'\(path)' on '\(driveName)'") from the library, with \(gone.count) item\(gone.count == 1 ? "" : "s"). No file was touched.")
+            return gone
+        }
+    }
+
+    /// Takes a drive out of the library, with every folder, film and episode from it.
+    @discardableResult
+    func removeDrive(_ id: Int64) throws -> [Int64] {
+        guard let name = try store.rows("SELECT name FROM drives WHERE id = ?", id).first?[0] as? String else { return [] }
+        return try store.transaction {
+            let gone = try forgetDrive(id)
+            note("Removed '\(name)' from the library, with \(gone.count) item\(gone.count == 1 ? "" : "s"). Nothing on the drive was touched.")
+            return gone
+        }
+    }
+
+    /// Points a folder somewhere else. The new place joins first, so a film in both keeps its history.
+    func changeFolder(_ id: Int64, to url: URL) throws -> (report: ScanReport, gone: [Int64]) {
+        let newID = try folderRow(for: url)
+        let report = try scan(folder: newID)
+        return (report, newID == id ? [] : try removeFolder(id))
+    }
+
+    /// Everything the library knows about a drive, gone (inside a transaction).
+    private func forgetDrive(_ driveID: Int64) throws -> [Int64] {
+        let ids = try store.rows("SELECT id FROM items WHERE drive_id = ?", driveID).map { $0[0] as! Int64 }
+        try deleteItems(ids)
+        try store.run("DELETE FROM scans WHERE folder_id IN (SELECT id FROM folders WHERE drive_id = ?)", driveID)
+        try store.run("DELETE FROM folders WHERE drive_id = ?", driveID)
+        try store.run("DELETE FROM drive_names WHERE drive_id = ?", driveID)
+        try store.run("DELETE FROM drives WHERE id = ?", driveID)
+        return ids
+    }
+
+    private func deleteItems(_ ids: [Int64]) throws {
+        for start in stride(from: 0, to: ids.count, by: 400) {
+            let list = ids[start..<min(start + 400, ids.count)].map(String.init).joined(separator: ",") // our own row ids
+            try store.run("DELETE FROM details WHERE item_id IN (\(list))")
+            try store.run("DELETE FROM items WHERE id IN (\(list))")
+        }
     }
 
     /// Walks one folder. Files count as missing only after a complete walk of a
@@ -180,6 +263,14 @@ final class Library {
         let root = folder.isEmpty ? volume.url : volume.url.appendingPathComponent(folder)
         var seen = Set<Int64>()
         var problem: String?
+        // Whether the drive is still there, asked twice a second rather than for every file
+        // (asking means listing every mounted disk), and whenever a file can't be read.
+        var lastAsked = Date()
+        func stillConnected() -> Bool {
+            guard Date().timeIntervalSince(lastAsked) > 0.5 else { return true }
+            lastAsked = Date()
+            return volume.isConnected
+        }
         let walker = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey],
                                                     options: [.skipsHiddenFiles, .skipsPackageDescendants]) { url, error in
             problem = problem ?? "couldn't read \(url.lastPathComponent): \(error.localizedDescription)"
@@ -188,7 +279,7 @@ final class Library {
         while let url = walker?.nextObject() as? URL {
             guard Library.mediaExtensions.contains(url.pathExtension.lowercased()) else { continue }
             if pausePerFile > 0 { Thread.sleep(forTimeInterval: pausePerFile) }
-            guard volume.isConnected else { problem = "the drive was disconnected"; break }
+            guard pausePerFile > 0 ? volume.isConnected : stillConnected() else { problem = "the drive was disconnected"; break }
             do {
                 let (id, change) = try file(url, on: volume, driveID: driveID)
                 seen.insert(id)
@@ -366,6 +457,16 @@ final class Library {
         try store.run("UPDATE items SET hidden = ? WHERE id = ?", hidden, id)
     }
 
+    /// How many films and episodes the viewer removed from the library (they can be put back).
+    func hiddenCount() throws -> Int {
+        Int(try store.rows("SELECT COUNT(*) FROM items WHERE hidden != 0")[0][0] as! Int64)
+    }
+
+    /// Puts back everything the viewer removed from the library.
+    func unhideAll() throws {
+        try store.run("UPDATE items SET hidden = 0 WHERE hidden != 0")
+    }
+
     /// The first item whose file is called `fileName`, wherever it is.
     func item(named fileName: String) throws -> Int64? {
         try store.rows("SELECT id FROM items WHERE path = ? OR path LIKE ? ORDER BY id LIMIT 1", fileName, "%/" + fileName).first?[0] as? Int64
@@ -454,6 +555,10 @@ struct LibraryEntry: Identifiable, Equatable, Sendable {
     let duration: Double?
     let added: Double
     let drive: String
+    /// The drive's row in the library (a name can be shared by two drives).
+    let driveID: Int64
+    /// The file's size when last looked at: with its name, how Tunnel knows where the viewer stopped.
+    let size: Int64
     let connected: Bool
     let missing: Bool
     /// "video 3840x2160, audio 6 ch, subtitles", from the engine.
@@ -479,8 +584,27 @@ struct DriveSummary: Identifiable, Equatable, Sendable {
     let free: Int64?
     let capacity: Int64
     let isThisMac: Bool
-    /// The folders added from it, as their last path component ("Movies").
-    let folders: [String]
+    /// Where it's mounted, while it's connected.
+    let url: URL?
+    /// The folders added from it.
+    let folders: [FolderSummary]
+}
+
+/// A folder the viewer added, as the sidebar and Settings show it.
+struct FolderSummary: Identifiable, Equatable, Sendable {
+    let id: Int64
+    let driveID: Int64
+    /// Where it is inside its drive ("" for the whole drive).
+    let path: String
+    /// "Movies", or the drive's name for the whole drive.
+    let name: String
+    /// Where it is now, while its drive is connected.
+    let url: URL?
+    /// Films and episodes from it in the library (not the ones the viewer removed).
+    let count: Int
+
+    /// Whether an item at `path` inside the same drive comes from this folder.
+    func holds(_ itemPath: String) -> Bool { path.isEmpty || itemPath.hasPrefix(path + "/") }
 }
 
 extension Library {
@@ -490,7 +614,7 @@ extension Library {
         return try store.rows("""
             SELECT i.id, i.path, i.duration, i.added, i.missing_since, d.name, d.uuid, d.mount, i.streams,
                    t.title, t.year, t.plot, t.genres, t.certification, t.poster, t.backdrop, t.thumb, t.episode_title,
-                   t.show_title, t.show_plot, t.show_poster, t.show_backdrop
+                   t.show_title, t.show_plot, t.show_poster, t.show_backdrop, i.drive_id, i.size
             FROM items i JOIN drives d ON d.id = i.drive_id LEFT JOIN details t ON t.item_id = i.id
             WHERE i.hidden = 0 ORDER BY i.added DESC, i.path
             """).map { r in
@@ -520,6 +644,7 @@ extension Library {
             }
             var entry = LibraryEntry(id: r[0] as! Int64, url: url, path: path, title: title, detail: detail, episode: episode,
                                 duration: r[2] as? Double, added: r[3] as? Double ?? 0, drive: r[5] as! String,
+                                driveID: r[22] as! Int64, size: r[23] as? Int64 ?? 0,
                                 connected: volume != nil, missing: r[4] != nil, streams: r[8] as? String,
                                 plot: r[11] as? String, year: year.map(Int.init) ?? detail.flatMap { Int($0) },
                                 genres: (r[12] as? String)?.components(separatedBy: "\n") ?? [], certification: r[13] as? String,
@@ -609,15 +734,20 @@ extension Library {
     func drives() throws -> [DriveSummary] {
         let mounted = Dictionary(Volume.all().map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
         return try store.rows("SELECT id, uuid, name, capacity FROM drives ORDER BY name").map { r in
-            let id = r[0] as! Int64
+            let id = r[0] as! Int64, name = r[2] as! String
             let volume = mounted[r[1] as! String]
             let free = volume.flatMap { try? $0.url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage }
-            let folders = try store.rows("SELECT path FROM folders WHERE drive_id = ? ORDER BY path", id).map { row in
-                let path = row[0] as! String
-                return path.isEmpty ? (r[2] as! String) : (path as NSString).lastPathComponent
+            let folders = try store.rows("SELECT id, path FROM folders WHERE drive_id = ? ORDER BY path", id).map { row in
+                let folderID = row[0] as! Int64, path = row[1] as! String
+                let count = try store.rows("""
+                    SELECT COUNT(*) FROM items WHERE drive_id = ? AND hidden = 0 AND (? = '' OR substr(path, 1, length(?) + 1) = ? || '/')
+                    """, id, path, path, path)[0][0] as! Int64
+                return FolderSummary(id: folderID, driveID: id, path: path,
+                                     name: path.isEmpty ? name : (path as NSString).lastPathComponent,
+                                     url: volume.map { path.isEmpty ? $0.url : $0.url.appendingPathComponent(path) }, count: Int(count))
             }
-            return DriveSummary(id: id, name: r[2] as! String, connected: volume != nil, free: free,
-                                capacity: r[3] as? Int64 ?? 0, isThisMac: volume?.url.path == "/", folders: folders)
+            return DriveSummary(id: id, name: name, connected: volume != nil, free: free, capacity: r[3] as? Int64 ?? 0,
+                                isThisMac: volume?.url.path == "/", url: volume?.url, folders: folders)
         }
     }
 }

@@ -685,6 +685,21 @@ pub unsafe extern "C" fn tn_subtitles_cue_times(
     count
 }
 
+/// Makes plain subtitles (SRT, WebVTT) larger or smaller: 1.0 is Tunnel's own
+/// size. Styled subtitles keep their own sizes.
+///
+/// # Safety
+/// `subtitles` must be a track from this library.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_subtitles_set_text_scale(subtitles: *mut TNSubtitles, scale: f64) {
+    let Some(s) = (unsafe { subtitles.as_ref() }) else {
+        return;
+    };
+    if let Ok(mut inner) = s.inner.lock() {
+        inner.set_text_scale(scale);
+    }
+}
+
 /// Shows the lines at `time × scale + offset_seconds`: a sync to the speech.
 ///
 /// # Safety

@@ -124,6 +124,9 @@ int32_t tn_subtitles_cue_count(const TNSubtitles *subtitles);
 size_t tn_subtitles_cue_times(const TNSubtitles *subtitles, double *out, size_t capacity);
 /* Shows the lines at time x scale + offset_seconds (a sync to the speech). */
 void tn_subtitles_set_timing(TNSubtitles *subtitles, double scale, double offset_seconds);
+/* Makes plain subtitles (SRT, WebVTT) larger or smaller: 1.0 is Tunnel's own
+   size. Styled subtitles keep their own sizes. */
+void tn_subtitles_set_text_scale(TNSubtitles *subtitles, double scale);
 /* The video's rectangle on screen in pixels, and the video's own size. */
 void tn_subtitles_set_size(TNSubtitles *subtitles, int32_t frame_width, int32_t frame_height,
                            int32_t video_width, int32_t video_height);

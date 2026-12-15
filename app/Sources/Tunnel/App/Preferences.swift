@@ -1,0 +1,81 @@
+// The viewer's settings (Tunnel > Settings), kept in the app's preferences.
+// Tests get a store of their own (ViewerMemory.defaults), so they never touch
+// the viewer's. Players and the library read them here and follow changes.
+import Foundation
+import Observation
+
+@MainActor @Observable
+final class Preferences {
+    static let shared = Preferences()
+    /// Posted when any setting changes (open players follow at once).
+    static let changed = Notification.Name("app.tunnel.preferencesChanged")
+
+    // MARK: Playback
+
+    /// Something left part-way carries on where the viewer stopped; otherwise it starts from the
+    /// beginning (Resume and Continue Watching still carry on).
+    var resume = true { didSet { save("resume", resume) } }
+    /// Intros and recaps are skipped without a click.
+    var skipIntros = false { didSet { save("skipIntros", skipIntros) } }
+    /// The next episode plays by itself when the countdown ends.
+    var playNextEpisode = true { didSet { save("playNextEpisode", playNextEpisode) } }
+    /// How long Up Next counts down before the next episode, in seconds.
+    var upNextCountdown: Double = 10 { didSet { save("upNextCountdown", upNextCountdown) } }
+    /// How far the arrow keys, J and L, and the skip buttons jump, in seconds.
+    var skipSeconds: Double = 10 { didSet { save("skipSeconds", skipSeconds) } }
+    static let skipChoices: [Double] = [5, 10, 15, 30] // the lengths Apple draws a skip symbol for
+    /// Films open in full screen.
+    var openFullScreen = false { didSet { save("openFullScreen", openFullScreen) } }
+
+    // MARK: Subtitles and sound
+
+    /// nil: Automatic (the film's own choice, or the viewer's language when the sound is in another);
+    /// "off"; or a language code such as "en". Also learned from what the viewer picks while watching.
+    var subtitleLanguage: String? { didSet { save("subtitleLanguage", subtitleLanguage) } }
+    /// Subtitles for the deaf and hard of hearing, when a film has both kinds.
+    var subtitleSDH = false { didSet { save("subtitleSDH", subtitleSDH) } }
+    /// How big plain subtitles (SRT, WebVTT) are: 1 is Tunnel's own size.
+    var subtitleSize: Double = 1 { didSet { save("subtitleSize", subtitleSize) } }
+    static let subtitleSizes: [(String, Double)] = [("Small", 0.8), ("Standard", 1), ("Large", 1.25), ("Largest", 1.5)]
+    /// nil: the film's own choice; or a language code: the sound in that language when a film has it.
+    var audioLanguage: String? { didSet { save("audioLanguage", audioLanguage) } }
+
+    // MARK: Library
+
+    /// A drive of the library's that's plugged in is looked through for new films.
+    var lookWhenConnected = true { didSet { save("lookWhenConnected", lookWhenConnected) } }
+
+    /// Every key kept here, for resetting the self-test's store.
+    static let keys = ["resume", "skipIntros", "playNextEpisode", "upNextCountdown", "skipSeconds", "openFullScreen",
+                       "subtitleLanguage", "subtitleSDH", "subtitleSize", "audioLanguage", "lookWhenConnected"]
+
+    @ObservationIgnored private var loading = false
+
+    private init() { load() }
+
+    /// Reads every setting from the preferences (again, after the self-test resets them).
+    func load() {
+        loading = true
+        defer { loading = false }
+        let d = ViewerMemory.defaults
+        resume = d.object(forKey: "resume") as? Bool ?? true
+        skipIntros = d.bool(forKey: "skipIntros")
+        playNextEpisode = d.object(forKey: "playNextEpisode") as? Bool ?? true
+        upNextCountdown = d.object(forKey: "upNextCountdown") as? Double ?? 10
+        let skip = d.object(forKey: "skipSeconds") as? Double ?? 10
+        skipSeconds = Self.skipChoices.contains(skip) ? skip : 10
+        openFullScreen = d.bool(forKey: "openFullScreen")
+        subtitleLanguage = d.string(forKey: "subtitleLanguage")
+        subtitleSDH = d.bool(forKey: "subtitleSDH")
+        subtitleSize = min(2, max(0.5, d.object(forKey: "subtitleSize") as? Double ?? 1))
+        audioLanguage = d.string(forKey: "audioLanguage")
+        lookWhenConnected = d.object(forKey: "lookWhenConnected") as? Bool ?? true
+    }
+
+    private func save(_ key: String, _ value: Any?) {
+        guard !loading else { return }
+        if let value { ViewerMemory.defaults.set(value, forKey: key) } else { ViewerMemory.defaults.removeObject(forKey: key) }
+        NotificationCenter.default.post(name: Self.changed, object: nil)
+    }
+
+}

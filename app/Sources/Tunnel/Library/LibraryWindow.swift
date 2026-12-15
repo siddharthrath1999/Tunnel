@@ -98,12 +98,17 @@ private struct LibrarySidebar: View {
                             Image(systemName: drive.connected ? "externaldrive.fill" : "externaldrive.badge.xmark")
                         }
                         .tag(LibraryModel.Section.drive(drive.id))
+                        .contextMenu { DriveMenu(model: model, drive: drive) }
                     }
                 }
             }
             if let mac = model.drives.first(where: { $0.isThisMac && !$0.folders.isEmpty }) {
                 Section("On this Mac") {
-                    Label(mac.folders.joined(separator: ", "), systemImage: "folder").tag(LibraryModel.Section.drive(mac.id))
+                    ForEach(mac.folders) { folder in
+                        Label(folder.name, systemImage: "folder")
+                            .tag(LibraryModel.Section.folder(folder.id))
+                            .contextMenu { FolderMenu(model: model, folder: folder) }
+                    }
                 }
             }
         }
@@ -121,13 +126,84 @@ private struct LibrarySidebar: View {
     }
 }
 
+/// A drive's right-click menu in the sidebar.
+private struct DriveMenu: View {
+    let model: LibraryModel
+    let drive: DriveSummary
+
+    var body: some View {
+        Button("Look Through Again") { model.lookAgain(drive) }.disabled(!drive.connected)
+        Button("Show in Finder") { model.showInFinder(drive) }.disabled(!drive.connected)
+        Button("Add Another Folder from “\(drive.name)”…") { model.chooseFolders(startingAt: drive.url) }.disabled(!drive.connected)
+        if drive.folders.count == 1, let folder = drive.folders.first, !folder.path.isEmpty {
+            Button("Change Folder…") { model.chooseNewPlace(for: folder) }
+        }
+        if drive.folders.count > 1 {
+            Menu("Remove a Folder") {
+                ForEach(drive.folders) { folder in Button("\(folder.name)…") { model.askToRemove(folder) } }
+            }
+        }
+        Divider()
+        Button("Remove “\(drive.name)” from Library…") { model.askToRemove(drive) }
+    }
+}
+
+/// A folder's right-click menu in the sidebar.
+private struct FolderMenu: View {
+    let model: LibraryModel
+    let folder: FolderSummary
+
+    var body: some View {
+        Button("Look Through Again") { model.lookAgain(folder) }.disabled(folder.url == nil)
+        Button("Show in Finder") { model.showInFinder(folder) }.disabled(folder.url == nil)
+        Button("Change Folder…") { model.chooseNewPlace(for: folder) }
+        Divider()
+        Button("Remove “\(folder.name)” from Library…") { model.askToRemove(folder) }
+    }
+}
+
+/// A film's or an episode's right-click menu.
+private struct EntryMenu: View {
+    let model: LibraryModel
+    let entry: LibraryEntry
+    var inContinueWatching = false
+
+    var body: some View {
+        let started = model.progress(entry) != nil
+        Button(started ? "Resume" : "Play") { model.play(entry, start: started ? .resume : .usual) }
+        if started { Button("Play from the Start") { model.play(entry, start: .beginning) } }
+        Divider()
+        Button("Show in Finder") { model.showInFinder(entry) }.disabled(!entry.connected || entry.missing)
+        if inContinueWatching { Button("Remove from Continue Watching") { model.forgetPlace(entry) } }
+        Button("Remove from Library") { model.hide([entry]) }
+    }
+}
+
+/// A show's right-click menu.
+private struct ShowMenu: View {
+    let model: LibraryModel
+    let show: LibraryShow
+
+    var body: some View {
+        if let next = show.episodes.first(where: { model.progress($0) != nil }) ?? show.episodes.first {
+            let started = model.progress(next) != nil
+            Button(next.episode.map { "\(started ? "Resume" : "Play") S\($0.season) · E\($0.episode)" } ?? "Play") {
+                model.play(next, start: started ? .resume : .usual)
+            }
+            Divider()
+            Button("Show in Finder") { model.showInFinder(next) }.disabled(!next.connected || next.missing)
+        }
+        Button("Remove “\(show.name)” from Library") { model.hide(show.episodes) }
+    }
+}
+
 // MARK: - Detail
 
 private struct LibraryDetail: View {
     @Bindable var model: LibraryModel
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $model.pages) {
             Group {
                 if !model.searchText.trimmingCharacters(in: .whitespaces).isEmpty {
                     EntryGrid(model: model, title: "“\(model.searchText)”", entries: model.searchResults)
@@ -136,15 +212,18 @@ private struct LibraryDetail: View {
                 case .home: HomeView(model: model)
                 case .films: EntryGrid(model: model, title: "Films", entries: model.films)
                 case .shows: ShowsGrid(model: model)
-                case .drive(let id): EntryGrid(model: model, title: model.drives.first { $0.id == id }?.name ?? "Drive", entries: model.entries(on: id))
+                case .drive(let id):
+                    EntryGrid(model: model, title: model.drives.first { $0.id == id }?.name ?? "Drive", entries: model.cards(for: model.entries(on: id)))
+                case .folder(let id):
+                    EntryGrid(model: model, title: model.folder(id)?.name ?? "Folder", entries: model.cards(for: model.entries(inFolder: id)))
                 }
                 }
             }
-            .navigationDestination(for: String.self) { name in
-                if let show = model.shows.first(where: { $0.name == name }) { ShowView(model: model, show: show) }
-            }
-            .navigationDestination(for: Int64.self) { id in
-                if let film = model.entries.first(where: { $0.id == id }) { FilmView(model: model, entry: film) }
+            .navigationDestination(for: LibraryModel.Page.self) { page in
+                switch page {
+                case .show(let name): if let show = model.show(named: name) { ShowView(model: model, show: show) }
+                case .film(let id): if let film = model.entry(id) { FilmView(model: model, entry: film) }
+                }
             }
         }
         .background(Color(red: 9 / 255, green: 9 / 255, blue: 11 / 255))
@@ -181,16 +260,21 @@ private struct Hero: View {
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            CardPicture(model: model, entry: entry)
+            Backdrop(model: model, entry: entry)
                 .frame(height: 300)
+                .frame(maxWidth: .infinity)
+                .clipped()
                 .overlay(LinearGradient(colors: [.black.opacity(0.75), .clear], startPoint: .bottom, endPoint: .center))
             VStack(alignment: .leading, spacing: 8) {
                 Text(label.uppercased()).font(.system(size: 12, weight: .semibold)).tracking(1.6).foregroundStyle(.white.opacity(0.7))
                 Text(entry.title).font(.system(size: 34, weight: .bold))
                 if let line = facts(entry) { Text(line).font(.system(size: 15)).foregroundStyle(.white.opacity(0.8)) }
-                Button { model.play(entry) } label: { Label(entry.episode.map { "Play S\($0.season) · E\($0.episode)" } ?? "Play", systemImage: "play.fill") }
-                    .buttonStyle(PillButtonStyle(prominent: true))
-                    .padding(.top, 6)
+                let verb = model.progress(entry) == nil ? "Play" : "Resume"
+                Button { model.play(entry, start: .resume) } label: {
+                    Label(entry.episode.map { "\(verb) S\($0.season) · E\($0.episode)" } ?? verb, systemImage: "play.fill")
+                }
+                .buttonStyle(PillButtonStyle(prominent: true))
+                .padding(.top, 6)
             }
             .foregroundStyle(.white)
             .padding(28)
@@ -210,7 +294,10 @@ private struct Shelf: View {
             Text(title).font(.system(size: 20, weight: .semibold))
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 18) {
-                    ForEach(entries) { entry in EntryCard(model: model, entry: entry).frame(width: 240) }
+                    ForEach(entries) { entry in
+                        EntryCard(model: model, entry: entry).frame(width: 240)
+                            .contextMenu { EntryMenu(model: model, entry: entry, inContinueWatching: true) }
+                    }
                 }
             }
         }
@@ -227,7 +314,9 @@ private struct EntryGrid: View {
             VStack(alignment: .leading, spacing: 18) {
                 Text(title).font(.system(size: 28, weight: .bold))
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 18)], alignment: .leading, spacing: 24) {
-                    ForEach(entries) { entry in PosterCard(model: model, entry: entry) }
+                    ForEach(entries) { entry in
+                        PosterCard(model: model, entry: entry, subtitle: entry.episode == nil ? nil : model.show(named: entry.title).map(episodeCount))
+                    }
                 }
             }
             .padding(32)
@@ -250,10 +339,7 @@ private struct ShowsGrid: View {
         }
     }
 
-    private func count(_ show: LibraryShow) -> String {
-        let seasons = show.seasons.count, episodes = show.episodes.count
-        return (seasons > 1 ? "\(seasons) seasons · " : "") + "\(episodes) episode\(episodes == 1 ? "" : "s")"
-    }
+    private func count(_ show: LibraryShow) -> String { episodeCount(show) }
 }
 
 /// A show: its seasons and episodes, and where they are.
@@ -276,8 +362,9 @@ private struct ShowView: View {
                     Text(plot).font(.system(size: 15)).foregroundStyle(.white.opacity(0.85)).frame(maxWidth: 720, alignment: .leading)
                 }
                 if let next = show.episodes.first(where: { model.progress($0) != nil }) ?? show.episodes.first {
-                    Button { model.play(next) } label: {
-                        Label(next.episode.map { "Play S\($0.season) · E\($0.episode)" } ?? "Play", systemImage: "play.fill")
+                    let started = model.progress(next) != nil
+                    Button { model.play(next, start: started ? .resume : .usual) } label: {
+                        Label(next.episode.map { "\(started ? "Resume" : "Play") S\($0.season) · E\($0.episode)" } ?? "Play", systemImage: "play.fill")
                     }
                     .buttonStyle(PillButtonStyle(prominent: true))
                 }
@@ -312,8 +399,9 @@ private struct ShowView: View {
 }
 
 private struct EpisodeRow: View {
-    @Bindable var model: LibraryModel
+    let model: LibraryModel
     let entry: LibraryEntry
+    @State private var hovering = false
 
     var body: some View {
         Button { model.play(entry) } label: {
@@ -329,24 +417,32 @@ private struct EpisodeRow: View {
                 }
                 Spacer(minLength: 0)
             }
+            .padding(6)
+            .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(hovering ? 0.07 : 0)))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.15), value: hovering)
+        .contextMenu { EntryMenu(model: model, entry: entry) }
     }
 }
 
-/// A film or episode: its picture, title and a line of facts.
+/// A film or episode: its picture, title and a line of facts (Continue Watching: a click carries on).
 private struct EntryCard: View {
-    @Bindable var model: LibraryModel
+    let model: LibraryModel
     let entry: LibraryEntry
+    @State private var hovering = false
 
     var body: some View {
-        Button { model.play(entry) } label: {
+        Button { model.play(entry, start: .resume) } label: {
             VStack(alignment: .leading, spacing: 8) {
                 CardPicture(model: model, entry: entry)
                     .aspectRatio(16 / 9, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                     .overlay(alignment: .bottom) { ProgressLine(value: model.progress(entry)) }
+                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.white.opacity(hovering ? 0.5 : 0), lineWidth: 1.5))
+                    .scaleEffect(hovering ? 1.03 : 1)
                 Text(entry.title).font(.system(size: 15, weight: .semibold)).lineLimit(1)
                 Text(facts(entry) ?? " ").font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
                 if !entry.connected { NotConnected(drive: entry.drive) }
@@ -354,6 +450,8 @@ private struct EntryCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.18), value: hovering)
         .accessibilityLabel(entry.connected ? entry.title : "\(entry.title), on “\(entry.drive)”, not connected")
     }
 }
@@ -379,82 +477,117 @@ private struct PosterShelf: View {
 /// A film's or a show's poster (2:3): the viewer's own artwork, else a frame from the film
 /// with its title over it. A film opens its page; a show, its seasons.
 private struct PosterCard: View {
-    @Bindable var model: LibraryModel
+    let model: LibraryModel
     let entry: LibraryEntry
     var subtitle: String?
+    /// The poster, and which poster it is (a show's card can come to stand for another episode).
+    @State private var art: NSImage?
+    @State private var artFor: String?
+    @State private var hovering = false
+
+    init(model: LibraryModel, entry: LibraryEntry, subtitle: String? = nil) {
+        self.model = model
+        self.entry = entry
+        self.subtitle = subtitle
+        let wanted = Self.wanted(entry)
+        _art = State(initialValue: model.pictures.cachedArt(wanted.key, from: wanted.source))
+        _artFor = State(initialValue: wanted.id)
+    }
+
+    /// Which poster the card shows: its key in the caches folder, where it comes from, and both together.
+    private static func wanted(_ entry: LibraryEntry) -> (key: String, source: URL?, id: String) {
+        let isShow = entry.episode != nil
+        let key = isShow ? "show-\(entry.title)-poster" : "\(entry.id)-poster"
+        let source = isShow ? entry.showPoster : entry.poster
+        return (key, source, key + "|" + (source?.path ?? ""))
+    }
 
     var body: some View {
         let isShow = entry.episode != nil
-        let key = isShow ? "show-\(entry.title)-poster" : "\(entry.id)-poster"
-        Group {
-            if isShow { NavigationLink(value: entry.title) { card(key: key, isShow: isShow) } }
-            else { NavigationLink(value: entry.id) { card(key: key, isShow: isShow) } }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(entry.connected ? entry.title : "\(entry.title), on “\(entry.drive)”, not connected")
+        NavigationLink(value: isShow ? LibraryModel.Page.show(entry.title) : .film(entry.id)) { card(isShow: isShow) }
+            .buttonStyle(.plain)
+            .contextMenu {
+                if isShow, let show = model.show(named: entry.title) { ShowMenu(model: model, show: show) }
+                else if !isShow { EntryMenu(model: model, entry: entry) }
+            }
+            .accessibilityLabel(entry.connected ? entry.title : "\(entry.title), on “\(entry.drive)”, not connected")
     }
 
-    private func card(key: String, isShow: Bool) -> some View {
-            VStack(alignment: .leading, spacing: 8) {
-                // A 2:3 box sized by the grid; the picture fills it and is cut to it, whatever its own shape.
-                Color(white: 0.12)
-                    .aspectRatio(2 / 3, contentMode: .fit)
-                    .overlay {
-                        if let art = model.pictures.art[key] {
-                            Image(nsImage: art).resizable().aspectRatio(contentMode: .fill)
-                        } else {
-                            CardPicture(model: model, entry: entry)
-                        }
+    private func card(isShow: Bool) -> some View {
+        let wanted = Self.wanted(entry)
+        let poster = artFor == wanted.id ? art : nil
+        return VStack(alignment: .leading, spacing: 8) {
+            // A 2:3 box sized by the grid; the picture fills it and is cut to it, whatever its own shape.
+            Color(white: 0.12)
+                .aspectRatio(2 / 3, contentMode: .fit)
+                .overlay {
+                    if let poster {
+                        Image(nsImage: poster).resizable().aspectRatio(contentMode: .fill)
+                    } else {
+                        CardPicture(model: model, entry: entry)
                     }
-                    // Without the viewer's own poster: the title over a shade, both held to the box.
-                    .overlay {
-                        if model.pictures.art[key] == nil {
-                            LinearGradient(colors: [.black.opacity(0.85), .clear], startPoint: .bottom, endPoint: .center)
-                        }
-                    }
-                    .overlay(alignment: .bottomLeading) {
-                        if model.pictures.art[key] == nil {
-                            Text(entry.title).font(.system(size: 17, weight: .bold)).foregroundStyle(.white).lineLimit(3).padding(12)
-                        }
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                .opacity(entry.connected && !entry.missing ? 1 : 0.5)
-                .task(id: key + ((isShow ? entry.showPoster : entry.poster)?.path ?? "")) {
-                    model.pictures.loadArt(key, from: isShow ? entry.showPoster : entry.poster, longestSide: 720)
                 }
-                Text(entry.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
-                Text(subtitle ?? (isShow ? "Show" : facts(entry) ?? " ")).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
-                if !entry.connected { NotConnected(drive: entry.drive) }
-            }
-            .contentShape(Rectangle())
+                // Without the viewer's own poster: the title over a shade, both held to the box.
+                .overlay {
+                    if poster == nil {
+                        LinearGradient(colors: [.black.opacity(0.85), .clear], startPoint: .bottom, endPoint: .center)
+                    }
+                }
+                .overlay(alignment: .bottomLeading) {
+                    if poster == nil {
+                        Text(entry.title).font(.system(size: 17, weight: .bold)).foregroundStyle(.white).lineLimit(3).padding(12)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.white.opacity(hovering ? 0.5 : 0), lineWidth: 1.5))
+                .scaleEffect(hovering ? 1.04 : 1)
+                .opacity(entry.connected && !entry.missing ? 1 : 0.5)
+                .task(id: wanted.id) {
+                    guard artFor != wanted.id || art == nil else { return }
+                    let image = await model.pictures.art(wanted.key, from: wanted.source, longestSide: 720)
+                    art = image
+                    artFor = wanted.id
+                }
+            Text(entry.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+            Text(subtitle ?? (isShow ? "Show" : facts(entry) ?? " ")).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+            if !entry.connected { NotConnected(drive: entry.drive) }
+        }
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.18), value: hovering)
     }
 }
 
 /// The top of a film or show page: the viewer's own backdrop (else a frame), their poster, and the words.
 private struct Banner<Words: View>: View {
-    @Bindable var model: LibraryModel
+    let model: LibraryModel
     let entry: LibraryEntry
     let key: String
     let backdrop: URL?
     let poster: URL?
     @ViewBuilder let words: () -> Words
+    @State private var posterArt: NSImage?
+
+    init(model: LibraryModel, entry: LibraryEntry, key: String, backdrop: URL?, poster: URL?, @ViewBuilder words: @escaping () -> Words) {
+        self.model = model
+        self.entry = entry
+        self.key = key
+        self.backdrop = backdrop
+        self.poster = poster
+        self.words = words
+        _posterArt = State(initialValue: model.pictures.cachedArt(key + "-poster", from: poster))
+    }
 
     var body: some View {
         ZStack(alignment: .bottomLeading) {
-            Group {
-                if let art = model.pictures.art[key + "-backdrop"] {
-                    Image(nsImage: art).resizable().aspectRatio(contentMode: .fill)
-                } else {
-                    CardPicture(model: model, entry: entry)
-                }
-            }
-            .frame(height: 340)
-            .frame(maxWidth: .infinity)
-            .clipped()
-            .overlay(LinearGradient(colors: [.black.opacity(0.85), .black.opacity(0.1)], startPoint: .bottom, endPoint: .top))
+            Backdrop(model: model, entry: entry, key: key, source: backdrop)
+                .frame(height: 340)
+                .frame(maxWidth: .infinity)
+                .clipped()
+                .overlay(LinearGradient(colors: [.black.opacity(0.85), .black.opacity(0.1)], startPoint: .bottom, endPoint: .top))
             HStack(alignment: .bottom, spacing: 22) {
-                if let art = model.pictures.art[key + "-poster"] {
-                    Image(nsImage: art).resizable().aspectRatio(2 / 3, contentMode: .fill)
+                if let posterArt {
+                    Image(nsImage: posterArt).resizable().aspectRatio(2 / 3, contentMode: .fill)
                         .frame(width: 140, height: 210).clipShape(RoundedRectangle(cornerRadius: 10))
                         .shadow(color: .black.opacity(0.5), radius: 12)
                 }
@@ -463,9 +596,51 @@ private struct Banner<Words: View>: View {
             .padding(26)
         }
         .clipShape(RoundedRectangle(cornerRadius: 18))
-        .task(id: key + (backdrop?.path ?? "") + (poster?.path ?? "")) {
-            model.pictures.loadArt(key + "-backdrop", from: backdrop, longestSide: 1800)
-            model.pictures.loadArt(key + "-poster", from: poster, longestSide: 720)
+        .task(id: key + (poster?.path ?? "")) {
+            posterArt = await model.pictures.art(key + "-poster", from: poster, longestSide: 720)
+        }
+    }
+}
+
+/// A wide picture for the top of Home or a page: the viewer's own backdrop (or TMDB's), else a frame from the film.
+private struct Backdrop: View {
+    let model: LibraryModel
+    let entry: LibraryEntry
+    let key: String
+    let source: URL?
+    @State private var art: NSImage?
+    @State private var artFor: String?
+
+    /// For Home: a film's own backdrop, or an episode's show's.
+    init(model: LibraryModel, entry: LibraryEntry) {
+        let isEpisode = entry.episode != nil
+        self.init(model: model, entry: entry, key: isEpisode ? "show-\(entry.title)" : "\(entry.id)",
+                  source: isEpisode ? entry.showBackdrop : entry.backdrop)
+    }
+
+    init(model: LibraryModel, entry: LibraryEntry, key: String, source: URL?) {
+        self.model = model
+        self.entry = entry
+        self.key = key
+        self.source = source
+        _art = State(initialValue: model.pictures.cachedArt(key + "-backdrop", from: source))
+        _artFor = State(initialValue: key + "|" + (source?.path ?? ""))
+    }
+
+    var body: some View {
+        let wanted = key + "|" + (source?.path ?? "")
+        Group {
+            if let art, artFor == wanted {
+                Image(nsImage: art).resizable().aspectRatio(contentMode: .fill)
+            } else {
+                CardPicture(model: model, entry: entry)
+            }
+        }
+        .task(id: wanted) {
+            guard artFor != wanted || art == nil else { return }
+            let image = await model.pictures.art(key + "-backdrop", from: source, longestSide: 1800)
+            art = image
+            artFor = wanted
         }
     }
 }
@@ -492,10 +667,10 @@ private struct FilmView: View {
                 }
                 HStack(spacing: 12) {
                     if let progress = model.progress(entry), let duration = entry.duration {
-                        Button { model.play(entry) } label: { Label("Resume", systemImage: "play.fill") }
+                        Button { model.play(entry, start: .resume) } label: { Label("Resume", systemImage: "play.fill") }
                             .buttonStyle(PillButtonStyle(prominent: true))
                         Text(left(duration * (1 - progress))).font(.system(size: 14)).foregroundStyle(.secondary)
-                        Button { model.play(entry, fromStart: true) } label: { Label("Play from the start", systemImage: "arrow.counterclockwise") }
+                        Button { model.play(entry, start: .beginning) } label: { Label("Play from the start", systemImage: "arrow.counterclockwise") }
                             .buttonStyle(PillButtonStyle())
                     } else {
                         Button { model.play(entry) } label: { Label("Play", systemImage: "play.fill") }
@@ -524,6 +699,12 @@ private struct FilmView: View {
     }
 }
 
+/// "2 seasons · 14 episodes", or "4 episodes".
+private func episodeCount(_ show: LibraryShow) -> String {
+    let seasons = show.seasons.count, episodes = show.episodes.count
+    return (seasons > 1 ? "\(seasons) seasons · " : "") + "\(episodes) episode\(episodes == 1 ? "" : "s")"
+}
+
 /// "4K", "1080p" or "720p", from the picture's size.
 private func quality(_ entry: LibraryEntry) -> String? {
     guard let streams = entry.streams, let match = streams.range(of: #"video (\d+)x(\d+)"#, options: .regularExpression) else { return nil }
@@ -544,13 +725,23 @@ private func left(_ seconds: Double) -> String { length(seconds) + " left" }
 
 /// The film's own picture, or a quiet stand-in until it's made (or while its drive is away).
 private struct CardPicture: View {
-    @Bindable var model: LibraryModel
+    let model: LibraryModel
     let entry: LibraryEntry
+    /// The picture, and which film it's from (a show's card can come to stand for another episode).
+    @State private var image: NSImage?
+    @State private var imageFor: Int64?
+
+    init(model: LibraryModel, entry: LibraryEntry) {
+        self.model = model
+        self.entry = entry
+        _image = State(initialValue: model.pictures.cachedFrame(entry.id))
+        _imageFor = State(initialValue: entry.id)
+    }
 
     var body: some View {
         ZStack {
             LinearGradient(colors: [Color(white: 0.16), Color(white: 0.08)], startPoint: .top, endPoint: .bottom)
-            if let image = model.pictures.images[entry.id] {
+            if let image, imageFor == entry.id {
                 Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
             } else {
                 Image(systemName: entry.episode == nil ? "film" : "tv").font(.system(size: 26)).foregroundStyle(.white.opacity(0.25))
@@ -558,7 +749,12 @@ private struct CardPicture: View {
         }
         .opacity(entry.connected && !entry.missing ? 1 : 0.45)
         .clipped()
-        .task(id: entry.id) { model.pictures.load(entry) }
+        .task(id: "\(entry.id)-\(entry.connected)") {
+            guard imageFor != entry.id || image == nil else { return }
+            let made = await model.pictures.frame(for: entry)
+            image = made
+            imageFor = entry.id
+        }
     }
 }
 

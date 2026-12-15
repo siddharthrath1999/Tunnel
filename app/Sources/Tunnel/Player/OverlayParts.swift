@@ -330,7 +330,7 @@ struct Scrubber: View {
         .accessibilityElement()
         .accessibilityLabel("Playback position")
         .accessibilityValue("\(timeText(model.time)) of \(timeText(model.duration))")
-        .accessibilityAdjustableAction { direction in model.skip(direction == .increment ? 10 : -10) }
+        .accessibilityAdjustableAction { direction in model.skip(direction == .increment ? model.skipSeconds : -model.skipSeconds) }
     }
 }
 

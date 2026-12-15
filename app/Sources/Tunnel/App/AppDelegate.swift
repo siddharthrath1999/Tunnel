@@ -12,6 +12,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         if SelfTest.enabled { ViewerMemory.resetForTests() }
         NSApp.mainMenu = MainMenu.make()
+        // The skip length in Settings names the Playback menu's items and the media keys' buttons.
+        NotificationCenter.default.addObserver(forName: Preferences.changed, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                MainMenu.updateSkipTitles()
+                NowPlaying.shared.updateSkipIntervals()
+            }
+        }
         // A file named on the command line opens straight away (handy for testing).
         for path in CommandLine.arguments.dropFirst() where !path.hasPrefix("-") {
             open(URL(fileURLWithPath: path))
@@ -35,9 +42,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
-    func open(_ url: URL) {
+    func open(_ url: URL, start: PlayStart = .usual) {
         do {
-            let player = try PlayerWindowController(url: url)
+            let player = try PlayerWindowController(url: url, start: start)
             player.onClose = { [weak self, weak player] in
                 guard let self else { return }
                 players.removeAll { $0 === player }
@@ -68,7 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
         panel.message = "Choose films or episodes to play"
-        if panel.runModal() == .OK { panel.urls.forEach(open) }
+        if panel.runModal() == .OK { panel.urls.forEach { open($0) } }
     }
 
     /// The library window: Home, films, shows and drives (or the first-run screen).
@@ -76,7 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if library == nil {
             if SelfTest.mode == "library" || SelfTest.mode == "library-demo" { SelfTest.emptyLibrary() } // they start from nothing
             let model = LibraryModel()
-            model.onPlay = { [weak self] url in self?.open(url) }
+            model.onPlay = { [weak self] url, start in self?.open(url, start: start) }
             library = LibraryWindowController(model: model)
         } else {
             library?.model.reload() // Continue Watching up to date

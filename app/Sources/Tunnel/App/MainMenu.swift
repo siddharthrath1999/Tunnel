@@ -2,6 +2,7 @@
 // through the responder chain; plain keys like Space work there too.
 import AppKit
 
+@MainActor
 enum MainMenu {
     static func make() -> NSMenu {
         let main = NSMenu()
@@ -28,8 +29,8 @@ enum MainMenu {
 
         let playback = submenu(in: main, title: "Playback")
         item(playback, "Play", #selector(PlayerWindowController.togglePlayback(_:)), " ", [])
-        item(playback, "Back 10 Seconds", #selector(PlayerWindowController.skipBackward(_:)), arrow(NSLeftArrowFunctionKey), [])
-        item(playback, "Forward 10 Seconds", #selector(PlayerWindowController.skipForward(_:)), arrow(NSRightArrowFunctionKey), [])
+        item(playback, skipTitle(back: true), #selector(PlayerWindowController.skipBackward(_:)), arrow(NSLeftArrowFunctionKey), [])
+        item(playback, skipTitle(back: false), #selector(PlayerWindowController.skipForward(_:)), arrow(NSRightArrowFunctionKey), [])
         item(playback, "Start from the Beginning", #selector(PlayerWindowController.startOver(_:)), "0", [])
         playback.addItem(.separator())
         item(playback, "Volume Up", #selector(PlayerWindowController.volumeUp(_:)), arrow(NSUpArrowFunctionKey), [])
@@ -63,6 +64,23 @@ enum MainMenu {
         NSApp.helpMenu = help
 
         return main
+    }
+
+    /// "Back 10 Seconds", with the length chosen in Settings.
+    static func skipTitle(back: Bool) -> String {
+        "\(back ? "Back" : "Forward") \(Int(Preferences.shared.skipSeconds)) Seconds"
+    }
+
+    /// Renames the skip items after the length changes in Settings.
+    static func updateSkipTitles() {
+        func visit(_ menu: NSMenu) {
+            for item in menu.items {
+                if item.action == #selector(PlayerWindowController.skipBackward(_:)) { item.title = skipTitle(back: true) }
+                if item.action == #selector(PlayerWindowController.skipForward(_:)) { item.title = skipTitle(back: false) }
+                if let submenu = item.submenu { visit(submenu) }
+            }
+        }
+        if let main = NSApp.mainMenu { visit(main) }
     }
 
     private static func submenu(in menu: NSMenu, title: String) -> NSMenu {

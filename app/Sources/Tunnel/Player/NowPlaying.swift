@@ -38,13 +38,20 @@ final class NowPlaying {
         MPNowPlayingInfoCenter.default().playbackState = .stopped
     }
 
+    /// The skip length chosen in Settings, for the media keys and Control Center's buttons.
+    func updateSkipIntervals() {
+        let commands = MPRemoteCommandCenter.shared()
+        commands.skipForwardCommand.preferredIntervals = [NSNumber(value: Preferences.shared.skipSeconds)]
+        commands.skipBackwardCommand.preferredIntervals = [NSNumber(value: Preferences.shared.skipSeconds)]
+    }
+
     /// For tests: what a media key would do, without pressing one.
     func press(_ command: String) {
         guard let model else { return }
         switch command {
         case "playPause": model.togglePlay()
-        case "forward": model.skip(10)
-        case "back": model.skip(-10)
+        case "forward": model.skip(model.skipSeconds)
+        case "back": model.skip(-model.skipSeconds)
         default: break
         }
     }
@@ -66,13 +73,13 @@ final class NowPlaying {
         on(commands.togglePlayPauseCommand) { model, _ in model.togglePlay(from: "a media key") }
         on(commands.playCommand) { model, _ in if !model.isPlaying { model.togglePlay(from: "a media key") } }
         on(commands.pauseCommand) { model, _ in if model.isPlaying { model.togglePlay(from: "a media key") } }
-        commands.skipForwardCommand.preferredIntervals = [10]
-        commands.skipBackwardCommand.preferredIntervals = [10]
-        on(commands.skipForwardCommand) { model, _ in model.skip(10) }
-        on(commands.skipBackwardCommand) { model, _ in model.skip(-10) }
-        // The keyboard's ⏮ and ⏭ keys: 10 seconds for now; the next episode once Up Next exists.
-        on(commands.nextTrackCommand) { model, _ in model.skip(10) }
-        on(commands.previousTrackCommand) { model, _ in model.skip(-10) }
+        commands.skipForwardCommand.preferredIntervals = [NSNumber(value: Preferences.shared.skipSeconds)]
+        commands.skipBackwardCommand.preferredIntervals = [NSNumber(value: Preferences.shared.skipSeconds)]
+        on(commands.skipForwardCommand) { model, _ in model.skip(model.skipSeconds) }
+        on(commands.skipBackwardCommand) { model, _ in model.skip(-model.skipSeconds) }
+        // The keyboard's ⏮ and ⏭ keys: a skip for now; the next episode once Up Next exists.
+        on(commands.nextTrackCommand) { model, _ in model.skip(model.skipSeconds) }
+        on(commands.previousTrackCommand) { model, _ in model.skip(-model.skipSeconds) }
         on(commands.changePlaybackPositionCommand) { model, event in
             if let event = event as? MPChangePlaybackPositionCommandEvent { model.seek(to: event.positionTime) }
         }

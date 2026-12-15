@@ -20,6 +20,8 @@ struct Pulse: Equatable {
     enum Kind: Equatable {
         case skip(Double)
         case volume(Float, muted: Bool)
+        /// An intro or recap skipped by itself ("Intro skipped").
+        case skipped(String)
     }
     let kind: Kind
 }
@@ -39,6 +41,10 @@ final class SessionBox: @unchecked Sendable {
         set { lock.lock(); reader = newValue; lock.unlock() }
     }
 }
+
+/// Where a film starts: as the viewer's setting says (carry on where they stopped, or not), carrying
+/// on whatever the setting (Resume, Continue Watching), or from the very beginning.
+enum PlayStart: Sendable { case usual, resume, beginning }
 
 @MainActor @Observable
 final class PlayerModel {
@@ -114,8 +120,10 @@ final class PlayerModel {
     /// (the bar is at most 1040 pt wide, with 28 pt margins).
     static func cornerTrailing(in width: CGFloat) -> CGFloat { max(28, (width - 1040) / 2) }
     static let cornerBottom: CGFloat = 124
-    /// Up Next counts down this long from the credits, then plays the next episode.
-    static let upNextCountdown: Double = 10
+    /// Up Next counts down this long from the credits (Settings), then plays the next episode.
+    static var upNextCountdown: Double { Preferences.shared.upNextCountdown }
+    /// How far a skip goes (Settings): the arrow keys, J and L, the buttons and the media keys.
+    var skipSeconds: Double { Preferences.shared.skipSeconds }
     /// The part of the window that spot's buttons can take (top-left coordinates): while one
     /// shows, a click there belongs to the buttons, never to the picture, controls up or not.
     static func cornerArea(in size: CGSize) -> CGRect {
@@ -154,10 +162,14 @@ final class PlayerModel {
     @ObservationIgnored private var pictureInPicture: PictureInPicture?
     @ObservationIgnored private var driveWatcher: DriveWatcher?
     @ObservationIgnored private let box = SessionBox()
+    /// Intros and recaps already skipped by themselves (by where they end): one the viewer goes
+    /// back into stays, as they want to see it.
+    @ObservationIgnored private var autoSkipped = Set<Double>()
+    @ObservationIgnored private var preferencesObserver: NSObjectProtocol?
 
     init(url: URL) throws {
         self.url = url
-        let session = try Session(path: url.path)
+        let session = try Session(path: url.path, audioLanguage: Preferences.shared.audioLanguage)
         session.chooseSubtitles(PlayerModel.preferredSubtitle(in: session.subtitleTracks, audio: session.audio))
         let files = SubtitleFiles.find(for: url)
         subtitleFiles = files
@@ -183,6 +195,10 @@ final class PlayerModel {
                 message: "Tunnel doesn’t play \(problem) sound yet. The picture carries on without it.",
                 detail: nil, symbol: "speaker.slash", clearsItself: true, lasts: 8)
         }
+        // A change in Settings reaches the film playing now.
+        preferencesObserver = NotificationCenter.default.addObserver(forName: Preferences.changed, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.preferencesChanged() }
+        }
         let box = self.box
         if session.drive != nil {
             driveWatcher = DriveWatcher(
@@ -194,9 +210,13 @@ final class PlayerModel {
         }
     }
 
-    /// Starts playing: from where the viewer left off, if they did.
+    /// Where to start (set before `start()`).
+    @ObservationIgnored var startChoice: PlayStart = .usual
+
+    /// Starts playing: from where the viewer left off, if they did and want that.
     func start() {
-        if let point = ViewerMemory.resumePoint(for: url, duration: duration) {
+        let carryOn = startChoice == .resume || (startChoice == .usual && Preferences.shared.resume)
+        if carryOn, let point = ViewerMemory.resumePoint(for: url, duration: duration) {
             resumedFrom = point
             resumeOfferUntil = Date().addingTimeInterval(10)
             time = point
@@ -212,6 +232,8 @@ final class PlayerModel {
     }
 
     func stop() {
+        if let preferencesObserver { NotificationCenter.default.removeObserver(preferencesObserver) }
+        preferencesObserver = nil
         cancelSubtitleWork()
         rememberPlace()
         timer?.invalidate()
@@ -226,6 +248,10 @@ final class PlayerModel {
 
     /// This window came to the front: its film is the one the media keys control.
     func becameFront() { NowPlaying.shared.show(self) }
+
+    private func preferencesChanged() {
+        session.subtitleTextScale = Preferences.shared.subtitleSize
+    }
 
     // MARK: Playing
 
@@ -367,6 +393,15 @@ final class PlayerModel {
         nextEpisode.map { let (show, detail) = PlayerModel.titles(for: $0); return detail ?? show }
     }
 
+    /// "Skip intros and recaps automatically" (Settings): each one once, as it starts playing.
+    private func autoSkip() {
+        guard Preferences.shared.skipIntros, isPlaying, seekTarget == nil, let skip = skippable, !autoSkipped.contains(skip.end) else { return }
+        autoSkipped.insert(skip.end)
+        Trace.note(String(format: "%@ by itself: to %.1f s", skip.label, skip.end))
+        seek(to: skip.end)
+        showPulse(.skipped(skip.label == "Skip Recap" ? "Recap skipped" : "Intro skipped"))
+    }
+
     func skipIntro() {
         guard let skip = skippable else { return }
         Trace.note(String(format: "%@: to %.1f s", skip.label, skip.end))
@@ -406,6 +441,10 @@ final class PlayerModel {
             Trace.note(String(format: "Up Next shown at %.1f s", position))
         }
         if isPlaying, scrubbing == nil { upNextElapsed += elapsed }
+        guard Preferences.shared.playNextEpisode else { // the card waits for a click
+            if upNextProgress != 0 { upNextProgress = 0 }
+            return
+        }
         let length = min(Self.upNextCountdown, max(1, duration - start))
         upNextProgress = min(1, upNextElapsed / length)
         if upNextElapsed >= length { playNext(from: "the countdown") }
@@ -476,7 +515,7 @@ final class PlayerModel {
         let at = scrubbing ?? seekTarget ?? session.currentTime
         let playing = session.isPlaying
         do {
-            let next = try Session(path: url.path, audio: audio, subtitles: subtitleChoice(subtitle))
+            let next = try Session(path: url.path, audio: audio, audioLanguage: Preferences.shared.audioLanguage, subtitles: subtitleChoice(subtitle))
             session.setPlaying(false)
             session = next
             adopt(next)
@@ -492,6 +531,7 @@ final class PlayerModel {
 
     private func adopt(_ session: Session) {
         box.session = session
+        session.subtitleTextScale = Preferences.shared.subtitleSize
         session.audioRenderer.volume = volume
         session.audioRenderer.isMuted = muted
         session.onNotice = { [weak self] notice in
@@ -561,8 +601,9 @@ final class PlayerModel {
             setControls(true, "film ended")
         }
         // The end of an episode plays the next one, unless the viewer chose to watch the credits.
-        if ended, nextEpisode != nil, !upNextDismissed { playNext(from: "the end of the episode"); return }
+        if ended, nextEpisode != nil, !upNextDismissed, Preferences.shared.playNextEpisode { playNext(from: "the end of the episode"); return }
         updateUpNext()
+        autoSkip()
         if isPlaying != wasPlaying { NowPlaying.shared.update(self) }
         if isPlaying, Date().timeIntervalSince(lastSaved) > 10 { rememberPlace() }
         if let notice, notice.clearsItself, Date().timeIntervalSince(noticeShownAt) > notice.lasts { self.notice = nil }
@@ -599,14 +640,18 @@ final class PlayerModel {
     /// "Show Name" and "S1 · E2  Episode Title" from a file name like
     /// "Show.Name.S01E02.Episode.Title.1080p.mkv"; "Film Name" and its year
     /// from "Film Name (2026).mkv" or "Film.Name.2026.1080p.mkv".
+    // Made once: the library reads every file's name with them.
+    private nonisolated(unsafe) static let episodePattern = try! NSRegularExpression(pattern: #"^(.*?)[ ._-]*[Ss](\d{1,2})[Ee](\d{1,3})(?:[ ._-]+(.*))?$"#)
+    private nonisolated(unsafe) static let yearPattern = try! NSRegularExpression(pattern: #"^(.*\S)[ ._\-\[(]+((?:19|20)\d{2})(?:[ ._\-\])]|$)"#)
+    private nonisolated(unsafe) static let tagPattern = try! NSRegularExpression(pattern: #"(?i)[ \[(-]*\b(2160p|1080p|720p|576p|480p|4k|uhd|hdr10?|dv|web[ -]?(dl|rip)?|blu[ -]?ray|bdrip|remux|x26[45]|h[ .]?26[45]|hevc|avc|aac|ddp?[0-9. ]*|dts.*|truehd|atmos|proper|repack)\b.*$"#)
+
     nonisolated static func titles(for url: URL) -> (String, String?) {
         let name = url.deletingPathExtension().lastPathComponent
-        func groups(_ pattern: String) -> [String?]? {
-            guard let regex = try? NSRegularExpression(pattern: pattern),
-                  let m = regex.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) else { return nil }
+        func groups(_ regex: NSRegularExpression) -> [String?]? {
+            guard let m = regex.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) else { return nil }
             return (1..<m.numberOfRanges).map { Range(m.range(at: $0), in: name).map { String(name[$0]) } }
         }
-        if let g = groups(#"^(.*?)[ ._-]*[Ss](\d{1,2})[Ee](\d{1,3})(?:[ ._-]+(.*))?$"#) {
+        if let g = groups(episodePattern) {
             let show = clean(g[0] ?? "")
             let season = Int(g[1] ?? "") ?? 0, episode = Int(g[2] ?? "") ?? 0
             var detail = "S\(season) · E\(episode)"
@@ -615,7 +660,7 @@ final class PlayerModel {
             return (show.isEmpty ? name : show, detail)
         }
         // The last year in the name is the film's (so "Blade Runner 2049 (2017)" keeps its 2049).
-        if let g = groups(#"^(.*\S)[ ._\-\[(]+((?:19|20)\d{2})(?:[ ._\-\])]|$)"#), let year = g[1] {
+        if let g = groups(yearPattern), let year = g[1] {
             let film = clean(g[0] ?? "")
             if !film.isEmpty { return (film, year) }
         }
@@ -626,20 +671,17 @@ final class PlayerModel {
     /// Dots and underscores become spaces; release tags (1080p, x265, WEB-DL...) are cut off.
     nonisolated static func clean(_ text: String) -> String {
         var words = text.replacingOccurrences(of: "_", with: " ").replacingOccurrences(of: ".", with: " ")
-        let tags = #"(?i)[ \[(-]*\b(2160p|1080p|720p|576p|480p|4k|uhd|hdr10?|dv|web[ -]?(dl|rip)?|blu[ -]?ray|bdrip|remux|x26[45]|h[ .]?26[45]|hevc|avc|aac|ddp?[0-9. ]*|dts.*|truehd|atmos|proper|repack)\b.*$"#
-        if let regex = try? NSRegularExpression(pattern: tags) {
-            words = regex.stringByReplacingMatches(in: words, range: NSRange(words.startIndex..., in: words), withTemplate: "")
-        }
+        words = tagPattern.stringByReplacingMatches(in: words, range: NSRange(words.startIndex..., in: words), withTemplate: "")
         return words.split(separator: " ").joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: " -"))
     }
 
     /// Matroska's older three-letter codes, for the languages that have two.
-    static let bibliographic = ["fre": "fr", "ger": "de", "chi": "zh", "dut": "nl", "gre": "el", "per": "fa", "cze": "cs",
+    nonisolated static let bibliographic = ["fre": "fr", "ger": "de", "chi": "zh", "dut": "nl", "gre": "el", "per": "fa", "cze": "cs",
                                 "rum": "ro", "slo": "sk", "arm": "hy", "ice": "is", "mac": "mk", "may": "ms", "bur": "my",
                                 "geo": "ka", "alb": "sq", "wel": "cy", "baq": "eu", "tib": "bo"]
 
     /// A two-letter language code ("en") from a file's tag ("eng", "fre", "en"), or nil if it has none.
-    static func languageCode(_ tag: String) -> String? {
+    nonisolated static func languageCode(_ tag: String) -> String? {
         let code = tag.lowercased()
         guard !code.isEmpty, !["und", "mul", "zxx", "mis"].contains(code) else { return nil }
         if let two = bibliographic[code] { return two }

@@ -155,33 +155,8 @@ h2.display { font-size: clamp(36px, 5vw, 64px); }
 .gallery-caption span { display: block; color: var(--muted); font-size: 16px; margin-top: 2px; }
 .glow-behind { position: absolute; left: 50%; top: 30%; width: min(1000px, 90vw); height: 70%; translate: -50% 0; z-index: -1; pointer-events: none; background: radial-gradient(closest-side, rgba(255, 181, 74, 0.14), transparent); }
 
-/* ---------- Drives that come and go ---------- */
-.drives { padding: clamp(22px, 4%, 40px); aspect-ratio: 5 / 4; display: flex; flex-direction: column; justify-content: center; gap: 26px; }
-.drive-row { display: flex; align-items: center; gap: 16px; }
-.drive { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
-.drive svg { width: 38px; height: 38px; }
-.drive b { display: block; font-size: 15px; }
-.drive .state { font-size: 12.5px; }
-.drive .state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #5ad17a; animation: led 8s steps(1) infinite; grid-area: 1 / 1; }
-.drive .now { animation: nowa 8s steps(1) infinite; } .drive .away { animation: awaya 8s steps(1) infinite; }
-@keyframes led { 0%, 30% { background: #5ad17a; } 31%, 75% { background: rgba(255, 255, 255, 0.3); } 76%, 100% { background: #5ad17a; } }
-@keyframes nowa { 0%, 30% { opacity: 1; } 31%, 75% { opacity: 0; } 76%, 100% { opacity: 1; } }
-@keyframes awaya { 0%, 30% { opacity: 0; } 31%, 75% { opacity: 1; } 76%, 100% { opacity: 0; } }
-.drive .state { display: grid; grid-template-columns: 7px auto; align-items: center; column-gap: 7px; color: var(--muted); }
-.drive .state > span { grid-area: 1 / 2; white-space: nowrap; }
-@media (max-width: 560px) { .cable { display: none; } .drive-row { justify-content: space-between; } .shelfrow figcaption { font-size: 10px; } }
-.cable { flex: 1; height: 40px; position: relative; }
-.cable svg { width: 100%; height: 100%; overflow: visible; }
-.cable .plug { animation: plug 8s var(--ease) infinite; }
-@keyframes plug { 0%, 24% { transform: none; } 31%, 70% { transform: translateX(34px); opacity: 0.55; } 77%, 100% { transform: none; } }
-.mac svg { width: 58px; height: 46px; }
-.shelfrow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-.shelfrow figure { margin: 0; position: relative; }
-.shelfrow img { border-radius: 10px; aspect-ratio: 2 / 3; object-fit: cover; width: 100%; animation: dim 8s ease-in-out infinite; }
-.shelfrow figcaption { position: absolute; left: 8%; right: 8%; bottom: 8%; text-align: center; font-size: 11px; font-weight: 600; padding: 5px 6px; border-radius: 8px;
-  background: rgba(20, 20, 24, 0.82); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); opacity: 0; animation: badge 8s ease-in-out infinite; }
-@keyframes dim { 0%, 28% { filter: none; opacity: 1; } 34%, 72% { filter: grayscale(0.85) brightness(0.6); opacity: 0.85; } 79%, 100% { filter: none; opacity: 1; } }
-@keyframes badge { 0%, 30% { opacity: 0; transform: translateY(6px); } 36%, 72% { opacity: 1; transform: none; } 78%, 100% { opacity: 0; transform: translateY(6px); } }
+/* ---------- Drives that come and go: the app's own drive-away page ---------- */
+.stage.app-shot img { aspect-ratio: auto; height: auto; object-fit: contain; }
 
 /* ---------- A reel of real films: the one in focus plays, the rest sit back in the dark ---------- */
 .reel { position: relative; height: clamp(170px, 30vw, 380px); perspective: 1400px; overflow-x: clip; }
@@ -203,18 +178,6 @@ h2.display { font-size: clamp(36px, 5vw, 64px); }
 .ticks i { width: 6px; height: 6px; border-radius: 3px; background: rgba(244, 238, 228, 0.25); transition: width 0.6s ease, background 0.6s ease; }
 .ticks i.on { width: 22px; background: var(--lamp); }
 
-/* Each film's real format, as a quiet strip: over a film in the reel once it's in focus, and beside a film's name */
-.facts { display: inline-flex; align-items: center; gap: 8px; padding: 5px 9px; border-radius: 9px; background: rgba(14, 14, 17, 0.8);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
-.facts img { height: 16px; width: auto; max-width: none; filter: brightness(0) invert(0.92); }
-.facts img.boxed { height: 18px; filter: grayscale(1); }
-.facts img.glyph { height: 21px; margin: -2px -3px; }
-.facts b { font: 600 11px var(--sans); color: rgba(255, 255, 255, 0.85); letter-spacing: 0.04em; }
-.reel .film .facts { position: absolute; left: 3.2%; bottom: 6%; opacity: 0; transform: translateY(6px); pointer-events: none;
-  transition: opacity 0.5s var(--ease), transform 0.5s var(--ease); }
-.reel .film[data-pos="0"] .facts { opacity: 1; transform: none; transition-delay: 0.9s; }
-.credit .facts { margin-left: 4px; padding: 3px 8px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
-@media (max-width: 560px) { .facts { gap: 6px; padding: 3px 7px; } .facts img { height: 13px; } .facts img.boxed { height: 15px; } .facts img.glyph { height: 17px; } .facts b { font-size: 10px; } }
 
 /* ---------- Formats: logos that glow in turn, and the full list ---------- */
 .logos { list-style: none; margin: 8px auto 0; padding: 0; max-width: 980px; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }

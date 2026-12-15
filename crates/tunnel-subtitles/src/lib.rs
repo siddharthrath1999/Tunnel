@@ -175,6 +175,21 @@ impl Subtitles {
         }
     }
 
+    /// Makes plain subtitles (SRT and WebVTT, drawn in Tunnel's own style)
+    /// larger or smaller: 1.0 is Tunnel's own size. Styled subtitles keep the
+    /// sizes their makers chose, so signs and effects stay where they belong.
+    pub fn set_text_scale(&mut self, scale: f64) {
+        if self.format != Format::Srt {
+            return;
+        }
+        // SAFETY: the renderer is valid for the lifetime of `self`.
+        unsafe {
+            sys::ass_set_font_scale(self.renderer.as_ptr(), scale.clamp(0.5, 2.0));
+        }
+        self.bitmap = None;
+        self.still = None;
+    }
+
     /// The size, in pixels, of the frame the subtitles are drawn for: the
     /// video's rectangle on screen. `video` is the video's own size, which
     /// keeps styled effects in proportion.
@@ -497,6 +512,38 @@ Style: Default,Helvetica Neue,72,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0
         let shown = subs.render(500).bitmap.expect("on screen").clone();
         assert!(shown.height > 60, "two lines, got {}", shown.height);
         assert_eq!(subs.srt_seen.len(), 1);
+    }
+
+    #[test]
+    fn plain_subtitles_grow_with_the_viewers_size_and_styled_ones_do_not() {
+        // A line's width follows its size (its picture's height also holds room for the outline).
+        let line_width = |format: Format, header: &[u8], packet: &[u8], scale: f64| {
+            let mut subs = Subtitles::new(format, header).unwrap();
+            subs.set_frame_size((1280, 720), (1920, 1080));
+            subs.add_packet(packet, 0, 2_000);
+            let standard = subs.render(500).bitmap.expect("on screen").width;
+            subs.set_text_scale(scale);
+            let after = subs.render(600);
+            let changed = after.changed;
+            (standard, after.bitmap.map(|b| b.width), changed)
+        };
+        let (standard, large, redrawn) = line_width(Format::Srt, b"", b"Hello there", 1.5);
+        assert!(redrawn, "a new size is drawn at once");
+        let large = large.expect("still on screen");
+        assert!(
+            large as f64 > standard as f64 * 1.4,
+            "plain: {standard} px wide, then {large} px at 1.5"
+        );
+        let (styled, unchanged, _) = line_width(
+            Format::Ass,
+            HEADER.as_bytes(),
+            b"0,0,Default,,0,0,0,,Hello there",
+            1.5,
+        );
+        assert!(
+            unchanged.is_none_or(|height| height == styled),
+            "styled subtitles keep their size"
+        );
     }
 }
 

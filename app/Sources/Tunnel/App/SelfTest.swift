@@ -642,17 +642,6 @@ enum SelfTest {
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "tmdb" { return libraryTMDB(controller) }
         let model = controller.model
         let testdata = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("testdata")
-        func hdiutil(_ arguments: [String]) -> String {
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
-            process.arguments = arguments
-            let pipe = Pipe()
-            process.standardOutput = pipe
-            process.standardError = pipe
-            try? process.run()
-            process.waitUntilExit()
-            return String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        }
         func driveAway() {
             let image = testdata.appendingPathComponent("p6/drive-a.dmg").path
             let attached = hdiutil(["attach", "-nobrowse", "-readonly", image])
@@ -738,8 +727,24 @@ enum SelfTest {
         }
     }
 
+    /// Runs hdiutil (to plug a drive image in, or pull it out like a cable) and says what it said.
+    private static func hdiutil(_ arguments: [String]) -> String {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/hdiutil")
+        process.arguments = arguments
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = pipe
+        try? process.run()
+        process.waitUntilExit()
+        return String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+    }
+
     /// TUNNEL_SELFTEST=library-demo TUNNEL_DEMO=<testdata/demo>: the demo library from
     /// scripts/make-demo-library.sh, with a film and an episode part-watched, for pictures of Tunnel.
+    /// With TUNNEL_DEMO_AWAY=<a drive image with a Films folder>, that drive then plugs in, its films
+    /// join the library, it's pulled out like a cable, and one of its films (TUNNEL_DEMO_AWAY_FILM,
+    /// or the first) is asked for: the drive-away page, for the website's picture of it.
     static func libraryDemo(_ controller: LibraryWindowController) {
         guard let folder = ProcessInfo.processInfo.environment["TUNNEL_DEMO"] else { return print("demo: set TUNNEL_DEMO") }
         let model = controller.model, demo = URL(fileURLWithPath: folder)
@@ -750,6 +755,27 @@ enum SelfTest {
         ViewerMemory.remember(1130, duration: 3000, for: episode)
         model.addFolders([demo.appendingPathComponent("Films"), demo.appendingPathComponent("Shows")]) {
             print("demo: \(model.films.count) films, \(model.shows.count) shows, \(model.continueWatching.count) to carry on")
+            guard let image = ProcessInfo.processInfo.environment["TUNNEL_DEMO_AWAY"] else { return }
+            let attached = hdiutil(["attach", "-nobrowse", "-readonly", image])
+            guard let mount = attached.split(separator: "\n").last?.split(separator: "\t").last.map({ String($0).trimmingCharacters(in: .whitespaces) }),
+                  mount.hasPrefix("/Volumes/") else { return print("demo: the drive image didn't plug in: \(attached)") }
+            let name = (mount as NSString).lastPathComponent
+            model.addFolders([URL(fileURLWithPath: mount).appendingPathComponent("Films")]) {
+                // A while plugged in first, as in life: their cards show, and their posters are kept.
+                after(6) {
+                _ = hdiutil(["detach", "-force", mount]) // like a cable coming out
+                after(2) {
+                    model.reload {
+                        let away = model.entries.filter { $0.drive == name }
+                        let wanted = ProcessInfo.processInfo.environment["TUNNEL_DEMO_AWAY_FILM"]
+                        print("demo: \(away.count) films away on “\(name)”: \(away.map(\.title).joined(separator: ", "))")
+                        guard let film = away.first(where: { $0.title == wanted }) ?? away.first else { return }
+                        model.play(film)
+                        after(1) { print("demo: \(model.away?.headline ?? "no drive-away page") \(model.away?.facts ?? "")") }
+                    }
+                }
+                }
+            }
         }
     }
 

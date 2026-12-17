@@ -96,5 +96,11 @@
 			</dict>
 		</dict>
 	</array>
+	<key>SUFeedURL</key>
+	<string>https://siddharthrath1999.github.io/Tunnel/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>jPP9f84qQ0+DWOd6Y9HaM3zBMhntnfF67I0r9npahy8=</string>
+	<key>SUEnableSystemProfiling</key>
+	<false/>
 </dict>
 </plist>

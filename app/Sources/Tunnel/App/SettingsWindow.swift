@@ -284,6 +284,22 @@ private extension String {
 
 // MARK: - Privacy
 
+/// Updates (D46): whether Tunnel looks for a new version by itself, and a way to look now.
+private struct UpdateSettings: View {
+    @State private var automatic = Updates.shared.checksAutomatically
+
+    var body: some View {
+        Section {
+            Toggle("Check for updates automatically", isOn: $automatic)
+                .onChange(of: automatic) { _, on in Updates.shared.checksAutomatically = on }
+            Note("About once a day Tunnel reads the short list of versions on its website, and it asks before installing anything. Nothing about you or what you watch is sent. Each update carries Tunnel's own signature, so only genuine ones install.")
+            Button("Check for Updates Now") { Updates.shared.checkForUpdates() }
+        } header: {
+            Text("Updates")
+        }
+    }
+}
+
 private struct PrivacySettings: View {
     @Bindable var library: LibraryModel
 
@@ -314,6 +330,7 @@ private struct PrivacySettings: View {
             } header: {
                 Text("Posters and details")
             }
+            UpdateSettings()
             Section {
                 Note("Tunnel works without the internet and never tracks you. It goes online only for what you switch on here, and to open the links you click. Subtitles are made and translated on this Mac.")
             } header: {

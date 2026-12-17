@@ -13,6 +13,7 @@ This page records Tunnel's licence stack and the legal choices behind it. It is 
 | HarfBuzz 15.2.0 (via libass) | MIT | Text shaping |
 | FriBidi 1.0.18 (via libass) | LGPL-2.1-or-later | Bidirectional text; static, so the same relinking note as FFmpeg applies |
 | dav1d (planned) | BSD-2-Clause | AV1 software decoding on M1 and M2 |
+| Sparkle 2.11.0 | MIT (its notice ships in the app as `Sparkle-LICENSE.txt`) | In-app updates (D46): the framework as Sparkle builds and signs it |
 | `dolby_vision` Rust crate, with bitvec, bitvec_helpers, bitstream-io, crc, tinyvec, anyhow and their small helpers | MIT (the helpers: MIT, Apache-2.0 or Zlib, all permissive) | Reads and rewrites Dolby Vision RPUs to convert profile 7 to 8.1 |
 
 Rust dependencies and their licences: `cargo tree -e normal --format "{p} {l}"`. Release builds will bundle their licence notices, including the libass libraries' licence files (kept in `third_party/libass/licences`) and the FreeType License's required credit: "Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved."

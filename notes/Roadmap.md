@@ -36,7 +36,7 @@ What Tunnel does today and what's coming. "1.0" is the first full release; "1.x"
 | HDR10, HLG and Dolby Vision done right | Bright, accurate HDR, natural tone mapping on normal screens, Dolby Vision from MKV |
 | Instant open and seek | First frame in a blink; scrubbing feels immediate, even on external drives |
 | Picture in Picture | Native macOS Picture in Picture, subtitles included |
-| Free download with automatic updates | Betas 1–5 are out; still to come: updates itself, and Homebrew |
+| Free download with automatic updates | Betas 1–5 are out; from Beta 6 Tunnel updates itself (D46); still to come: Homebrew |
 | Website and help | Download, what's new, help, donate |
 
 ## Planned for 1.0

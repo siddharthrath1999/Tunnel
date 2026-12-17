@@ -2,6 +2,13 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
+## Coming next
+
+- Tunnel updates itself: Check for Updates installs new versions (D46)
+- The Audio and Subtitles panel scrolls, and works with the keyboard
+- The installer window fits every screen
+- The drive-away page names the film, not its file
+
 ## Beta 5 · 17 December 2026
 
 - A new look: full-width backdrops behind the glass sidebar and toolbar that soften as you scroll, pages that ease in, cards that lift under the pointer, and rows that fit the window (D44).

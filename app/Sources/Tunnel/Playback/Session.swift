@@ -133,6 +133,9 @@ final class Session: @unchecked Sendable {
         guard tn_stream_info_size() == MemoryLayout<TNStreamInfo>.size else {
             fatalError("tunnel.h and tunnel-capi disagree on TNStreamInfo's layout")
         }
+        // Only a file (or a link to one): a pipe named like a film would never answer, and
+        // Tunnel would wait for it forever.
+        guard Library.isFile(URL(fileURLWithPath: path)) else { throw PlayerError.open(-0x4144_4E49) } // AVERROR_INVALIDDATA
         var handle: OpaquePointer?
         let rc = tn_demuxer_open(path, &handle)
         guard rc == 0, let handle else { throw PlayerError.open(rc) }

@@ -787,6 +787,7 @@ enum SelfTest {
     static func library(_ controller: LibraryWindowController) {
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "tmdb" { return libraryTMDB(controller) }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "smooth" { return librarySmooth(controller) }
+        if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "odd-files" { return libraryOddFiles(controller) }
         let model = controller.model
         let testdata = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("testdata")
         func driveAway() {
@@ -986,6 +987,59 @@ enum SelfTest {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // MARK: Odd files
+
+    /// TUNNEL_SELFTEST=library TUNNEL_PROBE=odd-files: a folder of things named like films that
+    /// aren't (an empty file, text, a picture, a folder, a pipe that never answers, links that loop)
+    /// beside real films with a very long name, an emoji and right-to-left name, and a link to a
+    /// film. Adding it finishes promptly, takes the three films, and leaves the rest out.
+    static func libraryOddFiles(_ controller: LibraryWindowController) {
+        let model = controller.model
+        let testdata = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("testdata")
+        let film = testdata.appendingPathComponent("library/Films/Saltwater (2019).mkv")
+        let folder = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("tunnel-odd-files", isDirectory: true)
+        let files = FileManager.default
+        try? files.removeItem(at: folder)
+        try? files.createDirectory(at: folder, withIntermediateDirectories: true)
+        func at(_ name: String) -> URL { folder.appendingPathComponent(name) }
+        files.createFile(atPath: at("Empty (2020).mkv").path, contents: Data())
+        files.createFile(atPath: at("Not a Film (2021).mkv").path, contents: Data("just some words\n".utf8))
+        files.createFile(atPath: at("A Picture (2022).mp4").path, contents: Data([0xFF, 0xD8, 0xFF, 0xE0] + Array(repeating: 0x42, count: 4096)))
+        files.createFile(atPath: at(".Hidden (2019).mkv").path, contents: Data())
+        try? files.createDirectory(at: at("A Folder (2024).mkv"), withIntermediateDirectories: true)
+        mkfifo(at("A Pipe (2023).mkv").path, 0o644) // opening it for reading waits for a writer, forever
+        try? files.createSymbolicLink(atPath: at("Loop A (2025).mkv").path, withDestinationPath: at("Loop B (2025).mkv").path)
+        try? files.createSymbolicLink(atPath: at("Loop B (2025).mkv").path, withDestinationPath: at("Loop A (2025).mkv").path)
+        let long = String(repeating: "A Very Long Title ", count: 13) + "(2019).mkv" // about 230 bytes
+        let unusual = "دمعة القمر 🌙 Moon Tears (2019).mkv"
+        for name in [long, unusual] { try? files.copyItem(at: film, to: at(name)) }
+        try? files.createSymbolicLink(atPath: at("Linked (2019).mkv").path, withDestinationPath: film.path)
+        let started = Date()
+        var finished = false
+        after(60) {
+            guard !finished else { return }
+            check(false, "adding a folder of odd files finishes (still going after 60 s: something waits forever)")
+            finish()
+        }
+        after(1.5) {
+            model.addFolders([folder]) {
+                finished = true
+                let took = Date().timeIntervalSince(started) - 1.5
+                let byName = Dictionary(model.entries.map { ($0.url.lastPathComponent, $0) }, uniquingKeysWith: { first, _ in first })
+                let films: Set = [long, unusual, "Linked (2019).mkv"]
+                let waiting: Set = ["Empty (2020).mkv", "Not a Film (2021).mkv", "A Picture (2022).mp4"]
+                check(took < 30, String(format: "adding a folder of odd files finishes promptly (%.1f s)", took))
+                // Files the engine can't read yet wait in the library, by design: a film still
+                // being copied plays once it's whole.
+                check(Set(byName.keys) == films.union(waiting) && films.allSatisfy { (byName[$0]?.duration ?? 0) > 0 }
+                      && waiting.allSatisfy { byName[$0]?.streams?.hasPrefix("can't be read yet") == true },
+                      "the long, the emoji and right-to-left, and the linked film play; the empty file, text and picture wait as “can't be read yet”; the folder, pipe, loops and hidden file are left out (\(byName.count) in)")
+                try? files.removeItem(at: folder)
+                finish()
             }
         }
     }

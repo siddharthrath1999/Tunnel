@@ -8,7 +8,7 @@ The full check before Tunnel leaves beta (D49): what's been looked at, what was 
 - [x] **A guard on every way in.** Rust stops the whole app when an engine error reaches the app, so one unexpected error anywhere in the engine would close Tunnel. All 43 entry points now turn such an error into an ordinary "can't play this" error (a test proves it).
 - [x] **6,000 damaged copies** of 20 test films and subtitle files (bytes flipped, stretches overwritten, zeroed, repeated or cut out, files cut short), read through everything the app uses: opening, every packet, seeking, sound decoding, Dolby Vision, subtitles and Sync to the Speech's lines. None crashed or stopped the engine (`cargo test --release -p tunnel-capi --test damaged_files`; `TUNNEL_DAMAGE_ROUNDS` for more).
 - [ ] Damaged films in the app itself: play as far as they can, end cleanly when cut short, never hang.
-- [ ] Odd files in a watched folder: empty, not really a film, endless (a pipe), links that loop, very long or unusual names.
+- [x] **Odd files in a watched folder** (`TUNNEL_SELFTEST=library TUNNEL_PROBE=odd-files`): a pipe named like a film made the scan wait forever, and the library stopped answering until Tunnel quit. Found by the new probe and fixed: the scanner takes only files and links to files, and the player turns away anything else instead of waiting on it. Now the folder is taken in a fifth of a second: films with a very long name, an emoji and right-to-left name, and a link to a film play; an empty file, text and a picture wait as "can't be read yet" (by design, so a film still copying plays once whole); a folder, a pipe, looping links and hidden files are left out.
 
 ## Security and privacy
 

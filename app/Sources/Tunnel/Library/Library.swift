@@ -73,6 +73,15 @@ final class Library {
     private(set) var events: [String] = []
     static var mediaExtensions: Set<String> { Episodes.videoExtensions }
 
+    /// Whether `url` is a file, or a link to one. A folder or a pipe named like a film isn't one,
+    /// and opening a pipe waits for a writer forever, so the scan would never end.
+    nonisolated static func isFile(_ url: URL) -> Bool {
+        let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+        if values?.isRegularFile == true { return true }
+        guard values?.isSymbolicLink == true else { return false }
+        return (try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
+    }
+
     init(path: String) throws {
         store = try Store(path: path)
         try store.exec("""
@@ -272,13 +281,13 @@ final class Library {
             lastAsked = Date()
             return volume.isConnected
         }
-        let walker = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey],
+        let walker = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey],
                                                     options: [.skipsHiddenFiles, .skipsPackageDescendants]) { url, error in
             problem = problem ?? "couldn't read \(url.lastPathComponent): \(error.localizedDescription)"
             return true
         }
         while let url = walker?.nextObject() as? URL {
-            guard Library.mediaExtensions.contains(url.pathExtension.lowercased()) else { continue }
+            guard Library.mediaExtensions.contains(url.pathExtension.lowercased()), Library.isFile(url) else { continue }
             if pausePerFile > 0 { Thread.sleep(forTimeInterval: pausePerFile) }
             guard pausePerFile > 0 ? volume.isConnected : stillConnected() else { problem = "the drive was disconnected"; break }
             do {

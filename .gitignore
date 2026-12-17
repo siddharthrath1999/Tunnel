@@ -28,3 +28,7 @@ xcuserdata/
 .env
 *.p12
 *.mobileprovision
+
+# The owner's private notes and Obsidian's own settings stay off GitHub
+notes/private/
+notes/.obsidian/

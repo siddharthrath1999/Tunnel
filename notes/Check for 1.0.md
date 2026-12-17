@@ -21,6 +21,11 @@ The full check before Tunnel leaves beta (D49): what's been looked at, what was 
 - [x] **Test switches** inside the release app are kept on purpose: the shipped build is byte for byte the tested one. Each was checked: all but two act only with `TUNNEL_SELFTEST`, and those two only mute the sound or write a log where told. The one that mattered, a test's own list of updates, now needs `TUNNEL_SELFTEST` too, and updates still install only with Tunnel's signature.
 - [x] **Known flaws in what Tunnel ships** (17 Dec): FFmpeg 9.1 is the newest release (20 Nov); its 2026 flaws are in parts Tunnel's build leaves out (the PGS one, CVE-2026-66041, is in a video filter; Tunnel builds no filters, no network, no muxers). libass 0.17.5 is the release that fixed both 2026 flaws (CVE-2026-61626, -61627). FreeType 2.15.0 (12 Oct) carries the fixes for CVE-2026-95512 and -50811. HarfBuzz 15.2.0 is past the 2026 null-pointer fix; its other 2026 flaw is in the experimental WebAssembly shaper, which isn't built. FriBidi 1.0.18: none known. Sparkle 2.11.0 is past every 2026 advisory (the last, GHSA-vp6v-v542-fff3, was fixed in 2.9.5), and Tunnel publishes no delta updates, where most of them were. The engine's own Rust crates that ship are few (the Dolby Vision parser and its helpers) and pure Rust, behind the new guard. Look again before each release.
 
+## The whole suite, before Beta 8 (17 Dec)
+
+- [x] Every self-test on the Beta 8 build, launched behind other apps: player 48, library 35, clicks and hover, loading 3, episodes 17, the Audio and Subtitles panel 8, a jump into a subtitle line 3 + 3 (plain and styled), subtitle files and Sync to the Speech 8, Make Subtitles 4, translating 9, finding intros and credits 7, and the nine sound formats. All passed.
+- [x] Looked at like a viewer, in a test copy behind other apps: Start Over beside every Resume, ticks on posters, episodes and a film's page, progress and time left, "Ends at" in the player. Found and fixed: in a window that isn't in front, macOS greyed the warm tint of Play, Resume and the watched tick (dark words on grey glass); the tint is now painted in there.
+
 ## Long runs
 
 - [ ] Sound and picture in step over two hours (#9); all-night playback (memory, heat); sleep and wake mid-film; screens and headphones changing (#6).

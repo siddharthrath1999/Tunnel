@@ -2,7 +2,7 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
-## Coming in Beta 8
+## Beta 8 · 17 December 2026
 
 - Start Over beside every Resume: on Home, film and show pages, right-click menus and in the player.
 - Ticks on what you've watched, with Mark as Watched and Mark as Unwatched.
@@ -10,6 +10,7 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 - Progress on every poster and episode, how much is left on cards and pages, and when the film ends in the player.
 - A jump into the middle of a subtitle line now shows that line, instead of waiting for the next (#4).
 - Steadier: an unexpected engine error, or a damaged file, can no longer close Tunnel; Tunnel runs with macOS's hardened runtime; online pictures come only from the services' own servers.
+- Play, Resume and the watched tick keep their colour when Tunnel's window isn't in front.
 
 ## Beta 7 · 17 December 2026
 

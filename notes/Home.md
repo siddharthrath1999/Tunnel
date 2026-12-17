@@ -2,7 +2,7 @@
 
 A free, open-source video player for Apple silicon Macs: a great player plus your own library, built from folders on your Mac and external drives.
 
-**Latest: Beta 8 · 17 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v0.1.0-beta.8), or Tunnel > Check for Updates on Beta 6 or later · [website](https://siddharthrath1999.github.io/Tunnel/) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
+**Latest: 1.0 · 18 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.0.0), or Tunnel > Check for Updates on Beta 6 or later · [website](https://siddharthrath1999.github.io/Tunnel/) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
 
 ## Where we are
 
@@ -20,7 +20,9 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
 - [x] The library's new look: Liquid Glass, depth and gentle motion (D44)
 - [x] Start Over everywhere, watched ticks, the next episode on Home, time left and end times (D50)
 - [x] Beta 8 (D51)
-- [ ] Next: the rest of the [check for 1.0](Check%20for%201.0.md) (D49), then 1.0
+- [x] The [check for 1.0](Check%20for%201.0.md) (D49)
+- [x] Tunnel 1.0 (18 Dec, D52)
+- [ ] Next: your notes on 1.0, then 1.x from the [Roadmap](Roadmap.md)
 
 ## The notes
 

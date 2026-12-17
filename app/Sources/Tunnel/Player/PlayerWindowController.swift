@@ -45,9 +45,11 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         return point.y >= content.bounds.height - model.controlsBandHeight
     }
 
-    private func pointerMoved() {
+    /// A pointer move: whether the pointer is over the controls, from where the move says it is.
+    /// That's where the real pointer is, except in the self-tests, which move a pointer of their own.
+    private func pointerMoved(_ event: NSEvent) {
         guard let window else { return }
-        let location = NSEvent.mouseLocation
+        let location = event.window.map { $0.convertPoint(toScreen: event.locationInWindow) } ?? event.locationInWindow
         guard window.frame.contains(location) else { return }
         model.touch()
         let over = overlay?.owns(screenPoint: location) ?? false
@@ -111,14 +113,17 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
             let local = content.convert(windowPoint, from: nil)
             return self.controlsOwn(NSPoint(x: local.x, y: content.bounds.height - local.y))
         }
-        container.onPointerMove = { [weak self] in self?.model.touch() }
+        container.onPointerMove = { [weak self] in if !SelfTest.ownsPointer { self?.model.touch() } }
         // Every pointer movement over the window shows the controls, whichever
         // view is under it and whether or not the window is in front.
         // Decided by where the pointer actually is, not by which view or window
         // macOS says the event belongs to: over the window shows the controls,
         // over the controls keeps them up.
-        pointerMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] event in
-            self?.pointerMoved()
+        pointerMonitor = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged, .leftMouseDown, .leftMouseUp]) { [weak self] event in
+            // While a self-test moves a pointer of its own, the real mouse is set aside, so someone
+            // using the Mac meanwhile can't change what the test sees.
+            if SelfTest.ownsPointer, !SelfTest.isTestEvent(event) { return nil }
+            if event.type == .mouseMoved || event.type == .leftMouseDragged { self?.pointerMoved(event) }
             return event
         }
         if Trace.enabled {
@@ -130,7 +135,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         // Only a pointer really outside the window counts as leaving: a pop-up
         // over the window (a menu, a label) sends the same "exited" signal.
         container.onPointerExit = { [weak self] in
-            guard let self, let window = self.window else { return }
+            guard let self, let window = self.window, !SelfTest.ownsPointer else { return }
             let inside = window.frame.contains(NSEvent.mouseLocation)
             Trace.note("pointer exited signal; pointer really \(inside ? "inside" : "outside") the window")
             if !inside { self.model.pointerLeft() }

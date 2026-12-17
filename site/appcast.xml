@@ -8,6 +8,23 @@
     <language>en</language>
     <!-- versions -->
     <item>
+      <title>Tunnel 0.1.0 Beta 8</title>
+      <pubDate>Thu, 17 Dec 2026 17:57:49 +0000</pubDate>
+      <sparkle:version>8</sparkle:version>
+      <sparkle:shortVersionString>0.1.0 Beta 8</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>Small things that make Tunnel nicer to come back to, and a lot of steadiness underneath.</p>
+<ul>
+<li><b>Start Over</b> beside every Resume: on Home, film and show pages, in right-click menus and in the player.</li>
+<li><b>Ticks</b> on what you've watched, with Mark as Watched and Mark as Unwatched.</li>
+<li><b>The next episode</b> waits in Continue Watching once you finish one.</li>
+<li><b>Progress</b> on every poster and episode, how much is left, and when the film will end.</li>
+<li>A jump into the middle of a subtitle line now shows that line.</li>
+<li>Steadier and safer: a damaged file can no longer close Tunnel, and Tunnel runs with macOS's hardened runtime.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.8/Tunnel-0.1.0-beta.8.dmg" length="6032282" type="application/x-apple-diskimage" sparkle:edSignature="G+1QMpYiaiGa/g9TlHZv7xI/2s5EKIWFFqwPVss3lHeqAKaWfGAsG9psrcKAT2yFYDHAU6Ig1LuLvcx8dMLvDA=="/>
+    </item>
+    <item>
       <title>Tunnel 0.1.0 Beta 7</title>
       <pubDate>Thu, 17 Dec 2026 15:01:46 +0000</pubDate>
       <sparkle:version>7</sparkle:version>

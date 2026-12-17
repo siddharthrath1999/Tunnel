@@ -13,13 +13,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.7/Tunnel-0.1.0-beta.7.dmg"><b>Download for Mac</b></a> ·
+  <a href="https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.8/Tunnel-0.1.0-beta.8.dmg"><b>Download for Mac</b></a> ·
   <a href="https://siddharthrath1999.github.io/Tunnel/">Website</a> ·
   <a href="https://siddharthrath1999.github.io/Tunnel/install/">How to install</a> ·
   <a href="#build-it-yourself">Build it yourself</a>
 </p>
 
-<p align="center"><sub>Beta 7 · free and open source · Macs with Apple silicon, macOS 26 or later</sub></p>
+<p align="center"><sub>Beta 8 · free and open source · Macs with Apple silicon, macOS 26 or later</sub></p>
 
 <p align="center">
   <img src="site/assets/loops/play.gif" alt="Tunnel playing The Last Lighthouse: the glass controls fade in, a preview glides along the timeline, and they fade away again" width="860">
@@ -66,7 +66,7 @@
 
 ## Install
 
-1. [Download Tunnel](https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.7/Tunnel-0.1.0-beta.7.dmg) and open the disk image.
+1. [Download Tunnel](https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.8/Tunnel-0.1.0-beta.8.dmg) and open the disk image.
 2. Drag Tunnel into Applications.
 3. Open it. The first time, macOS asks first: go to **System Settings › Privacy & Security** and click **Open Anyway**.
 
@@ -82,6 +82,7 @@ Why the extra step? Tunnel isn't notarized by Apple: that needs a paid Apple Dev
 - [x] Beta 5: a new library look with depth and gentle motion, posters and details that find real-world file names (with TVmaze and AniList as backups), and a sidebar that never gets cut off
 - [x] Beta 6: Tunnel updates itself (Check for Updates, with Sparkle), an Audio and Subtitles panel that scrolls and works by keyboard, and an installer window that fits every screen
 - [x] Beta 7: the first update to arrive inside Tunnel, with steadier self-checks behind the scenes
+- [x] Beta 8: Start Over beside every Resume, ticks on what you've watched, the next episode waiting on Home, and a steadier, safer Tunnel underneath
 - [ ] AV1 on every Apple silicon Mac, and more polish from your feedback
 
 Found a problem or have an idea? [Open an issue](https://github.com/siddharthrath1999/Tunnel/issues/new/choose).

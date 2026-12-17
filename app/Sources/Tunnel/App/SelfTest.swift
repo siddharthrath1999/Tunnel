@@ -417,6 +417,7 @@ enum SelfTest {
         if environment["TUNNEL_PROBE"] == "matching" { return probeMatching(player) }
         if environment["TUNNEL_PROBE"] == "subtitles" { return probeSubtitles(player) }
         if environment["TUNNEL_PROBE"] == "subtitle-seek" { return probeSubtitleSeek(player) }
+        if environment["TUNNEL_PROBE"] == "long-run" { return probeLongRun(player) }
         if environment["TUNNEL_PROBE"] == "subtitles-make" { return probeMakingSubtitles(player) }
         if environment["TUNNEL_PROBE"] == "subtitles-translate" { return probeTranslatingSubtitles(player) }
         if let folder = environment["TUNNEL_THUMBS_DIR"] { // preview pictures at three points, saved as images
@@ -628,7 +629,7 @@ enum SelfTest {
                         report(video.acceptsFirstMouse(for: nil) == false,
                                "a first click on the picture of a window that isn't in front only brings it forward: the picture turns it away (another app is in front, so macOS's part wasn't run)")
                         let before = model.isPlaying
-                        func event(_ type: NSEvent.EventType) -> NSEvent {
+                        @MainActor func event(_ type: NSEvent.EventType) -> NSEvent {
                             NSEvent.mouseEvent(with: type, location: picture, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                                windowNumber: window.windowNumber, context: nil, eventNumber: testEventNumber,
                                                clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0)!
@@ -1047,7 +1048,7 @@ enum SelfTest {
     // MARK: How smooth the library is
 
     /// Counts the window's frames: the longest gap between two is how long it froze.
-    final class FrameClock: NSObject {
+    @MainActor final class FrameClock: NSObject {
         private var link: CADisplayLink?
         private var last: CFTimeInterval = 0
         private(set) var worst: Double = 0
@@ -1375,6 +1376,59 @@ enum SelfTest {
     /// its language; chosen, its lines show; Sync to the Speech moves them 2.4 s later, within a tenth of a second
     /// of the truth, straight away and remembered; and a file timed for a 25 fps release, added by hand, is
     /// stretched to fit as well.
+    /// TUNNEL_PROBE=long-run (TUNNEL_LONG_MINUTES, default 120), on a long film: plays it and writes
+    /// a line a minute (how far the film got against the clock, the renderers, what's queued, sound
+    /// breaks, memory). At the end: no stall (the film kept pace with the clock, within a second an
+    /// hour), every frame of the picture queued, the sound unbroken, memory steady (within 150 MB of
+    /// where it was after five minutes), and neither renderer failed (#9).
+    static func probeLongRun(_ player: PlayerWindowController) {
+        let model = player.model
+        let minutes = Int(ProcessInfo.processInfo.environment["TUNNEL_LONG_MINUTES"] ?? "") ?? 120
+        let started = Date(), startTime = model.time
+        var memoryAtFive: Double?, worstMemory = 0.0, failed = false, lastStatus = ""
+        func footprint() -> Double {
+            var info = task_vm_info_data_t()
+            var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+            let result = withUnsafeMutablePointer(to: &info) {
+                $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+            }
+            return result == KERN_SUCCESS ? Double(info.phys_footprint) / 1_048_576 : 0
+        }
+        func queuedFrames(_ status: String) -> Int {
+            guard let range = status.range(of: #"enqueued (\d+)v"#, options: .regularExpression) else { return 0 }
+            return Int(status[range].dropFirst(9).dropLast(1)) ?? 0
+        }
+        func end() {
+            let clock = Date().timeIntervalSince(started), film = model.time - startTime
+            let sound = SelfTest.trace.summary
+            let frames = queuedFrames(lastStatus), expected = Int((model.time) * 24)
+            check(abs(film - clock) <= 1 + clock / 3600, String(format: "over %.0f minutes the film kept pace with the clock: %.1f s of film in %.1f s", clock / 60, film, clock))
+            check(abs(frames - expected) <= max(48, expected / 100), "every frame of the picture was queued: \(frames) for \(expected) at 24 fps")
+            check(sound.breaks <= max(1, Int(clock / 3600)), "the sound stayed unbroken: \(sound.text)")
+            let growth = worstMemory - (memoryAtFive ?? worstMemory)
+            check(growth < 150, String(format: "memory stayed steady: %.0f MB after five minutes, at most %.0f MB (%.0f MB more)", memoryAtFive ?? 0, worstMemory, growth))
+            check(!failed, "neither renderer failed (last: \(lastStatus))")
+            finish()
+        }
+        func minute(_ n: Int) {
+            model.session.status { status in
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        let memory = footprint()
+                        if n == 5 { memoryAtFive = memory }
+                        if n >= 5 { worstMemory = max(worstMemory, memory) }
+                        if status.contains("FAILED") { failed = true }
+                        lastStatus = status
+                        print(String(format: "long: %3d min · film %.1f s, clock %.1f s · ", n, model.time - startTime, Date().timeIntervalSince(started))
+                              + status + " · sound breaks \(SelfTest.trace.summary.breaks)" + String(format: " · %.0f MB", memory))
+                        if n >= minutes || model.ended { end() } else { after(60) { minute(n + 1) } }
+                    }
+                }
+            }
+        }
+        after(60) { minute(1) }
+    }
+
     /// TUNNEL_PROBE=subtitle-seek, on a film with its own subtitle track (testdata/p3-sdr-srt.mkv
     /// or p3-sdr-ass.mkv: a 5 s line every 5 s, a keyframe every half second): a jump into the
     /// middle of a line shows that line, though reading restarts after it began (#4), twice over,

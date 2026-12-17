@@ -1,0 +1,142 @@
+# Decisions
+
+Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
+
+### D44 · The library's new look: Liquid Glass, gentle depth and motion
+17 Dec 2026 · Design. The owner found the library window dated, with no depth or motion, and its sidebar cut off when resized. The sidebar and toolbar become Liquid Glass. Film backdrops sit behind the glass and soften as you scroll. A poster zooms gently into its page, cards lift slightly on hover, and pictures fade in as they load. Layouts resize with the window, and the text uses Apple's styles. Calm and quick like Apple's own apps, and off when the Mac's Reduce Motion is on. Built straight in the app and shown with screenshots and a short video, with no mock-ups first. Builds on D7 and D25.
+
+### D43 · Posters and details: match real file names, with AniList and TVmaze as backups
+17 Dec 2026 · Product. Nothing showed for the owner: Tunnel accepted only an exact title match and remembered every miss for a month. Titles are now read from real file and folder names (shows with a year, anime episodes, extra words, tidy folders holding untidy files) and matched more closely. Tunnel says how many it found, with Try Again. AniList (anime) and TVmaze (shows) fill in when TMDB has nothing, and neither needs a key. Artwork made from the film's own frames covers anything still unmatched. D30's privacy rules stay: off until switched on, and only a title and a year go out. Using only fully open sources (Wikidata) was turned down: far fewer posters and stories.
+
+### D42 · Tunnel's records live in the project, not in Notion
+17 Dec 2026 · Project. Keeping Notion current cost too much time and usage for a one-person project. Decisions, roadmap and changelog are plain notes in `notes/`, read in Obsidian or on GitHub, and updated in the same change as the work. Bugs and tasks go to GitHub Issues, where viewers already report problems. The owner's own tasks stay in `notes/private/`, kept off GitHub. Notion HQ is frozen as an archive. Completes D13 and D16.
+
+### D41 · Beta 4 is out: your library, your way
+16 Dec 2026 · Project. v0.1.0-beta.4 is a pre-release like Betas 1–3, with the disk image, the LGPL libraries' exact source and their checksums. It brings D40: drives and folders that can be removed or changed, a smoother library, and Settings with real options.
+
+### D40 · Viewers manage their own library, and Settings holds real options
+16 Dec 2026 · Product. Removing a folder or drive (right-click in the sidebar, or Settings > Library) takes its films out of Tunnel after a question. The files are never touched, and where the viewer stopped is kept, so adding it again brings everything back. This narrows D19: nothing is removed that the viewer didn't ask to remove. A single film or show can be hidden and put back. Settings has five tabs (Playback, Subtitles, Library, Privacy, About), and every choice reaches a playing film at once.
+
+### D39 · Every picture of Tunnel on the website is the app's own, with no format tags on the films
+15 Dec 2026 · Design. The website never draws Tunnel in web code. Player pictures are clips the app draws itself over the open films, and library pictures are screenshots of the real window. The format tags over the films were removed: they looked unclean. Nothing moves with the scroll or blurs a playing film, and the site is tested in Safari's engine too.
+
+### D38 · The website shows Apple's logo and the formats' own logos
+15 Dec 2026 · Design. The owner's choice, made knowing Apple's rules and that the Dolby, DTS and Ultra HD logos are licensed marks. The app keeps plain format names. The website's footer and LEGAL.md name each mark's owner, and a logo comes down if its owner asks. Replaces D37's drawn Mac.
+
+### D37 · The website shows real open films and says "video player" at a glance
+15 Dec 2026 · Design. Short silent clips of Blender Studio's open films (Creative Commons Attribution, credited) replace made-up art and studio trailers. The first screen says "Free video player for Mac" and shows the player playing.
+
+### D36 · Beta 3 is out: subtitles in your language, made and translated on the Mac
+14 Dec 2026 · Project. Make Subtitles in [your language] translates a film's own subtitles on the Mac, or listens to the film and translates what it hears.
+
+### D35 · Subtitles come from the Mac, with no subtitle websites
+14 Dec 2026 · Product. Chosen after OpenSubtitles' API became paid. One button makes subtitles in the viewer's language: it translates the film's own, or listens and translates. No account, key or daily limit, and nothing leaves the Mac. Replaces D21, keeping its rule that every track says where it came from.
+
+### D34 · Beta 2 is out: subtitle files, Sync to the Speech, and subtitles made on the Mac
+14 Dec 2026 · Project.
+
+### D33 · Pictures of Tunnel use a made-up demo library
+14 Dec 2026 · Design. Eight made-up films and a show with drawn posters, so the website, README and records show no one else's films.
+
+### D32 · Beta 1 is public: GitHub, the website and the release
+14 Dec 2026 · Project. The repository is public, with nothing personal or secret in it. The website runs on GitHub Pages. v0.1.0-beta.1 ships with the LGPL libraries' source. Private security reports are on.
+
+### D31 · Betas ship without Apple's notarization, with an install guide
+14 Dec 2026 · Project. Tunnel doesn't pay Apple's $99-a-year developer fee for now, so macOS asks once before opening it; the install guide explains Open Anyway. Worth revisiting if donations start.
+
+### D30 · Posters and details: your own files first, then TMDB only when you switch it on
+14 Dec 2026 · Privacy.
+- The viewer's own NFO files and artwork always win.
+- TMDB fills only what's missing, and only once switched on.
+- Only a title and a year are sent.
+- TMDB's terms are kept: non-commercial use, its logo and notice shown, nothing kept longer than six months.
+- Tunnel's key is copied into the app when it's built, never into the repository.
+
+Refined by D43.
+
+### D29 · The logo is A · One line in
+13 Dec 2026 · Design. One hand-drawn pen line draws three arches, a tunnel getting deeper, ending at a warm light. It draws itself when Tunnel opens and breathes while something loads.
+
+### D28 · Pages speak to future viewers first
+13 Dec 2026 · Project. Short, natural words with pictures and motion; technical detail sits one click deeper.
+
+### D27 · The logo is hand-drawn and warm, and it moves
+13 Dec 2026 · Design.
+
+### D26 · The player is Glass Bar: one floating bar of Liquid Glass, and nothing at the top
+13 Dec 2026 · Design. The title sits above the bar, and the window buttons fade in with the controls. A click on the picture pauses; a click on the controls never does.
+
+### D25 · The look: dark, cinematic and Mac-native, with a clean, effortless player
+12 Dec 2026 · Design. Dark like a cinema, the Mac's own typefaces, colour from the films plus one warm accent (Lamp). Skip Intro and Up Next always sit in the same bottom-right spot.
+
+### D24 · No telemetry; crash reports stay on the Mac unless you send them
+12 Dec 2026 · Privacy.
+
+### D23 · Donations through GitHub Sponsors plus Buy Me a Coffee; never nag
+12 Dec 2026 · Project.
+
+### D22 · Licence hygiene: LGPL-only FFmpeg, no GPL code, plain format names in the app
+12 Dec 2026 · Project.
+
+### D21 · Subtitles as one workflow, with each viewer's own OpenSubtitles login
+12 Dec 2026 · Product. Superseded by D35: OpenSubtitles became paid.
+
+### D20 · Skip Intro in layers; Up Next starts at the credits
+12 Dec 2026 · Product. Chapter names first, then community databases, then Tunnel's own listening. Dismissing Up Next plays to the very end, so scenes after the credits are never cut.
+
+### D19 · The library never deletes anything on its own
+12 Dec 2026 · Product. Drives are remembered by identity, and everything stays when a drive is unplugged. Narrowed by D40.
+
+### D18 · Prove playback first: prototypes before screens
+12 Dec 2026 · Engine.
+
+### D17 · Apple's video pipeline shows the frames; the Rust engine reads files and feeds it
+12 Dec 2026 · Engine. The only public route to native Dolby Vision and picture in picture, and the most power-efficient.
+
+### D16 · Bugs and tasks move to GitHub Issues once the repository is public
+11 Dec 2026 · Project. Done with D42.
+
+### D15 · The repository goes public at the first working prototype
+11 Dec 2026 · Project.
+
+### D14 · macOS 26 and later
+11 Dec 2026 · Platform. Every Apple silicon Mac can run it, and Liquid Glass and on-device AI need no fallbacks.
+
+### D13 · Specs live in the repository, never copied elsewhere
+11 Dec 2026 · Project.
+
+### D12 · Claude decides the design package: real value, no bloat
+11 Dec 2026 · Design.
+
+### D11 · Free for everyone, with optional coffee-style donations; no paid tiers, no ads
+11 Dec 2026 · Project.
+
+### D10 · Mac first; iPad, iPhone, Apple TV and Vision Pro later; no Windows or Linux
+11 Dec 2026 · Platform.
+
+### D9 · Four promises: modern design, files that play right, painless subtitles, a real library
+11 Dec 2026 · Product. Every release should make at least one of them better.
+
+### D8 · First signature features: Skip Intro and Up Next, and subtitle superpowers
+11 Dec 2026 · Product.
+
+### D7 · Look and feel: cinematic and native, like Apple's TV app
+11 Dec 2026 · Design. Artwork first, dark by default, Liquid Glass controls floating over the picture.
+
+### D6 · Day one: files on the Mac and external drives; network shares and media servers later
+11 Dec 2026 · Product.
+
+### D5 · MPL-2.0 licence and a free download
+11 Dec 2026 · Project.
+
+### D4 · Our own playback engine in Rust, on FFmpeg and the Mac's media hardware
+11 Dec 2026 · Engine.
+
+### D3 · For movie collectors, everyday viewers, and anime and subtitle fans
+11 Dec 2026 · Product.
+
+### D2 · First version: a great player plus your own library
+11 Dec 2026 · Product.
+
+### D1 · A native Mac video player for Apple silicon (M1 and later)
+11 Dec 2026 · Product.

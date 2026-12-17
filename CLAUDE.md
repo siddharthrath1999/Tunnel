@@ -28,6 +28,7 @@ Tunnel is a free, open-source (MPL-2.0) video player for Apple Silicon Macs. A R
 | `scripts/build-ffmpeg.sh` | Builds the LGPL-only FFmpeg into `third_party/ffmpeg` and checks its licence |
 | `scripts/build-libass.sh` | Builds libass with FreeType, HarfBuzz and FriBidi into `third_party/libass` (styled subtitles) |
 | `LEGAL.md` | Licence stack, third-party licences, trademarks and data credits |
+| `notes/` | The project's records: Home (where we are), Decisions (D-numbered), Roadmap, Changelog; read in Obsidian or on GitHub. `notes/private/` (the owner's own tasks) stays out of git |
 
 ## Rules
 
@@ -38,6 +39,14 @@ Tunnel is a free, open-source (MPL-2.0) video player for Apple Silicon Macs. A R
 - **No media in git.** Test clips live in `testdata/` (ignored). Scripts make them, or download free samples with pinned checksums (`scripts/fetch-dv-samples.sh`).
 - **Privacy.** No telemetry. No network request without a visible, user-controlled reason.
 - **Keep it on this disk.** Build output, dependencies and test media stay inside the repo folder.
+
+## Records
+
+- Keep `notes/` current in the same commit as the work: tick Home's list, add a new decision (next D-number) to Decisions, and add a line to the Changelog. Bugs and tasks go to GitHub Issues; the owner's own tasks go to `notes/private/`. Notion HQ is a frozen archive (D42): don't update it.
+
+## Checks
+
+- Check what you changed while building, then run the full self-tests once at the end of a piece. A release whose code hasn't changed since that run gets a smoke test and the disk-image checks, not the whole suite again. Fix flaky checks instead of rerunning them.
 
 ## Commits
 

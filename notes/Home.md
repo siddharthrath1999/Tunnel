@@ -1,0 +1,30 @@
+# Tunnel
+
+A free, open-source video player for Apple silicon Macs: a great player plus your own library, built from folders on your Mac and external drives.
+
+**Latest: Beta 4 · 16 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v0.1.0-beta.4) · [website](https://siddharthrath1999.github.io/Tunnel/) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
+
+## Where we are
+
+- [x] Research, and seven prototypes that proved playback (12 Dec)
+- [x] The look, the player's Glass Bar and the logo (D25–D29)
+- [x] The player: Skip Intro and Up Next, resume, Now Playing and media keys
+- [x] The library: folders and drives, posters from your own files, search, drives that come and go
+- [x] Subtitles: files beside a film, Sync to the Speech, made and translated on the Mac
+- [x] Betas 1, 2 and 3 (14 Dec) and Beta 4 (16 Dec)
+- [x] The website: real open films and the app's own pictures
+- [x] Records moved from Notion into these notes (17 Dec, D42)
+- [ ] Posters and details that work on real libraries (D43)
+- [ ] A sidebar that never gets cut off
+- [ ] The library's new look: Liquid Glass, depth and gentle motion (D44)
+- [ ] Beta 5
+
+## The notes
+
+- [Decisions](Decisions.md): every settled choice, numbered
+- [Roadmap](Roadmap.md): what's live, in progress, planned and later
+- [Changelog](Changelog.md): what each beta brought
+- Your own tasks: `private/Owner tasks.md`, kept on your Mac and never on GitHub
+- Deeper docs on GitHub: [how Tunnel works](https://github.com/siddharthrath1999/Tunnel/blob/main/docs/architecture.md), [the prototypes](https://github.com/siddharthrath1999/Tunnel/blob/main/docs/prototypes.md), [making a release](https://github.com/siddharthrath1999/Tunnel/blob/main/docs/releasing.md), [the research](https://github.com/siddharthrath1999/Tunnel/tree/main/docs/research)
+
+Read these notes in Obsidian (open this `notes` folder as a vault) or on GitHub. They change with every change to Tunnel. The old Notion HQ is kept as it was, as an archive.

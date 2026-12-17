@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tunnel's versions, newest first, for in-app updates (Sparkle). Written by scripts/appcast.swift. -->
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Tunnel</title>
+    <link>https://siddharthrath1999.github.io/Tunnel/</link>
+    <description>Free video player for Mac</description>
+    <language>en</language>
+    <!-- versions -->
+    <item>
+      <title>Tunnel 0.1.0 Beta 6</title>
+      <pubDate>Thu, 17 Dec 2026 14:33:13 +0000</pubDate>
+      <sparkle:version>6</sparkle:version>
+      <sparkle:shortVersionString>0.1.0 Beta 6</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<ul>
+<li><b>Tunnel updates itself.</b> Check for Updates installs new versions, and Tunnel asks once whether to check by itself.</li>
+<li>The Audio and Subtitles panel scrolls through long lists, and works with the keyboard.</li>
+<li>The installer window fits every screen.</li>
+<li>The page for a film whose drive is unplugged names the film, not its file.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.6/Tunnel-0.1.0-beta.6.dmg" length="5979986" type="application/x-apple-diskimage" sparkle:edSignature="HdziXrTMZY9SW9SeiJ8Clnw6D3UDIsRYpo5WlfUBBatqtQCww1XdpGUNO9gB+YK97mV50sHgy6vgiBQtNbwmCw=="/>
+    </item>
+  </channel>
+</rss>

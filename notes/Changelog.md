@@ -5,6 +5,7 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 ## Coming next
 
 - Posters and details that work on real libraries, with AniList and TVmaze as backups (D43)
+- A poster made from the film's own frame when none is known
 - A sidebar that never gets cut off
 - The library's new look: Liquid Glass, depth and gentle motion (D44)
 

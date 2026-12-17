@@ -15,8 +15,8 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
 - [x] The website: real open films and the app's own pictures
 - [x] Records moved from Notion into these notes (17 Dec, D42)
 - [x] Posters and details that work on real libraries (D43, coming in Beta 5)
-- [ ] A sidebar that never gets cut off
-- [ ] The library's new look: Liquid Glass, depth and gentle motion (D44)
+- [x] A sidebar that never gets cut off (coming in Beta 5)
+- [x] The library's new look: Liquid Glass, depth and gentle motion (D44, coming in Beta 5)
 - [ ] Beta 5
 
 ## The notes

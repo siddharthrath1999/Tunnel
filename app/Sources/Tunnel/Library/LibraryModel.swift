@@ -829,8 +829,9 @@ final class CardPictures {
                 }
             }
         }
-        // The kept copy stands in while a drive is away (never for TMDB's own pictures).
-        if picture == nil, keepCopy, FileManager.default.fileExists(atPath: kept.path), let made = CGImageSourceCreateWithURL(kept as CFURL, nil) {
+        // The kept copy stands in while a drive is away (never for TMDB's own pictures), and only for a
+        // picture that exists: with no poster at all, a card shows the one made from the film's frame.
+        if picture == nil, source != nil, keepCopy, FileManager.default.fileExists(atPath: kept.path), let made = CGImageSourceCreateWithURL(kept as CFURL, nil) {
             picture = CGImageSourceCreateImageAtIndex(made, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
         }
         return picture.map { NSImage(cgImage: $0, size: .zero) }

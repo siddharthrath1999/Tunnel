@@ -1,16 +1,18 @@
-// Posters and details from TMDB (decision D30): only when the viewer has
+// Posters and details from TMDB (decisions D30 and D43): only when the viewer has
 // switched it on in Settings, only for what their own files don't already say,
 // and only a title and a year go out (never a file name, a folder or what anyone
 // watched). TMDB's terms: non-commercial use, its logo and notice shown, and
-// nothing from it kept longer than six months.
+// nothing from it kept longer than six months. TVmaze and AniList fill in when
+// TMDB doesn't know a title (OnlineSources.swift); their answers are kept the same way.
 import Foundation
 
 enum TMDB {
     static let notice = "This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB."
     /// TMDB's terms allow keeping what it sends for six months at most.
     static let keepFor: TimeInterval = 182 * 24 * 3600
-    /// A title TMDB didn't know is asked about again after a month.
-    static let askAgainAfter: TimeInterval = 30 * 24 * 3600
+    /// A title nobody knew is asked about again after a week (and at once after Try Again,
+    /// or when a new version of Tunnel reads names better: MediaName.version).
+    static let askAgainAfter: TimeInterval = 7 * 24 * 3600
 
     /// The key the build copied in (scripts/build-app.sh), if this build has one.
     static let token: String? = {
@@ -22,7 +24,7 @@ enum TMDB {
 
     enum Kind: String, Sendable { case movie, tv }
 
-    /// What Tunnel keeps from TMDB about one film or show.
+    /// What Tunnel keeps about one film or show, from TMDB or a backup.
     struct Details: Codable, Sendable, Equatable {
         var id: Int
         var title: String
@@ -30,24 +32,30 @@ enum TMDB {
         var overview: String?
         var genres: [String]
         var certification: String?
+        /// TMDB's picture paths ("/abc.jpg"); a backup's full picture addresses.
         var posterPath: String?
         var backdropPath: String?
         /// For a show: episode titles by "season×episode" ("1x2").
         var episodes: [String: String]?
+        /// Where it came from: nil for TMDB, else "tvmaze" or "anilist".
+        var source: String? = nil
     }
 
-    /// Where TMDB's posters and backdrops are kept (the tests keep their own).
+    /// Where fetched posters and backdrops are kept (the tests keep their own).
     static let pictures: URL = {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         let tests = ProcessInfo.processInfo.environment["TUNNEL_SELFTEST"] != nil
         return caches.appendingPathComponent("app.tunnel.Tunnel/\(tests ? "TMDB (tests)" : "TMDB")", isDirectory: true)
     }()
 
-    static func picture(_ id: Int, _ kind: String) -> URL { pictures.appendingPathComponent("\(id)-\(kind).jpg") }
+    static func picture(_ details: Details, _ kind: String) -> URL {
+        pictures.appendingPathComponent("\(details.source.map { "\($0)-" } ?? "")\(details.id)-\(kind).jpg")
+    }
 
-    /// What a library entry is looked up as: a film by its title and year, a show by its name.
+    /// What a library entry is looked up as: a film by its title and year, a show by its
+    /// name and the year its file names give it ("Doctor.Who.2005.S01E01"), if any.
     static func lookup(for entry: LibraryEntry) -> (kind: Kind, title: String, year: Int?) {
-        entry.episode == nil ? (.movie, entry.title, entry.year) : (.tv, entry.title, nil)
+        entry.episode == nil ? (.movie, entry.title, entry.year) : (.tv, entry.title, entry.showYear)
     }
 
     /// The key a lookup is kept under: the same film in two places is asked about once.
@@ -55,9 +63,10 @@ enum TMDB {
         "\(kind.rawValue)|\(normalized(title))|\(year ?? 0)"
     }
 
-    /// The viewer's language for TMDB ("en-US").
+    /// The viewer's language for TMDB: "en-US" for any English (TMDB's fullest), else "fr-FR" and so on.
     static var language: String {
         let preferred = Locale.preferredLanguages.first ?? "en-US"
+        if preferred.hasPrefix("en") { return "en-US" }
         return preferred.contains("-") ? preferred : preferred + "-US"
     }
 
@@ -66,19 +75,33 @@ enum TMDB {
     /// Looks a film or show up by its title and year. Nil when nothing clearly
     /// matches: a wrong poster is worse than none.
     static func find(_ kind: Kind, title: String, year: Int?, seasons: [Int] = []) async throws -> Details? {
-        var query = [URLQueryItem(name: "query", value: title), URLQueryItem(name: "include_adult", value: "false"),
-                     URLQueryItem(name: "language", value: language)]
-        if let year { query.append(URLQueryItem(name: kind == .movie ? "year" : "first_air_date_year", value: String(year))) }
-        let search = try await get("search/\(kind.rawValue)", query)
-        var results = (search["results"] as? [[String: Any]]) ?? []
-        if results.isEmpty, year != nil { // the year can be off for a show; try once without it
-            query.removeAll { $0.name == "first_air_date_year" || $0.name == "year" }
-            results = ((try await get("search/\(kind.rawValue)", query))["results"] as? [[String: Any]]) ?? []
+        // The viewer's language first, then English (for titles TMDB hasn't translated), then without
+        // the year in the search (a film keeps its year check; a show's year can be a season's), then
+        // without a trailing country ("The Office US").
+        var tries: [(title: String, year: Int?, language: String)] = [(title, year, language)]
+        if language != "en-US" { tries.append((title, year, "en-US")) }
+        if year != nil { tries.append((title, nil, "en-US")) }
+        if let bare = withoutCountry(title) { tries.append((bare, year, "en-US")) }
+        var found: Int?
+        for attempt in tries {
+            var query = [URLQueryItem(name: "query", value: attempt.title), URLQueryItem(name: "include_adult", value: "false"),
+                         URLQueryItem(name: "language", value: attempt.language)]
+            if let year = attempt.year { query.append(URLQueryItem(name: kind == .movie ? "year" : "first_air_date_year", value: String(year))) }
+            let results = ((try await get("search/\(kind.rawValue)", query))["results"] as? [[String: Any]]) ?? []
+            let mustAgree = attempt.year ?? (kind == .movie ? year : nil)
+            if let match = bestMatch(results, kind: kind, title: attempt.title, year: mustAgree), let id = match["id"] as? Int {
+                found = id
+                break
+            }
         }
-        guard let match = bestMatch(results, kind: kind, title: title, year: year), let id = match["id"] as? Int else { return nil }
+        guard let id = found else { return nil }
         let extra = kind == .movie ? "release_dates" : "content_ratings"
-        let info = try await get("\(kind.rawValue)/\(id)", [URLQueryItem(name: "language", value: language),
+        var info = try await get("\(kind.rawValue)/\(id)", [URLQueryItem(name: "language", value: language),
                                                              URLQueryItem(name: "append_to_response", value: extra)])
+        if ((info["overview"] as? String) ?? "").isEmpty, language != "en-US", // no story in the viewer's language: TMDB's English one
+           let english = try? await get("\(kind.rawValue)/\(id)", [URLQueryItem(name: "language", value: "en-US")]) {
+            info["overview"] = english["overview"]
+        }
         var details = Details(id: id,
                               title: (info[kind == .movie ? "title" : "name"] as? String) ?? title,
                               year: yearOf(info[kind == .movie ? "release_date" : "first_air_date"]),
@@ -105,9 +128,7 @@ enum TMDB {
     /// A poster or backdrop, at a width TMDB offers ("w500", "w1280").
     static func image(_ path: String, width: String) async throws -> Data {
         guard let url = URL(string: "https://image.tmdb.org/t/p/\(width)\(path)") else { throw URLError(.badURL) }
-        let (data, response) = try await URLSession.shared.data(from: url)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-        return data
+        return try await Online.data(from: url)
     }
 
     // MARK: Matching
@@ -122,21 +143,47 @@ enum TMDB {
         return words.joined(separator: " ")
     }
 
-    /// The one result whose title is the same as ours, and whose year agrees
-    /// (within a year) when we know it; the most voted-on if several do.
+    /// How alike two normalized titles are, from 0 to 1: 1 when the same; 0.9 when one is the
+    /// other with words added at the end (a subtitle left out: "frieren" and "frieren beyond
+    /// journey s end"); otherwise the share of words they have in common.
+    static func similarity(_ a: String, _ b: String) -> Double {
+        if a == b { return 1 }
+        let wa = a.split(separator: " "), wb = b.split(separator: " ")
+        guard !wa.isEmpty, !wb.isEmpty else { return 0 }
+        if wb.starts(with: wa) || wa.starts(with: wb) { return 0.9 }
+        let common = Set(wa).intersection(Set(wb)).count
+        return 2 * Double(common) / Double(wa.count + wb.count)
+    }
+
+    /// The result whose title is closest to ours: with a year we know, it must agree within a year
+    /// and be close (0.8); without one, it must be the same title or ours with words added (0.9).
+    /// The most voted-on wins a tie.
     static func bestMatch(_ results: [[String: Any]], kind: Kind, title: String, year: Int?) -> [String: Any]? {
         let wanted = normalized(title)
+        guard !wanted.isEmpty else { return nil }
         let titleKeys = kind == .movie ? ["title", "original_title"] : ["name", "original_name"]
         let dateKey = kind == .movie ? "release_date" : "first_air_date"
-        let same = results.filter { result in
-            titleKeys.contains { (result[$0] as? String).map(normalized) == wanted }
+        var best: (score: Double, votes: Int, result: [String: Any])?
+        for result in results.prefix(12) {
+            let score = titleKeys.compactMap { (result[$0] as? String).map { similarity(wanted, normalized($0)) } }.max() ?? 0
+            if let year {
+                guard score >= 0.8, let theirs = yearOf(result[dateKey]), abs(theirs - year) <= 1 else { continue }
+            } else {
+                guard score >= 0.9 else { continue }
+            }
+            let votes = (result["vote_count"] as? Int) ?? 0
+            if let current = best, score < current.score || (score == current.score && votes <= current.votes) { continue }
+            best = (score, votes, result)
         }
-        let agreeing = same.filter { result in
-            guard let year else { return true }
-            guard let theirs = yearOf(result[dateKey]) else { return false }
-            return abs(theirs - year) <= 1
-        }
-        return agreeing.max { (($0["vote_count"] as? Int) ?? 0) < (($1["vote_count"] as? Int) ?? 0) }
+        return best?.result
+    }
+
+    /// "The Office US" → "The Office", for one more try.
+    private static func withoutCountry(_ title: String) -> String? {
+        let words = title.split(separator: " ")
+        guard words.count > 1, let last = words.last?.trimmingCharacters(in: CharacterSet(charactersIn: "()")).lowercased(),
+              ["us", "uk", "au", "nz", "ca"].contains(last) else { return nil }
+        return words.dropLast().joined(separator: " ")
     }
 
     private static func yearOf(_ value: Any?) -> Int? {

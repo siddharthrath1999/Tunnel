@@ -20,7 +20,7 @@ What Tunnel does today and what's coming. "1.0" is the first full release; "1.x"
 
 | Feature | Where it stands |
 |---|---|
-| Automatic posters and info | Your own artwork and NFO files first, then TMDB; being fixed so real file names match, with AniList and TVmaze as backups (D43) |
+| Automatic posters and info | Your own artwork and NFO files first, then TMDB, with TVmaze and AniList as backups; real-world file names now match (D43, in Beta 5) |
 | The library's new look | Liquid Glass, gentle depth and motion, layouts that resize with the window (D44) |
 | Watch folders | Add, change or remove folders on the Mac or drives; new files appear on their own |
 | Film and show pages | Seasons, episodes, watched marks, cast and file details |

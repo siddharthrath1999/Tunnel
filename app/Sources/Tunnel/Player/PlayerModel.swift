@@ -637,43 +637,12 @@ final class PlayerModel {
 
     // MARK: Words
 
-    /// "Show Name" and "S1 · E2  Episode Title" from a file name like
-    /// "Show.Name.S01E02.Episode.Title.1080p.mkv"; "Film Name" and its year
-    /// from "Film Name (2026).mkv" or "Film.Name.2026.1080p.mkv".
-    // Made once: the library reads every file's name with them.
-    private nonisolated(unsafe) static let episodePattern = try! NSRegularExpression(pattern: #"^(.*?)[ ._-]*[Ss](\d{1,2})[Ee](\d{1,3})(?:[ ._-]+(.*))?$"#)
-    private nonisolated(unsafe) static let yearPattern = try! NSRegularExpression(pattern: #"^(.*\S)[ ._\-\[(]+((?:19|20)\d{2})(?:[ ._\-\])]|$)"#)
-    private nonisolated(unsafe) static let tagPattern = try! NSRegularExpression(pattern: #"(?i)[ \[(-]*\b(2160p|1080p|720p|576p|480p|4k|uhd|hdr10?|dv|web[ -]?(dl|rip)?|blu[ -]?ray|bdrip|remux|x26[45]|h[ .]?26[45]|hevc|avc|aac|ddp?[0-9. ]*|dts.*|truehd|atmos|proper|repack)\b.*$"#)
-
-    nonisolated static func titles(for url: URL) -> (String, String?) {
-        let name = url.deletingPathExtension().lastPathComponent
-        func groups(_ regex: NSRegularExpression) -> [String?]? {
-            guard let m = regex.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) else { return nil }
-            return (1..<m.numberOfRanges).map { Range(m.range(at: $0), in: name).map { String(name[$0]) } }
-        }
-        if let g = groups(episodePattern) {
-            let show = clean(g[0] ?? "")
-            let season = Int(g[1] ?? "") ?? 0, episode = Int(g[2] ?? "") ?? 0
-            var detail = "S\(season) · E\(episode)"
-            let episodeTitle = clean(g[3] ?? "")
-            if !episodeTitle.isEmpty { detail += "  \(episodeTitle)" }
-            return (show.isEmpty ? name : show, detail)
-        }
-        // The last year in the name is the film's (so "Blade Runner 2049 (2017)" keeps its 2049).
-        if let g = groups(yearPattern), let year = g[1] {
-            let film = clean(g[0] ?? "")
-            if !film.isEmpty { return (film, year) }
-        }
-        let film = clean(name)
-        return (film.isEmpty ? name : film, nil)
-    }
+    /// "Show Name" and "S1 · E2  Episode Title", or "Film Name" and its year, from a file's
+    /// name and folders (MediaName reads the messy ones: release tags, anime numbering, editions).
+    nonisolated static func titles(for url: URL) -> (String, String?) { MediaName.parse(url).titles }
 
     /// Dots and underscores become spaces; release tags (1080p, x265, WEB-DL...) are cut off.
-    nonisolated static func clean(_ text: String) -> String {
-        var words = text.replacingOccurrences(of: "_", with: " ").replacingOccurrences(of: ".", with: " ")
-        words = tagPattern.stringByReplacingMatches(in: words, range: NSRange(words.startIndex..., in: words), withTemplate: "")
-        return words.split(separator: " ").joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: " -"))
-    }
+    nonisolated static func clean(_ text: String) -> String { MediaName.clean(text) }
 
     /// Matroska's older three-letter codes, for the languages that have two.
     nonisolated static let bibliographic = ["fre": "fr", "ger": "de", "chi": "zh", "dut": "nl", "gre": "el", "per": "fa", "cze": "cs",

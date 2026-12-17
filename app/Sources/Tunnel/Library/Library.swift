@@ -574,6 +574,8 @@ struct LibraryEntry: Identifiable, Equatable, Sendable {
     var showPlot: String?
     var showPoster: URL?
     var showBackdrop: URL?
+    /// The year a show's file names give it ("Doctor.Who.2005.S01E01"), to look the right one up.
+    var showYear: Int? = nil
 }
 
 /// A drive, or the Mac's own disk, as the sidebar shows it.
@@ -625,15 +627,10 @@ extension Library {
                 (value as? String).map { URL(fileURLWithPath: (base as NSString).appendingPathComponent($0)) }
             }
             let url = URL(fileURLWithPath: (base as NSString).appendingPathComponent(path))
-            let episode = EpisodeNumber.parse(url)
-            var (title, detail) = PlayerModel.titles(for: url)
-            // A film in its own "Title (Year)" folder: the folder knows the year when the file doesn't.
-            if episode == nil, detail == nil {
-                let (folderTitle, folderYear) = PlayerModel.titles(for: url.deletingLastPathComponent())
-                if folderYear != nil, folderTitle.lowercased().hasPrefix(title.lowercased()) || title.lowercased().hasPrefix(folderTitle.lowercased()) {
-                    (title, detail) = (folderTitle, folderYear)
-                }
-            }
+            // The file's name and folders (a film in its own "Title (Year)" folder takes the folder's).
+            let name = MediaName.parse(url)
+            let episode = name.episode.map { EpisodeNumber(show: name.title.lowercased(), season: name.season ?? 1, episode: $0) }
+            var (title, detail) = name.titles
             let year = r[10] as? Int64
             if let episode {
                 if let show = r[18] as? String { title = show }
@@ -646,10 +643,11 @@ extension Library {
                                 duration: r[2] as? Double, added: r[3] as? Double ?? 0, drive: r[5] as! String,
                                 driveID: r[22] as! Int64, size: r[23] as? Int64 ?? 0,
                                 connected: volume != nil, missing: r[4] != nil, streams: r[8] as? String,
-                                plot: r[11] as? String, year: year.map(Int.init) ?? detail.flatMap { Int($0) },
+                                plot: r[11] as? String, year: year.map(Int.init) ?? (episode == nil ? name.year : nil),
                                 genres: (r[12] as? String)?.components(separatedBy: "\n") ?? [], certification: r[13] as? String,
                                 poster: file(r[14]), backdrop: file(r[15]), thumb: file(r[16]),
-                                showPlot: r[19] as? String, showPoster: file(r[20]), showBackdrop: file(r[21]))
+                                showPlot: r[19] as? String, showPoster: file(r[20]), showBackdrop: file(r[21]),
+                                showYear: episode == nil ? nil : name.year)
             if let tmdb = fromTMDB[TMDB.key(TMDB.lookup(for: entry).kind, title: entry.title, year: TMDB.lookup(for: entry).year)] {
                 fill(&entry, from: tmdb)
             }
@@ -660,7 +658,7 @@ extension Library {
     /// What TMDB adds where the viewer's own files are silent: their own always win.
     private func fill(_ entry: inout LibraryEntry, from tmdb: TMDB.Details) {
         func kept(_ kind: String) -> URL? {
-            let file = TMDB.picture(tmdb.id, kind)
+            let file = TMDB.picture(tmdb, kind)
             return FileManager.default.fileExists(atPath: file.path) ? file : nil
         }
         if let episode = entry.episode {
@@ -723,13 +721,16 @@ extension Library {
         let rows = try store.rows("SELECT json FROM tmdb WHERE found = 1 AND fetched < ?", before ?? Double.greatestFiniteMagnitude)
         for row in rows {
             if let json = (row[0] as? String)?.data(using: .utf8), let details = try? JSONDecoder().decode(TMDB.Details.self, from: json) {
-                try? FileManager.default.removeItem(at: TMDB.picture(details.id, "poster"))
-                try? FileManager.default.removeItem(at: TMDB.picture(details.id, "backdrop"))
+                try? FileManager.default.removeItem(at: TMDB.picture(details, "poster"))
+                try? FileManager.default.removeItem(at: TMDB.picture(details, "backdrop"))
             }
         }
         try store.run("DELETE FROM tmdb WHERE fetched < ?", before ?? Double.greatestFiniteMagnitude)
         return rows.count
     }
+
+    /// Forgets the titles nobody knew, so they're asked about again (Try Again, or better matching).
+    func forgetMisses() throws { try store.run("DELETE FROM tmdb WHERE found = 0") }
 
     func drives() throws -> [DriveSummary] {
         let mounted = Dictionary(Volume.all().map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })

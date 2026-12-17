@@ -104,6 +104,32 @@ enum SelfTest {
             let got = PlayerModel.titles(for: URL(fileURLWithPath: "/films/\(file)"))
             check(got.0 == title && got.1 == detail, "“\(file)” reads as “\(got.0)”\(got.1.map { " · \($0)" } ?? "")")
         }
+        // Real-world names (MediaName, D43): shows with a year, anime numbering, editions, folders that know better.
+        let paths: [(String, String, String?)] = [
+            ("/tv/Doctor.Who.2005.S01E01.Rose.1080p.mkv", "Doctor Who", "S1 · E1  Rose"),
+            ("/anime/[SubsPlease] Frieren - 01 (1080p) [A1B2C3D4].mkv", "Frieren", "S1 · E1"),
+            ("/anime/Frieren S2 - 03.mkv", "Frieren", "S2 · E3"),
+            ("/tv/Show.Name.1x02.Low.Tide.mkv", "Show Name", "S1 · E2  Low Tide"),
+            ("/films/Night.of.the.Living.Dead.Remastered.1968.1080p.mkv", "Night of the Living Dead", "1968"),
+            ("/films/Charlotte's Web (2006).mkv", "Charlotte's Web", "2006"),
+            ("/films/Star.Wars.Episode.4.A.New.Hope.1977.1080p.mkv", "Star Wars Episode 4 A New Hope", "1977"),
+            ("/films/www.Site.com - Inception (2010) [1080p].mkv", "Inception", "2010"),
+            ("/films/Big Buck Bunny (2008)/bbb_sunflower_1080p_30fps_normal.mkv", "Big Buck Bunny", "2008"),
+            ("/tv/Harbour Lights (2019)/Season 2/03 - Night Ferry.mkv", "Harbour Lights", "S2 · E3  Night Ferry"),
+            ("/films/Movies 2019/Inception.mkv", "Inception", nil),
+        ]
+        for (path, title, detail) in paths {
+            let got = PlayerModel.titles(for: URL(fileURLWithPath: path))
+            check(got.0 == title && got.1 == detail, "“\((path as NSString).lastPathComponent)” reads as “\(got.0)”\(got.1.map { " · \($0)" } ?? "")")
+        }
+        check(MediaName.parse(URL(fileURLWithPath: "/tv/Doctor.Who.2005.S01E01.mkv")).year == 2005
+              && MediaName.parse(URL(fileURLWithPath: "/anime/[SubsPlease] Frieren - 01 (1080p).mkv")).looksLikeAnime,
+              "a show's year and anime naming are noticed, to look up the right show")
+        let frieren = TMDB.bestMatch([["id": 2, "name": "Frieren Fan Club", "first_air_date": "2024-01-01", "vote_count": 3],
+                                      ["id": 1, "name": "Frieren: Beyond Journey's End", "first_air_date": "2023-09-29", "vote_count": 900]],
+                                     kind: .tv, title: "Frieren", year: nil)
+        let aliens = TMDB.bestMatch([["id": 3, "title": "Alien", "release_date": "1979-05-25", "vote_count": 9000]], kind: .movie, title: "Aliens", year: 1986)
+        check(frieren?["id"] as? Int == 1 && aliens == nil, "a title with its subtitle left out finds the show most people know; a year that disagrees finds nothing")
         let codes = ["eng": "en", "fre": "fr", "spa": "es", "en": "en", "und": nil, "": nil] as [String: String?]
         check(codes.allSatisfy { PlayerModel.languageCode($0.key) == $0.value }, "language tags: eng → en, fre → fr, spa → es, und → none")
         check(!ViewerMemory.isWorthResuming(10, duration: 6000) && ViewerMemory.isWorthResuming(600, duration: 6000)
@@ -1037,11 +1063,20 @@ enum SelfTest {
         let model = controller.model
         let testdata = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("testdata")
         try? FileManager.default.removeItem(at: TMDB.pictures)
+        // Untidy names, as real libraries have them (D43), made from one of the test films.
+        let untidy = FileManager.default.temporaryDirectory.appendingPathComponent("tunnel-untidy-\(UUID().uuidString)")
+        let source = testdata.appendingPathComponent("tmdb/Qzxv Lumbering Teapot (2031).mkv")
+        for name in ["Big Buck Bunny (2008)/bbb_sunflower_1080p_30fps_normal.mkv", "Doctor.Who.2005.S01E01.Rose.1080p.WEB-DL.mkv",
+                     "[SubsPlease] Frieren - 01 (1080p) [A1B2C3D4].mkv"] {
+            let file = untidy.appendingPathComponent(name)
+            try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            if (try? FileManager.default.linkItem(at: source, to: file)) == nil { try? FileManager.default.copyItem(at: source, to: file) }
+        }
         after(1.5) {
             check(model.tmdbAvailable, "this build carries a TMDB key")
             check(!model.tmdbOn, "TMDB is off until the viewer switches it on")
             model.tmdbOn = true
-            model.addFolders([testdata.appendingPathComponent("tmdb")]) {
+            model.addFolders([testdata.appendingPathComponent("tmdb"), untidy]) {
                 let started = Date()
                 @MainActor func waitForTMDB() {
                     if model.tmdbActivity != nil || Date().timeIntervalSince(started) < 2, Date().timeIntervalSince(started) < 60 {
@@ -1055,18 +1090,34 @@ enum SelfTest {
                     check(dead?.poster != nil && dead?.genres.contains("Horror") == true, "Night of the Living Dead gets its poster and genres too")
                     let madeUp = model.films.first { $0.title == "Qzxv Lumbering Teapot" }
                     check(madeUp != nil && madeUp?.plot == nil && madeUp?.poster == nil, "a made-up title gets nothing: no wrong poster")
+                    let foldered = model.films.first { $0.url.lastPathComponent.hasPrefix("bbb_sunflower") }
+                    check(foldered?.title == "Big Buck Bunny" && foldered?.poster != nil, "a tidy “Title (Year)” folder holding an untidy file name gets the film's poster")
+                    let who = model.shows.first { $0.name == "Doctor Who" }?.episodes.first
+                    check(who?.showPoster != nil && who?.year == 2005, "Doctor.Who.2005.S01E01 finds the 2005 show, with its poster (\(who?.year.map(String.init) ?? "nothing"))")
+                    let anime = model.shows.first { $0.name == "Frieren" }?.episodes.first
+                    check(anime?.showPoster != nil && anime?.showPlot != nil, "an anime release name ([SubsPlease] Frieren - 01) finds its show and story")
                     model.tmdbCounts { counts in
-                        check(counts.found == 2 && counts.unknown == 1, "TMDB was asked about each title once: \(counts.found) found, \(counts.unknown) unknown")
-                        let picture = bunny?.poster
-                        model.tmdbOn = false // nothing more goes out
-                        model.ageTMDBForTests(by: TMDB.keepFor + 24 * 3600) {
-                            model.forgetOldTMDB {
-                                model.tmdbCounts { after in
-                                    let gone = model.films.first { $0.title == "Big Buck Bunny" }
-                                    check(after.found == 0 && after.unknown == 0 && gone?.poster == nil && gone?.plot == nil
-                                          && picture.map { !FileManager.default.fileExists(atPath: $0.path) } == true,
-                                          "after six months, everything from TMDB is forgotten, its pictures too")
-                                    finish()
+                        check(counts.found == 4 && counts.unknown == 1, "each title was asked about once: \(counts.found) found, \(counts.unknown) unknown")
+                        Task { @MainActor in
+                            // The backups, asked directly (they fill in when TMDB doesn't know a title).
+                            let tv = try? await TVmaze.find(title: "Doctor Who", year: 2005, seasons: [1])
+                            check(tv?.year == 2005 && tv?.posterPath != nil && tv?.episodes?["1x1"] == "Rose",
+                                  "TVmaze knows Doctor Who (2005), its poster and its first episode (\(tv?.episodes?["1x1"] ?? "none"))")
+                            let fromAniList = try? await AniList.find(.tv, title: "Frieren", year: nil)
+                            check(fromAniList?.posterPath != nil && fromAniList?.title.contains("Frieren") == true,
+                                  "AniList knows Frieren, with its poster (\(fromAniList?.title ?? "none"))")
+                            let picture = bunny?.poster
+                            model.tmdbOn = false // nothing more goes out
+                            model.ageTMDBForTests(by: TMDB.keepFor + 24 * 3600) {
+                                model.forgetOldTMDB {
+                                    model.tmdbCounts { after in
+                                        let gone = model.films.first { $0.title == "Big Buck Bunny" }
+                                        check(after.found == 0 && after.unknown == 0 && gone?.poster == nil && gone?.plot == nil
+                                              && picture.map { !FileManager.default.fileExists(atPath: $0.path) } == true,
+                                              "after six months, everything fetched is forgotten, its pictures too")
+                                        try? FileManager.default.removeItem(at: untidy)
+                                        finish()
+                                    }
                                 }
                             }
                         }

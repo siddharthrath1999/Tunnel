@@ -42,6 +42,7 @@ The format logos come from the owner's pack (`site/assets/formats/`): Dolby Visi
 ## Data services
 
 - **TMDB** (in use since beta 1, decision D30): off until the viewer switches it on; only a film's or show's title and year are sent. Tunnel shows TMDB's logo and its notice, "This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.", in Settings, on the first-run screen and in the About window, and keeps nothing from TMDB longer than six months, as its terms require. Tunnel uses a free, personal (non-commercial) TMDB key, which fits Tunnel being free with no ads or payments; taking donations or any income later would need TMDB's agreement first. The key is copied into the app at build time and is never in this repository.
+- **TVmaze** and **AniList** (from beta 5, decision D43): asked only when TMDB doesn't know a title, under the same switch and the same rules (only a title and year are sent; nothing is kept longer than six months). TVmaze's data is under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) and credited beside the switch and in the About window; AniList's API is free for apps earning under $150 a month, which Tunnel does. Neither needs a key.
 - **Subtitle websites:** none (decision D35). Tunnel makes and translates subtitles on the Mac with Apple's own speech recognition and translation; macOS downloads a language from Apple the first time, after asking.
 
 ## Film clips on the website

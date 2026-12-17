@@ -68,7 +68,16 @@ enum SelfTest {
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "matching" { try? FileManager.default.removeItem(at: IntroFinder.cacheFolder) }
     }
 
+    /// Set while a player self-test runs: it moves and clicks a pointer of its own, and the player
+    /// sets the real mouse aside (so someone using the Mac meanwhile changes nothing). Library and
+    /// demo copies leave it unset, as they're looked at and worked by hand.
+    static var ownsPointer = false
+    /// The event number a test's own pointer events carry, telling them from the real mouse's.
+    nonisolated static let testEventNumber = 0x7E57
+    nonisolated static func isTestEvent(_ event: NSEvent) -> Bool { event.eventNumber == testEventNumber }
+
     static func run(_ player: PlayerWindowController) {
+        ownsPointer = true
         switch mode {
         case "qa": measure(player)
         case "sound": sound(player)
@@ -206,7 +215,7 @@ enum SelfTest {
                     let point = NSPoint(x: (container.bounds.width - barWidth) / 2 + 6, y: 26 + 35)
                     let make = { (type: NSEvent.EventType) in
                         NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                           windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+                                           windowNumber: window.windowNumber, context: nil, eventNumber: testEventNumber, clickCount: 1,
                                            pressure: type == .leftMouseDown ? 1 : 0)!
                     }
                     let before = model.isPlaying
@@ -480,7 +489,7 @@ enum SelfTest {
         /// A pointer event put on the app's own queue, so it takes the same path as one from a real mouse or trackpad.
         func post(_ type: NSEvent.EventType, _ point: NSPoint) {
             NSApp.postEvent(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                               windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                                               windowNumber: window.windowNumber, context: nil, eventNumber: testEventNumber,
                                                clickCount: type == .mouseMoved ? 0 : 1, pressure: type == .leftMouseDown ? 1 : 0)!,
                             atStart: false)
         }
@@ -579,7 +588,7 @@ enum SelfTest {
             func move(_ point: NSPoint) {
                 let event = NSEvent.mouseEvent(with: .mouseMoved, location: point, modifierFlags: [],
                                                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-                                               context: nil, eventNumber: 0, clickCount: 0, pressure: 0)!
+                                               context: nil, eventNumber: testEventNumber, clickCount: 0, pressure: 0)!
                 NSApp.postEvent(event, atStart: false) // through the app's queue, like a real pointer move
             }
             let speaker = NSPoint(x: x0 + barWidth - 10 - 3 * 50 - 3 * 4 - 25, y: cy)
@@ -600,13 +609,35 @@ enum SelfTest {
                 }
                 after(3.8) {
                     report(!model.volumeOpen, "leaving the level closes it")
+                    let picture = NSPoint(x: size.width / 2, y: size.height / 2)
+                    guard NSApp.isActive else {
+                        // Someone else's app is in front, so macOS won't bring a window forward for a test's
+                        // click (that takes the real mouse). Tunnel's own part, checked directly: the picture
+                        // turns a first click away, and a click it's given pauses the film.
+                        report(video.acceptsFirstMouse(for: nil) == false,
+                               "a first click on the picture of a window that isn't in front only brings it forward: the picture turns it away (another app is in front, so macOS's part wasn't run)")
+                        let before = model.isPlaying
+                        func event(_ type: NSEvent.EventType) -> NSEvent {
+                            NSEvent.mouseEvent(with: type, location: picture, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                               windowNumber: window.windowNumber, context: nil, eventNumber: testEventNumber,
+                                               clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0)!
+                        }
+                        NSApp.postEvent(event(.leftMouseUp), atStart: false) // what the picture waits for after the press
+                        video.mouseDown(with: event(.leftMouseDown))
+                        after(1.0) {
+                            report(model.isPlaying != before, "then a click on the picture \(before ? "pauses" : "plays") the film")
+                            if model.isPlaying != before { model.togglePlay() }
+                            print("qa: clicks and hover: \(failures == 0 ? "all passed" : "\(failures) failed")")
+                            NSApp.terminate(nil)
+                        }
+                        return
+                    }
                     // Another window takes the focus; then a first click on the picture only brings the
                     // player forward, and a second one pauses as usual.
                     let other = NSWindow(contentRect: NSRect(x: 40, y: 40, width: 240, height: 120), styleMask: [.titled],
                                          backing: .buffered, defer: false)
                     other.isReleasedWhenClosed = false
                     other.makeKeyAndOrderFront(nil)
-                    let picture = NSPoint(x: size.width / 2, y: size.height / 2)
                     after(0.5) {
                         report(!window.isKeyWindow, "another window took the focus")
                         let before = model.isPlaying
@@ -639,7 +670,7 @@ enum SelfTest {
         guard let window = player.window, let container = window.contentView else { return }
         func post(_ type: NSEvent.EventType, _ point: NSPoint) { // through the app's queue, like a real mouse
             NSApp.postEvent(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                               windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                                               windowNumber: window.windowNumber, context: nil, eventNumber: testEventNumber,
                                                clickCount: type == .mouseMoved ? 0 : 1, pressure: type == .leftMouseDown ? 1 : 0)!,
                             atStart: false)
         }

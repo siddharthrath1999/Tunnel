@@ -59,7 +59,17 @@ final class PlayerModel {
     private(set) var ended = false
     private(set) var controlsVisible = true
     var hoveringControls = false { didSet { if hoveringControls != oldValue { Trace.note("pointer \(hoveringControls ? "over" : "off") the controls") }; touch() } }
-    var menuOpen = false { didSet { if menuOpen != oldValue { Trace.note("audio and subtitles menu \(menuOpen ? "opened" : "closed")") }; touch() } }
+    var menuOpen = false {
+        didSet {
+            if menuOpen != oldValue {
+                Trace.note("audio and subtitles menu \(menuOpen ? "opened" : "closed")")
+                menuCursor = menuOpen ? menuStart() : nil
+            }
+            touch()
+        }
+    }
+    /// Where the keyboard is in the Audio and Subtitles panel (PlayerModel+Menu.swift); nil while it's closed.
+    var menuCursor: MenuSpot?
     /// Where the viewer is dragging the playhead, until they let go.
     var scrubbing: Double?
     /// Where a seek is headed until the session gets there. The clock still

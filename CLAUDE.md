@@ -13,6 +13,7 @@ Tunnel is a free, open-source (MPL-2.0) video player for Apple Silicon Macs. A R
 | `scripts/make-episode-clips.sh` | Makes three short episodes with chapter markers, and links prototype 7's season as `testdata/season`, for checking Skip Intro, Up Next and listening |
 | `scripts/make-library-clips.sh` | Makes three short films in `testdata/library/Films` (one with its own NFO file, poster and backdrop), for checking the library |
 | `scripts/make-subtitle-clips.sh` | Makes `testdata/subs` from prototype 7's spoken film, for checking subtitle files, Sync to the Speech and subtitles made on the Mac |
+| `scripts/make-track-clips.sh` | Makes `testdata/tracks`: a short film with 24 subtitle files beside it, for checking the Audio and Subtitles panel scrolls and works by keyboard |
 | `scripts/make-sound-format-clips.sh` | Makes test films for the sound formats the app's self-test checks (MP3, MP2, Apple Lossless, HE-AAC, WMA) |
 | `scripts/fetch-open-films.sh` | Fetches six of Blender Studio's open films (Creative Commons Attribution) into `testdata/open-films`, with pinned checksums: the website's film clips are cut from them |
 | `scripts/make-film-clips.sh` | Cuts the website's reel of film clips into `site/assets/clips` from those films |

@@ -1,0 +1,65 @@
+// The Audio and Subtitles panel by keyboard: ←/→ choose a column, ↑/↓ a row (rows that
+// can't be used are passed over), Return or Space chooses, Escape closes. While the panel
+// is open the arrow keys belong to it, never to the film's place or volume.
+import Foundation
+
+/// Where the keyboard is in the panel: a column, and a row in it.
+struct MenuSpot: Hashable {
+    enum Column: Hashable { case audio, subtitles }
+    var column: Column
+    var row: Int
+}
+
+extension PlayerModel {
+    /// A column's rows, in the panel's order: the audio tracks; or Off, the subtitle tracks and
+    /// the actions below them (none while subtitles are being made).
+    private func menuRows(_ column: MenuSpot.Column) -> [(enabled: Bool, run: @MainActor () -> Void)] {
+        switch column {
+        case .audio:
+            return audioTracks.map { track in (track.enabled, { [unowned self] in selectAudio(track.id) }) }
+        case .subtitles:
+            var rows: [(enabled: Bool, run: @MainActor () -> Void)] = [(true, { [unowned self] in selectSubtitle(nil) })]
+            rows += subtitleTracks.map { track in (track.enabled, { [unowned self] in selectSubtitle(track.id) }) }
+            if subtitleWork == nil {
+                rows.append((true, { [unowned self] in chooseSubtitleFile() }))
+                rows.append((selectedSubtitleFile != nil, { [unowned self] in syncSubtitles() }))
+                rows.append((canMakeSubtitles, { [unowned self] in makeSubtitles() }))
+            }
+            return rows
+        }
+    }
+
+    /// Where the keyboard starts when the panel opens: on the subtitles in use, or Off.
+    func menuStart() -> MenuSpot {
+        let row = selectedSubtitle.flatMap { id in subtitleTracks.firstIndex { $0.id == id } }.map { $0 + 1 } ?? 0
+        return MenuSpot(column: .subtitles, row: row)
+    }
+
+    /// Moves the keyboard's place: to the other column (onto the track in use there), or up and down.
+    func menuMove(columns: Int = 0, rows: Int = 0) {
+        guard menuOpen else { return }
+        var spot = menuCursor ?? menuStart()
+        if columns != 0 {
+            let column: MenuSpot.Column = columns < 0 ? .audio : .subtitles
+            guard column != spot.column, !menuRows(column).isEmpty else { return }
+            spot = column == .subtitles ? menuStart()
+                : MenuSpot(column: .audio, row: selectedAudio.flatMap { id in audioTracks.firstIndex { $0.id == id } } ?? 0)
+        }
+        if rows != 0 {
+            let list = menuRows(spot.column)
+            var row = spot.row
+            repeat { row += rows } while list.indices.contains(row) && !list[row].enabled
+            guard list.indices.contains(row) else { return }
+            spot.row = row
+        }
+        menuCursor = spot
+    }
+
+    /// Return or Space: does what the row under the keyboard does.
+    func menuChoose() {
+        guard menuOpen, let spot = menuCursor else { return }
+        let list = menuRows(spot.column)
+        guard list.indices.contains(spot.row), list[spot.row].enabled else { return }
+        list[spot.row].run()
+    }
+}

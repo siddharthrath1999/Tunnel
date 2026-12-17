@@ -44,7 +44,8 @@ struct Volume {
 enum ItemLocation {
     case ready(URL)
     /// Its drive isn't connected: the words name the drive to connect.
-    case driveAway(String)
+    /// The drive to connect, as the page names it: "'Film Archive'", with more words if two drives share a name.
+    case driveAway(drive: String)
     /// Its drive is connected but the file isn't on it any more.
     case missing(String)
 }
@@ -416,7 +417,7 @@ final class Library {
         let row = try store.rows("SELECT i.path, i.bookmark, i.drive_id, d.name FROM items i JOIN drives d ON d.id = i.drive_id WHERE i.id = ?", id)[0]
         let path = row[0] as! String, driveID = row[2] as! Int64, lastName = row[3] as! String
         guard let volume = volume(forDrive: driveID) else {
-            return .driveAway("Connect '\(lastName)'\(try identify(driveID)) to play '\(fileTitle(path))'.")
+            return .driveAway(drive: "'\(lastName)'\(try identify(driveID))")
         }
         try remember(volume)
         let url = volume.url.appendingPathComponent(path)

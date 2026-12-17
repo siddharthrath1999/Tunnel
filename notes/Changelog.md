@@ -2,6 +2,11 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
+## Beta 7 · 17 December 2026
+
+- The first update to arrive inside Tunnel: on Beta 6, Tunnel > Check for Updates installs it.
+- Small improvements behind the scenes, including steadier self-checks.
+
 ## Beta 6 · 17 December 2026
 
 - Tunnel updates itself: Check for Updates installs new versions, and Tunnel asks once whether to check by itself (D46).

@@ -2,7 +2,7 @@
 
 A free, open-source video player for Apple silicon Macs: a great player plus your own library, built from folders on your Mac and external drives.
 
-**Latest: Beta 6 · 17 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v0.1.0-beta.6) (from here on, Tunnel > Check for Updates) · [website](https://siddharthrath1999.github.io/Tunnel/) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
+**Latest: Beta 7 · 17 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v0.1.0-beta.7), or Tunnel > Check for Updates on Beta 6 · [website](https://siddharthrath1999.github.io/Tunnel/) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
 
 ## Where we are
 
@@ -11,14 +11,14 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
 - [x] The player: Skip Intro and Up Next, resume, Now Playing and media keys
 - [x] The library: folders and drives, posters from your own files, search, drives that come and go
 - [x] Subtitles: files beside a film, Sync to the Speech, made and translated on the Mac
-- [x] Betas 1, 2 and 3 (14 Dec), Beta 4 (16 Dec), Betas 5 and 6 (17 Dec)
+- [x] Betas 1, 2 and 3 (14 Dec), Beta 4 (16 Dec), Betas 5, 6 and 7 (17 Dec)
 - [x] Tunnel updates itself (D46)
 - [x] The website: real open films and the app's own pictures
 - [x] Records moved from Notion into these notes (17 Dec, D42)
 - [x] Posters and details that work on real libraries (D43)
 - [x] A sidebar that never gets cut off
 - [x] The library's new look: Liquid Glass, depth and gentle motion (D44)
-- [ ] Next: your notes on Beta 6, then the [Roadmap](Roadmap.md)'s 1.0 list
+- [ ] Next: your notes on Beta 7, then the [Roadmap](Roadmap.md)'s 1.0 list
 
 ## The notes
 

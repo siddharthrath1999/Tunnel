@@ -61,9 +61,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if checkingPlayer { SelfTest.run(player) }
             NSDocumentController.shared.noteNewRecentDocumentURL(url)
         } catch {
+            let message = (error as? PlayerError)?.forViewer ?? "\(error)"
+            // A test copy says so and quits, instead of waiting on an alert nobody will see.
+            if SelfTest.enabled {
+                print("self-test: can't play “\(url.lastPathComponent)”: \(message)")
+                NSApp.terminate(nil)
+                return
+            }
             let alert = NSAlert()
             alert.messageText = "Tunnel can’t play “\(url.lastPathComponent)”"
-            alert.informativeText = "\(error)"
+            alert.informativeText = message
             alert.alertStyle = .warning
             alert.runModal()
         }

@@ -6,6 +6,8 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 
 - Chinese and Japanese characters in signs styled with a Latin font are drawn, not boxes (#3).
 - A folder holding something odd named like a film (a pipe) no longer stops the library from looking through it.
+- A film that can't be opened says why in plain words, and what to do when macOS hasn't allowed Tunnel to read a drive.
+- With Reduce Motion on, the player's slides and zooms become simple fades.
 
 ## Beta 8 · 17 December 2026
 

@@ -418,6 +418,7 @@ enum SelfTest {
         if environment["TUNNEL_PROBE"] == "subtitles" { return probeSubtitles(player) }
         if environment["TUNNEL_PROBE"] == "subtitle-seek" { return probeSubtitleSeek(player) }
         if environment["TUNNEL_PROBE"] == "long-run" { return probeLongRun(player) }
+        if environment["TUNNEL_PROBE"] == "damaged-play" { return probeDamagedPlay(player) }
         if environment["TUNNEL_PROBE"] == "subtitles-make" { return probeMakingSubtitles(player) }
         if environment["TUNNEL_PROBE"] == "subtitles-translate" { return probeTranslatingSubtitles(player) }
         if let folder = environment["TUNNEL_THUMBS_DIR"] { // preview pictures at three points, saved as images
@@ -1376,6 +1377,31 @@ enum SelfTest {
     /// its language; chosen, its lines show; Sync to the Speech moves them 2.4 s later, within a tenth of a second
     /// of the truth, straight away and remembered; and a file timed for a 25 fps release, added by hand, is
     /// stretched to fit as well.
+    /// TUNNEL_PROBE=damaged-play, on a damaged film (scripts/make-damaged-clips.sh): it starts
+    /// playing, keeps going after a jump into the middle, and a jump near the end plays on or ends
+    /// the film; nothing hangs or closes. (One that can't open at all says why in plain words,
+    /// from AppDelegate, and quits.)
+    static func probeDamagedPlay(_ player: PlayerWindowController) {
+        let model = player.model
+        let name = model.url.lastPathComponent
+        after(4) {
+            let early = model.time
+            let middle = model.duration * 0.5
+            model.seek(to: middle)
+            after(4) {
+                let afterMiddle = model.time
+                let nearEnd = max(0, model.duration - 6)
+                model.seek(to: nearEnd)
+                after(9) {
+                    check(early > 1, String(format: "“%@” starts playing (%.1f s in 4 s)", name, early))
+                    check(afterMiddle > middle + 1 || model.ended, String(format: "and plays on after a jump to the middle (%.1f s, 4 s after jumping to %.1f s)", afterMiddle, middle))
+                    check(model.ended || model.time > nearEnd + 1, String(format: "and near the end plays on or ends the film (%.1f s of %.1f s, ended: %@)", model.time, model.duration, model.ended ? "yes" : "no"))
+                    finish()
+                }
+            }
+        }
+    }
+
     /// TUNNEL_PROBE=long-run (TUNNEL_LONG_MINUTES, default 120), on a long film: plays it and writes
     /// a line a minute (how far the film got against the clock, the renderers, what's queued, sound
     /// breaks, memory). At the end: no stall (the film kept pace with the clock, within a second an

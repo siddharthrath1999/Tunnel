@@ -9,6 +9,8 @@ What Tunnel does today and what's coming. "1.0" is the first full release; "1.x"
 | Glass controls that get out of the way | Liquid Glass controls float over the film and fade after a moment; full keyboard and trackpad control |
 | Home | Continue Watching, Up Next and Recently Added answer "what shall I watch?" at a glance |
 | Drives that come and go | Unplugged drives stay browsable and say which drive to connect; plugging back in just works |
+| A new look | Full-width backdrops behind the glass sidebar, depth and gentle motion, rows that fit the window (D44) |
+| Automatic posters and info | Your own artwork and NFO files first, then TMDB, with TVmaze and AniList as backups; untidy file names match (D43) |
 | Your library, your way | Remove or change any drive or folder, and hide a film and put it back; files are never touched (D40) |
 | Settings | Playback, Subtitles, Library, Privacy and About, and every choice reaches a playing film at once (D40) |
 | Now Playing and media keys | Control Center, keyboard media keys and headphone buttons |
@@ -20,8 +22,6 @@ What Tunnel does today and what's coming. "1.0" is the first full release; "1.x"
 
 | Feature | Where it stands |
 |---|---|
-| Automatic posters and info | Your own artwork and NFO files first, then TMDB, with TVmaze and AniList as backups; real-world file names now match (D43, in Beta 5) |
-| The library's new look | Liquid Glass, gentle depth and motion, layouts that resize with the window (D44, in Beta 5) |
 | Watch folders | Add, change or remove folders on the Mac or drives; new files appear on their own |
 | Film and show pages | Seasons, episodes, watched marks, cast and file details |
 | Search everything | One search across titles, people and files |
@@ -36,7 +36,7 @@ What Tunnel does today and what's coming. "1.0" is the first full release; "1.x"
 | HDR10, HLG and Dolby Vision done right | Bright, accurate HDR, natural tone mapping on normal screens, Dolby Vision from MKV |
 | Instant open and seek | First frame in a blink; scrubbing feels immediate, even on external drives |
 | Picture in Picture | Native macOS Picture in Picture, subtitles included |
-| Free download with automatic updates | Betas 1–4 are out; still to come: updates itself, and Homebrew |
+| Free download with automatic updates | Betas 1–5 are out; still to come: updates itself, and Homebrew |
 | Website and help | Download, what's new, help, donate |
 
 ## Planned for 1.0

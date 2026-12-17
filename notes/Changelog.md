@@ -2,12 +2,13 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
-## Coming next
+## Beta 5 · 17 December 2026
 
-- Posters and details that work on real libraries, with AniList and TVmaze as backups (D43)
-- A poster made from the film's own frame when none is known
-- A sidebar that never gets cut off
-- The library's new look: Liquid Glass, depth and gentle motion (D44)
+- A new look: full-width backdrops behind the glass sidebar and toolbar that soften as you scroll, pages that ease in, cards that lift under the pointer, and rows that fit the window (D44).
+- Posters and details for real libraries: untidy file names, shows with a year, anime episodes and "Season" folders now match, with TVmaze and AniList filling in when TMDB doesn't know a title (D43).
+- Settings shows how many films and shows have a poster, with Try Again.
+- A poster made from the film's own frame when none is known.
+- A sidebar that never gets cut off.
 
 ## Beta 4 · 16 December 2026
 

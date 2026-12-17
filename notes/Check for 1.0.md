@@ -1,6 +1,6 @@
 # The check for 1.0
 
-The full check before Tunnel leaves beta (D49): what's been looked at, what was found, and what was done. Fixed before 1.0: anything a viewer would hit. Smaller finds go to [GitHub Issues](https://github.com/siddharthrath1999/Tunnel/issues) for 1.x.
+The full check before Tunnel left beta (D49); 1.0 followed on 18 December 2026 (D52): what's been looked at, what was found, and what was done. Fixed before 1.0: anything a viewer would hit. Smaller finds go to [GitHub Issues](https://github.com/siddharthrath1999/Tunnel/issues) for 1.x.
 
 ## Damaged and unusual files
 
@@ -25,6 +25,11 @@ The full check before Tunnel leaves beta (D49): what's been looked at, what was 
 
 - [x] Every self-test on the Beta 8 build, launched behind other apps: player 48, library 35, clicks and hover, loading 3, episodes 17, the Audio and Subtitles panel 8, a jump into a subtitle line 3 + 3 (plain and styled), subtitle files and Sync to the Speech 8, Make Subtitles 4, translating 9, finding intros and credits 7, and the nine sound formats. All passed.
 - [x] Looked at like a viewer, in a test copy behind other apps: Start Over beside every Resume, ticks on posters, episodes and a film's page, progress and time left, "Ends at" in the player. Found and fixed: in a window that isn't in front, macOS greyed the warm tint of Play, Resume and the watched tick (dark words on grey glass); the tint is now painted in there.
+
+## The whole suite, on 1.0 (18 Dec)
+
+- [x] On the very build in 1.0's disk image: player 48, library 35, loading 3, episodes 17, the Audio and Subtitles panel 8, a jump into a subtitle line 3 + 3, subtitle files and Sync to the Speech 8, Make Subtitles 4, translating 9, intros and credits 7, odd files 2, damaged films 3 + 3 (and the plain message for an empty one), the nine sound formats, and every engine test.
+- [x] The volume level's two hover checks failed, then failed again on the released Beta 8, which had passed them hours before: the Mac's screen had locked, and a locked screen counts every window as hidden, so nothing hovers (clicks still arrive). Not a fault in Tunnel; the probe now notices a locked screen and says the hover checks couldn't run, and waits for what it checks instead of fixed times.
 
 ## Long runs
 

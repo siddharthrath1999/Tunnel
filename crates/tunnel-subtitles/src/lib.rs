@@ -7,6 +7,7 @@
 use std::collections::HashSet;
 use std::ffi::{CString, c_char, c_int, c_void};
 use std::fmt;
+use std::path::Path;
 use std::ptr::NonNull;
 
 use tunnel_libass_sys as sys;
@@ -137,9 +138,20 @@ impl Subtitles {
                 // Tunnel numbers SRT events itself and removes duplicates.
                 sys::ass_set_check_readorder(track.as_ptr(), 0);
             }
+            // When a style's font lacks a character (a sign in Avenir Next reading 出口), libass
+            // tries the default family (sans-serif: Helvetica, for a missing Western font), then
+            // asks macOS, which for Chinese and Japanese offers a font in a private system folder
+            // FreeType can't open, so boxes showed (#3). Last comes Arial Unicode, which every Mac
+            // has in the open and which covers Chinese, Japanese, Korean and much more.
+            let last_resort = c"/System/Library/Fonts/Supplemental/Arial Unicode.ttf";
+            let last_resort = if Path::new(last_resort.to_str().unwrap_or_default()).exists() {
+                last_resort.as_ptr()
+            } else {
+                std::ptr::null()
+            };
             sys::ass_set_fonts(
                 renderer.as_ptr(),
-                std::ptr::null(),
+                last_resort,
                 c"sans-serif".as_ptr(),
                 sys::ASS_FONTPROVIDER_AUTODETECT as c_int,
                 std::ptr::null(),
@@ -396,7 +408,10 @@ unsafe extern "C" fn log_message(
     if let Ok(mut seen) = SEEN.lock()
         && seen.get_or_insert_with(HashSet::new).insert(text.clone())
     {
-        eprintln!("[libass] {text}");
+        // Not eprintln!: it panics when standard error is closed, and a panic here, inside
+        // libass's callback, would stop the whole app.
+        use std::io::Write;
+        let _ = writeln!(std::io::stderr(), "[libass] {text}");
     }
 }
 

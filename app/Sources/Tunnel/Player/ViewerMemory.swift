@@ -1,5 +1,5 @@
 // What Tunnel remembers between films, in the app's preferences: where each
-// film stopped, the volume and the viewer's subtitle habit.
+// film stopped, what the viewer has watched, the volume and their subtitle habit.
 // Tests get a store of their own, so they never touch the viewer's.
 import Foundation
 
@@ -64,10 +64,22 @@ enum ViewerMemory {
         time >= 30 && time < duration - max(120, duration * 0.05)
     }
 
-    /// Keeps `time` as the film's place, or forgets it once the film is finished.
+    /// Watched: at the credits or later, and most of the way through (a short clip needs nine
+    /// tenths of it). Between the end of resuming and this, nothing is kept: no place, no tick.
+    static func isFinished(_ time: Double, duration: Double) -> Bool {
+        duration > 0 && time >= max(duration - max(120, duration * 0.05), duration * 0.9)
+    }
+
+    /// Keeps `time` as the film's place, or forgets it once the film is finished (and ticks it).
     static func remember(_ time: Double, duration: Double, for url: URL) {
+        let film = key(for: url)
+        if isFinished(time, duration: duration) {
+            var ticks = watched
+            ticks[film] = Date().timeIntervalSince1970
+            storeWatched(ticks)
+        }
         var all = positions
-        all[key(for: url)] = isWorthResuming(time, duration: duration)
+        all[film] = isWorthResuming(time, duration: duration)
             ? ["time": time, "duration": duration, "saved": Date().timeIntervalSince1970] : nil
         if all.count > 500 { // forget the oldest
             for (old, _) in all.sorted(by: { ($0.value["saved"] ?? 0) < ($1.value["saved"] ?? 0) }).prefix(all.count - 500) {
@@ -116,6 +128,55 @@ enum ViewerMemory {
     /// "Clear Continue Watching" in Settings: every place forgotten.
     static func forgetAllPlaces() { positions = [:] }
 
+    // MARK: What the viewer has watched
+
+    /// Films and episodes watched to the credits, or marked watched, by key, with when: the
+    /// library's ticks, and how it knows which episode comes next.
+    static var watched: [String: Double] {
+        if let cachedWatched { return cachedWatched }
+        let stored = defaults.dictionary(forKey: "watched") as? [String: Double] ?? [:]
+        cachedWatched = stored
+        return stored
+    }
+
+    private static var cachedWatched: [String: Double]?
+
+    private static func storeWatched(_ ticks: [String: Double]) {
+        var ticks = ticks
+        if ticks.count > 20_000 { // forget the oldest
+            for (old, _) in ticks.sorted(by: { $0.value < $1.value }).prefix(ticks.count - 20_000) { ticks[old] = nil }
+        }
+        cachedWatched = ticks
+        defaults.set(ticks, forKey: "watched")
+    }
+
+    /// "Mark as Watched" and "Mark as Unwatched", for one film or a whole show: either way, any
+    /// place in them is forgotten (watched needs none; unwatched starts afresh).
+    static func setWatched(_ isWatched: Bool, keys: [String]) {
+        var ticks = watched, all = positions
+        let now = Date().timeIntervalSince1970
+        for key in keys {
+            ticks[key] = isWatched ? now : nil
+            all[key] = nil
+        }
+        storeWatched(ticks)
+        positions = all // tells the library
+    }
+
+    /// When the viewer last set a show's next episode aside ("Remove from Continue Watching"):
+    /// it comes back once they finish another episode.
+    static var upNextSetAside: [String: Double] {
+        defaults.dictionary(forKey: "upNextSetAside") as? [String: Double] ?? [:]
+    }
+
+    static func setUpNextAside(shows: [String]) {
+        var all = upNextSetAside
+        let now = Date().timeIntervalSince1970
+        for show in shows { all[show] = now }
+        defaults.set(all, forKey: "upNextSetAside")
+        NotificationCenter.default.post(name: placesChanged, object: nil)
+    }
+
     /// Clears the test store, so every self-test starts from nothing.
     /// How a subtitle file was lined up with the speech: true time = its time × scale + offset.
     static func subtitleTiming(for file: URL) -> (scale: Double, offset: Double)? {
@@ -131,8 +192,9 @@ enum ViewerMemory {
 
     static func resetForTests() {
         guard defaults !== UserDefaults.standard else { return }
-        for key in ["volume", "positions", "subtitleTimings"] + Preferences.keys { defaults.removeObject(forKey: key) }
+        for key in ["volume", "positions", "watched", "upNextSetAside", "subtitleTimings"] + Preferences.keys { defaults.removeObject(forKey: key) }
         cachedPositions = nil
+        cachedWatched = nil
         Preferences.shared.load()
     }
 }

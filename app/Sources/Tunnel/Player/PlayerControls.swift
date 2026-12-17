@@ -107,7 +107,10 @@ private struct GlassBarControls: View {
             Spacer(minLength: 0)
             VStack(alignment: .leading, spacing: 12) {
                 ResumeOffer(model: model, active: active)
-                TitleBlock(model: model)
+                HStack(alignment: .lastTextBaseline, spacing: 16) {
+                    TitleBlock(model: model)
+                    EndsAtLabel(model: model)
+                }
                 HStack(spacing: 4) {
                     PlaybackButtons(model: model)
                     ElapsedLabel(model: model)
@@ -149,6 +152,26 @@ private struct TitleBlock: View {
         .shadow(color: .black.opacity(0.55), radius: 8)
         .padding(.leading, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// "Ends at 10:42 pm" over the bar's right end: when the film ends if it plays on from here.
+private struct EndsAtLabel: View {
+    @Bindable var model: PlayerModel
+
+    var body: some View {
+        if model.duration > 0 {
+            // A paused film's end moves on with the clock, so it's worked out again every few seconds.
+            TimelineView(.periodic(from: .now, by: 5)) { _ in
+                Text(endsAtText(remaining: model.duration - (model.scrubbing ?? model.seekTarget ?? model.time)))
+                    .font(.system(size: 15, weight: .medium).monospacedDigit())
+                    .foregroundStyle(.white.opacity(0.8))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .shadow(color: .black.opacity(0.55), radius: 8)
+                    .padding(.trailing, 14)
+            }
+        }
     }
 }
 
@@ -215,7 +238,7 @@ private struct ResumeOffer: View {
             HStack(spacing: 12) {
                 Image(systemName: "clock.arrow.circlepath").font(.system(size: 16, weight: .semibold))
                 Text("Carrying on from \(timeText(from))").font(.system(size: 15, weight: .medium))
-                Button("Start over") { model.startOver() }
+                Button("Start Over") { model.startOver() }
                     .buttonStyle(PillButtonStyle(prominent: true, small: true))
             }
             .foregroundStyle(.white)
@@ -247,7 +270,9 @@ private struct PauseScreen: View {
                 if let detail = model.detail {
                     Text(detail).font(.system(size: 19, weight: .medium)).foregroundStyle(.white.opacity(0.85))
                 }
-                Text("\(timeText(model.time)) of \(timeText(model.duration))")
+                TimelineView(.periodic(from: .now, by: 5)) { _ in
+                    Text("\(timeText(model.time)) of \(timeText(model.duration)) · \(endsAtText(remaining: model.duration - model.time))")
+                }
                     .font(.system(size: 15, weight: .medium).monospacedDigit())
                     .foregroundStyle(.white.opacity(0.62))
                     .padding(.top, 4)

@@ -18,7 +18,8 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
 - [x] Posters and details that work on real libraries (D43)
 - [x] A sidebar that never gets cut off
 - [x] The library's new look: Liquid Glass, depth and gentle motion (D44)
-- [ ] Next: your notes on Beta 7, then the [Roadmap](Roadmap.md)'s 1.0 list
+- [x] Start Over everywhere, watched ticks, the next episode on Home, time left and end times (D50)
+- [ ] Next: Beta 8, then the full check for 1.0 (D49)
 
 ## The notes
 

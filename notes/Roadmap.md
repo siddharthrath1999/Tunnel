@@ -8,6 +8,8 @@ What Tunnel does today and what's coming. "1.0" is the first full release; "1.x"
 |---|---|
 | Glass controls that get out of the way | Liquid Glass controls float over the film and fade after a moment; full keyboard and trackpad control |
 | Home | Continue Watching, Up Next and Recently Added answer "what shall I watch?" at a glance |
+| Start Over and watched ticks | Resume and Start Over side by side everywhere; ticks on what you've finished; the next episode waits on Home (D50) |
+| A timeline that shows the way | Preview pictures while scrubbing, intros and credits marked on the bar, and when the film ends |
 | Drives that come and go | Unplugged drives stay browsable and say which drive to connect; plugging back in just works |
 | A new look | Full-width backdrops behind the glass sidebar, depth and gentle motion, rows that fit the window (D44) |
 | Automatic posters and info | Your own artwork and NFO files first, then TMDB, with TVmaze and AniList as backups; untidy file names match (D43) |
@@ -23,7 +25,7 @@ What Tunnel does today and what's coming. "1.0" is the first full release; "1.x"
 | Feature | Where it stands |
 |---|---|
 | Watch folders | Add, change or remove folders on the Mac or drives; new files appear on their own |
-| Film and show pages | Seasons, episodes, watched marks, cast and file details |
+| Film and show pages | Seasons, episodes, cast and file details |
 | Search everything | One search across titles, people and files |
 | Resume where you left off | Every file remembers its position and its sound and subtitle choices |
 | Skip Intro and Skip Recap | Found by comparing a season's episodes; chapter names help |
@@ -39,27 +41,21 @@ What Tunnel does today and what's coming. "1.0" is the first full release; "1.x"
 | Free download with automatic updates | Betas 1–7 are out, and from Beta 6 Tunnel updates itself (D46; Beta 7 was the first update through it); still to come: Homebrew |
 | Website and help | Download, what's new, help, donate |
 
-## Planned for 1.0
+## Checked for 1.0
 
-| Feature | What it means |
+1.0 is today's Tunnel made solid (D49): a full check, and anything a viewer would hit fixed first.
+
+| Area | What it means |
 |---|---|
-| Speed, frame step and screenshots | 0.5× to 3× with natural voices, frame-by-frame stepping, one-key screenshots |
-| Smart timeline | Preview pictures while scrubbing, with chapters, intros and credits on the bar |
-| What did they say? | One key jumps back about 10 seconds and shows captions briefly |
-| Fix a wrong match | Pick the right film or show in two clicks |
-| Per-show language memory | Japanese with English subtitles for one show, English with none for another |
 | Accessible to everyone | VoiceOver, full keyboard use, Reduce Motion, larger text and caption styles |
 | Correct colour, always | The right colour space and levels for every file |
 | Smooth, judder-free motion | Every frame at the right moment, including 24 fps films on 60 and 120 Hz screens |
-| Deinterlacing | Old TV recordings and DVD rips play without combing lines |
 | Copes with damaged files | Broken files play as far as they can instead of failing |
-| Default player for video files | Opens from Finder; offers once, politely, to become the default |
-| Stats for nerds | An optional overlay: format, HDR type, decoding, dropped frames |
-| Buy us a coffee | Optional donations in coffee sizes; never nags |
+| Safe and private | Every internet request visible and switchable, nothing read from a file or the web trusted blindly, updates that only install when signed |
 
 ## Planned for 1.x
 
-Quick Look and Finder thumbnails · Shortcuts and Spotlight · AI upscaling for old files · Optional smoother motion · Dialogue Boost · Night Mode · Smart crop and fill · Ambient glow · Dolby Atmos and spatial audio on AirPods (started)
+Speed, frame step and screenshots · What did they say? (one key back with captions) · Chapters on the timeline · Fix a wrong match · Per-show language memory · Deinterlacing · Default player for video files · Stats for nerds · Buy us a coffee · Quick Look and Finder thumbnails · Shortcuts and Spotlight · AI upscaling for old files · Optional smoother motion · Dialogue Boost · Night Mode · Smart crop and fill · Ambient glow · Dolby Atmos and spatial audio on AirPods (started)
 
 ## Later
 

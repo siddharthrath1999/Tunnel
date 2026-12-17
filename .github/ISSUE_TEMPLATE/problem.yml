@@ -17,7 +17,7 @@ body:
     attributes:
       label: Tunnel version
       description: In Tunnel › About Tunnel.
-      placeholder: 0.1.0 (Beta 4)
+      placeholder: 0.1.0 (Beta 5)
     validations:
       required: true
   - type: input

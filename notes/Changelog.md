@@ -8,6 +8,8 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 - Ticks on what you've watched, with Mark as Watched and Mark as Unwatched.
 - The next episode waits in Continue Watching once you finish one.
 - Progress on every poster and episode, how much is left on cards and pages, and when the film ends in the player.
+- A jump into the middle of a subtitle line now shows that line, instead of waiting for the next (#4).
+- Steadier: an unexpected engine error, or a damaged file, can no longer close Tunnel; Tunnel runs with macOS's hardened runtime; online pictures come only from the services' own servers.
 
 ## Beta 7 · 17 December 2026
 

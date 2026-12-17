@@ -333,6 +333,8 @@ pub struct Demuxer {
     converters: Vec<Option<dovi::Profile7To81>>,
     /// The last converted packet.
     converted: Vec<u8>,
+    /// The stream seeks go by once the demuxer reads only one stream (`read_only`); -1 before.
+    seek_stream: i32,
 }
 
 // SAFETY: the FFmpeg context is only used through `&self`/`&mut self`, so
@@ -372,7 +374,35 @@ impl Demuxer {
             streams,
             converters,
             converted: Vec::new(),
+            seek_stream: -1,
         })
+    }
+
+    /// Reads only `stream` from now on (a second reader for a subtitle track, say), plus the
+    /// keyframes of the stream seeks go by, the picture's: they say how far reading has got, so
+    /// a reader looking for lines that aren't there knows when to stop. FFmpeg skips every other
+    /// packet. Seeks still go by the picture's index, so they stay quick.
+    pub fn read_only(&mut self, stream: usize) {
+        // SAFETY: `ctx` is open; `streams` holds `nb_streams` valid pointers.
+        unsafe {
+            self.seek_stream = ff::av_find_default_stream_index(self.ctx);
+            let ctx = &*self.ctx;
+            for i in 0..ctx.nb_streams as usize {
+                let st = *ctx.streams.add(i);
+                (*st).discard = if i == stream {
+                    ff::AVDISCARD_DEFAULT
+                } else if i as i32 == self.seek_stream {
+                    ff::AVDISCARD_NONKEY
+                } else {
+                    ff::AVDISCARD_ALL
+                };
+            }
+        }
+    }
+
+    /// The stream a one-track reader's seeks go by, whose keyframes it also returns.
+    pub fn seek_stream(&self) -> Option<usize> {
+        usize::try_from(self.seek_stream).ok()
     }
 
     pub fn streams(&self) -> &[StreamInfo] {
@@ -442,22 +472,34 @@ impl Demuxer {
         // SAFETY: `ctx` and `packet` are valid; the returned slice borrows
         // `self`, so it can't outlive the next unref.
         unsafe {
-            ff::av_packet_unref(self.packet);
-            let rc = ff::av_read_frame(self.ctx, self.packet);
-            // A failed read (a drive pulled out mid-film, say) can surface as the
-            // end of the file, or as one cut-short packet before the error. The
-            // file's I/O context keeps the real error: report that instead.
-            let pb = (*self.ctx).pb;
-            let io_error = if pb.is_null() { 0 } else { (*pb).error };
-            if io_error < 0 && (rc >= 0 || rc == AVERROR_EOF) {
+            loop {
                 ff::av_packet_unref(self.packet);
-                return Err(Error::from_av(io_error));
-            }
-            if rc == AVERROR_EOF {
-                return Ok(None);
-            }
-            if rc < 0 {
-                return Err(Error::from_av(rc));
+                let rc = ff::av_read_frame(self.ctx, self.packet);
+                // A failed read (a drive pulled out mid-film, say) can surface as the
+                // end of the file, or as one cut-short packet before the error. The
+                // file's I/O context keeps the real error: report that instead.
+                let pb = (*self.ctx).pb;
+                let io_error = if pb.is_null() { 0 } else { (*pb).error };
+                if io_error < 0 && (rc >= 0 || rc == AVERROR_EOF) {
+                    ff::av_packet_unref(self.packet);
+                    return Err(Error::from_av(io_error));
+                }
+                if rc == AVERROR_EOF {
+                    return Ok(None);
+                }
+                if rc < 0 {
+                    return Err(Error::from_av(rc));
+                }
+                // A one-track reader (`read_only`) keeps only the picture's keyframes: not
+                // every container's reader leaves the others out by itself.
+                let p = &*self.packet;
+                if self.seek_stream >= 0
+                    && p.stream_index == self.seek_stream
+                    && p.flags & AV_PKT_FLAG_KEY == 0
+                {
+                    continue;
+                }
+                break;
             }
             let p = &*self.packet;
             let raw = if p.data.is_null() || p.size <= 0 {
@@ -485,10 +527,23 @@ impl Demuxer {
     /// Moves to the keyframe at or before `seconds`.
     pub fn seek(&mut self, seconds: f64) -> Result<(), Error> {
         let target = (seconds.max(0.0) * AV_TIME_BASE) as i64;
-        // SAFETY: `ctx` and `packet` are valid.
+        // SAFETY: `ctx` and `packet` are valid; `seek_stream` is one of its streams when set.
         let rc = unsafe {
             ff::av_packet_unref(self.packet);
-            ff::avformat_seek_file(self.ctx, -1, i64::MIN, target, target, 0)
+            if self.seek_stream >= 0 {
+                let st = *(*self.ctx).streams.add(self.seek_stream as usize);
+                let ts = ff::av_rescale_q(
+                    target,
+                    ff::AVRational {
+                        num: 1,
+                        den: AV_TIME_BASE as i32,
+                    },
+                    (*st).time_base,
+                );
+                ff::avformat_seek_file(self.ctx, self.seek_stream, i64::MIN, ts, ts, 0)
+            } else {
+                ff::avformat_seek_file(self.ctx, -1, i64::MIN, target, target, 0)
+            }
         };
         if rc < 0 {
             return Err(Error::from_av(rc));

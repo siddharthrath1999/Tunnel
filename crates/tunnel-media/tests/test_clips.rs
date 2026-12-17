@@ -245,3 +245,60 @@ fn colour_comes_from_the_video_when_the_container_is_silent() {
         assert_eq!((video.color_primaries, video.color_transfer), (2, 2));
     }
 }
+
+/// The second reader Tunnel uses to catch up on subtitle lines after a seek (#4): it reads only
+/// the subtitle track, and a seek puts it where an ordinary reader would be, picture index and all.
+#[test]
+fn one_track_reader_seeks_like_the_ordinary_one() {
+    let Some(path) = clip("p3-sdr-srt.mkv") else {
+        return;
+    };
+    let mut ordinary = Demuxer::open(&path).expect("open");
+    let subtitle = ordinary
+        .streams()
+        .iter()
+        .position(|s| s.kind == MediaKind::Subtitle)
+        .expect("a subtitle track");
+    let mut one = Demuxer::open(&path).expect("open again");
+    one.read_only(subtitle);
+    let picture = one.seek_stream().expect("seeks go by the picture");
+    let mut keyframes = 0;
+    for at in [0.0, 12.0, 25.0] {
+        ordinary.seek(at).expect("seek");
+        one.seek(at).expect("seek the one-track reader");
+        let mut first_ordinary = None;
+        while let Some(packet) = ordinary.read().expect("read") {
+            if packet.stream_index == subtitle {
+                first_ordinary = Some(packet.pts);
+                break;
+            }
+        }
+        let mut seen = 0;
+        let mut first_one = None;
+        while let Some(packet) = one.read().expect("read") {
+            if packet.stream_index == picture {
+                assert!(packet.keyframe, "the picture's keyframes only");
+                keyframes += 1;
+                continue;
+            }
+            assert_eq!(
+                packet.stream_index, subtitle,
+                "only the subtitle track and the picture's keyframes come out"
+            );
+            first_one.get_or_insert(packet.pts);
+            seen += 1;
+            if seen == 5 {
+                break;
+            }
+        }
+        assert!(first_one.is_some(), "subtitle lines after a seek to {at} s");
+        assert_eq!(
+            first_one, first_ordinary,
+            "both readers start at the same line after a seek to {at} s"
+        );
+    }
+    assert!(
+        keyframes > 0,
+        "the picture's keyframes say how far reading has got"
+    );
+}

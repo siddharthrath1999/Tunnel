@@ -55,6 +55,8 @@ final class Session: @unchecked Sendable {
     private let queue = DispatchQueue(label: "app.tunnel.p1.session", qos: .userInteractive)
     private var demuxer: OpaquePointer? // nil while its drive is away
     let path: String
+    /// Where the file is now: `path`, or where it turned up when its drive came back renamed.
+    private var currentPath: String
     /// The drive the file is on (nil on the startup disk), and where playback
     /// stopped while that drive is away.
     private(set) var drive: Drive?
@@ -136,6 +138,7 @@ final class Session: @unchecked Sendable {
         guard rc == 0, let handle else { throw PlayerError.open(rc) }
         demuxer = handle
         self.path = path
+        currentPath = path
         drive = Drive(path: path)
         duration = tn_demuxer_duration(handle)
         chapters = (0..<tn_demuxer_chapter_count(handle)).compactMap { index in
@@ -302,6 +305,7 @@ final class Session: @unchecked Sendable {
     }
 
     deinit {
+        if let catchUpReader { tn_demuxer_close(catchUpReader) }
         if let subtitles { tn_subtitles_close(subtitles) }
         if let audioDecoder { tn_audio_decoder_close(audioDecoder) }
         if let demuxer { tn_demuxer_close(demuxer) }
@@ -412,6 +416,7 @@ final class Session: @unchecked Sendable {
         }
         endOfFile = demuxer == nil
         seekTarget = target
+        catchUpSubtitles(at: target.seconds)
         if #available(macOS 27, *), let r = receivers as? Receivers {
             r.start(session: self, run: run)
         } else {
@@ -420,6 +425,73 @@ final class Session: @unchecked Sendable {
             if audio != nil { feed(video: false) }
         }
         synchronizer.setRate(playing ? 1 : 0, time: target)
+    }
+
+    // MARK: The line already on screen after a seek (#4)
+
+    /// Reading restarts at the keyframe before a seek's target, so a subtitle line that began a
+    /// little earlier and is still on screen there would be missed until the next one. A second
+    /// reader, for the subtitle track alone, reads the seconds before the target off to the side,
+    /// at low priority, and hands those lines over; lines it hands over twice are kept once. It's
+    /// opened at the first seek and kept for the next, and touched only on its own queue.
+    private var catchUpReader: OpaquePointer? // TNDemuxer
+    private let catchUpQueue = DispatchQueue(label: "app.tunnel.subtitle-catch-up", qos: .utility)
+    /// The newest catch-up: an older one still reading stops (guarded by `seekLock`).
+    private var catchUpRun = 0
+    /// How far back a line still on screen can have begun: longer than nearly every line lasts.
+    static let catchUpWindow = 10.0
+
+    /// Runs on `queue`, once reading has moved to `target`.
+    private func catchUpSubtitles(at target: Double) {
+        seekLock.lock(); catchUpRun += 1; let mine = catchUpRun; seekLock.unlock()
+        guard let info = subtitle, subtitles != nil, target > 0 else { return }
+        let path = currentPath, picture = video, sound = audio
+        catchUpQueue.async { [weak self] in
+            guard let self else { return }
+            func current() -> Bool { seekLock.lock(); defer { seekLock.unlock() }; return mine == catchUpRun }
+            if catchUpReader == nil {
+                var handle: OpaquePointer?
+                guard tn_demuxer_open(path, &handle) == 0, let handle else { return }
+                guard tn_demuxer_read_only(handle, info.index) == 0 else { return tn_demuxer_close(handle) }
+                catchUpReader = handle
+            }
+            guard let reader = catchUpReader, current(), tn_demuxer_seek(reader, max(0, target - Self.catchUpWindow)) >= 0 else { return }
+            var lines: [(bytes: [UInt8], packet: TNPacket)] = []
+            var packet = TNPacket()
+            while current(), lines.count < 400, tn_demuxer_read(reader, &packet) == 0 {
+                if packet.stream_index == info.index {
+                    let start = streamTime(packet.pts, info).seconds
+                    if start.isFinite, start > target { break }
+                    let bytes = packet.data.map { Array(UnsafeBufferPointer(start: $0, count: Int(max(0, packet.size)))) } ?? []
+                    lines.append((bytes, packet))
+                } else if let other = [picture, sound].compactMap({ $0 }).first(where: { $0.index == packet.stream_index }) {
+                    // The picture's keyframes say how far reading has got: past the target, every
+                    // line that began before it has gone by.
+                    let reached = streamTime(packet.pts, other).seconds
+                    if reached.isFinite, reached > target + 2 { break }
+                }
+            }
+            guard !lines.isEmpty, current() else { return }
+            queue.async { [weak self] in
+                guard let self, current(), subtitle?.index == info.index, let subtitles else { return }
+                for var line in lines {
+                    line.bytes.withUnsafeBufferPointer { buffer in
+                        line.packet.data = buffer.baseAddress
+                        line.packet.size = Int32(buffer.count)
+                        tn_subtitles_add_packet(subtitles, &line.packet)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Lets go of the file (its drive is going away). Runs on `queue`.
+    private func closeCatchUpReader() {
+        seekLock.lock(); catchUpRun += 1; seekLock.unlock()
+        catchUpQueue.sync {
+            if let catchUpReader { tn_demuxer_close(catchUpReader) }
+            catchUpReader = nil
+        }
     }
 
     // MARK: Picture in picture
@@ -493,6 +565,7 @@ final class Session: @unchecked Sendable {
         synchronizer.rate = 0
         tn_demuxer_close(handle)
         demuxer = nil
+        closeCatchUpReader()
         endOfFile = true
         pendingVideo.removeAll()
         pendingAudio.removeAll()
@@ -539,6 +612,7 @@ final class Session: @unchecked Sendable {
             }
             demuxer = handle
             self.drive = Drive(path: newPath) ?? drive
+            currentPath = newPath
             self.away = nil
             let name = self.drive?.name ?? drive.name
             log("drive '\(name)' is back\(name == drive.name ? "" : " (it was '\(drive.name)')"); carrying on from \(clockText(away.time))")

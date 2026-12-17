@@ -396,6 +396,19 @@ pub unsafe extern "C" fn tn_demuxer_seek(demuxer: *mut TNDemuxer, seconds: f64) 
 }
 
 /// # Safety
+/// `demuxer` must be a live demuxer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_demuxer_read_only(demuxer: *mut TNDemuxer, stream_index: i32) -> i32 {
+    guarded(ERR_ENGINE_FAULT, || match unsafe { demuxer.as_mut() } {
+        Some(d) if stream_index >= 0 && (stream_index as usize) < d.inner.streams().len() => {
+            d.inner.read_only(stream_index as usize);
+            0
+        }
+        _ => ERR_INVALID_ARGUMENT,
+    })
+}
+
+/// # Safety
 /// `buffer` must be null or point to `size` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tn_error_string(code: i32, buffer: *mut c_char, size: i32) -> i32 {

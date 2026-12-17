@@ -67,10 +67,10 @@ pub struct Subtitles {
     renderer: NonNull<sys::ASS_Renderer>,
     track: NonNull<sys::ASS_Track>,
     format: Format,
-    /// SRT events already added, by start, duration and text, so packets read
-    /// again after a seek aren't shown twice. (ASS events carry their own
-    /// read order, which libass checks.)
-    srt_seen: HashSet<(i64, i64, u64)>,
+    /// Packets already added, by start, duration and bytes, so packets read again (after a
+    /// seek, or by a second reader catching up) are neither shown nor counted twice. An ASS
+    /// packet starts with its own read order, so two different events never match.
+    seen: HashSet<(i64, i64, u64)>,
     next_read_order: i64,
     bitmap: Option<Bitmap>,
     /// Every event's time span, and whether it animates (karaoke, fades,
@@ -150,7 +150,7 @@ impl Subtitles {
                 renderer,
                 track,
                 format,
-                srt_seen: HashSet::new(),
+                seen: HashSet::new(),
                 next_read_order: 0,
                 bitmap: None,
                 events: Vec::new(),
@@ -205,6 +205,9 @@ impl Subtitles {
 
     /// Adds one subtitle packet, with its start and duration in milliseconds.
     pub fn add_packet(&mut self, data: &[u8], start_ms: i64, duration_ms: i64) {
+        if !self.seen.insert((start_ms, duration_ms, hash(data))) {
+            return;
+        }
         let animated =
             self.format == Format::Ass && ass_event_animates(&String::from_utf8_lossy(data));
         self.events.push(Span {
@@ -217,10 +220,6 @@ impl Subtitles {
             Format::Ass => data.to_vec(),
             Format::Srt => {
                 let text = String::from_utf8_lossy(data);
-                let key = (start_ms, duration_ms, hash(&text));
-                if !self.srt_seen.insert(key) {
-                    return;
-                }
                 self.next_read_order += 1;
                 format!(
                     "{},0,Default,,0,0,0,,{}",
@@ -356,10 +355,10 @@ impl Drop for Subtitles {
     }
 }
 
-fn hash(text: &str) -> u64 {
+fn hash(data: &[u8]) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    text.hash(&mut h);
+    data.hash(&mut h);
     h.finish()
 }
 
@@ -511,7 +510,7 @@ Style: Default,Helvetica Neue,72,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0
         subs.add_packet(b"<i>Hello</i>\nthere", 0, 1000); // read again after a seek
         let shown = subs.render(500).bitmap.expect("on screen").clone();
         assert!(shown.height > 60, "two lines, got {}", shown.height);
-        assert_eq!(subs.srt_seen.len(), 1);
+        assert_eq!((subs.seen.len(), subs.events.len()), (1, 1));
     }
 
     #[test]

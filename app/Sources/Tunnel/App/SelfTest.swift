@@ -416,6 +416,7 @@ enum SelfTest {
         if environment["TUNNEL_PROBE"] == "menu" { return probeMenu(player) }
         if environment["TUNNEL_PROBE"] == "matching" { return probeMatching(player) }
         if environment["TUNNEL_PROBE"] == "subtitles" { return probeSubtitles(player) }
+        if environment["TUNNEL_PROBE"] == "subtitle-seek" { return probeSubtitleSeek(player) }
         if environment["TUNNEL_PROBE"] == "subtitles-make" { return probeMakingSubtitles(player) }
         if environment["TUNNEL_PROBE"] == "subtitles-translate" { return probeTranslatingSubtitles(player) }
         if let folder = environment["TUNNEL_THUMBS_DIR"] { // preview pictures at three points, saved as images
@@ -1320,6 +1321,36 @@ enum SelfTest {
     /// its language; chosen, its lines show; Sync to the Speech moves them 2.4 s later, within a tenth of a second
     /// of the truth, straight away and remembered; and a file timed for a 25 fps release, added by hand, is
     /// stretched to fit as well.
+    /// TUNNEL_PROBE=subtitle-seek, on a film with its own subtitle track (testdata/p3-sdr-srt.mkv
+    /// or p3-sdr-ass.mkv: a 5 s line every 5 s, a keyframe every half second): a jump into the
+    /// middle of a line shows that line, though reading restarts after it began (#4), twice over,
+    /// and no line is kept twice.
+    static func probeSubtitleSeek(_ player: PlayerWindowController) {
+        let model = player.model
+        after(1.5) {
+            guard let own = model.subtitleTracks.first else {
+                check(false, "the film's own subtitle track is listed")
+                return finish()
+            }
+            if model.selectedSubtitle != own.id { model.selectSubtitle(own.id) }
+            after(1.5) {
+                model.seek(to: 22)
+                after(2) {
+                    check(model.session.subtitlesShowing(at: 22.5),
+                          "a jump to 22 s shows the line that began at 20 s, though reading starts again after it began")
+                    model.seek(to: 47)
+                    after(2) {
+                        check(model.session.subtitlesShowing(at: 47.5), "and a second jump, to 47 s, the line that began at 45 s")
+                        // Lines can share a start (a styled file's layers and signs), never a start and an end.
+                        let cues = model.session.subtitleCueTimes().map { "\($0.0)-\($0.1)" }
+                        check(!cues.isEmpty && Set(cues).count == cues.count, "no line is kept twice (\(cues.count) lines read so far)")
+                        finish()
+                    }
+                }
+            }
+        }
+    }
+
     static func probeSubtitles(_ player: PlayerWindowController) {
         let model = player.model
         let p7 = model.url.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("p7")

@@ -19,7 +19,7 @@ The full check before Tunnel leaves beta (D49): what's been looked at, what was 
 - [ ] The TMDB key ships readable inside the app; decide what to do.
 - [x] **Hardened runtime on.** Nothing can be slipped into Tunnel through DYLD settings (checked: they're ignored now), no other app can read its memory, and its code can't be rewritten while it runs. Ad hoc signing gives Tunnel and Sparkle no shared Team ID, so the runtime's library check alone is set aside (`app/Tunnel.entitlements`); without that, Sparkle can't load.
 - [x] **Test switches** inside the release app are kept on purpose: the shipped build is byte for byte the tested one. Each was checked: all but two act only with `TUNNEL_SELFTEST`, and those two only mute the sound or write a log where told. The one that mattered, a test's own list of updates, now needs `TUNNEL_SELFTEST` too, and updates still install only with Tunnel's signature.
-- [ ] Known flaws in FFmpeg, libass, FreeType, HarfBuzz, FriBidi, Sparkle and the Rust crates.
+- [x] **Known flaws in what Tunnel ships** (17 Dec): FFmpeg 9.1 is the newest release (20 Nov); its 2026 flaws are in parts Tunnel's build leaves out (the PGS one, CVE-2026-66041, is in a video filter; Tunnel builds no filters, no network, no muxers). libass 0.17.5 is the release that fixed both 2026 flaws (CVE-2026-61626, -61627). FreeType 2.15.0 (12 Oct) carries the fixes for CVE-2026-95512 and -50811. HarfBuzz 15.2.0 is past the 2026 null-pointer fix; its other 2026 flaw is in the experimental WebAssembly shaper, which isn't built. FriBidi 1.0.18: none known. Sparkle 2.11.0 is past every 2026 advisory (the last, GHSA-vp6v-v542-fff3, was fixed in 2.9.5), and Tunnel publishes no delta updates, where most of them were. The engine's own Rust crates that ship are few (the Dolby Vision parser and its helpers) and pure Rust, behind the new guard. Look again before each release.
 
 ## Long runs
 
@@ -35,5 +35,6 @@ The full check before Tunnel leaves beta (D49): what's been looked at, what was 
 
 ## Open issues and code health
 
-- [ ] Issues #3 to #10: fix or move to 1.x.
+- [x] **#4 fixed**: a jump into the middle of a subtitle line now shows that line. A second reader for the subtitle track alone reads the 10 seconds before the jump off to the side and hands those lines over (lines handed over twice are kept once); checked on a plain and a styled film.
+- [ ] Issues #3 and #5 to #10: fix or move to 1.x.
 - [ ] Compiler warnings in the app, the self-tests and the engine.

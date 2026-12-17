@@ -103,6 +103,10 @@ int32_t tn_demuxer_chapter(const TNDemuxer *demuxer, int32_t index, TNChapter *o
 int32_t tn_demuxer_read(TNDemuxer *demuxer, TNPacket *out);
 /* Moves to the keyframe at or before `seconds`. */
 int32_t tn_demuxer_seek(TNDemuxer *demuxer, double seconds);
+/* Reads only `stream_index` from now on, plus the keyframes of the stream seeks go by (they say
+   how far reading has got); other packets are skipped, and seeks stay as quick as before. For a
+   second reader of one subtitle track. */
+int32_t tn_demuxer_read_only(TNDemuxer *demuxer, int32_t stream_index);
 
 /* Subtitles (prototype 3): one track rendered by libass into a premultiplied
  * BGRA image (blue, green, red, alpha in memory) for an overlay above the

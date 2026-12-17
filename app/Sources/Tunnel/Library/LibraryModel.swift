@@ -38,7 +38,7 @@ struct LibraryMessage: Identifiable {
 /// A film or episode whose drive is away: the page that says which drive to connect (design round 1).
 struct AwayItem: Identifiable {
     let entry: LibraryEntry
-    /// "Connect 'Films 2026' to play 'Film One'."
+    /// "Connect 'Films 2026' to play 'Film One'.": the film or show by the title the library shows, not its file's name.
     let headline: String
     /// "Last connected on 12 December · 210 MB drive · Movies/Film One (2024)"
     let facts: String
@@ -320,9 +320,10 @@ final class LibraryModel {
             switch location {
             case .ready(let url):
                 onPlay?(url, start)
-            case .driveAway(let text):
+            case .driveAway(let drive):
+                let title = entry.episode.map { "\(entry.title), S\($0.season) · E\($0.episode)" } ?? entry.title
                 box.run({ library in try library.driveFacts(for: entry.id) }) { [weak self] facts in
-                    self?.away = AwayItem(entry: entry, headline: text, facts: Self.describe(facts ?? nil))
+                    self?.away = AwayItem(entry: entry, headline: "Connect \(drive) to play '\(title)'.", facts: Self.describe(facts ?? nil))
                 }
             case .missing(let text):
                 message = LibraryMessage(title: text, detail: "It stays in your library. If you put it back, Tunnel finds it again.")

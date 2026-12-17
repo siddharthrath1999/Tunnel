@@ -82,10 +82,17 @@ final class LibraryModel {
     private(set) var shows: [LibraryShow] = []
     /// Newest first; a show appears once, as its first episode.
     private(set) var recentlyAdded: [LibraryEntry] = []
-    /// Started and not finished, most recently watched first.
+    /// Started and not finished, and each show's next episode once one is finished: most recently watched first.
     private(set) var continueWatching: [LibraryEntry] = []
     /// How far the viewer got in each film or episode they left part-way (0 to 1).
     private(set) var progressByID: [Int64: Double] = [:]
+    /// Films and episodes watched to the credits, or marked watched: their ticks.
+    private(set) var watchedIDs: Set<Int64> = []
+    /// For each show, the episode its page and menu offer: the one under way, else the one after the
+    /// last finished, else the first not watched.
+    private(set) var nextUpByShow: [String: Int64] = [:]
+    /// The cards in Continue Watching that are a show's next episode, not one under way.
+    private(set) var upNextIDs: Set<Int64> = []
     @ObservationIgnored private var showsByName: [String: LibraryShow] = [:]
     @ObservationIgnored private var entriesByID: [Int64: LibraryEntry] = [:]
     @ObservationIgnored private var playWhenBack: Int64?
@@ -246,21 +253,58 @@ final class LibraryModel {
         updateProgress()
     }
 
-    /// Continue Watching and each card's progress line, from where the viewer stopped: read from
-    /// what Tunnel kept, by each file's name and size, without asking any drive.
+    /// Continue Watching, each card's progress line and tick, and each show's next episode, from
+    /// where the viewer stopped and what they finished: read from what Tunnel kept, by each file's
+    /// name and size, without asking any drive.
     private func updateProgress() {
-        let places = ViewerMemory.places()
+        let places = ViewerMemory.places(), ticks = ViewerMemory.watched
         var progress: [Int64: Double] = [:]
-        var watched: [Int64: Double] = [:]
+        var lastWatched: [Int64: Double] = [:] // when, for Continue Watching's order
+        var finished: [Int64: Double] = [:]
         for entry in entries {
-            guard let place = places[ViewerMemory.key(name: entry.url.lastPathComponent, size: entry.size)], place.duration > 0 else { continue }
+            let key = Self.memoryKey(entry)
+            if let when = ticks[key] { finished[entry.id] = when }
+            guard let place = places[key], place.duration > 0 else { continue }
             progress[entry.id] = place.time / place.duration
-            watched[entry.id] = place.saved
+            lastWatched[entry.id] = place.saved
         }
-        let carryOn = entries.filter { progress[$0.id] != nil }
-            .sorted { (watched[$0.id] ?? 0, $1.id) > (watched[$1.id] ?? 0, $0.id) } // most recently watched first
+        // Each show's next episode. It waits in Continue Watching when nothing of the show is under
+        // way and the viewer finished an episode since they last set it aside.
+        let setAside = ViewerMemory.upNextSetAside
+        var nextUp: [String: Int64] = [:]
+        var upNext = Set<Int64>()
+        for show in shows {
+            let episodes = show.episodes
+            if let current = episodes.filter({ progress[$0.id] != nil }).max(by: { lastWatched[$0.id] ?? 0 < lastWatched[$1.id] ?? 0 }) {
+                nextUp[show.name] = current.id
+                continue
+            }
+            let latest = episodes.indices.filter { finished[episodes[$0].id] != nil }
+                .max { finished[episodes[$0].id] ?? 0 < finished[episodes[$1].id] ?? 0 }
+            if let latest, let next = episodes[(latest + 1)...].first(where: { finished[$0.id] == nil }) {
+                nextUp[show.name] = next.id
+                let when = finished[episodes[latest].id] ?? 0
+                if when > setAside[show.name] ?? 0 {
+                    upNext.insert(next.id)
+                    lastWatched[next.id] = when
+                }
+            } else {
+                nextUp[show.name] = (episodes.first { finished[$0.id] == nil } ?? episodes.first)?.id
+            }
+        }
+        let carryOn = entries.filter { progress[$0.id] != nil || upNext.contains($0.id) }
+            .sorted { (lastWatched[$0.id] ?? 0, $1.id) > (lastWatched[$1.id] ?? 0, $0.id) } // most recently watched first
+        let watched = Set(finished.keys)
         if progress != progressByID { progressByID = progress }
+        if watched != watchedIDs { watchedIDs = watched }
+        if nextUp != nextUpByShow { nextUpByShow = nextUp }
+        if upNext != upNextIDs { upNextIDs = upNext }
         if carryOn != continueWatching { continueWatching = carryOn }
+    }
+
+    /// How Tunnel's memory knows a film: by its file's name and size.
+    private static func memoryKey(_ entry: LibraryEntry) -> String {
+        ViewerMemory.key(name: entry.url.lastPathComponent, size: entry.size)
     }
 
     func show(named name: String) -> LibraryShow? { showsByName[name] }
@@ -268,6 +312,17 @@ final class LibraryModel {
 
     /// How far the viewer got (0 to 1), while it's worth carrying on.
     func progress(_ entry: LibraryEntry) -> Double? { progressByID[entry.id] }
+
+    /// Watched to the credits, or marked watched.
+    func isWatched(_ entry: LibraryEntry) -> Bool { watchedIDs.contains(entry.id) }
+
+    /// A card in Continue Watching that is a show's next episode, not one under way.
+    func isUpNext(_ entry: LibraryEntry) -> Bool { upNextIDs.contains(entry.id) }
+
+    /// The episode a show's page and menu offer to play.
+    func nextUp(in show: LibraryShow) -> LibraryEntry? {
+        nextUpByShow[show.name].flatMap { id in show.episodes.first { $0.id == id } } ?? show.episodes.first
+    }
 
     func entries(on drive: Int64) -> [LibraryEntry] {
         entries.filter { $0.driveID == drive }
@@ -307,7 +362,7 @@ final class LibraryModel {
     // MARK: Doing
 
     /// Plays a film or episode: `start` says whether it carries on where the viewer stopped (as their
-    /// setting says, always for Resume, or never for Play from the Start).
+    /// setting says, always for Resume, or never for Start Over).
     func play(_ entry: LibraryEntry, start: PlayStart = .usual) {
         // The usual case: its drive is here and the file is where it was. Play at once, without
         // waiting for the library (which may be busy looking through a drive).
@@ -508,13 +563,22 @@ final class LibraryModel {
         confirm("Clear Continue Watching?", "Tunnel forgets where you stopped in every film and episode. Nothing else changes.",
                 button: "Clear") { [weak self] in
             ViewerMemory.forgetAllPlaces()
+            ViewerMemory.setUpNextAside(shows: self?.shows.map(\.name) ?? [])
             self?.updateProgress()
         }
     }
 
-    /// "Remove from Continue Watching": forgets where the viewer stopped.
+    /// "Remove from Continue Watching": forgets where the viewer stopped. For an episode, its show's
+    /// next episode is set aside too, until the viewer finishes another.
     func forgetPlace(_ entry: LibraryEntry) {
         ViewerMemory.forgetPlace(name: entry.url.lastPathComponent, size: entry.size)
+        if entry.episode != nil { ViewerMemory.setUpNextAside(shows: [entry.title]) }
+        updateProgress()
+    }
+
+    /// "Mark as Watched" and "Mark as Unwatched", for a film, an episode or a whole show.
+    func setWatched(_ items: [LibraryEntry], _ watched: Bool) {
+        ViewerMemory.setWatched(watched, keys: items.map(Self.memoryKey))
         updateProgress()
     }
 

@@ -146,8 +146,13 @@ enum SelfTest {
         let film = URL(fileURLWithPath: "/films/Not There.mkv")
         ViewerMemory.remember(1234, duration: 6000, for: film)
         let kept = ViewerMemory.resumePoint(for: film, duration: 6000)
+        let tickedEarly = ViewerMemory.watched[ViewerMemory.key(for: film)] != nil
         ViewerMemory.remember(5990, duration: 6000, for: film)
         check(kept == 1234 && ViewerMemory.resumePoint(for: film, duration: 6000) == nil, "a film's place is kept, and forgotten once it's finished")
+        check(!tickedEarly && ViewerMemory.watched[ViewerMemory.key(for: film)] != nil, "a film left part-way has no tick; one watched to the credits gets one")
+        check(!ViewerMemory.isFinished(30, duration: 60) && ViewerMemory.isFinished(55, duration: 60)
+              && !ViewerMemory.isFinished(6000 - 400, duration: 6000) && ViewerMemory.isFinished(6000 - 300, duration: 6000),
+              "watched means at the credits, and nine tenths of a short clip")
 
         // Skip Intro and Up Next: chapter names, and the next episode in a folder.
         let anime = Markers.from(chapters: [Chapter(start: 0, end: 60, title: "Previously on"), Chapter(start: 60, end: 150, title: "OP"),
@@ -551,7 +556,7 @@ enum SelfTest {
                 return event
             }
             _ = watcher
-            func menusShowing() -> Int { NSApp.windows.filter { $0.isVisible && String(describing: type(of: $0)).contains("Popover") }.count }
+            @MainActor func menusShowing() -> Int { NSApp.windows.filter { $0.isVisible && String(describing: type(of: $0)).contains("Popover") }.count }
             var at = 0.0
             for (label, point, expect) in steps {
                 after(at) {
@@ -585,7 +590,7 @@ enum SelfTest {
             }
             // Hover, with pointer moves sent through the app: the speaker opens the volume
             // level, the level stays open while the pointer travels up into it, and closes once it leaves.
-            func move(_ point: NSPoint) {
+            @MainActor func move(_ point: NSPoint) {
                 let event = NSEvent.mouseEvent(with: .mouseMoved, location: point, modifierFlags: [],
                                                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
                                                context: nil, eventNumber: testEventNumber, clickCount: 0, pressure: 0)!
@@ -865,8 +870,48 @@ enum SelfTest {
                         check(poster != nil && model.pictures.cachedArt(key, from: orchard?.poster) != nil
                               && FileManager.default.fileExists(atPath: CardPictures.folder.appendingPathComponent(key + ".jpg").path),
                               "a film's own poster is shown, and kept for when its drive is away")
-                        driveAway()
+                        watchedMarks(model) { driveAway() }
                     }
+                }
+            }
+        }
+    }
+
+    /// Ticks and the next episode: Mark as Watched and Unwatched on a film; an episode watched to
+    /// the end, whose next one then waits in Continue Watching until it's set aside; an episode
+    /// under way, which comes first; and a whole show marked unwatched, which starts afresh.
+    private static func watchedMarks(_ model: LibraryModel, then done: @escaping @MainActor () -> Void) {
+        guard let saltwater = model.films.first(where: { $0.title == "Saltwater" }), let show = model.shows.first, show.episodes.count == 3 else {
+            check(false, "Saltwater and Harbour Lights' three episodes are in the library")
+            return done()
+        }
+        let first = show.episodes[0], second = show.episodes[1], third = show.episodes[2]
+        ViewerMemory.remember(1000, duration: 6000, for: saltwater.url) // left part-way
+        after(1) { // the library hears of a place a moment later
+            check(model.progress(saltwater) != nil && model.continueWatching.contains(saltwater) && !model.isWatched(saltwater),
+                  "a film left part-way is in Continue Watching, without a tick")
+            model.setWatched([saltwater], true)
+            check(model.isWatched(saltwater) && model.progress(saltwater) == nil && !model.continueWatching.contains(saltwater),
+                  "“Mark as Watched” ticks it and takes it out of Continue Watching")
+            model.setWatched([saltwater], false)
+            check(!model.isWatched(saltwater), "“Mark as Unwatched” takes the tick away")
+            check(model.nextUp(in: show) == first && !model.continueWatching.contains { $0.title == show.name },
+                  "a show nobody has started offers its first episode, and isn't in Continue Watching")
+            ViewerMemory.remember(3000, duration: 3000, for: first.url) // watched to the end
+            after(1) {
+                check(model.isWatched(first) && model.nextUp(in: show) == second && model.continueWatching.first == second && model.isUpNext(second),
+                      "an episode watched to the end gets its tick, and the next one waits first in Continue Watching")
+                model.forgetPlace(second)
+                check(!model.continueWatching.contains(second) && model.nextUp(in: show) == second,
+                      "“Remove from Continue Watching” sets the next episode aside; the show's page still offers it")
+                ViewerMemory.remember(1130, duration: 3000, for: third.url) // part-way through the third
+                after(1) {
+                    check(model.nextUp(in: show) == third && model.continueWatching.first == third && !model.isUpNext(third),
+                          "an episode under way is the one the show offers, and comes first")
+                    model.setWatched(show.episodes, false)
+                    check(show.episodes.allSatisfy { !model.isWatched($0) && model.progress($0) == nil } && model.continueWatching.isEmpty
+                          && model.nextUp(in: show) == first, "“Mark All as Unwatched” starts the show afresh")
+                    done()
                 }
             }
         }
@@ -1117,6 +1162,10 @@ enum SelfTest {
         ViewerMemory.resetForTests()
         let ferry = demo.appendingPathComponent("Films/Midnight Ferry (2026)/Midnight Ferry (2026).mkv")
         let episode = demo.appendingPathComponent("Shows/The Cartographers/Season 1/The Cartographers S01E02.mkv")
+        let pilot = demo.appendingPathComponent("Shows/The Cartographers/Season 1/The Cartographers S01E01.mkv")
+        let lighthouse = demo.appendingPathComponent("Films/The Last Lighthouse (2025)/The Last Lighthouse (2025).mkv")
+        ViewerMemory.remember(3000, duration: 3000, for: pilot) // watched
+        ViewerMemory.remember(6720, duration: 6720, for: lighthouse)
         ViewerMemory.remember(2460, duration: 6900, for: ferry)
         ViewerMemory.remember(1130, duration: 3000, for: episode)
         model.addFolders([demo.appendingPathComponent("Films"), demo.appendingPathComponent("Shows")]) {

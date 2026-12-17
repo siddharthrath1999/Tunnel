@@ -2,6 +2,13 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
+## Coming in Beta 8
+
+- Start Over beside every Resume: on Home, film and show pages, right-click menus and in the player.
+- Ticks on what you've watched, with Mark as Watched and Mark as Unwatched.
+- The next episode waits in Continue Watching once you finish one.
+- Progress on every poster and episode, how much is left on cards and pages, and when the film ends in the player.
+
 ## Beta 7 · 17 December 2026
 
 - The first update to arrive inside Tunnel: on Beta 6, Tunnel > Check for Updates installs it.

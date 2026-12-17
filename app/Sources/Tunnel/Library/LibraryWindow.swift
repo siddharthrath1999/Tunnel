@@ -179,8 +179,13 @@ private struct EntryMenu: View {
     var body: some View {
         let started = model.progress(entry) != nil
         Button(started ? "Resume" : "Play") { model.play(entry, start: started ? .resume : .usual) }
-        if started { Button("Play from the Start") { model.play(entry, start: .beginning) } }
+        if started { Button("Start Over") { model.play(entry, start: .beginning) } }
         Divider()
+        if model.isWatched(entry) {
+            Button("Mark as Unwatched") { model.setWatched([entry], false) }
+        } else {
+            Button("Mark as Watched") { model.setWatched([entry], true) }
+        }
         Button("Show in Finder") { model.showInFinder(entry) }.disabled(!entry.connected || entry.missing)
         if inContinueWatching { Button("Remove from Continue Watching") { model.forgetPlace(entry) } }
         Button("Remove from Library") { model.hide([entry]) }
@@ -193,14 +198,18 @@ private struct ShowMenu: View {
     let show: LibraryShow
 
     var body: some View {
-        if let next = show.episodes.first(where: { model.progress($0) != nil }) ?? show.episodes.first {
+        if let next = model.nextUp(in: show) {
             let started = model.progress(next) != nil
             Button(next.episode.map { "\(started ? "Resume" : "Play") S\($0.season) · E\($0.episode)" } ?? "Play") {
                 model.play(next, start: started ? .resume : .usual)
             }
+            if started { Button("Start Over") { model.play(next, start: .beginning) } }
             Divider()
             Button("Show in Finder") { model.showInFinder(next) }.disabled(!next.connected || next.missing)
         }
+        let watched = show.episodes.filter { model.isWatched($0) }.count
+        if watched < show.episodes.count { Button("Mark All as Watched") { model.setWatched(show.episodes, true) } }
+        if watched > 0 { Button("Mark All as Unwatched") { model.setWatched(show.episodes, false) } }
         Button("Remove “\(show.name)” from Library") { model.hide(show.episodes) }
     }
 }
@@ -255,12 +264,7 @@ private struct HomeView: View {
                         if let plot = entry.episode == nil ? entry.plot : entry.showPlot {
                             Text(plot).font(.body).foregroundStyle(.white.opacity(0.78)).lineLimit(2)
                         }
-                        let verb = model.progress(entry) == nil ? "Play" : "Resume"
-                        Button { model.play(entry, start: .resume) } label: {
-                            Label(entry.episode.map { "\(verb) S\($0.season) · E\($0.episode)" } ?? verb, systemImage: "play.fill")
-                        }
-                        .buttonStyle(PillButtonStyle(prominent: true))
-                        .padding(.top, 6)
+                        PlayButtons(model: model, entry: entry)
                     }
                 } else {
                     Color.clear.frame(height: 60) // room under the toolbar
@@ -281,7 +285,9 @@ private struct HomeView: View {
     }
 
     private var featured: (entry: LibraryEntry, label: String)? {
-        if let carryOn = model.continueWatching.first(where: \.connected) { return (carryOn, "Continue watching") }
+        if let carryOn = model.continueWatching.first(where: \.connected) {
+            return (carryOn, model.isUpNext(carryOn) ? "Up next" : "Continue watching")
+        }
         if let newest = model.recentlyAdded.first(where: { $0.connected && !$0.missing }) { return (newest, "Recently added") }
         return nil
     }
@@ -474,14 +480,7 @@ private struct ShowView: View {
                     Text(show.name).font(.heroTitle).lineLimit(2)
                     Text(([summary] + (first.year.map { [String($0)] } ?? []) + first.genres.prefix(2)).joined(separator: " · "))
                         .font(.title3).foregroundStyle(.white.opacity(0.82))
-                    if let next = show.episodes.first(where: { model.progress($0) != nil }) ?? show.episodes.first {
-                        let started = model.progress(next) != nil
-                        Button { model.play(next, start: started ? .resume : .usual) } label: {
-                            Label(next.episode.map { "\(started ? "Resume" : "Play") S\($0.season) · E\($0.episode)" } ?? "Play", systemImage: "play.fill")
-                        }
-                        .buttonStyle(PillButtonStyle(prominent: true))
-                        .padding(.top, 6)
-                    }
+                    if let next = model.nextUp(in: show) { PlayButtons(model: model, entry: next) }
                 }
                 VStack(alignment: .leading, spacing: 20) {
                     if let plot = first.showPlot {
@@ -536,10 +535,11 @@ private struct EpisodeRow: View {
                 CardPicture(model: model, entry: entry)
                     .frame(width: 192, height: 108)
                     .overlay(alignment: .bottom) { ProgressLine(value: model.progress(entry)) }
+                    .overlay(alignment: .topTrailing) { if model.isWatched(entry), model.progress(entry) == nil { WatchedTick() } }
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                 VStack(alignment: .leading, spacing: 4) {
                     Text(entry.detail ?? entry.title).font(.cardTitle).lineLimit(2)
-                    Text(facts(entry, short: true) ?? "").font(.body).foregroundStyle(.secondary)
+                    Text(facts(entry, short: true, progress: model.progress(entry)) ?? "").font(.body).foregroundStyle(.secondary)
                     if !entry.connected { NotConnected(drive: entry.drive) }
                 }
                 Spacer(minLength: 0)
@@ -552,6 +552,7 @@ private struct EpisodeRow: View {
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.15), value: hovering)
         .contextMenu { EntryMenu(model: model, entry: entry) }
+        .accessibilityLabel(spoken(entry, model))
     }
 }
 
@@ -570,14 +571,20 @@ private struct EntryCard: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                     .lift(hovering)
                 Text(entry.title).font(.cardTitle).lineLimit(1)
-                Text(facts(entry) ?? " ").font(.body).foregroundStyle(.secondary).lineLimit(1)
+                Text(line).font(.body).foregroundStyle(.secondary).lineLimit(1)
                 if !entry.connected { NotConnected(drive: entry.drive) }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .accessibilityLabel(entry.connected ? entry.title : "\(entry.title), on “\(entry.drive)”, not connected")
+        .accessibilityLabel(spoken(entry, model))
+    }
+
+    /// "S1 · E3  Low Tide · 38 min left", or "Next: S1 · E4  The Keeper’s Daughter".
+    private var line: String {
+        if model.isUpNext(entry) { return entry.detail.map { "Next: " + $0 } ?? "Next episode" }
+        return facts(entry, progress: model.progress(entry)) ?? " "
     }
 }
 
@@ -642,7 +649,20 @@ private struct PosterCard: View {
                 if isShow, let show = model.show(named: entry.title) { ShowMenu(model: model, show: show) }
                 else if !isShow { EntryMenu(model: model, entry: entry) }
             }
-            .accessibilityLabel(entry.connected ? entry.title : "\(entry.title), on “\(entry.drive)”, not connected")
+            .accessibilityLabel(isShow ? showLabel : spoken(entry, model))
+    }
+
+    /// A film watched (and not being watched again), or a show with every episode watched.
+    private func ticked(isShow: Bool) -> Bool {
+        if isShow { return model.show(named: entry.title)?.episodes.allSatisfy { model.isWatched($0) } ?? false }
+        return model.isWatched(entry) && model.progress(entry) == nil
+    }
+
+    private var showLabel: String {
+        var parts = [entry.title, subtitle ?? "show"]
+        if ticked(isShow: true) { parts.append("all watched") }
+        if !entry.connected { parts.append("on “\(entry.drive)”, not connected") }
+        return parts.joined(separator: ", ")
     }
 
     private func card(isShow: Bool) -> some View {
@@ -659,6 +679,8 @@ private struct PosterCard: View {
                         StandInPoster(model: model, entry: entry)
                     }
                 }
+                .overlay(alignment: .bottom) { if !isShow { ProgressLine(value: model.progress(entry)) } }
+                .overlay(alignment: .topTrailing) { if ticked(isShow: isShow) { WatchedTick() } }
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .opacity(entry.connected && !entry.missing ? 1 : 0.5)
                 .lift(hovering)
@@ -671,7 +693,7 @@ private struct PosterCard: View {
                     }
                 }
             Text(entry.title).font(.cardTitle).lineLimit(1)
-            Text(subtitle ?? (isShow ? "Show" : facts(entry) ?? " ")).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            Text(subtitle ?? (isShow ? "Show" : facts(entry, progress: model.progress(entry)) ?? " ")).font(.callout).foregroundStyle(.secondary).lineLimit(1)
             if !entry.connected { NotConnected(drive: entry.drive) }
         }
         .contentShape(Rectangle())
@@ -770,19 +792,7 @@ private struct FilmView: View {
                             .padding(.horizontal, 8).padding(.vertical, 3)
                             .overlay(RoundedRectangle(cornerRadius: 5).stroke(.white.opacity(0.6)))
                     }
-                    HStack(spacing: 12) {
-                        if let progress = model.progress(entry), let duration = entry.duration {
-                            Button { model.play(entry, start: .resume) } label: { Label("Resume", systemImage: "play.fill") }
-                                .buttonStyle(PillButtonStyle(prominent: true))
-                            Button { model.play(entry, start: .beginning) } label: { Label("Play from the start", systemImage: "arrow.counterclockwise") }
-                                .buttonStyle(PillButtonStyle())
-                            Text(left(duration * (1 - progress))).font(.body).foregroundStyle(.white.opacity(0.7))
-                        } else {
-                            Button { model.play(entry) } label: { Label("Play", systemImage: "play.fill") }
-                                .buttonStyle(PillButtonStyle(prominent: true))
-                        }
-                    }
-                    .padding(.top, 6)
+                    PlayButtons(model: model, entry: entry, withTick: true)
                 }
                 VStack(alignment: .leading, spacing: 18) {
                     if let plot = entry.plot {
@@ -905,16 +915,94 @@ private struct NotConnected: View {
     }
 }
 
-/// "2026 · 1 h 48 min", or "S1 · E3  Low Tide · 52 min" for an episode.
-private func facts(_ entry: LibraryEntry, short: Bool = false) -> String? {
+/// "2026 · 1 h 48 min", or "S1 · E3  Low Tide · 52 min" for an episode; "38 min left" once started.
+private func facts(_ entry: LibraryEntry, short: Bool = false, progress: Double? = nil) -> String? {
     var parts: [String] = []
     if !short, let detail = entry.detail { parts.append(detail) }
     if let duration = entry.duration, duration > 0 {
-        let minutes = Int((duration / 60).rounded())
-        parts.append(minutes >= 60 ? "\(minutes / 60) h \(minutes % 60) min" : "\(max(1, minutes)) min")
+        parts.append(progress.map { left(duration * (1 - $0)) } ?? length(duration))
     }
     if entry.missing { parts.append("missing") }
     return parts.isEmpty ? nil : parts.joined(separator: " · ")
+}
+
+/// What VoiceOver says for a film or an episode: its name, how far the viewer got, and whether it can play.
+@MainActor private func spoken(_ entry: LibraryEntry, _ model: LibraryModel) -> String {
+    var parts = [entry.episode.map { "\(entry.title), season \($0.season), episode \($0.episode)" } ?? entry.title]
+    if let progress = model.progress(entry), let duration = entry.duration, duration > 0 {
+        parts.append(left(duration * (1 - progress)))
+    } else if model.isUpNext(entry) {
+        parts.append("next episode")
+    } else if model.isWatched(entry) {
+        parts.append("watched")
+    }
+    if entry.missing { parts.append("missing") }
+    if !entry.connected { parts.append("on “\(entry.drive)”, not connected") }
+    return parts.joined(separator: ", ")
+}
+
+/// Play, or Resume and Start Over with the time left: the top of Home, a film's page and a show's.
+private struct PlayButtons: View {
+    let model: LibraryModel
+    let entry: LibraryEntry
+    /// A film's page adds its tick, which marks it watched or not.
+    var withTick = false
+
+    var body: some View {
+        let episode = entry.episode.map { " S\($0.season) · E\($0.episode)" } ?? ""
+        HStack(spacing: 12) {
+            if let progress = model.progress(entry) {
+                Button { model.play(entry, start: .resume) } label: { Label("Resume" + episode, systemImage: "play.fill") }
+                    .buttonStyle(PillButtonStyle(prominent: true))
+                Button { model.play(entry, start: .beginning) } label: { Label("Start Over", systemImage: "arrow.counterclockwise") }
+                    .buttonStyle(PillButtonStyle())
+                    .help("Play\(episode) from the beginning")
+                if let duration = entry.duration, duration > 0 {
+                    Text(left(duration * (1 - progress))).font(.body).foregroundStyle(.white.opacity(0.7))
+                }
+            } else {
+                Button { model.play(entry) } label: { Label("Play" + episode, systemImage: "play.fill") }
+                    .buttonStyle(PillButtonStyle(prominent: true))
+            }
+            if withTick { WatchedButton(model: model, entry: entry) }
+        }
+        .padding(.top, 6)
+    }
+}
+
+/// A film's tick beside Play: lit in Lamp once it's watched; a click marks it either way.
+private struct WatchedButton: View {
+    let model: LibraryModel
+    let entry: LibraryEntry
+
+    var body: some View {
+        let watched = model.isWatched(entry)
+        Button { withAnimation(.snappy(duration: 0.25)) { model.setWatched([entry], !watched) } } label: {
+            Image(systemName: "checkmark")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(watched ? Color.black.opacity(0.85) : .white)
+                .frame(width: 42, height: 42)
+                .tunnelGlass(.regular, interactive: true, tint: watched ? .lamp : nil, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .help(watched ? "Watched. Click to mark it unwatched." : "Mark as Watched")
+        .accessibilityLabel(watched ? "Watched" : "Mark as Watched")
+        .accessibilityHint(watched ? "Marks it unwatched" : "")
+    }
+}
+
+/// The tick on a watched film's or episode's picture.
+private struct WatchedTick: View {
+    var body: some View {
+        Image(systemName: "checkmark")
+            .font(.system(size: 10, weight: .heavy))
+            .foregroundStyle(Color.black.opacity(0.85))
+            .frame(width: 22, height: 22)
+            .background(Circle().fill(Color.lamp))
+            .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
+            .padding(8)
+            .accessibilityHidden(true) // the card says "watched"
+    }
 }
 
 // MARK: - First run

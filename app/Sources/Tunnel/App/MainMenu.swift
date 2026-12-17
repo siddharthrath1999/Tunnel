@@ -31,7 +31,7 @@ enum MainMenu {
         item(playback, "Play", #selector(PlayerWindowController.togglePlayback(_:)), " ", [])
         item(playback, skipTitle(back: true), #selector(PlayerWindowController.skipBackward(_:)), arrow(NSLeftArrowFunctionKey), [])
         item(playback, skipTitle(back: false), #selector(PlayerWindowController.skipForward(_:)), arrow(NSRightArrowFunctionKey), [])
-        item(playback, "Start from the Beginning", #selector(PlayerWindowController.startOver(_:)), "0", [])
+        item(playback, "Start Over", #selector(PlayerWindowController.startOver(_:)), "0", [])
         playback.addItem(.separator())
         item(playback, "Volume Up", #selector(PlayerWindowController.volumeUp(_:)), arrow(NSUpArrowFunctionKey), [])
         item(playback, "Volume Down", #selector(PlayerWindowController.volumeDown(_:)), arrow(NSDownArrowFunctionKey), [])

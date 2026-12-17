@@ -98,7 +98,7 @@ final class PlayerModel {
     private(set) var pictureInPictureActive = false
     private(set) var isFullScreen = false
     /// Where the film carried on from when it opened part-watched, while
-    /// "Start over" is still on offer.
+    /// "Start Over" is still on offer.
     private(set) var resumedFrom: Double?
     /// What a key or button just did, shown for a moment.
     private(set) var pulse: Pulse?
@@ -775,6 +775,11 @@ final class PlayerModel {
 }
 
 /// "1:02:13" or "41:05".
+/// "Ends at 10:42 pm": when a film ends if it plays on from now, in the Mac's own clock style.
+func endsAtText(remaining: Double, now: Date = .now) -> String {
+    "Ends at " + now.addingTimeInterval(max(0, remaining)).formatted(date: .omitted, time: .shortened)
+}
+
 func timeText(_ seconds: Double) -> String {
     let s = max(0, Int(seconds.rounded())), h = s / 3600, m = s / 60 % 60, r = s % 60
     return h > 0 ? String(format: "%d:%02d:%02d", h, m, r) : String(format: "%d:%02d", m, r)

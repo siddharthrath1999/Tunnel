@@ -8,6 +8,22 @@
     <language>en</language>
     <!-- versions -->
     <item>
+      <title>Tunnel 1.0</title>
+      <pubDate>Thu, 17 Dec 2026 18:53:55 +0000</pubDate>
+      <sparkle:version>9</sparkle:version>
+      <sparkle:shortVersionString>1.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p><b>Tunnel 1.0</b>: out of beta, after a full check of everything it does, from damaged files to a two-hour run.</p>
+<ul>
+<li>Chinese and Japanese characters in signs styled with a Western font are drawn, not boxes.</li>
+<li>A film that can't open says why in plain words, and where to allow an external drive.</li>
+<li>The library can't get stuck on an odd file named like a film.</li>
+<li>Reduce Motion is followed in the player, and every control has a name VoiceOver can read.</li>
+</ul>
+<p>Coming from Beta 7 or earlier? Beta 8 brought Start Over beside every Resume, ticks on what you've watched, the next episode waiting on Home, and when each film will end.</p>]]></description>
+      <enclosure url="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.0.0/Tunnel-1.0.0.dmg" length="6039538" type="application/x-apple-diskimage" sparkle:edSignature="zrzcJqbhzTMkuLrk9T811iGwCPfqxy8JZ6ldlzSrJg3iKh2gdhnKLDygQ9Oggyc5F/6bN2rYO2mLdr9P0CudBQ=="/>
+    </item>
+    <item>
       <title>Tunnel 0.1.0 Beta 8</title>
       <pubDate>Thu, 17 Dec 2026 17:57:49 +0000</pubDate>
       <sparkle:version>8</sparkle:version>

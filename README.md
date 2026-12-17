@@ -13,13 +13,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.8/Tunnel-0.1.0-beta.8.dmg"><b>Download for Mac</b></a> ·
+  <a href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.0.0/Tunnel-1.0.0.dmg"><b>Download for Mac</b></a> ·
   <a href="https://siddharthrath1999.github.io/Tunnel/">Website</a> ·
   <a href="https://siddharthrath1999.github.io/Tunnel/install/">How to install</a> ·
   <a href="#build-it-yourself">Build it yourself</a>
 </p>
 
-<p align="center"><sub>Beta 8 · free and open source · Macs with Apple silicon, macOS 26 or later</sub></p>
+<p align="center"><sub>Version 1.0 · free and open source · Macs with Apple silicon, macOS 26 or later</sub></p>
 
 <p align="center">
   <img src="site/assets/loops/play.gif" alt="Tunnel playing The Last Lighthouse: the glass controls fade in, a preview glides along the timeline, and they fade away again" width="860">
@@ -66,7 +66,7 @@
 
 ## Install
 
-1. [Download Tunnel](https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.8/Tunnel-0.1.0-beta.8.dmg) and open the disk image.
+1. [Download Tunnel](https://github.com/siddharthrath1999/Tunnel/releases/download/v1.0.0/Tunnel-1.0.0.dmg) and open the disk image.
 2. Drag Tunnel into Applications.
 3. Open it. The first time, macOS asks first: go to **System Settings › Privacy & Security** and click **Open Anyway**.
 
@@ -83,7 +83,8 @@ Why the extra step? Tunnel isn't notarized by Apple: that needs a paid Apple Dev
 - [x] Beta 6: Tunnel updates itself (Check for Updates, with Sparkle), an Audio and Subtitles panel that scrolls and works by keyboard, and an installer window that fits every screen
 - [x] Beta 7: the first update to arrive inside Tunnel, with steadier self-checks behind the scenes
 - [x] Beta 8: Start Over beside every Resume, ticks on what you've watched, the next episode waiting on Home, and a steadier, safer Tunnel underneath
-- [ ] AV1 on every Apple silicon Mac, and more polish from your feedback
+- [x] 1.0: out of beta, after a full check of everything Tunnel does: thousands of damaged files, security and privacy, a two-hour run and accessibility
+- [ ] 1.x: speed and frame step, chapters on the timeline, Blu-ray and DVD picture subtitles, fixing a wrong match, and more from your feedback
 
 Found a problem or have an idea? [Open an issue](https://github.com/siddharthrath1999/Tunnel/issues/new/choose).
 
@@ -137,7 +138,7 @@ The full design is in [docs/architecture.md](docs/architecture.md), and the rese
 
 ## Contributing
 
-Tunnel is in beta, and bug reports and ideas are very welcome as [issues](https://github.com/siddharthrath1999/Tunnel/issues/new/choose). Before writing code, read [CONTRIBUTING.md](CONTRIBUTING.md); the most important rule is no GPL code.
+Bug reports and ideas are very welcome as [issues](https://github.com/siddharthrath1999/Tunnel/issues/new/choose). Before writing code, read [CONTRIBUTING.md](CONTRIBUTING.md); the most important rule is no GPL code.
 
 ## Licence and credits
 

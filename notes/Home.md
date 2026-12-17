@@ -26,6 +26,7 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
 - [Decisions](Decisions.md): every settled choice, numbered
 - [Roadmap](Roadmap.md): what's live, in progress, planned and later
 - [Changelog](Changelog.md): what each beta brought
+- [Check for 1.0](Check%20for%201.0.md): the full check before 1.0, area by area (D49)
 - Your own tasks: `private/Owner tasks.md`, kept on your Mac and never on GitHub
 - Deeper docs on GitHub: [how Tunnel works](https://github.com/siddharthrath1999/Tunnel/blob/main/docs/architecture.md), [the prototypes](https://github.com/siddharthrath1999/Tunnel/blob/main/docs/prototypes.md), [making a release](https://github.com/siddharthrath1999/Tunnel/blob/main/docs/releasing.md), [the research](https://github.com/siddharthrath1999/Tunnel/tree/main/docs/research)
 

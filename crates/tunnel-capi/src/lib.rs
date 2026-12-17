@@ -83,6 +83,17 @@ pub struct TNPacket {
 }
 
 const ERR_INVALID_ARGUMENT: i32 = -22; // -EINVAL
+/// Something unexpected inside the engine (FFmpeg's AVERROR_BUG): what an entry point returns
+/// instead of closing Tunnel when a file is stranger than anything the engine was made for.
+const ERR_ENGINE_FAULT: i32 = -0x2147_5542;
+
+/// Runs an entry point's body. A panic inside (a bug, or a damaged file the engine didn't
+/// expect) becomes `fallback`, an error the app already handles, instead of closing Tunnel:
+/// Rust stops the whole app when a panic reaches a C caller. The panic's message still goes
+/// to the log.
+fn guarded<T>(fallback: T, body: impl FnOnce() -> T) -> T {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(body)).unwrap_or(fallback)
+}
 
 fn code_of(error: &Error) -> i32 {
     if error.code < 0 { error.code } else { -1 }
@@ -218,40 +229,44 @@ fn to_c(info: &StreamInfo) -> TNStreamInfo {
 /// `path` must be a NUL-terminated string; `out` must be a valid pointer.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tn_demuxer_open(path: *const c_char, out: *mut *mut TNDemuxer) -> i32 {
-    if path.is_null() || out.is_null() {
-        return ERR_INVALID_ARGUMENT;
-    }
-    // SAFETY: checked non-null; the caller guarantees NUL termination.
-    let path = unsafe { CStr::from_ptr(path) };
-    let path = Path::new(OsStr::from_bytes(path.to_bytes()));
-    match Demuxer::open(path) {
-        Ok(inner) => {
-            // SAFETY: `out` is a valid pointer (checked above).
-            unsafe { *out = Box::into_raw(Box::new(TNDemuxer { inner })) };
-            0
+    guarded(ERR_ENGINE_FAULT, || {
+        if path.is_null() || out.is_null() {
+            return ERR_INVALID_ARGUMENT;
         }
-        Err(error) => code_of(&error),
-    }
+        // SAFETY: checked non-null; the caller guarantees NUL termination.
+        let path = unsafe { CStr::from_ptr(path) };
+        let path = Path::new(OsStr::from_bytes(path.to_bytes()));
+        match Demuxer::open(path) {
+            Ok(inner) => {
+                // SAFETY: `out` is a valid pointer (checked above).
+                unsafe { *out = Box::into_raw(Box::new(TNDemuxer { inner })) };
+                0
+            }
+            Err(error) => code_of(&error),
+        }
+    })
 }
 
 /// # Safety
 /// `demuxer` must come from `tn_demuxer_open` and not be used afterwards.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tn_demuxer_close(demuxer: *mut TNDemuxer) {
-    if !demuxer.is_null() {
-        // SAFETY: created by Box::into_raw in tn_demuxer_open.
-        drop(unsafe { Box::from_raw(demuxer) });
-    }
+    guarded((), || {
+        if !demuxer.is_null() {
+            // SAFETY: created by Box::into_raw in tn_demuxer_open.
+            drop(unsafe { Box::from_raw(demuxer) });
+        }
+    })
 }
 
 /// # Safety
 /// `demuxer` must be a live demuxer.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tn_demuxer_stream_count(demuxer: *const TNDemuxer) -> i32 {
-    match unsafe { demuxer.as_ref() } {
+    guarded(ERR_ENGINE_FAULT, || match unsafe { demuxer.as_ref() } {
         Some(d) => d.inner.streams().len() as i32,
         None => 0,
-    }
+    })
 }
 
 /// # Safety
@@ -262,23 +277,27 @@ pub unsafe extern "C" fn tn_demuxer_stream_info(
     index: i32,
     out: *mut TNStreamInfo,
 ) -> i32 {
-    let (Some(d), false) = (unsafe { demuxer.as_ref() }, out.is_null()) else {
-        return ERR_INVALID_ARGUMENT;
-    };
-    match d.inner.streams().get(index as usize) {
-        Some(info) if index >= 0 => {
-            unsafe { *out = to_c(info) };
-            0
+    guarded(ERR_ENGINE_FAULT, || {
+        let (Some(d), false) = (unsafe { demuxer.as_ref() }, out.is_null()) else {
+            return ERR_INVALID_ARGUMENT;
+        };
+        match d.inner.streams().get(index as usize) {
+            Some(info) if index >= 0 => {
+                unsafe { *out = to_c(info) };
+                0
+            }
+            _ => ERR_INVALID_ARGUMENT,
         }
-        _ => ERR_INVALID_ARGUMENT,
-    }
+    })
 }
 
 /// # Safety
 /// `demuxer` must be a live demuxer.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tn_demuxer_duration(demuxer: *const TNDemuxer) -> f64 {
-    unsafe { demuxer.as_ref() }.map_or(0.0, |d| d.inner.duration_seconds())
+    guarded(0.0, || {
+        unsafe { demuxer.as_ref() }.map_or(0.0, |d| d.inner.duration_seconds())
+    })
 }
 
 /// A chapter marker: start and end in seconds, and its name (empty if none).
@@ -296,7 +315,9 @@ pub struct TNChapter {
 /// `demuxer` must be null or a live demuxer.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tn_demuxer_chapter_count(demuxer: *const TNDemuxer) -> i32 {
-    unsafe { demuxer.as_ref() }.map_or(0, |d| d.inner.chapters().len() as i32)
+    guarded(ERR_ENGINE_FAULT, || {
+        unsafe { demuxer.as_ref() }.map_or(0, |d| d.inner.chapters().len() as i32)
+    })
 }
 
 /// Chapter `index`, in the file's order.
@@ -309,78 +330,87 @@ pub unsafe extern "C" fn tn_demuxer_chapter(
     index: i32,
     out: *mut TNChapter,
 ) -> i32 {
-    let (Some(demuxer), Some(out)) = (unsafe { demuxer.as_ref() }, unsafe { out.as_mut() }) else {
-        return ERR_INVALID_ARGUMENT;
-    };
-    let chapters = demuxer.inner.chapters();
-    let Some(chapter) = usize::try_from(index).ok().and_then(|i| chapters.get(i)) else {
-        return ERR_INVALID_ARGUMENT;
-    };
-    let mut c = TNChapter {
-        start: chapter.start,
-        end: chapter.end,
-        title: [0; 128],
-    };
-    fill(&mut c.title, chapter.title.as_deref().unwrap_or(""));
-    *out = c;
-    0
+    guarded(ERR_ENGINE_FAULT, || {
+        let (Some(demuxer), Some(out)) = (unsafe { demuxer.as_ref() }, unsafe { out.as_mut() })
+        else {
+            return ERR_INVALID_ARGUMENT;
+        };
+        let chapters = demuxer.inner.chapters();
+        let Some(chapter) = usize::try_from(index).ok().and_then(|i| chapters.get(i)) else {
+            return ERR_INVALID_ARGUMENT;
+        };
+        let mut c = TNChapter {
+            start: chapter.start,
+            end: chapter.end,
+            title: [0; 128],
+        };
+        fill(&mut c.title, chapter.title.as_deref().unwrap_or(""));
+        *out = c;
+        0
+    })
 }
 
 /// # Safety
 /// `demuxer` must be a live demuxer; `out` must be a valid pointer.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tn_demuxer_read(demuxer: *mut TNDemuxer, out: *mut TNPacket) -> i32 {
-    let (Some(d), false) = (unsafe { demuxer.as_mut() }, out.is_null()) else {
-        return ERR_INVALID_ARGUMENT;
-    };
-    match d.inner.read() {
-        Ok(Some(p)) => {
-            let packet = TNPacket {
-                stream_index: p.stream_index as i32,
-                keyframe: p.keyframe,
-                pts: p.pts,
-                dts: p.dts,
-                duration: if p.duration == NO_TIMESTAMP {
-                    0
-                } else {
-                    p.duration
-                },
-                data: p.data.as_ptr(),
-                size: p.data.len() as i32,
-            };
-            unsafe { *out = packet };
-            0
+    guarded(ERR_ENGINE_FAULT, || {
+        let (Some(d), false) = (unsafe { demuxer.as_mut() }, out.is_null()) else {
+            return ERR_INVALID_ARGUMENT;
+        };
+        match d.inner.read() {
+            Ok(Some(p)) => {
+                let packet = TNPacket {
+                    stream_index: p.stream_index as i32,
+                    keyframe: p.keyframe,
+                    pts: p.pts,
+                    dts: p.dts,
+                    duration: if p.duration == NO_TIMESTAMP {
+                        0
+                    } else {
+                        p.duration
+                    },
+                    data: p.data.as_ptr(),
+                    size: p.data.len() as i32,
+                };
+                unsafe { *out = packet };
+                0
+            }
+            Ok(None) => 1,
+            Err(error) => code_of(&error),
         }
-        Ok(None) => 1,
-        Err(error) => code_of(&error),
-    }
+    })
 }
 
 /// # Safety
 /// `demuxer` must be a live demuxer.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tn_demuxer_seek(demuxer: *mut TNDemuxer, seconds: f64) -> i32 {
-    match unsafe { demuxer.as_mut() } {
+    guarded(ERR_ENGINE_FAULT, || match unsafe { demuxer.as_mut() } {
         Some(d) => match d.inner.seek(seconds) {
             Ok(()) => 0,
             Err(error) => code_of(&error),
         },
         None => ERR_INVALID_ARGUMENT,
-    }
+    })
 }
 
 /// # Safety
 /// `buffer` must be null or point to `size` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tn_error_string(code: i32, buffer: *mut c_char, size: i32) -> i32 {
-    unsafe { copy_out(&tunnel_media::error_string(code), buffer, size) }
+    guarded(ERR_ENGINE_FAULT, || unsafe {
+        copy_out(&tunnel_media::error_string(code), buffer, size)
+    })
 }
 
 /// # Safety
 /// `buffer` must be null or point to `size` writable bytes.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tn_ffmpeg_license(buffer: *mut c_char, size: i32) -> i32 {
-    unsafe { copy_out(&tunnel_media::ffmpeg_license(), buffer, size) }
+    guarded(ERR_ENGINE_FAULT, || unsafe {
+        copy_out(&tunnel_media::ffmpeg_license(), buffer, size)
+    })
 }
 
 // MARK: Audio decoding
@@ -409,31 +439,35 @@ pub unsafe extern "C" fn tn_audio_decoder_open(
     index: i32,
     out: *mut *mut TNAudioDecoder,
 ) -> i32 {
-    let (Some(d), false, Ok(index)) = (
-        unsafe { demuxer.as_ref() },
-        out.is_null(),
-        usize::try_from(index),
-    ) else {
-        return ERR_INVALID_ARGUMENT;
-    };
-    match AudioDecoder::open(&d.inner, index) {
-        Ok(inner) => {
-            // SAFETY: `out` is a valid pointer (checked above).
-            unsafe { *out = Box::into_raw(Box::new(TNAudioDecoder { inner })) };
-            0
+    guarded(ERR_ENGINE_FAULT, || {
+        let (Some(d), false, Ok(index)) = (
+            unsafe { demuxer.as_ref() },
+            out.is_null(),
+            usize::try_from(index),
+        ) else {
+            return ERR_INVALID_ARGUMENT;
+        };
+        match AudioDecoder::open(&d.inner, index) {
+            Ok(inner) => {
+                // SAFETY: `out` is a valid pointer (checked above).
+                unsafe { *out = Box::into_raw(Box::new(TNAudioDecoder { inner })) };
+                0
+            }
+            Err(error) => code_of(&error),
         }
-        Err(error) => code_of(&error),
-    }
+    })
 }
 
 /// # Safety
 /// `decoder` must come from `tn_audio_decoder_open` and not be used afterwards.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tn_audio_decoder_close(decoder: *mut TNAudioDecoder) {
-    if !decoder.is_null() {
-        // SAFETY: created by Box::into_raw in tn_audio_decoder_open.
-        drop(unsafe { Box::from_raw(decoder) });
-    }
+    guarded((), || {
+        if !decoder.is_null() {
+            // SAFETY: created by Box::into_raw in tn_audio_decoder_open.
+            drop(unsafe { Box::from_raw(decoder) });
+        }
+    })
 }
 
 /// # Safety
@@ -443,13 +477,15 @@ pub unsafe extern "C" fn tn_audio_decoder_send(
     decoder: *mut TNAudioDecoder,
     demuxer: *const TNDemuxer,
 ) -> i32 {
-    let (Some(a), Some(d)) = (unsafe { decoder.as_mut() }, unsafe { demuxer.as_ref() }) else {
-        return ERR_INVALID_ARGUMENT;
-    };
-    match a.inner.send_current(&d.inner) {
-        Ok(()) => 0,
-        Err(error) => code_of(&error),
-    }
+    guarded(ERR_ENGINE_FAULT, || {
+        let (Some(a), Some(d)) = (unsafe { decoder.as_mut() }, unsafe { demuxer.as_ref() }) else {
+            return ERR_INVALID_ARGUMENT;
+        };
+        match a.inner.send_current(&d.inner) {
+            Ok(()) => 0,
+            Err(error) => code_of(&error),
+        }
+    })
 }
 
 /// # Safety
@@ -459,42 +495,48 @@ pub unsafe extern "C" fn tn_audio_decoder_receive(
     decoder: *mut TNAudioDecoder,
     out: *mut TNAudioFrame,
 ) -> i32 {
-    let (Some(a), false) = (unsafe { decoder.as_mut() }, out.is_null()) else {
-        return ERR_INVALID_ARGUMENT;
-    };
-    match a.inner.receive() {
-        Ok(Some(f)) => {
-            let frame = TNAudioFrame {
-                samples: f.samples.as_ptr(),
-                frames: f.frames as i32,
-                channels: f.channels as i32,
-                sample_rate: f.sample_rate as i32,
-                channel_mask: f.channel_mask,
-                pts: f.pts,
-            };
-            // SAFETY: `out` is a valid pointer (checked above).
-            unsafe { *out = frame };
-            0
+    guarded(ERR_ENGINE_FAULT, || {
+        let (Some(a), false) = (unsafe { decoder.as_mut() }, out.is_null()) else {
+            return ERR_INVALID_ARGUMENT;
+        };
+        match a.inner.receive() {
+            Ok(Some(f)) => {
+                let frame = TNAudioFrame {
+                    samples: f.samples.as_ptr(),
+                    frames: f.frames as i32,
+                    channels: f.channels as i32,
+                    sample_rate: f.sample_rate as i32,
+                    channel_mask: f.channel_mask,
+                    pts: f.pts,
+                };
+                // SAFETY: `out` is a valid pointer (checked above).
+                unsafe { *out = frame };
+                0
+            }
+            Ok(None) => 1,
+            Err(error) => code_of(&error),
         }
-        Ok(None) => 1,
-        Err(error) => code_of(&error),
-    }
+    })
 }
 
 /// # Safety
 /// `decoder` must be live.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tn_audio_decoder_flush(decoder: *mut TNAudioDecoder) {
-    if let Some(a) = unsafe { decoder.as_mut() } {
-        a.inner.flush();
-    }
+    guarded((), || {
+        if let Some(a) = unsafe { decoder.as_mut() } {
+            a.inner.flush();
+        }
+    })
 }
 
 /// # Safety
 /// `decoder` must be live.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tn_audio_decoder_is_atmos(decoder: *const TNAudioDecoder) -> i32 {
-    unsafe { decoder.as_ref() }.is_some_and(|a| a.inner.is_atmos()) as i32
+    guarded(ERR_ENGINE_FAULT, || {
+        unsafe { decoder.as_ref() }.is_some_and(|a| a.inner.is_atmos()) as i32
+    })
 }
 
 // MARK: Dolby Digital Plus
@@ -515,29 +557,31 @@ pub struct TNEac3Info {
 /// `data` must point to `size` readable bytes; `out` must be a valid pointer.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tn_eac3_describe(data: *const u8, size: i32, out: *mut TNEac3Info) -> i32 {
-    if data.is_null() || size <= 0 || out.is_null() {
-        return ERR_INVALID_ARGUMENT;
-    }
-    // SAFETY: the caller guarantees `size` readable bytes.
-    let packet = unsafe { std::slice::from_raw_parts(data, size as usize) };
-    let Some(info) = tunnel_media::eac3::describe(packet) else {
-        return 0;
-    };
-    let mut dec3 = [0u8; 32];
-    let len = info.dec3.len().min(32);
-    dec3[..len].copy_from_slice(&info.dec3[..len]);
-    let described = TNEac3Info {
-        channels: info.channels,
-        channel_mask: info.channel_mask,
-        sample_rate: info.sample_rate as i32,
-        atmos: info.atmos,
-        atmos_complexity: info.atmos_complexity,
-        dec3_size: len as u8,
-        dec3,
-    };
-    // SAFETY: `out` is a valid pointer (checked above).
-    unsafe { *out = described };
-    1
+    guarded(ERR_ENGINE_FAULT, || {
+        if data.is_null() || size <= 0 || out.is_null() {
+            return ERR_INVALID_ARGUMENT;
+        }
+        // SAFETY: the caller guarantees `size` readable bytes.
+        let packet = unsafe { std::slice::from_raw_parts(data, size as usize) };
+        let Some(info) = tunnel_media::eac3::describe(packet) else {
+            return 0;
+        };
+        let mut dec3 = [0u8; 32];
+        let len = info.dec3.len().min(32);
+        dec3[..len].copy_from_slice(&info.dec3[..len]);
+        let described = TNEac3Info {
+            channels: info.channels,
+            channel_mask: info.channel_mask,
+            sample_rate: info.sample_rate as i32,
+            atmos: info.atmos,
+            atmos_complexity: info.atmos_complexity,
+            dec3_size: len as u8,
+            dec3,
+        };
+        // SAFETY: `out` is a valid pointer (checked above).
+        unsafe { *out = described };
+        1
+    })
 }
 
 // MARK: Subtitles
@@ -587,34 +631,36 @@ pub unsafe extern "C" fn tn_subtitles_open(
     index: i32,
     out: *mut *mut TNSubtitles,
 ) -> i32 {
-    let (Some(d), false) = (unsafe { demuxer.as_ref() }, out.is_null()) else {
-        return ERR_INVALID_ARGUMENT;
-    };
-    let streams = d.inner.streams();
-    let Some(info) = usize::try_from(index).ok().and_then(|i| streams.get(i)) else {
-        return ERR_INVALID_ARGUMENT;
-    };
-    let format = match info.codec {
-        Codec::Ass => Format::Ass,
-        Codec::Srt => Format::Srt,
-        _ => return ERR_UNSUPPORTED,
-    };
-    let Ok(mut subtitles) = Subtitles::new(format, &info.extradata) else {
-        return -1;
-    };
-    for font in streams
-        .iter()
-        .filter(|s| s.kind == MediaKind::Attachment && is_font(s))
-    {
-        subtitles.add_font(font.filename.as_deref().unwrap_or("font"), &font.extradata);
-    }
-    let track = TNSubtitles {
-        inner: Mutex::new(subtitles),
-        time_base: info.time_base,
-    };
-    // SAFETY: `out` is a valid pointer (checked above).
-    unsafe { *out = Box::into_raw(Box::new(track)) };
-    0
+    guarded(ERR_ENGINE_FAULT, || {
+        let (Some(d), false) = (unsafe { demuxer.as_ref() }, out.is_null()) else {
+            return ERR_INVALID_ARGUMENT;
+        };
+        let streams = d.inner.streams();
+        let Some(info) = usize::try_from(index).ok().and_then(|i| streams.get(i)) else {
+            return ERR_INVALID_ARGUMENT;
+        };
+        let format = match info.codec {
+            Codec::Ass => Format::Ass,
+            Codec::Srt => Format::Srt,
+            _ => return ERR_UNSUPPORTED,
+        };
+        let Ok(mut subtitles) = Subtitles::new(format, &info.extradata) else {
+            return -1;
+        };
+        for font in streams
+            .iter()
+            .filter(|s| s.kind == MediaKind::Attachment && is_font(s))
+        {
+            subtitles.add_font(font.filename.as_deref().unwrap_or("font"), &font.extradata);
+        }
+        let track = TNSubtitles {
+            inner: Mutex::new(subtitles),
+            time_base: info.time_base,
+        };
+        // SAFETY: `out` is a valid pointer (checked above).
+        unsafe { *out = Box::into_raw(Box::new(track)) };
+        0
+    })
 }
 
 /// Opens a subtitle file the viewer has (SRT, WebVTT, ASS or SSA), given as
@@ -627,19 +673,21 @@ pub unsafe extern "C" fn tn_subtitles_open_text(
     text: *const c_char,
     out: *mut *mut TNSubtitles,
 ) -> i32 {
-    if text.is_null() || out.is_null() {
-        return ERR_INVALID_ARGUMENT;
-    }
-    let text = unsafe { CStr::from_ptr(text) }.to_string_lossy();
-    let Ok(subtitles) = Subtitles::from_text(&text) else {
-        return ERR_UNSUPPORTED;
-    };
-    let track = TNSubtitles {
-        inner: Mutex::new(subtitles),
-        time_base: (1, 1000),
-    };
-    unsafe { *out = Box::into_raw(Box::new(track)) };
-    0
+    guarded(ERR_ENGINE_FAULT, || {
+        if text.is_null() || out.is_null() {
+            return ERR_INVALID_ARGUMENT;
+        }
+        let text = unsafe { CStr::from_ptr(text) }.to_string_lossy();
+        let Ok(subtitles) = Subtitles::from_text(&text) else {
+            return ERR_UNSUPPORTED;
+        };
+        let track = TNSubtitles {
+            inner: Mutex::new(subtitles),
+            time_base: (1, 1000),
+        };
+        unsafe { *out = Box::into_raw(Box::new(track)) };
+        0
+    })
 }
 
 /// How many lines the track holds so far (all of them, for a file).
@@ -648,13 +696,15 @@ pub unsafe extern "C" fn tn_subtitles_open_text(
 /// `subtitles` must come from `tn_subtitles_open` or `tn_subtitles_open_text`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tn_subtitles_cue_count(subtitles: *const TNSubtitles) -> i32 {
-    let Some(s) = (unsafe { subtitles.as_ref() }) else {
-        return 0;
-    };
-    s.inner
-        .lock()
-        .map(|inner| inner.cue_times().len() as i32)
-        .unwrap_or(0)
+    guarded(ERR_ENGINE_FAULT, || {
+        let Some(s) = (unsafe { subtitles.as_ref() }) else {
+            return 0;
+        };
+        s.inner
+            .lock()
+            .map(|inner| inner.cue_times().len() as i32)
+            .unwrap_or(0)
+    })
 }
 
 /// Writes each line's start and end (seconds, in the file's own time) into
@@ -669,20 +719,22 @@ pub unsafe extern "C" fn tn_subtitles_cue_times(
     out: *mut f64,
     capacity: usize,
 ) -> usize {
-    let (Some(s), false) = (unsafe { subtitles.as_ref() }, out.is_null()) else {
-        return 0;
-    };
-    let Ok(inner) = s.inner.lock() else {
-        return 0;
-    };
-    let cues = inner.cue_times();
-    let count = cues.len().min(capacity);
-    let out = unsafe { std::slice::from_raw_parts_mut(out, count * 2) };
-    for (i, (start, end)) in cues.into_iter().take(count).enumerate() {
-        out[2 * i] = start;
-        out[2 * i + 1] = end;
-    }
-    count
+    guarded(0, || {
+        let (Some(s), false) = (unsafe { subtitles.as_ref() }, out.is_null()) else {
+            return 0;
+        };
+        let Ok(inner) = s.inner.lock() else {
+            return 0;
+        };
+        let cues = inner.cue_times();
+        let count = cues.len().min(capacity);
+        let out = unsafe { std::slice::from_raw_parts_mut(out, count * 2) };
+        for (i, (start, end)) in cues.into_iter().take(count).enumerate() {
+            out[2 * i] = start;
+            out[2 * i + 1] = end;
+        }
+        count
+    })
 }
 
 /// Makes plain subtitles (SRT, WebVTT) larger or smaller: 1.0 is Tunnel's own
@@ -692,12 +744,14 @@ pub unsafe extern "C" fn tn_subtitles_cue_times(
 /// `subtitles` must be a track from this library.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tn_subtitles_set_text_scale(subtitles: *mut TNSubtitles, scale: f64) {
-    let Some(s) = (unsafe { subtitles.as_ref() }) else {
-        return;
-    };
-    if let Ok(mut inner) = s.inner.lock() {
-        inner.set_text_scale(scale);
-    }
+    guarded((), || {
+        let Some(s) = (unsafe { subtitles.as_ref() }) else {
+            return;
+        };
+        if let Ok(mut inner) = s.inner.lock() {
+            inner.set_text_scale(scale);
+        }
+    })
 }
 
 /// Shows the lines at `time × scale + offset_seconds`: a sync to the speech.
@@ -710,22 +764,26 @@ pub unsafe extern "C" fn tn_subtitles_set_timing(
     scale: f64,
     offset_seconds: f64,
 ) {
-    let Some(s) = (unsafe { subtitles.as_ref() }) else {
-        return;
-    };
-    if let Ok(mut inner) = s.inner.lock() {
-        inner.set_timing(scale, offset_seconds);
-    }
+    guarded((), || {
+        let Some(s) = (unsafe { subtitles.as_ref() }) else {
+            return;
+        };
+        if let Ok(mut inner) = s.inner.lock() {
+            inner.set_timing(scale, offset_seconds);
+        }
+    })
 }
 
 /// # Safety
 /// `subtitles` must come from `tn_subtitles_open` and not be used afterwards.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tn_subtitles_close(subtitles: *mut TNSubtitles) {
-    if !subtitles.is_null() {
-        // SAFETY: created by Box::into_raw in tn_subtitles_open.
-        drop(unsafe { Box::from_raw(subtitles) });
-    }
+    guarded((), || {
+        if !subtitles.is_null() {
+            // SAFETY: created by Box::into_raw in tn_subtitles_open.
+            drop(unsafe { Box::from_raw(subtitles) });
+        }
+    })
 }
 
 /// Sets the frame the subtitles are drawn for: the video's rectangle on
@@ -741,16 +799,18 @@ pub unsafe extern "C" fn tn_subtitles_set_size(
     video_width: i32,
     video_height: i32,
 ) {
-    let Some(s) = (unsafe { subtitles.as_ref() }) else {
-        return;
-    };
-    let size = |v: i32| v.max(1) as u32;
-    if let Ok(mut inner) = s.inner.lock() {
-        inner.set_frame_size(
-            (size(frame_width), size(frame_height)),
-            (size(video_width), size(video_height)),
-        );
-    }
+    guarded((), || {
+        let Some(s) = (unsafe { subtitles.as_ref() }) else {
+            return;
+        };
+        let size = |v: i32| v.max(1) as u32;
+        if let Ok(mut inner) = s.inner.lock() {
+            inner.set_frame_size(
+                (size(frame_width), size(frame_height)),
+                (size(video_width), size(video_height)),
+            );
+        }
+    })
 }
 
 /// Adds a packet read from the track's stream.
@@ -763,19 +823,21 @@ pub unsafe extern "C" fn tn_subtitles_add_packet(
     subtitles: *mut TNSubtitles,
     packet: *const TNPacket,
 ) {
-    let (Some(s), Some(p)) = (unsafe { subtitles.as_ref() }, unsafe { packet.as_ref() }) else {
-        return;
-    };
-    if p.data.is_null() || p.size <= 0 || p.pts == NO_TIMESTAMP {
-        return;
-    }
-    let (num, den) = s.time_base;
-    let to_ms = |t: i64| (t as i128 * num as i128 * 1000 / den.max(1) as i128) as i64;
-    // SAFETY: the caller guarantees the packet data is valid.
-    let data = unsafe { std::slice::from_raw_parts(p.data, p.size as usize) };
-    if let Ok(mut inner) = s.inner.lock() {
-        inner.add_packet(data, to_ms(p.pts), to_ms(p.duration.max(0)));
-    }
+    guarded((), || {
+        let (Some(s), Some(p)) = (unsafe { subtitles.as_ref() }, unsafe { packet.as_ref() }) else {
+            return;
+        };
+        if p.data.is_null() || p.size <= 0 || p.pts == NO_TIMESTAMP {
+            return;
+        }
+        let (num, den) = s.time_base;
+        let to_ms = |t: i64| (t as i128 * num as i128 * 1000 / den.max(1) as i128) as i64;
+        // SAFETY: the caller guarantees the packet data is valid.
+        let data = unsafe { std::slice::from_raw_parts(p.data, p.size as usize) };
+        if let Ok(mut inner) = s.inner.lock() {
+            inner.add_packet(data, to_ms(p.pts), to_ms(p.duration.max(0)));
+        }
+    })
 }
 
 /// Renders the subtitles at `time_ms`. Returns 1 with `out` filled when
@@ -791,42 +853,46 @@ pub unsafe extern "C" fn tn_subtitles_render(
     time_ms: i64,
     out: *mut TNSubtitleImage,
 ) -> i32 {
-    let (Some(s), false) = (unsafe { subtitles.as_ref() }, out.is_null()) else {
-        return ERR_INVALID_ARGUMENT;
-    };
-    let Ok(mut inner) = s.inner.lock() else {
-        return -1;
-    };
-    let rendered = inner.render(time_ms);
-    let mut image = TNSubtitleImage {
-        x: 0,
-        y: 0,
-        width: 0,
-        height: 0,
-        stride: 0,
-        changed: rendered.changed,
-        pixels: ptr::null(),
-    };
-    let on_screen = if let Some(b) = rendered.bitmap {
-        image.x = b.x;
-        image.y = b.y;
-        image.width = b.width as i32;
-        image.height = b.height as i32;
-        image.stride = b.width as i32 * 4;
-        image.pixels = b.pixels.as_ptr();
-        1
-    } else {
-        0
-    };
-    // SAFETY: `out` is a valid pointer (checked above).
-    unsafe { *out = image };
-    on_screen
+    guarded(ERR_ENGINE_FAULT, || {
+        let (Some(s), false) = (unsafe { subtitles.as_ref() }, out.is_null()) else {
+            return ERR_INVALID_ARGUMENT;
+        };
+        let Ok(mut inner) = s.inner.lock() else {
+            return -1;
+        };
+        let rendered = inner.render(time_ms);
+        let mut image = TNSubtitleImage {
+            x: 0,
+            y: 0,
+            width: 0,
+            height: 0,
+            stride: 0,
+            changed: rendered.changed,
+            pixels: ptr::null(),
+        };
+        let on_screen = if let Some(b) = rendered.bitmap {
+            image.x = b.x;
+            image.y = b.y;
+            image.width = b.width as i32;
+            image.height = b.height as i32;
+            image.stride = b.width as i32 * 4;
+            image.pixels = b.pixels.as_ptr();
+            1
+        } else {
+            0
+        };
+        // SAFETY: `out` is a valid pointer (checked above).
+        unsafe { *out = image };
+        on_screen
+    })
 }
 
 /// `size_of::<TNStreamInfo>()`, so the app can check both sides agree on the layout.
 #[unsafe(no_mangle)]
 pub extern "C" fn tn_stream_info_size() -> i32 {
-    std::mem::size_of::<TNStreamInfo>() as i32
+    guarded(ERR_ENGINE_FAULT, || {
+        std::mem::size_of::<TNStreamInfo>() as i32
+    })
 }
 
 // MARK: Subtitle lines (decision D35)
@@ -843,19 +909,23 @@ pub struct TNSubtitleLines {
 /// A new, empty set of lines. Free it with `tn_subtitle_lines_free`.
 #[unsafe(no_mangle)]
 pub extern "C" fn tn_subtitle_lines_new() -> *mut TNSubtitleLines {
-    Box::into_raw(Box::new(TNSubtitleLines {
-        inner: Lines::new(),
-        current: CString::default(),
-    }))
+    guarded(std::ptr::null_mut(), || {
+        Box::into_raw(Box::new(TNSubtitleLines {
+            inner: Lines::new(),
+            current: CString::default(),
+        }))
+    })
 }
 
 /// # Safety
 /// `lines` must come from `tn_subtitle_lines_new` (or be null).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tn_subtitle_lines_free(lines: *mut TNSubtitleLines) {
-    if !lines.is_null() {
-        drop(unsafe { Box::from_raw(lines) });
-    }
+    guarded((), || {
+        if !lines.is_null() {
+            drop(unsafe { Box::from_raw(lines) });
+        }
+    })
 }
 
 /// Adds every line of a subtitle file (SRT, WebVTT, ASS or SSA) given as
@@ -868,11 +938,13 @@ pub unsafe extern "C" fn tn_subtitle_lines_add_file(
     lines: *mut TNSubtitleLines,
     text: *const c_char,
 ) {
-    let (Some(l), false) = (unsafe { lines.as_mut() }, text.is_null()) else {
-        return;
-    };
-    l.inner
-        .add_file(&unsafe { CStr::from_ptr(text) }.to_string_lossy());
+    guarded((), || {
+        let (Some(l), false) = (unsafe { lines.as_mut() }, text.is_null()) else {
+            return;
+        };
+        l.inner
+            .add_file(&unsafe { CStr::from_ptr(text) }.to_string_lossy());
+    })
 }
 
 /// Adds `packet` if it belongs to text subtitle stream `stream_index` (ASS,
@@ -888,40 +960,46 @@ pub unsafe extern "C" fn tn_subtitle_lines_add_packet(
     stream_index: i32,
     packet: *const TNPacket,
 ) -> i32 {
-    let (Some(l), Some(d), Some(p)) = (
-        unsafe { lines.as_mut() },
-        unsafe { demuxer.as_ref() },
-        unsafe { packet.as_ref() },
-    ) else {
-        return 0;
-    };
-    if p.stream_index != stream_index || p.data.is_null() || p.size <= 0 || p.pts == NO_TIMESTAMP {
-        return 0;
-    }
-    let streams = d.inner.streams();
-    let Some(info) = usize::try_from(stream_index)
-        .ok()
-        .and_then(|i| streams.get(i))
-    else {
-        return 0;
-    };
-    let ass = match info.codec {
-        Codec::Ass => true,
-        Codec::Srt | Codec::WebVtt => false,
-        _ => return 0,
-    };
-    let (num, den) = info.time_base;
-    let to_ms = |t: i64| (t as i128 * num as i128 * 1000 / den.max(1) as i128) as i64;
-    let start = to_ms(p.pts);
-    let end = if p.duration > 0 {
-        start + to_ms(p.duration)
-    } else {
-        start + 3_000
-    };
-    // SAFETY: the caller guarantees the packet data is valid.
-    let data = unsafe { std::slice::from_raw_parts(p.data, p.size as usize) };
-    l.inner.add_packet(ass, start, end, data);
-    1
+    guarded(ERR_ENGINE_FAULT, || {
+        let (Some(l), Some(d), Some(p)) = (
+            unsafe { lines.as_mut() },
+            unsafe { demuxer.as_ref() },
+            unsafe { packet.as_ref() },
+        ) else {
+            return 0;
+        };
+        if p.stream_index != stream_index
+            || p.data.is_null()
+            || p.size <= 0
+            || p.pts == NO_TIMESTAMP
+        {
+            return 0;
+        }
+        let streams = d.inner.streams();
+        let Some(info) = usize::try_from(stream_index)
+            .ok()
+            .and_then(|i| streams.get(i))
+        else {
+            return 0;
+        };
+        let ass = match info.codec {
+            Codec::Ass => true,
+            Codec::Srt | Codec::WebVtt => false,
+            _ => return 0,
+        };
+        let (num, den) = info.time_base;
+        let to_ms = |t: i64| (t as i128 * num as i128 * 1000 / den.max(1) as i128) as i64;
+        let start = to_ms(p.pts);
+        let end = if p.duration > 0 {
+            start + to_ms(p.duration)
+        } else {
+            start + 3_000
+        };
+        // SAFETY: the caller guarantees the packet data is valid.
+        let data = unsafe { std::slice::from_raw_parts(p.data, p.size as usize) };
+        l.inner.add_packet(ass, start, end, data);
+        1
+    })
 }
 
 /// How many lines there are, in time order, each kept once.
@@ -930,7 +1008,9 @@ pub unsafe extern "C" fn tn_subtitle_lines_add_packet(
 /// `lines` must be live.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tn_subtitle_lines_count(lines: *mut TNSubtitleLines) -> i32 {
-    unsafe { lines.as_mut() }.map_or(0, |l| l.inner.lines().len() as i32)
+    guarded(ERR_ENGINE_FAULT, || {
+        unsafe { lines.as_mut() }.map_or(0, |l| l.inner.lines().len() as i32)
+    })
 }
 
 /// Line `index`: its start and end in seconds, and its text (UTF-8, with
@@ -946,23 +1026,25 @@ pub unsafe extern "C" fn tn_subtitle_lines_get(
     start: *mut f64,
     end: *mut f64,
 ) -> *const c_char {
-    let (Some(l), false, false) = (unsafe { lines.as_mut() }, start.is_null(), end.is_null())
-    else {
-        return ptr::null();
-    };
-    let Some(line) = usize::try_from(index)
-        .ok()
-        .and_then(|i| l.inner.lines().get(i))
-        .cloned()
-    else {
-        return ptr::null();
-    };
-    unsafe {
-        *start = line.start_ms as f64 / 1000.0;
-        *end = line.end_ms as f64 / 1000.0;
-    }
-    l.current = CString::new(line.text.replace('\0', "")).unwrap_or_default();
-    l.current.as_ptr()
+    guarded(std::ptr::null(), || {
+        let (Some(l), false, false) = (unsafe { lines.as_mut() }, start.is_null(), end.is_null())
+        else {
+            return ptr::null();
+        };
+        let Some(line) = usize::try_from(index)
+            .ok()
+            .and_then(|i| l.inner.lines().get(i))
+            .cloned()
+        else {
+            return ptr::null();
+        };
+        unsafe {
+            *start = line.start_ms as f64 / 1000.0;
+            *end = line.end_ms as f64 / 1000.0;
+        }
+        l.current = CString::new(line.text.replace('\0', "")).unwrap_or_default();
+        l.current.as_ptr()
+    })
 }
 
 // MARK: Analysis (prototype 7)
@@ -982,14 +1064,16 @@ pub unsafe extern "C" fn tn_fingerprint(
     out: *mut u32,
     capacity: usize,
 ) -> usize {
-    if samples.is_null() || out.is_null() {
-        return 0;
-    }
-    let samples = unsafe { std::slice::from_raw_parts(samples, count) };
-    let prints = fingerprint::fingerprint(samples, salt);
-    let n = prints.len().min(capacity);
-    unsafe { std::ptr::copy_nonoverlapping(prints.as_ptr(), out, n) };
-    n
+    guarded(0, || {
+        if samples.is_null() || out.is_null() {
+            return 0;
+        }
+        let samples = unsafe { std::slice::from_raw_parts(samples, count) };
+        let prints = fingerprint::fingerprint(samples, salt);
+        let n = prints.len().min(capacity);
+        unsafe { std::ptr::copy_nonoverlapping(prints.as_ptr(), out, n) };
+        n
+    })
 }
 
 /// A stretch of one episode's fingerprints, in prints (50 ms each).
@@ -1015,43 +1099,45 @@ pub unsafe extern "C" fn tn_season_shared(
     max_prints: usize,
     out: *mut TNSegment,
 ) -> i32 {
-    if prints.is_null() || lengths.is_null() || out.is_null() {
-        return ERR_INVALID_ARGUMENT;
-    }
-    let (pointers, lengths) = unsafe {
-        (
-            std::slice::from_raw_parts(prints, count),
-            std::slice::from_raw_parts(lengths, count),
-        )
-    };
-    let episodes: Vec<&[u32]> = pointers
-        .iter()
-        .zip(lengths)
-        .map(|(&p, &n)| {
-            if p.is_null() || n == 0 {
-                &[][..]
-            } else {
-                unsafe { std::slice::from_raw_parts(p, n) }
-            }
-        })
-        .collect();
-    let found = segment::season_shared(&episodes, min_prints, max_prints);
-    let out = unsafe { std::slice::from_raw_parts_mut(out, count) };
-    for (slot, segment) in out.iter_mut().zip(found) {
-        *slot = match segment {
-            Some((start, length)) => TNSegment {
-                found: 1,
-                start: start as i32,
-                length: length as i32,
-            },
-            None => TNSegment {
-                found: 0,
-                start: 0,
-                length: 0,
-            },
+    guarded(ERR_ENGINE_FAULT, || {
+        if prints.is_null() || lengths.is_null() || out.is_null() {
+            return ERR_INVALID_ARGUMENT;
+        }
+        let (pointers, lengths) = unsafe {
+            (
+                std::slice::from_raw_parts(prints, count),
+                std::slice::from_raw_parts(lengths, count),
+            )
         };
-    }
-    0
+        let episodes: Vec<&[u32]> = pointers
+            .iter()
+            .zip(lengths)
+            .map(|(&p, &n)| {
+                if p.is_null() || n == 0 {
+                    &[][..]
+                } else {
+                    unsafe { std::slice::from_raw_parts(p, n) }
+                }
+            })
+            .collect();
+        let found = segment::season_shared(&episodes, min_prints, max_prints);
+        let out = unsafe { std::slice::from_raw_parts_mut(out, count) };
+        for (slot, segment) in out.iter_mut().zip(found) {
+            *slot = match segment {
+                Some((start, length)) => TNSegment {
+                    found: 1,
+                    start: start as i32,
+                    length: length as i32,
+                },
+                None => TNSegment {
+                    found: 0,
+                    start: 0,
+                    length: 0,
+                },
+            };
+        }
+        0
+    })
 }
 
 /// Finds speech in mono 16 kHz audio fed in pieces: one decision per 10 ms.
@@ -1059,7 +1145,9 @@ pub struct TNSpeechDetector(speech::SpeechDetector);
 
 #[unsafe(no_mangle)]
 pub extern "C" fn tn_speech_detector_new() -> *mut TNSpeechDetector {
-    Box::into_raw(Box::new(TNSpeechDetector(speech::SpeechDetector::new())))
+    guarded(std::ptr::null_mut(), || {
+        Box::into_raw(Box::new(TNSpeechDetector(speech::SpeechDetector::new())))
+    })
 }
 
 /// # Safety
@@ -1070,9 +1158,11 @@ pub unsafe extern "C" fn tn_speech_detector_push(
     samples: *const f32,
     count: usize,
 ) {
-    if let (Some(d), false) = (unsafe { detector.as_mut() }, samples.is_null()) {
-        d.0.push(unsafe { std::slice::from_raw_parts(samples, count) });
-    }
+    guarded((), || {
+        if let (Some(d), false) = (unsafe { detector.as_mut() }, samples.is_null()) {
+            d.0.push(unsafe { std::slice::from_raw_parts(samples, count) });
+        }
+    })
 }
 
 /// 10 ms frames seen so far.
@@ -1081,7 +1171,9 @@ pub unsafe extern "C" fn tn_speech_detector_push(
 /// `detector` must come from `tn_speech_detector_new`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tn_speech_detector_frames(detector: *const TNSpeechDetector) -> usize {
-    unsafe { detector.as_ref() }.map_or(0, |d| d.0.frames())
+    guarded(0, || {
+        unsafe { detector.as_ref() }.map_or(0, |d| d.0.frames())
+    })
 }
 
 /// Writes the mask (1 = speech) for everything pushed so far; returns its length.
@@ -1094,22 +1186,26 @@ pub unsafe extern "C" fn tn_speech_detector_finish(
     out: *mut u8,
     capacity: usize,
 ) -> usize {
-    let (Some(d), false) = (unsafe { detector.as_ref() }, out.is_null()) else {
-        return 0;
-    };
-    let mask = d.0.finish();
-    let n = mask.len().min(capacity);
-    unsafe { std::ptr::copy_nonoverlapping(mask.as_ptr(), out, n) };
-    n
+    guarded(0, || {
+        let (Some(d), false) = (unsafe { detector.as_ref() }, out.is_null()) else {
+            return 0;
+        };
+        let mask = d.0.finish();
+        let n = mask.len().min(capacity);
+        unsafe { std::ptr::copy_nonoverlapping(mask.as_ptr(), out, n) };
+        n
+    })
 }
 
 /// # Safety
 /// `detector` must come from `tn_speech_detector_new`, or be null.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tn_speech_detector_free(detector: *mut TNSpeechDetector) {
-    if !detector.is_null() {
-        drop(unsafe { Box::from_raw(detector) });
-    }
+    guarded((), || {
+        if !detector.is_null() {
+            drop(unsafe { Box::from_raw(detector) });
+        }
+    })
 }
 
 /// True time = time in the subtitle file × scale + offset (seconds).
@@ -1135,29 +1231,46 @@ pub unsafe extern "C" fn tn_align_cues(
     max_offset: f64,
     out: *mut TNAlignment,
 ) -> i32 {
-    if speech.is_null() || cues.is_null() || out.is_null() {
-        return ERR_INVALID_ARGUMENT;
-    }
-    let (mask, flat) = unsafe {
-        (
-            std::slice::from_raw_parts(speech, frames),
-            std::slice::from_raw_parts(cues, cue_count * 2),
-        )
-    };
-    let pairs: Vec<(f64, f64)> = flat
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|&[start, end]| (start, end))
-        .collect();
-    let a = align::align(mask, &pairs, max_offset);
-    unsafe {
-        *out = TNAlignment {
-            scale: a.scale,
-            offset: a.offset,
-            score: a.score,
-            runner_up: a.runner_up,
+    guarded(ERR_ENGINE_FAULT, || {
+        if speech.is_null() || cues.is_null() || out.is_null() {
+            return ERR_INVALID_ARGUMENT;
         }
-    };
-    0
+        let (mask, flat) = unsafe {
+            (
+                std::slice::from_raw_parts(speech, frames),
+                std::slice::from_raw_parts(cues, cue_count * 2),
+            )
+        };
+        let pairs: Vec<(f64, f64)> = flat
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|&[start, end]| (start, end))
+            .collect();
+        let a = align::align(mask, &pairs, max_offset);
+        unsafe {
+            *out = TNAlignment {
+                scale: a.scale,
+                offset: a.offset,
+                score: a.score,
+                runner_up: a.runner_up,
+            }
+        };
+        0
+    })
+}
+
+#[cfg(test)]
+mod guard_tests {
+    use super::{ERR_ENGINE_FAULT, guarded};
+
+    #[test]
+    fn a_panic_inside_an_entry_point_becomes_an_error() {
+        let hook = std::panic::take_hook();
+        std::panic::set_hook(Box::new(|_| {})); // keep the test's output quiet
+        let caught = guarded(ERR_ENGINE_FAULT, || -> i32 { panic!("a damaged file") });
+        let fine = guarded(ERR_ENGINE_FAULT, || 7);
+        std::panic::set_hook(hook);
+        assert_eq!((caught, fine), (ERR_ENGINE_FAULT, 7));
+    }
 }

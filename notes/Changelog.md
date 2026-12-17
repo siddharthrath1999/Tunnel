@@ -2,6 +2,10 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
+## Coming in 1.0
+
+- Chinese and Japanese characters in signs styled with a Latin font are drawn, not boxes (#3).
+
 ## Beta 8 · 17 December 2026
 
 - Start Over beside every Resume: on Home, film and show pages, right-click menus and in the player.

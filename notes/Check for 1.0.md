@@ -41,5 +41,7 @@ The full check before Tunnel leaves beta (D49): what's been looked at, what was 
 ## Open issues and code health
 
 - [x] **#4 fixed**: a jump into the middle of a subtitle line now shows that line. A second reader for the subtitle track alone reads the 10 seconds before the jump off to the side and hands those lines over (lines handed over twice are kept once); checked on a plain and a styled film.
-- [ ] Issues #3 and #5 to #10: fix or move to 1.x.
+- [x] **#3 fixed**: Chinese or Japanese characters in a line styled with a Latin font (a sign in Avenir Next reading 出口) are drawn, not boxes. macOS's suggestion for them is a font in a private system folder FreeType can't open; libass now falls back last to Arial Unicode, which every Mac has in the open. Western fonts a Mac lacks still fall back to Helvetica, Korean and Arabic to macOS's own choice. A test draws the sign and fails without the fix.
+- [x] libass's message hook could close Tunnel if standard error were ever closed (Rust's `eprintln!` panics then, and a panic inside a C callback stops the app); it writes without panicking now.
+- [ ] Issues #5 to #10: fix or move to 1.x.
 - [ ] Compiler warnings in the app, the self-tests and the engine.

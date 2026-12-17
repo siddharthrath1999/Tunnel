@@ -605,23 +605,35 @@ enum SelfTest {
                 NSApp.postEvent(event, atStart: false) // through the app's queue, like a real pointer move
             }
             let speaker = NSPoint(x: x0 + barWidth - 10 - 3 * 50 - 3 * 4 - 25, y: cy)
+            // Waits until `condition` holds or `within` seconds pass, then says which: a busy Mac can
+            // take a while to deliver the pointer's moves, so no fixed wait decides a check.
+            @MainActor func waitFor(_ condition: @escaping @MainActor () -> Bool, within: Double,
+                                    then: @escaping @MainActor (Bool) -> Void) {
+                if condition() { return then(true) }
+                guard within > 0 else { return then(false) }
+                after(0.1) { waitFor(condition, within: within - 0.1, then: then) }
+            }
+            // A locked screen counts every window as hidden, so nothing hovers then (clicks still
+            // arrive): the hover checks can't run, and say so instead of failing.
+            let hovers = (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool != true
+            if !hovers { print("qa: skip the volume level's hover checks: the screen is locked, so macOS counts every window as hidden") }
             after(at + 0.3) {
                 model.touch()
                 move(NSPoint(x: size.width / 2, y: size.height / 2))
                 after(0.3) { move(speaker) }
-                after(0.9) {
-                    report(model.volumeOpen, "resting on the speaker opens the volume level")
-                    // Up into the level (it sits 72 pt above the speaker's bottom, 150 pt tall), 6 pt at a time.
-                    for (i, y) in stride(from: cy, through: 26 + 9 + 72 + 75, by: 6).enumerated() {
-                        after(Double(i) * 0.03) { move(NSPoint(x: speaker.x, y: y)) }
-                    }
+                waitFor({ !hovers || model.volumeOpen }, within: 3) { opened in
+                if hovers { report(opened, "resting on the speaker opens the volume level") }
+                // Up into the level (it sits 72 pt above the speaker's bottom, 150 pt tall), 6 pt at a time.
+                let steps = Array(stride(from: cy, through: 26 + 9 + 72 + 75, by: 6))
+                for (i, y) in steps.enumerated() {
+                    after(Double(i) * 0.03) { move(NSPoint(x: speaker.x, y: y)) }
                 }
-                after(2.6) {
-                    report(model.volumeOpen, "moving up into the level keeps it open")
-                    move(NSPoint(x: size.width / 2, y: size.height / 2))
-                }
-                after(3.8) {
-                    report(!model.volumeOpen, "leaving the level closes it")
+                after(Double(steps.count) * 0.03 + 0.4) {
+                waitFor({ !hovers || model.volumeOpen }, within: 1.5) { stayed in
+                if hovers { report(stayed, "moving up into the level keeps it open") }
+                move(NSPoint(x: size.width / 2, y: size.height / 2))
+                waitFor({ !model.volumeOpen }, within: 3) { closed in
+                    if hovers { report(closed, "leaving the level closes it") }
                     let picture = NSPoint(x: size.width / 2, y: size.height / 2)
                     guard NSApp.isActive else {
                         // Someone else's app is in front, so macOS won't bring a window forward for a test's
@@ -670,6 +682,9 @@ enum SelfTest {
                             }
                         }
                     }
+                }
+                }
+                }
                 }
             }
         }

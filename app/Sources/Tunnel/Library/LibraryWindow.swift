@@ -843,7 +843,7 @@ private struct FirstRunView: View {
                     Text("Tunnel works without the internet and never tracks you. It only goes online for what you switch on here.")
                         .font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 520)
                     if model.tmdbAvailable {
-                        Toggle("Fetch posters and details from TMDB", isOn: $model.tmdbOn).toggleStyle(.switch).fixedSize()
+                        Toggle("Fetch posters and details online", isOn: $model.tmdbOn).toggleStyle(.switch).fixedSize()
                         TMDBCredit()
                     }
                 }
@@ -891,14 +891,19 @@ private struct AwayView: View {
     }
 }
 
-/// TMDB's logo and notice, as its terms ask, wherever its posters and details can appear.
+/// TMDB's logo and notice, as its terms ask, and TVmaze's and AniList's credits, wherever
+/// their posters and details can appear.
 struct TMDBCredit: View {
     var body: some View {
-        HStack(spacing: 8) {
-            if let url = Bundle.main.url(forResource: "TMDB", withExtension: "svg"), let logo = NSImage(contentsOf: url) {
-                Image(nsImage: logo).resizable().scaledToFit().frame(height: 11)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                if let url = Bundle.main.url(forResource: "TMDB", withExtension: "svg"), let logo = NSImage(contentsOf: url) {
+                    Image(nsImage: logo).resizable().scaledToFit().frame(height: 11)
+                }
+                Text(TMDB.notice).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            Text(TMDB.notice).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(LocalizedStringKey(TVmaze.credit + " " + AniList.credit)).font(.system(size: 11)).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: 520)
     }

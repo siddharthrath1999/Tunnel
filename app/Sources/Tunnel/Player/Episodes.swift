@@ -79,14 +79,9 @@ struct EpisodeNumber: Equatable {
     let episode: Int
 
     static func parse(_ url: URL) -> EpisodeNumber? {
-        let name = url.deletingPathExtension().lastPathComponent
-        guard let regex = try? NSRegularExpression(pattern: #"^(.*?)[ ._-]*[Ss](\d{1,2})[Ee](\d{1,3})"#),
-              let m = regex.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)),
-              let showRange = Range(m.range(at: 1), in: name),
-              let seasonRange = Range(m.range(at: 2), in: name),
-              let episodeRange = Range(m.range(at: 3), in: name),
-              let season = Int(name[seasonRange]), let episode = Int(name[episodeRange]) else { return nil }
-        return EpisodeNumber(show: PlayerModel.clean(String(name[showRange])).lowercased(), season: season, episode: episode)
+        let name = MediaName.parse(url)
+        guard let episode = name.episode else { return nil }
+        return EpisodeNumber(show: name.title.lowercased(), season: name.season ?? 1, episode: episode)
     }
 }
 

@@ -97,7 +97,7 @@ final class LibraryModel {
             guard tmdbOn != oldValue else { return }
             ViewerMemory.tmdbOn = tmdbOn
             Trace.note("TMDB switched \(tmdbOn ? "on" : "off")")
-            if tmdbOn { fetchFromTMDB() } else { tmdbTask?.cancel(); tmdbTask = nil; tmdbActivity = nil }
+            if tmdbOn { fetchFromTMDB() } else { tmdbRun += 1; tmdbTask?.cancel(); tmdbTask = nil; tmdbActivity = nil }
         }
     }
     /// This build has a TMDB key (the build copies it in).
@@ -134,6 +134,11 @@ final class LibraryModel {
         }
         // Nothing from TMDB is kept longer than six months (its terms); then the library shows.
         forgetOldTMDB()
+        // A Tunnel that reads names better (MediaName.version) asks again about every title missed before.
+        if ViewerMemory.defaults.integer(forKey: "onlineMatcher") < MediaName.version {
+            ViewerMemory.defaults.set(MediaName.version, forKey: "onlineMatcher")
+            box.run({ library in try library.forgetMisses() }) { _ in }
+        }
     }
 
     @ObservationIgnored private var placesObserver: NSObjectProtocol?
@@ -538,23 +543,24 @@ final class LibraryModel {
         }
     }
 
-    // MARK: TMDB (D30)
+    // MARK: Posters and details online (D30, D43)
 
-    /// Asks TMDB about the films and shows whose own files leave out a poster or a story,
-    /// one at a time, in the background; stops quietly when offline and tries again later.
+    /// Asks about the films and shows whose own files leave out a poster or a story, one at a
+    /// time, in the background: TMDB, then TVmaze for shows and AniList for anime. Stops quietly
+    /// when offline and tries again later.
     func fetchFromTMDB() {
         guard tmdbOn, tmdbAvailable, tmdbTask == nil else { return }
-        var wanted: [String: (kind: TMDB.Kind, title: String, year: Int?, seasons: [Int])] = [:]
+        var wanted: [String: (kind: TMDB.Kind, title: String, year: Int?, seasons: [Int], anime: Bool)] = [:]
         for entry in entries where !entry.missing {
             let needs = entry.episode == nil ? entry.poster == nil || entry.plot == nil : entry.showPoster == nil || entry.showPlot == nil
             guard needs else { continue }
             let lookup = TMDB.lookup(for: entry)
             let key = TMDB.key(lookup.kind, title: lookup.title, year: lookup.year)
-            var item = wanted[key] ?? (lookup.kind, lookup.title, lookup.year, [])
+            var item = wanted[key] ?? (lookup.kind, lookup.title, lookup.year, [], MediaName.parse(entry.url).looksLikeAnime)
             if let season = entry.episode?.season, !item.seasons.contains(season) { item.seasons.append(season) }
             wanted[key] = item
         }
-        guard !wanted.isEmpty else { return }
+        guard !wanted.isEmpty else { return countMisses() }
         box.run({ library in try library.tmdbAsked() }) { [weak self] asked in
             guard let self, tmdbOn, tmdbTask == nil, let asked else { return }
             let now = Date().timeIntervalSince1970
@@ -562,40 +568,98 @@ final class LibraryModel {
                 guard let before = asked[key] else { return true }
                 return now - before.fetched > (before.found ? TMDB.keepFor : TMDB.askAgainAfter)
             }
-            guard !todo.isEmpty else { return }
-            tmdbActivity = "Fetching posters and details…"
+            guard !todo.isEmpty else { return countMisses() }
+            tmdbRun += 1
+            let run = tmdbRun
+            tmdbActivity = "Looking up posters and details…"
             tmdbTask = Task { [weak self] in
+                var done = 0
                 for (key, item) in todo {
                     if Task.isCancelled { break }
                     do {
-                        let details = try await TMDB.find(item.kind, title: item.title, year: item.year, seasons: item.seasons)
-                        if let details { await Self.download(details) }
-                        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
-                            guard let self else { return done.resume() }
-                            self.box.run({ library in try library.keepTMDB(key, details) }) { _ in done.resume() }
+                        let answer = try await Online.find(item.kind, title: item.title, year: item.year, seasons: item.seasons, anime: item.anime)
+                        let details: TMDB.Details??
+                        switch answer {
+                        case .found(let found): await Self.download(found); details = .some(found)
+                        case .notFound: details = .some(nil)
+                        case .unsure: details = nil // a backup couldn't be reached: ask again next time
                         }
-                        Trace.note("TMDB: \(item.title): \(details == nil ? "no clear match" : "found")")
+                        if let details {
+                            await withCheckedContinuation { (resume: CheckedContinuation<Void, Never>) in
+                                guard let self else { return resume.resume() }
+                                self.box.run({ library in try library.keepTMDB(key, details) }) { _ in resume.resume() }
+                            }
+                        }
+                        let source = if case .found(let found) = answer { found.source ?? "tmdb" } else { "" }
+                        Trace.note("online: \(item.title): \(source.isEmpty ? "no clear match" : "found on \(source)")")
                     } catch {
-                        Trace.note("TMDB: stopped (\(error.localizedDescription)); trying again later")
+                        Trace.note("online: stopped (\(error.localizedDescription)); trying again later")
                         break
                     }
+                    done += 1
+                    guard let self, run == tmdbRun else { return }
+                    tmdbActivity = "Looking up posters and details: \(done) of \(todo.count)"
                 }
-                guard let self else { return }
+                guard let self, run == tmdbRun else { return }
                 tmdbTask = nil
                 tmdbActivity = nil
                 reload()
+                countMisses()
             }
         }
     }
 
-    /// A found film's or show's poster and backdrop, kept with the rest of what TMDB sent.
+    @ObservationIgnored private var tmdbRun = 0
+    /// How many of the library's films and shows nobody knew online, for Settings' Try Again.
+    private(set) var onlineMisses = 0
+
+    /// "Try Again": the titles nobody knew are asked about once more, now.
+    func retryOnline() {
+        guard tmdbOn else { return }
+        tmdbRun += 1
+        tmdbTask?.cancel()
+        tmdbTask = nil
+        tmdbActivity = nil
+        box.run({ library in try library.forgetMisses() }) { [weak self] _ in
+            self?.onlineMisses = 0
+            self?.fetchFromTMDB()
+        }
+    }
+
+    /// Counts the library's titles that were asked about and not found.
+    private func countMisses() {
+        let keys = Set(entries.filter { !$0.missing }.map { entry in
+            let lookup = TMDB.lookup(for: entry)
+            return TMDB.key(lookup.kind, title: lookup.title, year: lookup.year)
+        })
+        box.run({ library in try library.tmdbAsked() }) { [weak self] asked in
+            guard let asked else { return }
+            self?.onlineMisses = keys.filter { asked[$0]?.found == false }.count
+        }
+    }
+
+    /// "112 of 130 films and shows have a poster", for Settings.
+    var postersSummary: String {
+        let total = films.count + shows.count
+        let withPoster = films.filter { $0.poster != nil }.count + shows.filter { show in show.episodes.contains { $0.showPoster != nil } }.count
+        return "\(withPoster) of \(total) \(total == 1 ? "film or show has" : "films and shows have") a poster"
+    }
+
+    /// A found film's or show's poster and backdrop, kept with the rest of what was sent.
     private nonisolated static func download(_ details: TMDB.Details) async {
         try? FileManager.default.createDirectory(at: TMDB.pictures, withIntermediateDirectories: true)
         for (path, kind, width) in [(details.posterPath, "poster", "w500"), (details.backdropPath, "backdrop", "w1280")] {
-            let file = TMDB.picture(details.id, kind)
-            guard let path, !FileManager.default.fileExists(atPath: file.path),
-                  let data = try? await TMDB.image(path, width: width) else { continue }
-            try? data.write(to: file, options: .atomic)
+            let file = TMDB.picture(details, kind)
+            guard let path, !FileManager.default.fileExists(atPath: file.path) else { continue }
+            let data: Data?
+            if details.source == nil {
+                data = try? await TMDB.image(path, width: width)
+            } else if let url = URL(string: path), url.scheme == "https" {
+                data = try? await Online.data(from: url)
+            } else {
+                data = nil
+            }
+            try? data?.write(to: file, options: .atomic)
         }
     }
 
@@ -613,9 +677,11 @@ final class LibraryModel {
 
     /// "Remove everything from TMDB": what it sent, and its pictures.
     func forgetTMDB(then done: (@MainActor () -> Void)? = nil) {
+        tmdbRun += 1
         tmdbTask?.cancel()
         tmdbTask = nil
         tmdbActivity = nil
+        onlineMisses = 0
         box.run({ library in try library.forgetTMDB(before: nil) }) { [weak self] _ in
             try? FileManager.default.removeItem(at: TMDB.pictures)
             self?.pictures.forgetArt()

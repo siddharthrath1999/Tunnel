@@ -290,17 +290,27 @@ private struct PrivacySettings: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Fetch posters and details from TMDB", isOn: $library.tmdbOn)
+                Toggle("Fetch posters and details online", isOn: $library.tmdbOn)
                     .disabled(!library.tmdbAvailable)
-                Note("Your own posters and NFO files always come first; TMDB fills in the rest. Tunnel sends only a film’s or show’s title and year, never file names, folders or what you watch. Nothing from TMDB is kept longer than six months.")
+                Note("Your own posters and NFO files always come first. TMDB fills in the rest, with TVmaze for shows and AniList for anime when TMDB doesn’t know a title. Tunnel sends only a film’s or show’s title and year, never file names, folders or what you watch. Nothing fetched is kept longer than six months.")
                 if !library.tmdbAvailable {
                     Note("This copy of Tunnel was built without a TMDB key.")
+                }
+                if library.tmdbOn {
+                    Text(library.postersSummary)
+                    if library.onlineMisses > 0 {
+                        HStack {
+                            Text("\(library.onlineMisses) couldn’t be found online.").foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Try Again") { library.retryOnline() }.disabled(library.tmdbActivity != nil)
+                        }
+                    }
                 }
                 if let activity = library.tmdbActivity {
                     HStack(spacing: 8) { ProgressView().controlSize(.small); Text(activity).foregroundStyle(.secondary) }
                 }
                 TMDBCredit()
-                Button("Remove Everything from TMDB") { library.forgetTMDB() }
+                Button("Remove Everything Fetched Online") { library.forgetTMDB() }
             } header: {
                 Text("Posters and details")
             }

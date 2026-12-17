@@ -29,7 +29,9 @@ mkdir -p "$WORK/staging/.background"
 ditto "$APP" "$WORK/staging/Tunnel.app"
 ln -s /Applications "$WORK/staging/Applications"
 cp "$APP/Contents/Resources/AppIcon.icns" "$WORK/staging/.VolumeIcon.icns"
-swift scripts/dmg-art.swift design/brand/tunnel-on-dark-still.svg "$WORK/staging/.background/background.tiff"
+swift scripts/dmg-art.swift design/brand/tunnel-on-dark-still.svg "$WORK/background.png"
+# One picture at the window's own size (see dmg-art.swift: Finder on macOS 27 sizes a background by its pixels).
+sips -s format tiff "$WORK/background.png" --out "$WORK/staging/.background/background.tiff" >/dev/null
 
 # A writable image first, to lay out the window in; then a compressed, read-only copy.
 hdiutil create -quiet -srcfolder "$WORK/staging" -volname Tunnel -fs HFS+ -format UDRW -ov "$WORK/writable.dmg"

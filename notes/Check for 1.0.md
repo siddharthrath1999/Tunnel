@@ -15,10 +15,10 @@ The full check before Tunnel leaves beta (D49): what's been looked at, what was 
 - [x] **Every way Tunnel reaches the internet**: TMDB, then TVmaze and AniList as backups, only once the viewer switches lookups on (D30, D43); Sparkle, only when asked or allowed (D46); links open in the browser only when clicked. FFmpeg is built without any network code, with only the file reader and five container readers, so a film can't make Tunnel reach anywhere.
 - [x] **NFO files** are read as plain XML (no outside entities, at most 2 MB); artwork comes only from beside the film, never from a web address in a file.
 - [x] **The library's database** takes every value as a bound parameter, never pasted into its commands.
-- [ ] Pictures from TVmaze and AniList: limit them to those services' picture servers and to a sensible size.
+- [x] **Pictures** now come only from TMDB's, TVmaze's and AniList's own picture servers, over HTTPS, at most 25 MB; an address anywhere else is refused before anything is asked, and so is a reply that went elsewhere (a check proves it).
 - [ ] The TMDB key ships readable inside the app; decide what to do.
-- [ ] Turn on macOS's hardened runtime (stops other software slipping code into Tunnel).
-- [ ] The test switches inside the release app: kept on purpose (the shipped build is the tested build), but each checked to be harmless.
+- [x] **Hardened runtime on.** Nothing can be slipped into Tunnel through DYLD settings (checked: they're ignored now), no other app can read its memory, and its code can't be rewritten while it runs. Ad hoc signing gives Tunnel and Sparkle no shared Team ID, so the runtime's library check alone is set aside (`app/Tunnel.entitlements`); without that, Sparkle can't load.
+- [x] **Test switches** inside the release app are kept on purpose: the shipped build is byte for byte the tested one. Each was checked: all but two act only with `TUNNEL_SELFTEST`, and those two only mute the sound or write a log where told. The one that mattered, a test's own list of updates, now needs `TUNNEL_SELFTEST` too, and updates still install only with Tunnel's signature.
 - [ ] Known flaws in FFmpeg, libass, FreeType, HarfBuzz, FriBidi, Sparkle and the Rust crates.
 
 ## Long runs

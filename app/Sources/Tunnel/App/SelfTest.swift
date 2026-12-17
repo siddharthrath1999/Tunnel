@@ -150,6 +150,11 @@ enum SelfTest {
         ViewerMemory.remember(5990, duration: 6000, for: film)
         check(kept == 1234 && ViewerMemory.resumePoint(for: film, duration: 6000) == nil, "a film's place is kept, and forgotten once it's finished")
         check(!tickedEarly && ViewerMemory.watched[ViewerMemory.key(for: film)] != nil, "a film left part-way has no tick; one watched to the credits gets one")
+        let servers = ["https://image.tmdb.org/t/p/w500/a.jpg", "https://static.tvmaze.com/uploads/images/a.jpg", "https://s4.anilist.co/file/a.jpg"]
+        let elsewhere = ["http://image.tmdb.org/a.jpg", "https://example.com/a.jpg", "https://image.tmdb.org.example.com/a.jpg",
+                         "https://evil-anilist.co/a.jpg", "file:///etc/hosts", "https://192.168.1.1/a.jpg"]
+        check(servers.allSatisfy { Online.isPictureServer(URL(string: $0)!) } && !elsewhere.contains { Online.isPictureServer(URL(string: $0)!) },
+              "pictures come only from TMDB's, TVmaze's and AniList's own servers, over HTTPS")
         check(!ViewerMemory.isFinished(30, duration: 60) && ViewerMemory.isFinished(55, duration: 60)
               && !ViewerMemory.isFinished(6000 - 400, duration: 6000) && ViewerMemory.isFinished(6000 - 300, duration: 6000),
               "watched means at the credits, and nine tenths of a short clip")

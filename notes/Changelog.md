@@ -5,6 +5,7 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 ## Coming in 1.0
 
 - Chinese and Japanese characters in signs styled with a Latin font are drawn, not boxes (#3).
+- A folder holding something odd named like a film (a pipe) no longer stops the library from looking through it.
 
 ## Beta 8 · 17 December 2026
 

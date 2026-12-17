@@ -16,6 +16,25 @@ enum PlayerError: Error, CustomStringConvertible {
         case .coreMedia(let call, let status): return "\(call) failed (\(status))"
         }
     }
+
+    /// What went wrong, for the viewer: plain words, and what to do where there's something to do.
+    var forViewer: String {
+        switch self {
+        case .open(let code):
+            switch code {
+            case -1, -13: // EPERM, EACCES: macOS said no, as it does for a drive Tunnel wasn't allowed to use
+                return "Tunnel isn't allowed to read it. If it's on an external drive, turn on Removable Volumes for Tunnel in System Settings > Privacy & Security > Files and Folders."
+            case -2: // ENOENT
+                return "It isn't there any more: it may have been moved, renamed or deleted, or its drive unplugged."
+            case -0x4144_4E49: // AVERROR_INVALIDDATA
+                return "It doesn't look like a film Tunnel can read. It may be damaged, still downloading, or another kind of file."
+            default:
+                return "Tunnel couldn't read it (\(engineErrorText(code)))."
+            }
+        case .unsupported(let what): return "Tunnel can't play this kind of \(what) yet."
+        case .coreMedia: return "macOS couldn't set up playback for it (\(description))."
+        }
+    }
 }
 
 func engineErrorText(_ code: Int32) -> String {

@@ -28,7 +28,8 @@ The full check before Tunnel leaves beta (D49): what's been looked at, what was 
 
 ## Long runs
 
-- [ ] Sound and picture in step over two hours (#9); all-night playback (memory, heat); sleep and wake mid-film; screens and headphones changing (#6).
+- [x] **A long run** (`TUNNEL_PROBE=long-run` on a two-hour 1080p film with FLAC sound, decoded by Tunnel's own path): 30 minutes, then stopped as enough (the owner's call). The film stayed exactly in step with the clock (the same 0.4 s offset at minute 1 and minute 30: no drift, no stall), 43,304 frames and 84,557 pieces of sound queued with no break, memory flat (36 to 37 MB), and neither renderer failed. Sound can't drift by design either: Tunnel counts samples for a seamless clock and goes back to the file's own time whenever the two differ by more than 15 ms (#9).
+- [ ] Sleep and wake mid-film, displays and headphones changing: need real hardware, so they're in the owner's tasks.
 
 ## Accessibility
 

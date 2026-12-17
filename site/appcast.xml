@@ -8,6 +8,18 @@
     <language>en</language>
     <!-- versions -->
     <item>
+      <title>Tunnel 0.1.0 Beta 7</title>
+      <pubDate>Thu, 17 Dec 2026 15:01:46 +0000</pubDate>
+      <sparkle:version>7</sparkle:version>
+      <sparkle:shortVersionString>0.1.0 Beta 7</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>A small update, and the first to arrive inside Tunnel. From now on, new versions come the same way: <b>Tunnel &gt; Check for Updates</b>.</p>
+<ul>
+<li>Small improvements behind the scenes, including steadier self-checks.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/siddharthrath1999/Tunnel/releases/download/v0.1.0-beta.7/Tunnel-0.1.0-beta.7.dmg" length="5983930" type="application/x-apple-diskimage" sparkle:edSignature="1GsXxMI9VwQcFSxUbHP7jGbQV9IIK8P60XVVOi7g9AioALIQSqPsYoq+kmty9j2RDpSym6PuNJ8HsyXugRZJAA=="/>
+    </item>
+    <item>
       <title>Tunnel 0.1.0 Beta 6</title>
       <pubDate>Thu, 17 Dec 2026 14:33:13 +0000</pubDate>
       <sparkle:version>6</sparkle:version>

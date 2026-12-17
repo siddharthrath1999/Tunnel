@@ -2,6 +2,9 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D45 · Beta 5 is out: a new look, and posters that find your films
+17 Dec 2026 · Project. v0.1.0-beta.5 is a pre-release like Betas 1–4, with the disk image, the LGPL libraries' exact source and their checksums. It brings D43 (posters and details for real-world file names, with TVmaze and AniList as backups) and D44 (the new library look and a sidebar that never gets cut off). The website's library pictures were captured again from the Beta 5 build, so they show the new look.
+
 ### D44 · The library's new look: Liquid Glass, gentle depth and motion
 17 Dec 2026 · Design. The owner found the library window dated, with no depth or motion, and its sidebar cut off when resized. The sidebar and toolbar become Liquid Glass. Film backdrops sit behind the glass and soften as you scroll. A poster zooms gently into its page, cards lift slightly on hover, and pictures fade in as they load. Layouts resize with the window, and the text uses Apple's styles. Calm and quick like Apple's own apps, and off when the Mac's Reduce Motion is on. Built straight in the app and shown with screenshots and a short video, with no mock-ups first. Builds on D7 and D25.
 

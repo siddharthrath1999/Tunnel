@@ -30,7 +30,9 @@ if [ -r "$token_file" ]; then cp "$token_file" "$app/Contents/Resources/tmdb-tok
 mkdir -p "$app/Contents/Frameworks"
 ditto app/.build/release/Sparkle.framework "$app/Contents/Frameworks/Sparkle.framework"
 cp app/Resources/Sparkle-LICENSE.txt "$app/Contents/Resources/"
-codesign --force --sign - "$app" 2>&1 | grep -v "replacing existing signature" || true
+# Signed ad hoc (D31), with macOS's hardened runtime: no code slipped in through DYLD settings,
+# no other app reading Tunnel's memory. app/Tunnel.entitlements says why its one exception is there.
+codesign --force --options runtime --entitlements app/Tunnel.entitlements --sign - "$app" 2>&1 | grep -v "replacing existing signature" || true
 echo "built $app"
 
 if [[ "${1:-}" == "--open" ]]; then open "$app"; fi

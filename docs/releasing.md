@@ -1,6 +1,6 @@
 # Making a release
 
-Tunnel is signed ad hoc and not notarized: the project doesn't pay for Apple's Developer Program. macOS therefore asks once before opening it; the website's [install guide](../site/install/index.html) shows people how.
+Tunnel is signed ad hoc and not notarized: the project doesn't pay for Apple's Developer Program. It runs with macOS's hardened runtime all the same (`scripts/build-app.sh`, `app/Tunnel.entitlements`). macOS therefore asks once before opening it; the website's [install guide](../site/install/index.html) shows people how.
 
 1. Set the version in `app/Info.plist`: `CFBundleShortVersionString` (0.1.0), `CFBundleVersion` (a whole number that only goes up) and `TunnelReleaseName` (for example "Beta 1", or remove it for a final release).
 2. Build and check: `scripts/build-app.sh`, then the self-tests (see `docs/prototypes.md` and `app/Sources/Tunnel/App/SelfTest.swift`).

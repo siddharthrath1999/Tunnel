@@ -14,8 +14,12 @@ final class Updates: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate
     private lazy var controller = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: self, userDriverDelegate: self)
     private var started = false
 
-    /// A test's own list of versions (an address on this Mac), instead of the website's.
-    nonisolated static var testFeed: String? { ProcessInfo.processInfo.environment["TUNNEL_UPDATE_FEED"] }
+    /// A test's own list of versions (an address on this Mac), instead of the website's. Only a
+    /// test copy listens: a copy opened the usual way always asks the website.
+    nonisolated static var testFeed: String? {
+        let environment = ProcessInfo.processInfo.environment
+        return environment["TUNNEL_SELFTEST"] == nil ? nil : environment["TUNNEL_UPDATE_FEED"]
+    }
     private static var isTestCopy: Bool { ProcessInfo.processInfo.environment["TUNNEL_SELFTEST"] != nil }
 
     /// Starts Sparkle once Tunnel has opened. A test copy doesn't, unless a test gives it a list.

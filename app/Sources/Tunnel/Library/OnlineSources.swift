@@ -34,12 +34,25 @@ enum Online {
         return unsure ? .unsure : .notFound
     }
 
-    /// A picture's bytes, from TMDB's, TVmaze's or AniList's picture servers.
+    /// A picture's bytes, from TMDB's, TVmaze's or AniList's own picture servers, and no bigger
+    /// than a poster needs to be. An address anywhere else (a backup's answer names the picture's
+    /// address) is refused before anything is asked, and so is a reply that went elsewhere.
     static func data(from url: URL) async throws -> Data {
+        guard isPictureServer(url) else { throw URLError(.badURL) }
         let (data, response) = try await URLSession.shared.data(from: url)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        guard (response as? HTTPURLResponse)?.statusCode == 200, response.url.map(isPictureServer) ?? false,
+              data.count <= maximumPicture else { throw URLError(.badServerResponse) }
         return data
     }
+
+    /// TMDB's, TVmaze's and AniList's picture servers, over HTTPS.
+    static func isPictureServer(_ url: URL) -> Bool {
+        guard url.scheme == "https", let host = url.host()?.lowercased() else { return false }
+        return host == "image.tmdb.org" || host.hasSuffix(".tvmaze.com") || host.hasSuffix(".anilist.co")
+    }
+
+    /// Far more than any poster or backdrop: 25 MB.
+    static let maximumPicture = 25_000_000
 
     /// A story without its HTML tags, entities or "(Source: …)" note.
     static func plainText(_ html: String) -> String {

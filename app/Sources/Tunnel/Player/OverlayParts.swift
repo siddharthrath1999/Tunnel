@@ -51,6 +51,7 @@ enum GlassKind { case regular, clear }
 
 private struct TunnelGlass<S: Shape>: ViewModifier {
     @Environment(\.glassRendering) private var rendering
+    @Environment(\.controlActiveState) private var windowState
     let kind: GlassKind
     let interactive: Bool
     let tint: Color?
@@ -60,7 +61,13 @@ private struct TunnelGlass<S: Shape>: ViewModifier {
     func body(content: Content) -> some View {
         switch rendering {
         case .live:
-            content.glassEffect(enabled ? glass : .identity, in: shape)
+            // macOS greys a glass tint while its window isn't in front. Here a tint means
+            // something (Play, a watched tick) and dark words sit on it, so it's painted in then.
+            content
+                .background {
+                    if enabled, let tint, windowState == .inactive { shape.fill(tint.opacity(0.9)) }
+                }
+                .glassEffect(enabled ? glass : .identity, in: shape)
         case .drawn:
             content.background {
                 if enabled {

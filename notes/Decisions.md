@@ -2,6 +2,9 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D47 · Beta 6 is out: Tunnel updates itself
+17 Dec 2026 · Project. v0.1.0-beta.6 is a pre-release like Betas 1–5, with the disk image, the LGPL libraries' exact source and their checksums. It brings D46 (in-app updates with Sparkle) and is the first entry in the website's list of versions, so it's the last version anyone installs by hand. Also: the Audio and Subtitles panel scrolls and works by keyboard, the installer window fits Retina screens, and the drive-away page names the film.
+
 ### D46 · Tunnel updates itself, with Sparkle, and asks once before checking
 17 Dec 2026 · Project. The owner's choice. Tunnel > Check for Updates… (and Settings > Privacy > Updates) finds, downloads and installs a new version through Sparkle 2.11.0, the free open-source updater most Mac apps use (MIT licence). On its second launch Tunnel asks once whether to check by itself, about once a day; nothing goes out before that unless the viewer asks, and no system profile is sent. The list of versions is `appcast.xml` on Tunnel's website, and every update is signed with Tunnel's own Ed25519 key (kept in the owner's Keys and Secrets, never in the repository), so only genuine updates install. Beta 6 is the first version that can update itself: everyone installs Beta 6 by hand once. Turned down: a checker that only opens the download page (not real in-app updates).
 

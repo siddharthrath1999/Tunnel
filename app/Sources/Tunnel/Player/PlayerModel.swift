@@ -369,7 +369,7 @@ final class PlayerModel {
         let url = self.url, started = Date()
         listening = true
         Trace.note("listening for the intro and credits")
-        IntroFinder.queue.async {
+        IntroFinder.queue.async { [weak self] in
             let found = IntroFinder.find(for: url)
             DispatchQueue.main.async { [weak self] in
                 MainActor.assumeIsolated {

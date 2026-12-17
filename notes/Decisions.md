@@ -3,7 +3,7 @@
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
 ### D48 · Beta 7 is out: the first update to arrive inside Tunnel
-17 Dec 2026 · Project. v0.1.0-beta.7 is a pre-release like the others, offered to copies of Beta 6 through the website's list of versions (D46). Small inside: steadier self-checks (#12) and the player taking each pointer move's own position. Checked the way a viewer meets it: the released Beta 6 found Beta 7 in the live list, downloaded it from GitHub, accepted its signature and installed it, byte for byte.
+17 Dec 2026 · Project. v0.1.0-beta.7 is a pre-release like the others, offered to copies of Beta 6 through the website's list of versions (D46). Small inside: steadier self-checks (#12) and the player taking each pointer move's own position. Checked the way a viewer meets it: the released Beta 6 found Beta 7 in the live list, downloaded it from GitHub, accepted its signature and installed it, byte for byte. Then the owner's own Beta 6 did the same from Check for Updates and reopened as Beta 7: the whole update path works, reopening included.
 
 ### D47 · Beta 6 is out: Tunnel updates itself
 17 Dec 2026 · Project. v0.1.0-beta.6 is a pre-release like Betas 1–5, with the disk image, the LGPL libraries' exact source and their checksums. It brings D46 (in-app updates with Sparkle) and is the first entry in the website's list of versions, so it's the last version anyone installs by hand. Also: the Audio and Subtitles panel scrolls and works by keyboard, the installer window fits Retina screens, and the drive-away page names the film.

@@ -1,8 +1,11 @@
 // Draws the disk image's window background: Tunnel's name, "drag into Applications",
-// and where to read how to open Tunnel the first time. One TIFF with a 1x and a 2x
-// picture, so it's sharp on every screen.
+// and where to read how to open Tunnel the first time. One PNG at the window's own size:
+// Finder on macOS 27 draws a window background by its pixels and ignores the resolution a
+// Retina copy carries (Apple's tiffutil -cathidpicheck TIFF included; a PDF shows nothing),
+// so a 2x picture would show at double size, over the icons. On a Retina screen this one is
+// a little soft; Finder's own icons and names stay sharp.
 //
-//   swift scripts/dmg-art.swift <lettering.svg> <out.tiff>
+//   swift scripts/dmg-art.swift <lettering.svg> <out.png>
 //
 // The layout matches scripts/dmg-window.swift (window size, icon places).
 import AppKit
@@ -21,7 +24,7 @@ let tag = NSColor(srgbRed: 0x7A / 255, green: 0x70 / 255, blue: 0x66 / 255, alph
 
 let args = CommandLine.arguments
 guard args.count == 3, let lettering = NSImage(contentsOf: URL(fileURLWithPath: args[1])) else {
-    FileHandle.standardError.write("usage: swift dmg-art.swift <lettering.svg> <out.tiff>\n".data(using: .utf8)!)
+    FileHandle.standardError.write("usage: swift dmg-art.swift <lettering.svg> <out.png>\n".data(using: .utf8)!)
     exit(1)
 }
 
@@ -35,17 +38,20 @@ func text(_ string: String, points: CGFloat, weight: NSFont.Weight, color: NSCol
 }
 
 func draw() {
-    // The room: dark and warm, lit from behind Tunnel's icon.
-    let room = NSGradient(colors: [NSColor(srgbRed: 0x2A / 255, green: 0x1D / 255, blue: 0x0E / 255, alpha: 1),
-                                   NSColor(srgbRed: 0x12 / 255, green: 0x10 / 255, blue: 0x14 / 255, alpha: 1),
-                                   NSColor(srgbRed: 0x09 / 255, green: 0x09 / 255, blue: 0x0B / 255, alpha: 1)],
-                          atLocations: [0, 0.55, 1], colorSpace: .sRGB)!
-    room.draw(fromCenter: tunnelIcon, radius: 0, toCenter: tunnelIcon, radius: 560, options: [.drawsAfterEndingLocation])
+    // The room: an even, dark night like the library's, a little lighter at the top, with a faint
+    // warm light in the middle, behind the arrow (centred, so the picture sits evenly in its window).
+    let room = NSGradient(colors: [NSColor(srgbRed: 0x1B / 255, green: 0x17 / 255, blue: 0x1A / 255, alpha: 1),
+                                   NSColor(srgbRed: 0x0C / 255, green: 0x0B / 255, blue: 0x0E / 255, alpha: 1)],
+                          atLocations: [0, 1], colorSpace: .sRGB)!
+    room.draw(in: NSRect(origin: .zero, size: size), angle: 90)
+    let middle = NSPoint(x: size.width / 2, y: tunnelIcon.y)
+    NSGradient(colors: [lamp.withAlphaComponent(0.09), lamp.withAlphaComponent(0)], atLocations: [0, 1], colorSpace: .sRGB)!
+        .draw(fromCenter: middle, radius: 0, toCenter: middle, radius: 300, options: [])
 
     // Tunnel's name, as drawn for the brand.
-    let letteringHeight: CGFloat = 54
+    let letteringHeight: CGFloat = 44
     let letteringWidth = letteringHeight * lettering.size.width / lettering.size.height
-    lettering.draw(in: NSRect(x: (size.width - letteringWidth) / 2, y: 30, width: letteringWidth, height: letteringHeight),
+    lettering.draw(in: NSRect(x: (size.width - letteringWidth) / 2, y: 36, width: letteringWidth, height: letteringHeight),
                    from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
 
     text("Drag Tunnel into Applications", points: 15, weight: .semibold, color: cream, centredAt: 114)
@@ -101,6 +107,6 @@ func picture(scale: CGFloat) -> NSBitmapImageRep {
     return rep
 }
 
-let tiff = NSBitmapImageRep.tiffRepresentationOfImageReps(in: [picture(scale: 1), picture(scale: 2)], using: .lzw, factor: 0)!
-try! tiff.write(to: URL(fileURLWithPath: args[2]))
+let png = picture(scale: 1).representation(using: .png, properties: [:])!
+try! png.write(to: URL(fileURLWithPath: args[2]))
 print("drew \(args[2])")

@@ -32,7 +32,9 @@ The full check before Tunnel leaves beta (D49): what's been looked at, what was 
 
 ## Accessibility
 
-- [ ] VoiceOver through the library, the player and Settings; keyboard only; Reduce Motion; larger text.
+- [x] **Every control has a spoken name** (read through the code): the player's buttons and its volume level, the timeline (adjustable with VoiceOver's own gestures), the library's buttons, and since Beta 8 its cards say how far along a film is, or that it's watched or the next episode. One was missing: each folder's "…" button in Settings, which VoiceOver would have read as "ellipsis circle"; it's "Actions for <folder>" now. Nothing clickable is a bare tap area.
+- [x] **Reduce Motion**: the library already held still; the player's slides and zooms (the Carrying on note, Skip Intro and Up Next, notices, the volume level, the picture over the timeline, the skip pulse) are plain fades now when it's on. Apple's symbol effects follow the setting by themselves.
+- [ ] VoiceOver and keyboard-only, tried by hand (needs the screen, and someone to listen).
 
 ## A viewer's whole path
 

@@ -10,6 +10,7 @@ import SwiftUI
 import Translation
 
 struct PlayerOverlay: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Bindable var model: PlayerModel
     @Environment(\.overlayPreview) private var preview
     @Environment(\.glassRendering) private var rendering
@@ -21,7 +22,7 @@ struct PlayerOverlay: View {
         ZStack {
             Shade(visible: controls || model.notice != nil)
             if paused { PauseScreen(model: model).transition(.opacity) }
-            if let notice = model.notice { NoticeCard(notice: notice).transition(.opacity.combined(with: .scale(scale: 0.96))) }
+            if let notice = model.notice { NoticeCard(notice: notice).transition(.moving(.opacity.combined(with: .scale(scale: 0.96)), reduced: reduceMotion)) }
             if (model.loading || preview.loading) && !ended {
                 LoadingLight(still: rendering == .drawn).transition(.opacity)
             }
@@ -229,6 +230,7 @@ private struct WindowButtons: View {
 
 /// "Carrying on from 1:12:03", with a way back to the beginning.
 private struct ResumeOffer: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Bindable var model: PlayerModel
     let active: Bool
     @Environment(\.overlayPreview) private var preview
@@ -246,7 +248,7 @@ private struct ResumeOffer: View {
             .padding(.trailing, 6)
             .padding(.vertical, 6)
             .tunnelGlass(.regular, in: Capsule())
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .transition(.moving(.move(edge: .bottom).combined(with: .opacity), reduced: reduceMotion))
         }
     }
 }
@@ -288,6 +290,7 @@ private struct PauseScreen: View {
 /// Skip Intro (or Skip Recap) and Up Next, in their one fixed spot: bottom right, above the
 /// bar. The window lets that spot's buttons take clicks even while the controls are hidden.
 private struct CornerCard: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Bindable var model: PlayerModel
     @Environment(\.overlayPreview) private var preview
 
@@ -298,11 +301,11 @@ private struct CornerCard: View {
             Spacer(minLength: 0)
             if let upNext {
                 UpNextCard(model: model, next: model.nextEpisodeName ?? "S1 · E4  The Keeper’s Daughter", progress: upNext)
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .transition(.moving(.move(edge: .trailing).combined(with: .opacity), reduced: reduceMotion))
             } else if let skip {
                 Button { model.skipIntro() } label: { Text(skip).frame(width: 96) }
                     .buttonStyle(PillButtonStyle())
-                    .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .trailing)))
+                    .transition(.moving(.opacity.combined(with: .scale(scale: 0.9, anchor: .trailing)), reduced: reduceMotion))
             }
         }
         // The bar's width and margins, so the card ends where the bar ends (PlayerModel.cornerTrailing).
@@ -384,6 +387,7 @@ private struct EndScreen: View {
 /// What a key or button just did, for a moment: "+30 s" on the side it
 /// skipped to, or the volume level.
 private struct PulseView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let pulse: Pulse?
     /// Lifted clear of Skip Intro or Up Next while one shows (small windows put them level).
     var raised = false
@@ -400,7 +404,7 @@ private struct PulseView: View {
                     // Centred as always, unless the window is short enough for it to meet the corner's
                     // buttons: then just enough room below keeps its middle 110 pt above their base.
                     .padding(.bottom, raised ? max(0, 2 * (PlayerModel.cornerBottom + 110) - proxy.size.height) : 0)
-                    .transition(.scale(scale: 0.8).combined(with: .opacity))
+                    .transition(.moving(.scale(scale: 0.8).combined(with: .opacity), reduced: reduceMotion))
             }
         }
         .animation(.spring(response: 0.3, dampingFraction: 0.75), value: pulse)

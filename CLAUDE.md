@@ -21,6 +21,7 @@ Tunnel is a free, open-source (MPL-2.0) video player for Apple Silicon Macs. A R
 | `design/` | Design rounds as canvas source files; round 1 approved (D25) |
 | `docs/research/` | The December 2026 research report and its notes |
 | `scripts/make-dmg.sh` | Packs `build/Tunnel.app` into the download disk image, with its window laid out by `scripts/dmg-art.swift` and `scripts/dmg-window.swift` (needs to run outside a sandbox) |
+| `scripts/make-update-key.swift`, `scripts/appcast.swift` | In-app updates (Sparkle, D46): the update-signing key (made once, kept in Keys and Secrets, never in git), and adding a signed release to `site/appcast.xml`, the list of versions the app checks |
 | `scripts/pack-library-source.sh` | Packs the LGPL libraries' exact source for each release |
 | `docs/releasing.md` | How to make a release |
 | `site/` | The website (GitHub Pages, published by `.github/workflows/pages.yml`): home page and install guide |

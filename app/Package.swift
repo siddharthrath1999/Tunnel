@@ -14,12 +14,20 @@ let package = Package(
     platforms: [.macOS("26.0")],
     targets: [
         .systemLibrary(name: "CTunnel", path: "Sources/CTunnel"),
+        // Sparkle (MIT licence): in-app updates (decision D46). Its own prebuilt framework, pinned by
+        // version and checksum (from Sparkle's Package.swift at that tag); build-app.sh puts it in the app.
+        .binaryTarget(
+            name: "Sparkle",
+            url: "https://github.com/sparkle-project/Sparkle/releases/download/2.11.0/Sparkle-for-Swift-Package-Manager.zip",
+            checksum: "f5328479d1cc4474e22ee872b4bba05f1db736490aedf9edfa50cf07f98a6c15"
+        ),
         .executableTarget(
             name: "Tunnel",
-            dependencies: ["CTunnel"],
+            dependencies: ["CTunnel", "Sparkle"],
             swiftSettings: [.swiftLanguageMode(.v5)],
             linkerSettings: [
-                .unsafeFlags(["-L", "\(repoRoot)/target/release"]),
+                .unsafeFlags(["-L", "\(repoRoot)/target/release",
+                              "-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"]), // Sparkle.framework
                 .linkedLibrary("tunnel_capi"),
                 .linkedLibrary("z"),
                 .linkedLibrary("c++"),     // HarfBuzz, inside libtunnel_capi (libass)

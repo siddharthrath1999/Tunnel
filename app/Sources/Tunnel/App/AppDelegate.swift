@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         if SelfTest.enabled { ViewerMemory.resetForTests() }
         NSApp.mainMenu = MainMenu.make()
+        Updates.shared.start() // in-app updates (D46): nothing goes out until the viewer agrees, or asks
         // The skip length in Settings names the Playback menu's items and the media keys' buttons.
         NotificationCenter.default.addObserver(forName: Preferences.changed, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
@@ -100,7 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     // Links that open in the viewer's browser: the only way Tunnel checks for updates.
-    @objc func checkForUpdates(_ sender: Any?) { browse(Links.releases) }
+    @objc func checkForUpdates(_ sender: Any?) { Updates.shared.checkForUpdates() }
     @objc func openWebsite(_ sender: Any?) { browse(Links.website) }
     @objc func openInstallGuide(_ sender: Any?) { browse(Links.install) }
     @objc func reportProblem(_ sender: Any?) { browse(Links.issues) }

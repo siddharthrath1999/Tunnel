@@ -258,6 +258,7 @@ private struct FolderRow: View {
             .menuIndicator(.hidden)
             .fixedSize()
             .help("Look through it again, show it in Finder, change it or remove it")
+            .accessibilityLabel("Actions for “\(folder.name)”")
         }
         .contextMenu { actions }
     }

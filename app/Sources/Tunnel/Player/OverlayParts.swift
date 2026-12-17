@@ -49,6 +49,12 @@ extension EnvironmentValues {
 
 enum GlassKind { case regular, clear }
 
+extension AnyTransition {
+    /// `moving` (a slide or a zoom with a fade), or only the fade when the viewer has asked macOS
+    /// to reduce motion.
+    static func moving(_ moving: AnyTransition, reduced: Bool) -> AnyTransition { reduced ? .opacity : moving }
+}
+
 private struct TunnelGlass<S: Shape>: ViewModifier {
     @Environment(\.glassRendering) private var rendering
     @Environment(\.controlActiveState) private var windowState
@@ -211,6 +217,7 @@ struct PillButtonStyle: ButtonStyle {
 /// Netflix's, so nothing in the bar moves. Moving from the speaker up to the
 /// level keeps it open; it closes a moment after the pointer leaves both.
 struct VolumeControl: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Bindable var model: PlayerModel
     let active: Bool
     @State private var overButton = false
@@ -233,7 +240,7 @@ struct VolumeControl: View {
                     .tunnelGlass(.regular, in: Capsule())
                     .onHover { overLevel = $0; update() }
                     .padding(.bottom, 72) // a clear gap above the bar (the bar's top is 60 pt above this button's bottom)
-                    .transition(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottom)))
+                    .transition(.moving(.opacity.combined(with: .scale(scale: 0.9, anchor: .bottom)), reduced: reduceMotion))
             }
         }
         .animation(.spring(response: 0.28, dampingFraction: 0.85), value: showing)
@@ -287,6 +294,7 @@ struct VerticalLevel: View {
 /// The timeline: Lamp for what's played, a thicker bar and a knob under the
 /// pointer, and above it the picture and time at the pointer. Click or drag to move.
 struct Scrubber: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Bindable var model: PlayerModel
     /// How far above the timeline the preview floats (enough to clear the glass bar).
     var bubbleLift: CGFloat = 8
@@ -328,7 +336,7 @@ struct Scrubber: View {
                             .offset(x: min(max(0, pointer - size.width / 2), width - size.width),
                                     y: -size.height - bubbleLift)
                             .allowsHitTesting(false)
-                            .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .bottom)))
+                            .transition(.moving(.opacity.combined(with: .scale(scale: 0.92, anchor: .bottom)), reduced: reduceMotion))
                     }
                 }
                 .animation(.easeOut(duration: 0.18), value: pointer == nil)

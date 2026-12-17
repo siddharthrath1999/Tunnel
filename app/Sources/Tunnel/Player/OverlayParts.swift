@@ -422,29 +422,45 @@ struct TimeLabel: View {
 // MARK: - Audio and subtitles
 
 /// Audio and subtitles side by side: the choice marked in Lamp, what each
-/// track is underneath its name.
+/// track is underneath its name. Long lists scroll, so the panel fits any screen
+/// (the subtitle actions stay below them), and the keyboard works it
+/// (PlayerModel+Menu.swift): the row it's on has a Lamp edge.
 struct TrackMenu: View {
     @Bindable var model: PlayerModel
+    @FocusState private var focused: Bool
+    @State private var audioHeight: CGFloat?
+    @State private var subtitleHeight: CGFloat?
+    /// The track lists scroll past this height.
+    static let listHeight: CGFloat = 330
 
     var body: some View {
         HStack(alignment: .top, spacing: 22) {
             column("Audio") {
                 if model.audioTracks.isEmpty {
                     Text("No sound in this film").font(.system(size: 13)).foregroundStyle(.secondary).padding(.horizontal, 10)
-                }
-                ForEach(model.audioTracks) { track in
-                    TrackRow(name: track.name, detail: track.detail, selected: model.selectedAudio == track.id,
-                             enabled: track.enabled) { model.selectAudio(track.id) }
+                } else {
+                    list(height: $audioHeight, rows: model.audioTracks.count) {
+                        ForEach(Array(model.audioTracks.enumerated()), id: \.element.id) { index, track in
+                            let spot = MenuSpot(column: .audio, row: index)
+                            TrackRow(name: track.name, detail: track.detail, selected: model.selectedAudio == track.id,
+                                     enabled: track.enabled, focused: model.menuCursor == spot) { model.selectAudio(track.id) }
+                                .id(spot)
+                        }
+                    }
                 }
             }
             Rectangle().fill(.white.opacity(0.12)).frame(width: 1).padding(.vertical, 4)
             column("Subtitles") {
-                TrackRow(name: "Off", detail: nil, selected: model.selectedSubtitle == nil, enabled: true) {
-                    model.selectSubtitle(nil)
-                }
-                ForEach(model.subtitleTracks) { track in
-                    TrackRow(name: track.name, detail: track.detail, selected: model.selectedSubtitle == track.id,
-                             enabled: track.enabled) { model.selectSubtitle(track.id) }
+                list(height: $subtitleHeight, rows: model.subtitleTracks.count + 1) {
+                    TrackRow(name: "Off", detail: nil, selected: model.selectedSubtitle == nil, enabled: true,
+                             focused: model.menuCursor == MenuSpot(column: .subtitles, row: 0)) { model.selectSubtitle(nil) }
+                        .id(MenuSpot(column: .subtitles, row: 0))
+                    ForEach(Array(model.subtitleTracks.enumerated()), id: \.element.id) { index, track in
+                        let spot = MenuSpot(column: .subtitles, row: index + 1)
+                        TrackRow(name: track.name, detail: track.detail, selected: model.selectedSubtitle == track.id,
+                                 enabled: track.enabled, focused: model.menuCursor == spot) { model.selectSubtitle(track.id) }
+                            .id(spot)
+                    }
                 }
                 Rectangle().fill(.white.opacity(0.12)).frame(height: 1).padding(.horizontal, 10).padding(.vertical, 6)
                 if let work = model.subtitleWork {
@@ -455,14 +471,35 @@ struct TrackMenu: View {
                     }
                     .padding(.horizontal, 10).padding(.vertical, 4)
                 } else {
-                    ActionRow(title: "Add a Subtitle File…", symbol: "doc.badge.plus") { model.chooseSubtitleFile() }
-                    ActionRow(title: "Sync to the Speech", symbol: "waveform", enabled: model.selectedSubtitleFile != nil) { model.syncSubtitles() }
-                    ActionRow(title: model.makeSubtitlesTitle, symbol: "captions.bubble", enabled: model.canMakeSubtitles) { model.makeSubtitles() }
+                    let first = model.subtitleTracks.count + 1
+                    ActionRow(title: "Add a Subtitle File…", symbol: "doc.badge.plus",
+                              focused: model.menuCursor == MenuSpot(column: .subtitles, row: first)) { model.chooseSubtitleFile() }
+                    ActionRow(title: "Sync to the Speech", symbol: "waveform", enabled: model.selectedSubtitleFile != nil,
+                              focused: model.menuCursor == MenuSpot(column: .subtitles, row: first + 1)) { model.syncSubtitles() }
+                    ActionRow(title: model.makeSubtitlesTitle, symbol: "captions.bubble", enabled: model.canMakeSubtitles,
+                              focused: model.menuCursor == MenuSpot(column: .subtitles, row: first + 2)) { model.makeSubtitles() }
                 }
             }
         }
         .padding(18)
         .environment(\.colorScheme, .dark)
+        // The panel takes the keyboard while it's open (the player hands the same keys over too, in
+        // case macOS leaves them with the film's window).
+        .focusable()
+        .focusEffectDisabled()
+        .focused($focused)
+        .onAppear { focused = true }
+        .onKeyPress(keys: [.upArrow, .downArrow, .leftArrow, .rightArrow, .return, .space, .escape]) { press in
+            switch press.key {
+            case .upArrow: model.menuMove(rows: -1)
+            case .downArrow: model.menuMove(rows: 1)
+            case .leftArrow: model.menuMove(columns: -1)
+            case .rightArrow: model.menuMove(columns: 1)
+            case .escape: model.menuOpen = false
+            default: model.menuChoose()
+            }
+            return .handled
+        }
     }
 
     private func column(_ title: String, @ViewBuilder rows: () -> some View) -> some View {
@@ -475,6 +512,24 @@ struct TrackMenu: View {
             rows()
         }
         .frame(width: 236, alignment: .leading)
+    }
+
+    /// Rows that scroll once they're taller than `listHeight`, and follow the keyboard's place.
+    private func list<Rows: View>(height: Binding<CGFloat?>, rows count: Int, @ViewBuilder rows: () -> Rows) -> some View {
+        let full = height.wrappedValue ?? CGFloat(count) * 44 // measured after the first layout
+        let content = rows()
+        return ScrollViewReader { proxy in
+            ScrollView(.vertical) {
+                VStack(alignment: .leading, spacing: 2) { content }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height.wrappedValue = $0 }
+            }
+            .scrollIndicators(full > Self.listHeight ? .automatic : .never)
+            .frame(height: min(full, Self.listHeight))
+            .onChange(of: model.menuCursor) { _, spot in
+                guard let spot else { return }
+                withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(spot) }
+            }
+        }
     }
 }
 
@@ -506,6 +561,8 @@ private struct ActionRow: View {
     let title: String
     let symbol: String
     var enabled = true
+    /// The keyboard's place is on this row.
+    var focused = false
     let action: () -> Void
     @State private var hovering = false
     @Environment(\.overlayPreview) private var preview
@@ -519,7 +576,8 @@ private struct ActionRow: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 10).padding(.vertical, 6)
-            .background(RoundedRectangle(cornerRadius: 9).fill(.white.opacity(lit ? 0.1 : 0)))
+            .background(RoundedRectangle(cornerRadius: 9).fill(.white.opacity(lit || focused ? 0.1 : 0)))
+            .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.lamp.opacity(focused ? 0.6 : 0), lineWidth: 1))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -534,6 +592,8 @@ private struct TrackRow: View {
     let detail: String?
     let selected: Bool
     let enabled: Bool
+    /// The keyboard's place is on this row.
+    var focused = false
     let action: () -> Void
     @State private var hovering = false
 
@@ -553,7 +613,8 @@ private struct TrackRow: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
-            .background(RoundedRectangle(cornerRadius: 9).fill(.white.opacity(hovering && enabled ? 0.1 : 0)))
+            .background(RoundedRectangle(cornerRadius: 9).fill(.white.opacity((hovering && enabled) || focused ? 0.1 : 0)))
+            .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.lamp.opacity(focused ? 0.6 : 0), lineWidth: 1))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

@@ -288,6 +288,18 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     private func handleKey(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .control, .option])
         guard flags.isEmpty else { return false }
+        if model.menuOpen { // the Audio and Subtitles panel's keys: the film's place and volume stay put
+            switch event.keyCode {
+            case 123: model.menuMove(columns: -1)          // ←
+            case 124: model.menuMove(columns: 1)           // →
+            case 125: model.menuMove(rows: 1)              // ↓
+            case 126: model.menuMove(rows: -1)             // ↑
+            case 36, 76, 49: model.menuChoose()            // return, enter, space
+            case 53: model.menuOpen = false                // escape
+            default: return false
+            }
+            return true
+        }
         switch event.keyCode {
         case 49: model.togglePlay(from: "the space key")    // space
         case 123: model.skip(-model.skipSeconds)          // ←

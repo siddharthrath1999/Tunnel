@@ -304,6 +304,61 @@ enum SelfTest {
         }
     }
 
+    /// TUNNEL_PROBE=menu, on testdata/tracks/Many Tracks.mkv (scripts/make-track-clips.sh: 24 subtitle
+    /// files beside it): the Audio and Subtitles panel stays within the screen, its lists scrolling; the
+    /// arrow keys move through it (not the film's place or volume), Return chooses, Escape closes. Keys
+    /// go to the window in front, as macOS sends them.
+    private static func probeMenu(_ player: PlayerWindowController) {
+        let model = player.model
+        func press(_ code: UInt16, _ character: Int, panel: NSWindow?) {
+            let text = String(UnicodeScalar(UInt32(character))!)
+            guard let target = NSApp.keyWindow ?? panel ?? player.window,
+                  let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                               windowNumber: target.windowNumber, context: nil, characters: text,
+                                               charactersIgnoringModifiers: text, isARepeat: false, keyCode: code) else { return }
+            target.sendEvent(event)
+        }
+        after(2) {
+            check(model.subtitleTracks.count >= 20, "the film has \(model.subtitleTracks.count) subtitle tracks")
+            if model.isPlaying { model.togglePlay(from: "the menu probe") }
+            after(0.5) {
+                let time = model.time, volume = model.volume
+                player.showAudioAndSubtitles(nil) // as the menu command does: controls up, then the panel
+                after(1) {
+                    let panel = NSApp.windows.first { $0.isVisible && String(describing: type(of: $0)).contains("Popover") }
+                    let screen = player.window?.screen?.visibleFrame.height ?? NSScreen.main?.visibleFrame.height ?? 800
+                    let tall = panel?.frame.height ?? 0
+                    check(panel != nil && tall > 0 && tall <= min(640, screen),
+                          String(format: "the panel stays within the screen: %.0f pt tall (its lists scroll past %.0f pt)", tall, TrackMenu.listHeight))
+                    check(model.menuCursor == MenuSpot(column: .subtitles, row: 0), "the keyboard starts on the subtitles in use (Off)")
+                    for _ in 0..<3 { press(125, NSDownArrowFunctionKey, panel: panel) }
+                    after(0.4) {
+                        check(model.menuCursor == MenuSpot(column: .subtitles, row: 3),
+                              "↓ three times moves three rows down (\(model.menuCursor.map { "row \($0.row)" } ?? "nowhere"))")
+                        press(36, 13, panel: panel) // return
+                        after(0.6) {
+                            let third = model.subtitleTracks.count > 2 ? model.subtitleTracks[2].id : nil
+                            check(third != nil && model.selectedSubtitle == third,
+                                  "Return chooses that track (\(model.subtitleTracks.first { $0.id == model.selectedSubtitle }?.name ?? "none"))")
+                            check(abs(model.time - time) < 1 && model.volume == volume, "the arrows moved in the panel, not the film's place or volume")
+                            for _ in 0..<30 { press(125, NSDownArrowFunctionKey, panel: panel) }
+                            after(0.6) {
+                                let bottom = model.menuCursor
+                                check(bottom?.column == .subtitles && (bottom?.row ?? 0) > 20,
+                                      "the keyboard reaches the bottom of the long list (row \(bottom?.row ?? 0)), scrolling it along")
+                                press(53, 27, panel: panel) // escape
+                                after(0.5) {
+                                    check(!model.menuOpen, "Escape closes the panel")
+                                    finish()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// TUNNEL_SELFTEST=sound: plays a little, seeks, plays on, and counts any
     /// piece of sound that doesn't start exactly where the last one ended.
     private static func sound(_ player: PlayerWindowController) {
@@ -339,6 +394,7 @@ enum SelfTest {
         if environment["TUNNEL_PROBE"] == "titlebar" { return probeTitlebar(player) }
         if environment["TUNNEL_PROBE"] == "loading" { return probeLoading(player) }
         if environment["TUNNEL_PROBE"] == "episodes" { return probeEpisodes(player) }
+        if environment["TUNNEL_PROBE"] == "menu" { return probeMenu(player) }
         if environment["TUNNEL_PROBE"] == "matching" { return probeMatching(player) }
         if environment["TUNNEL_PROBE"] == "subtitles" { return probeSubtitles(player) }
         if environment["TUNNEL_PROBE"] == "subtitles-make" { return probeMakingSubtitles(player) }
@@ -718,6 +774,8 @@ enum SelfTest {
                         after(1) {
                             check(model.away?.headline.hasPrefix("Connect '\(name)'") == true && model.away?.facts.hasPrefix("Last connected on") == true,
                                   "playing one opens the drive-away page: “\(model.away?.headline ?? "nothing")” (\(model.away?.facts ?? ""))")
+                            check(model.away?.headline.hasSuffix("to play '\(film.title)'.") == true,
+                                  "the page names the film as the library does (“\(film.title)”), not its file")
                             // "Play when it's connected": caught here, so nothing really plays.
                             var played: URL?
                             model.onPlay = { url, _ in played = url }

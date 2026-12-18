@@ -44,7 +44,8 @@ The full check before Tunnel left beta (D49); 1.0 followed on 18 December 2026 (
 
 ## A viewer's whole path
 
-- [ ] Download, install, first open, adding folders, posters, playing, every control, settings, an update.
+- [x] **An update**: on 18 Dec the owner's own copy found 1.0 from Check for Updates, installed it and reopened as 1.0 (D52).
+- [ ] Download, install, first open, adding folders, posters, playing, every control, settings.
 
 ## Open issues and code health
 

@@ -28,6 +28,9 @@ final class Thumbnails: @unchecked Sendable {
     private var order: [Int] = []
     private var idleClose: DispatchWorkItem?
     private var unusable = false
+    /// The film's picture has a new setup since the file was opened (a TV recording that
+    /// changes size, say): the next opening starts from the first one again.
+    private var setupChanged = false
     /// One for every reader, made on first use off the main thread: making one takes a while.
     private static let context = CIContext(options: [.cacheIntermediates: false])
 
@@ -55,13 +58,19 @@ final class Thumbnails: @unchecked Sendable {
     func letGo() { queue.sync { closeFile() } }
 
     private func make(_ slot: Int) -> CGImage? {
-        guard openIfNeeded(), let demuxer, let info, let format, let decoder else { return nil }
+        guard openIfNeeded(), let demuxer, let index = info?.index else { return nil }
         scheduleClose()
         guard tn_demuxer_seek(demuxer, Double(slot) * Self.step) >= 0 else { return nil }
         var packet = TNPacket()
         for _ in 0..<5_000 { // to the first picture after the seek point, a keyframe
             guard tn_demuxer_read(demuxer, &packet) == 0 else { return nil }
-            guard packet.stream_index == info.index, packet.keyframe, packet.size > 0, let bytes = packet.data else { continue }
+            guard packet.stream_index == index else { continue }
+            if packet.new_setup {
+                forgetSetup()
+                setupChanged = true
+                guard openIfNeeded() else { return nil }
+            }
+            guard packet.keyframe, packet.size > 0, let bytes = packet.data, let info, let format, let decoder else { continue }
             guard let image = decode(bytes, Int(packet.size), packet.pts, info, format, decoder) else { return nil }
             cache[slot] = image
             order.append(slot)
@@ -69,6 +78,12 @@ final class Thumbnails: @unchecked Sendable {
             return image
         }
         return nil
+    }
+
+    private func forgetSetup() {
+        if let decoder { VTDecompressionSessionInvalidate(decoder) }
+        (info, format, decoder) = (nil, nil, nil)
+        setupChanged = false
     }
 
     private func openIfNeeded() -> Bool {
@@ -154,5 +169,6 @@ final class Thumbnails: @unchecked Sendable {
         idleClose?.cancel()
         if let demuxer { tn_demuxer_close(demuxer) }
         demuxer = nil
+        if setupChanged { forgetSetup() }
     }
 }

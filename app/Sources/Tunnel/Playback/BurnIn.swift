@@ -9,7 +9,10 @@ import CTunnel
 import VideoToolbox
 
 final class BurnIn {
-    private let decoder: VTDecompressionSession
+    private var decoder: VTDecompressionSession
+    /// What `decoder` was made for: a film can change its picture's setup partway.
+    private var decoding: CMVideoFormatDescription
+    private let attributes: CFDictionary
     private let subtitles: OpaquePointer
     private let context = CIContext(options: [.cacheIntermediates: false])
     private var pool: CVPixelBufferPool?
@@ -25,22 +28,39 @@ final class BurnIn {
     init?(format: CMVideoFormatDescription, tenBit: Bool, subtitles: OpaquePointer) {
         let pixelFormat = tenBit ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
             : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
-        let attributes: [CFString: Any] = [
+        attributes = [
             kCVPixelBufferPixelFormatTypeKey: NSNumber(value: pixelFormat),
             kCVPixelBufferIOSurfacePropertiesKey: [:] as [CFString: Any],
             kCVPixelBufferMetalCompatibilityKey: true,
-        ]
+        ] as [CFString: Any] as CFDictionary
+        guard let session = Self.makeDecoder(format, attributes) else { return nil }
+        decoder = session
+        decoding = format
+        self.subtitles = subtitles
+    }
+
+    private static func makeDecoder(_ format: CMVideoFormatDescription, _ attributes: CFDictionary) -> VTDecompressionSession? {
         var session: VTDecompressionSession?
         let status = VTDecompressionSessionCreate(
             allocator: nil, formatDescription: format, decoderSpecification: nil,
-            imageBufferAttributes: attributes as CFDictionary, outputCallback: nil,
+            imageBufferAttributes: attributes, outputCallback: nil,
             decompressionSessionOut: &session)
-        guard status == noErr, let session else {
-            log("burn-in: couldn't start the decoder (\(status))")
-            return nil
+        if status != noErr { log("burn-in: couldn't start the decoder (\(status))") }
+        return session
+    }
+
+    /// A new decoder where the old one can't take the picture's new setup, once the old one
+    /// has handed over every frame it held back.
+    private func follow(_ format: CMVideoFormatDescription) {
+        guard format !== decoding else { return }
+        if !VTDecompressionSessionCanAcceptFormatDescription(decoder, formatDescription: format) {
+            guard let next = Self.makeDecoder(format, attributes) else { return }
+            VTDecompressionSessionFinishDelayedFrames(decoder)
+            VTDecompressionSessionWaitForAsynchronousFrames(decoder)
+            VTDecompressionSessionInvalidate(decoder)
+            decoder = next
         }
-        decoder = session
-        self.subtitles = subtitles
+        decoding = format
     }
 
     deinit { VTDecompressionSessionInvalidate(decoder) }
@@ -48,6 +68,7 @@ final class BurnIn {
     /// Decodes one compressed frame. Returns the finished frames the decoder
     /// has released, in display order, dropping any before `from`.
     func decode(_ sample: CMSampleBuffer, from: CMTime?) -> [CMSampleBuffer] {
+        if let format = CMSampleBufferGetFormatDescription(sample) { follow(format) }
         let status = VTDecompressionSessionDecodeFrame(
             decoder, sampleBuffer: sample, flags: [._EnableTemporalProcessing], infoFlagsOut: nil
         ) { [weak self] status, _, image, pts, duration in

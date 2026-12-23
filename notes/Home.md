@@ -22,7 +22,10 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
 - [x] Beta 8 (D51)
 - [x] The [check for 1.0](Check%20for%201.0.md) (D49)
 - [x] Tunnel 1.0 (18 Dec, D52)
-- [ ] Next: your notes on 1.0, then 1.x from the [Roadmap](Roadmap.md)
+- [x] 1.0.1 built: pictures in TS, M2TS and AVI, and a plain message when a picture can't play (D53)
+- [ ] 1.0.1 out
+- [ ] Tunnel's own web address, tunnellabs.online
+- [ ] Next: 1.1, then 1.2, from the [Roadmap](Roadmap.md)
 
 ## The notes
 

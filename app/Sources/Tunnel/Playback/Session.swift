@@ -45,7 +45,10 @@ final class Session: @unchecked Sendable {
     let duration: Double
     /// The file's chapter markers, for Skip Intro and Up Next.
     let chapters: [Chapter]
+    /// The picture's stream, as the file began (nil: there's none Tunnel can show).
     private(set) var video: TNStreamInfo?
+    /// The file has a picture, but it can't be shown ("VP9", say).
+    private(set) var pictureProblem: String?
     private(set) var audio: TNStreamInfo?
     /// Every audio and subtitle stream in the file, for the track menu.
     private(set) var audioTracks: [TNStreamInfo] = []
@@ -64,7 +67,10 @@ final class Session: @unchecked Sendable {
     /// Something the viewer should see, such as a drive that went away (nil
     /// clears it). Called on the session's queue.
     var onNotice: ((PlaybackNotice?) -> Void)?
+    /// The picture's setup as it is now: a stream can change it partway (a TV recording's
+    /// size, say), and the engine marks the first packet that needs the new one.
     private var videoFormat: CMVideoFormatDescription?
+    private var videoNow: TNStreamInfo?
     private var audioFormat: CMAudioFormatDescription?
     /// For audio Apple can't decode from this container: the engine's decoder,
     /// the layout its PCM went out with, and where the next block starts.
@@ -129,7 +135,9 @@ final class Session: @unchecked Sendable {
     init(path: String, dolbyVision mode: DolbyVisionMode = .auto, audio audioChoice: Int32? = nil,
          audioLanguage: String? = nil, subtitles choice: SubtitleChoice = .auto, legacyFeeding: Bool = false) throws {
         dolbyVisionMode = mode
-        if #available(macOS 27, *), !legacyFeeding { usesReceivers = true } else { usesReceivers = false }
+        let environment = ProcessInfo.processInfo.environment // a self-test can ask for macOS 26's way
+        let callbacks = legacyFeeding || (environment["TUNNEL_SELFTEST"] != nil && environment["TUNNEL_FEED"] == "callbacks")
+        if #available(macOS 27, *), !callbacks { usesReceivers = true } else { usesReceivers = false }
         guard tn_stream_info_size() == MemoryLayout<TNStreamInfo>.size else {
             fatalError("tunnel.h and tunnel-capi disagree on TNStreamInfo's layout")
         }
@@ -155,8 +163,15 @@ final class Session: @unchecked Sendable {
             guard tn_demuxer_stream_info(handle, index, &info) == 0 else { continue }
             do {
                 if info.kind == 1, video == nil { // TN_KIND_VIDEO
-                    videoFormat = try makeVideoFormat(info, dolbyVision: mode)
+                    do {
+                        videoFormat = try makeVideoFormat(info, dolbyVision: mode)
+                    } catch {
+                        pictureProblem = pictureProblem ?? pictureName(cString(info.codec_name))
+                        throw error
+                    }
+                    pictureProblem = nil
                     video = info
+                    videoNow = info
                     dolbyVision = dolbyVisionSummary(info, mode)
                 } else if info.kind == 2 { // TN_KIND_AUDIO
                     audioTracks.append(info)
@@ -205,7 +220,7 @@ final class Session: @unchecked Sendable {
         }
         guard video != nil || audio != nil else {
             tn_demuxer_close(handle)
-            throw PlayerError.unsupported("file: no stream Apple's renderers can play yet")
+            throw PlayerError.unplayable([pictureProblem, soundProblem].compactMap { $0 })
         }
         let chosen: TNStreamInfo? = switch choice {
         case .off, .file: nil
@@ -308,6 +323,7 @@ final class Session: @unchecked Sendable {
     }
 
     deinit {
+        if let failureObserver { NotificationCenter.default.removeObserver(failureObserver) }
         if let catchUpReader { tn_demuxer_close(catchUpReader) }
         if let subtitles { tn_subtitles_close(subtitles) }
         if let audioDecoder { tn_audio_decoder_close(audioDecoder) }
@@ -327,6 +343,18 @@ final class Session: @unchecked Sendable {
     /// Whether there's a picture to show (always, for a file with no video):
     /// false while the film's first frame is still on its way.
     var isShowingPicture: Bool { video == nil || displayLayer.isReadyForDisplay }
+    /// Apple's decoder keeps failing and no picture has ever come: this kind of H.264 or HEVC
+    /// is one it doesn't know, or the file's picture is damaged from end to end.
+    var pictureNeverCame: Bool {
+        guard video != nil, !displayLayer.isReadyForDisplay else { return false }
+        let limit = videoRenderer.status == .failed ? 1 : 10
+        return failedPictures >= limit
+    }
+    /// Pictures Apple couldn't decode, since the film opened.
+    var failedPictures: Int { seekLock.lock(); defer { seekLock.unlock() }; return failures }
+    private var failures = 0 // guarded by `seekLock`
+    func pictureFailed() { seekLock.lock(); failures += 1; seekLock.unlock() }
+    private var failureObserver: NSObjectProtocol?
 
     /// For the self-test: takes the picture away, as when a frame is still on
     /// its way. The next seek brings it back.
@@ -354,6 +382,12 @@ final class Session: @unchecked Sendable {
                 receivers = r
                 r.start(session: self, run: run)
             } else {
+                failureObserver = NotificationCenter.default.addObserver(
+                    forName: AVSampleBufferVideoRenderer.didFailToDecodeNotification, object: videoRenderer, queue: nil
+                ) { [weak self] note in
+                    self?.pictureFailed()
+                    self?.queue.async { self?.reportOnce("video decode: \(note.userInfo?.values.first.map { "\($0)" } ?? "failed")") }
+                }
                 if video != nil { synchronizer.addRenderer(videoRenderer) }
                 if audio != nil { synchronizer.addRenderer(audioRenderer) }
                 requestData()
@@ -513,7 +547,7 @@ final class Session: @unchecked Sendable {
         queue.async { [self] in
             let wanted = on && canBurnIn
             if wanted != (burnIn != nil) {
-                if wanted, let format = videoFormat, let subtitles, let v = video {
+                if wanted, let format = videoFormat, let subtitles, let v = videoNow {
                     // Captions are drawn at the video's own size, then scaled with it.
                     tn_subtitles_set_size(subtitles, v.width, v.height, v.width, v.height)
                     burnIn = BurnIn(format: format, tenBit: v.bit_depth > 8, subtitles: subtitles)
@@ -614,6 +648,7 @@ final class Session: @unchecked Sendable {
                 return
             }
             demuxer = handle
+            refreshVideoFormat() // reading starts with the file's first setup again
             self.drive = Drive(path: newPath) ?? drive
             currentPath = newPath
             self.away = nil
@@ -700,7 +735,25 @@ final class Session: @unchecked Sendable {
         return nil
     }
 
+    /// Describes the picture again from the engine's word on it now. Runs on `queue`.
+    private func refreshVideoFormat() {
+        guard let demuxer, let index = video?.index else { return }
+        var info = TNStreamInfo()
+        guard tn_demuxer_stream_info(demuxer, index, &info) == 0 else { return }
+        do {
+            videoFormat = try makeVideoFormat(info, dolbyVision: dolbyVisionMode)
+        } catch {
+            return reportOnce("video: \(error)")
+        }
+        if let now = videoNow, (now.width, now.height) != (info.width, info.height) {
+            log("video: now \(info.width)x\(info.height) (was \(now.width)x\(now.height))")
+            if burnIn != nil, let subtitles { tn_subtitles_set_size(subtitles, info.width, info.height, info.width, info.height) }
+        }
+        videoNow = info
+    }
+
     private func makeVideoSample(_ packet: TNPacket, _ info: TNStreamInfo) -> CMSampleBuffer? {
+        if packet.new_setup { refreshVideoFormat() }
         guard let format = videoFormat, packet.size > 0, let bytes = packet.data,
               let block = makeBlockBuffer(bytes, Int(packet.size)) else { return nil }
         let pts = streamTime(packet.pts, info)

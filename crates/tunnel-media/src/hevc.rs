@@ -9,6 +9,10 @@ pub mod nal {
     pub const VPS: u8 = 32;
     pub const SPS: u8 = 33;
     pub const PPS: u8 = 34;
+    pub const DELIMITER: u8 = 35;
+    pub const END_OF_SEQUENCE: u8 = 36;
+    pub const END_OF_STREAM: u8 = 37;
+    pub const FILLER: u8 = 38;
     /// A Dolby Vision RPU.
     pub const UNSPEC62: u8 = 62;
     /// A Dolby Vision enhancement-layer NAL unit, wrapped in a second header.
@@ -132,10 +136,16 @@ pub struct VuiColour {
     pub full_range: Option<bool>,
 }
 
-/// What Tunnel reads from an SPS: the luma bit depth and the colour signalling.
+/// What Tunnel reads from an SPS: the picture's size (once cropped), its pixel
+/// shape, chroma format and bit depths, and the colour signalling.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SpsInfo {
+    pub width: i32,
+    pub height: i32,
+    pub sample_aspect_ratio: Option<(i32, i32)>,
+    pub chroma_format: u32,
     pub bit_depth: u8,
+    pub bit_depth_chroma: u8,
     pub colour: VuiColour,
 }
 
@@ -153,18 +163,24 @@ pub fn sps_info(sps: &[u8]) -> Option<SpsInfo> {
     r.skip(1)?; // sps_temporal_id_nesting_flag
     profile_tier_level(&mut r, max_sub_layers_minus1)?;
     r.ue()?; // sps_seq_parameter_set_id
-    if r.ue()? == 3 {
+    let chroma_format = r.ue()?;
+    if chroma_format == 3 {
         r.skip(1)?; // separate_colour_plane_flag
     }
-    r.ue()?; // pic_width_in_luma_samples
-    r.ue()?; // pic_height_in_luma_samples
+    let mut width = i32::try_from(r.ue()?).ok()?;
+    let mut height = i32::try_from(r.ue()?).ok()?;
     if r.bit()? {
-        for _ in 0..4 {
-            r.ue()?; // conformance window offsets
+        let mut crop = [0i32; 4]; // the conformance window: left, right, top, bottom
+        for side in &mut crop {
+            *side = i32::try_from(r.ue()?).ok()?;
         }
+        let unit_x = if matches!(chroma_format, 1 | 2) { 2 } else { 1 };
+        let unit_y = if chroma_format == 1 { 2 } else { 1 };
+        width = width.checked_sub(crop[0].checked_add(crop[1])?.checked_mul(unit_x)?)?;
+        height = height.checked_sub(crop[2].checked_add(crop[3])?.checked_mul(unit_y)?)?;
     }
     let bit_depth = u8::try_from(r.ue()?.checked_add(8)?).ok()?;
-    r.ue()?; // bit_depth_chroma_minus8
+    let bit_depth_chroma = u8::try_from(r.ue()?.checked_add(8)?).ok()?;
     let poc_lsb_bits = r.ue()?.checked_add(4)?;
     let first = if r.bit()? { 0 } else { max_sub_layers_minus1 };
     for _ in first..=max_sub_layers_minus1 {
@@ -205,12 +221,25 @@ pub fn sps_info(sps: &[u8]) -> Option<SpsInfo> {
     }
     r.skip(2)?; // sps_temporal_mvp_enabled_flag, strong_intra_smoothing_enabled_flag
 
-    let mut colour = VuiColour::default();
+    let mut info = SpsInfo {
+        width,
+        height,
+        sample_aspect_ratio: None,
+        chroma_format,
+        bit_depth,
+        bit_depth_chroma,
+        colour: VuiColour::default(),
+    };
+    let colour = &mut info.colour;
     if !r.bit()? {
-        return Some(SpsInfo { bit_depth, colour }); // no VUI
+        return Some(info); // no VUI
     }
-    if r.bit()? && r.bits(8)? == 255 {
-        r.skip(32)?; // sar_width, sar_height
+    if r.bit()? {
+        info.sample_aspect_ratio = match r.bits(8)? {
+            255 => Some((r.bits(16)? as i32, r.bits(16)? as i32)),
+            code => crate::h264::aspect_ratio(code),
+        }
+        .filter(|&(w, h)| w > 0 && h > 0);
     }
     if r.bit()? {
         r.skip(1)?; // overscan_appropriate_flag
@@ -224,7 +253,57 @@ pub fn sps_info(sps: &[u8]) -> Option<SpsInfo> {
             colour.matrix = Some(r.bits(8)? as u8);
         }
     }
-    Some(SpsInfo { bit_depth, colour })
+    Some(info)
+}
+
+/// A parameter set's own id: VPS, SPS or PPS. `None` for any other unit.
+pub fn set_id(unit: &[u8]) -> Option<u32> {
+    let rbsp = unescape(unit.get(2..unit.len().min(160))?);
+    let mut r = Bits::new(&rbsp);
+    match nal_type(unit)? {
+        nal::VPS => r.bits(4),
+        nal::SPS => {
+            r.skip(4)?;
+            let max_sub_layers_minus1 = r.bits(3)? as usize;
+            r.skip(1)?;
+            profile_tier_level(&mut r, max_sub_layers_minus1)?;
+            r.ue().filter(|&id| id <= 15)
+        }
+        nal::PPS => r.ue().filter(|&id| id <= 63),
+        _ => None,
+    }
+}
+
+/// An `hvcC` record (HEVCDecoderConfigurationRecord, ISO/IEC 14496-15) with
+/// four-byte lengths, from a stream's parameter sets.
+pub fn hvcc(vps: &[&[u8]], sps: &[&[u8]], pps: &[&[u8]]) -> Option<Vec<u8>> {
+    let first = sps.first()?;
+    let info = sps_info(first)?;
+    if vps.is_empty() || pps.is_empty() {
+        return None;
+    }
+    // The profile, tier and level: 12 bytes, just as the SPS spells them.
+    let head = unescape(first.get(2..first.len().min(40))?);
+    let layers = *head.first()?;
+    let mut out = vec![1];
+    out.extend_from_slice(head.get(1..13)?);
+    out.extend_from_slice(&[0xF0, 0, 0xFC]);
+    out.push(0xFC | (info.chroma_format as u8 & 3));
+    out.push(0xF8 | (info.bit_depth.wrapping_sub(8) & 7));
+    out.push(0xF8 | (info.bit_depth_chroma.wrapping_sub(8) & 7));
+    out.extend_from_slice(&[0, 0]);
+    // Temporal layers, whether they nest, and four-byte lengths.
+    out.push(((((layers >> 1) & 7) + 1) << 3) | ((layers & 1) << 2) | 3);
+    out.push(3);
+    for (kind, units) in [(nal::VPS, vps), (nal::SPS, sps), (nal::PPS, pps)] {
+        out.push(0x80 | kind);
+        out.extend_from_slice(&u16::try_from(units.len()).ok()?.to_be_bytes());
+        for unit in units {
+            out.extend_from_slice(&u16::try_from(unit.len()).ok()?.to_be_bytes());
+            out.extend_from_slice(unit);
+        }
+    }
+    Some(out)
 }
 
 fn profile_tier_level(r: &mut Bits, max_sub_layers_minus1: usize) -> Option<()> {
@@ -300,7 +379,7 @@ fn short_term_ref_pic_set(r: &mut Bits, index: usize, delta_pocs: &[u32]) -> Opt
 }
 
 /// Removes emulation-prevention bytes (the `03` in `00 00 03`).
-fn unescape(data: &[u8]) -> Vec<u8> {
+pub(crate) fn unescape(data: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(data.len());
     let mut zeros = 0;
     for &b in data {
@@ -421,6 +500,30 @@ mod tests {
             Hvcc::parse(&record[..record.len() - 1]).is_none(),
             "cut short"
         );
+    }
+
+    #[test]
+    fn builds_an_hvcc_record_that_parses_back() {
+        let sps = hex(SPS_X265_PQ);
+        let (vps, pps): (&[u8], &[u8]) = (&[0x40, 1, 0x0c, 0x01], &[0x44, 1, 0xc1, 0x72]);
+        let record = hvcc(&[vps], &[&sps], &[pps]).expect("hvcC");
+        let parsed = Hvcc::parse(&record).expect("parses");
+        assert_eq!(parsed.length_size(), 4);
+        assert_eq!(
+            parsed.units().collect::<Vec<_>>(),
+            [vps, &sps[..], pps],
+            "every parameter set, in order"
+        );
+        assert_eq!(record[1] & 0x1F, 2, "Main 10");
+        assert_eq!(record[12], 0x78, "level 4");
+        assert_eq!(record[16..19], [0xFD, 0xFA, 0xFA], "4:2:0, 10 bits");
+        let info = sps_info(&sps).expect("SPS");
+        assert_eq!((info.width, info.height), (1920, 1080));
+        assert_eq!(
+            (set_id(vps), set_id(&sps), set_id(pps)),
+            (Some(0), Some(0), Some(0))
+        );
+        assert!(hvcc(&[], &[&sps], &[pps]).is_none(), "no VPS");
     }
 
     #[test]

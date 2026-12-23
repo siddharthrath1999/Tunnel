@@ -28,17 +28,23 @@ Tunnel 1.0 is out (18 December 2026): what it does, and what's coming. Bugs and 
 | Audio and Subtitles panel | One clear panel with plainly labelled tracks, by pointer or keyboard |
 | Subtitles shown as authored | Styled ASS/SSA exactly as made, SRT and WebVTT, inside the film or beside it |
 | Every audio track and format | AAC, HE-AAC, AC-3, E-AC-3, TrueHD, DTS and DTS-HD, FLAC, Opus, MP3, Apple Lossless and more, with a correct stereo mix |
-| Plays almost any file | MKV, MP4, MOV, AVI, WebM and TS, through FFmpeg; damaged files play as far as they can |
-| Hardware decoding | The Mac's media engine decodes H.264, HEVC and ProRes (AV1 on M3 and later) |
+| Plays the files people keep | MKV, MP4, MOV, AVI, TS and M2TS with H.264 or HEVC picture (TS, M2TS and H.264 in AVI since 1.0.1); damaged files play as far as they can; a picture Tunnel can't play yet says so |
+| Hardware decoding | The Mac's media engine decodes H.264 and HEVC |
 | HDR10, HLG and Dolby Vision | Bright, accurate HDR, natural tone mapping on normal screens, Dolby Vision from MKV |
 | Instant open and seek | First frame in a blink; scrubbing feels immediate, even on external drives |
 | Picture in Picture | Native macOS Picture in Picture, subtitles included |
 | Updates itself | Tunnel > Check for Updates, and only updates signed by Tunnel install (D46) |
-| Checked end to end | Thousands of damaged files, security and privacy, a two-hour run and accessibility, before leaving beta ([the check](Check%20for%201.0.md), D49) |
+| Checked end to end | Thousands of damaged files, security and privacy, a long playback run (30 minutes, no drift) and accessibility, before leaving beta ([the check](Check%20for%201.0.md), D49) |
 
-## Planned for 1.x
+## Next, in this order
 
-Cast on film pages, and search by people · Blu-ray and DVD picture subtitles (PGS, VobSub) · New files noticed while Tunnel is open · Each film's own sound and subtitle choices · Homebrew · Speed, frame step and screenshots · What did they say? (one key back with captions) · Chapters on the timeline · Fix a wrong match · Per-show language memory · Deinterlacing · Default player for video files · Stats for nerds · Buy us a coffee · Quick Look and Finder thumbnails · Shortcuts and Spotlight · AI upscaling for old files · Optional smoother motion · Dialogue Boost · Night Mode · Smart crop and fill · Ambient glow · Dolby Atmos and spatial audio on AirPods (started)
+1. **1.0.1**: pictures in TS, M2TS and AVI files, and a plain message when a picture can't play (D53). Built.
+2. **1.1**: the pictures still missing (VP9 and VP8 in WebM, AV1 on every Mac, MPEG-2, Xvid and DivX, ProRes, Windows Media), Blu-ray's uncompressed sound (LPCM), .mpg, .wmv and .flv files, and Skip Credits for films.
+3. **1.2**: Blu-ray and DVD picture subtitles (PGS, VobSub), speed and frame step, chapters on the timeline, deinterlacing for TV recordings, and fixing a wrong match.
+
+## Later in 1.x
+
+Cast on film pages, and search by people · New files noticed while Tunnel is open · Each film's own sound and subtitle choices · Homebrew · Screenshots · What did they say? (one key back with captions) · Per-show language memory · A measured speed and battery comparison with VLC · Default player for video files · Stats for nerds · Buy us a coffee · Quick Look and Finder thumbnails · Shortcuts and Spotlight · AI upscaling for old files · Optional smoother motion · Dialogue Boost · Night Mode · Smart crop and fill · Ambient glow · Dolby Atmos and spatial audio on AirPods (started)
 
 ## Later
 

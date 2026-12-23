@@ -3,16 +3,20 @@ import AudioToolbox
 import CoreMedia
 import CTunnel
 import Foundation
+import VideoToolbox
 
 enum PlayerError: Error, CustomStringConvertible {
     case open(Int32)
     case unsupported(String)
+    /// Neither its picture nor its sound can play yet: their formats' names.
+    case unplayable([String])
     case coreMedia(String, OSStatus)
 
     var description: String {
         switch self {
         case .open(let code): return "couldn't open the file: \(engineErrorText(code))"
         case .unsupported(let what): return "unsupported \(what)"
+        case .unplayable(let formats): return "nothing in it can play yet (\(formats.joined(separator: ", ")))"
         case .coreMedia(let call, let status): return "\(call) failed (\(status))"
         }
     }
@@ -31,7 +35,10 @@ enum PlayerError: Error, CustomStringConvertible {
             default:
                 return "Tunnel couldn't read it (\(engineErrorText(code)))."
             }
-        case .unsupported(let what): return "Tunnel can't play this kind of \(what) yet."
+        case .unsupported: return "Tunnel can't play this kind of file yet."
+        case .unplayable(let formats):
+            return formats.isEmpty ? "There's no picture or sound in it that Tunnel can find."
+                : "Tunnel can't play \(formats.formatted(.list(type: .and))) yet, and there's nothing else in it to play."
         case .coreMedia: return "macOS couldn't set up playback for it (\(description))."
         }
     }
@@ -154,6 +161,14 @@ func makeVideoFormat(_ info: TNStreamInfo, dolbyVision mode: DolbyVisionMode = .
     case fourCC("avc1"): (codecType, atom) = (kCMVideoCodecType_H264, "avcC")
     case fourCC("av01"): (codecType, atom) = (kCMVideoCodecType_AV1, "av1C")
     default: throw PlayerError.unsupported("video codec \(cString(info.codec_name))")
+    }
+    // Apple has no AV1 decoder in software: before the M3, there's none at all.
+    guard codecType != kCMVideoCodecType_AV1 || VTIsHardwareDecodeSupported(codecType) else {
+        throw PlayerError.unsupported("video codec av1 on this Mac")
+    }
+    // H.264 and HEVC can't be decoded without their setup.
+    guard info.extradata_size > 0 || codecType == kCMVideoCodecType_AV1 else {
+        throw PlayerError.unsupported("video: \(cString(info.codec_name)) without its setup")
     }
 
     var ext: [CFString: Any] = [:]
@@ -467,6 +482,30 @@ struct BitReader {
         guard let value = peek(count) else { return nil }
         position += count
         return value
+    }
+}
+
+/// A picture format's everyday name, from FFmpeg's codec name.
+func pictureName(_ codecName: String) -> String {
+    switch codecName {
+    case "h264": "H.264"
+    case "hevc": "HEVC"
+    case "vvc": "H.266"
+    case "av1": "AV1"
+    case "vp8": "VP8"
+    case "vp9": "VP9"
+    case "mpeg1video": "MPEG-1"
+    case "mpeg2video": "MPEG-2"
+    case "mpeg4": "MPEG-4 (Xvid or DivX)"
+    case "msmpeg4v1", "msmpeg4v2", "msmpeg4v3": "early DivX"
+    case "wmv1", "wmv2", "wmv3", "vc1": "Windows Media Video"
+    case "prores": "ProRes"
+    case "dnxhd": "DNxHD"
+    case "mjpeg": "Motion JPEG"
+    case "dvvideo": "DV"
+    case "theora": "Theora"
+    case "flv1": "Flash video"
+    case let name: name.uppercased()
     }
 }
 

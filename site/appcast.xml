@@ -13,7 +13,7 @@
       <sparkle:version>9</sparkle:version>
       <sparkle:shortVersionString>1.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-      <description><![CDATA[<p><b>Tunnel 1.0</b>: out of beta, after a full check of everything it does, from damaged files to a two-hour run.</p>
+      <description><![CDATA[<p><b>Tunnel 1.0</b>: out of beta, after a full check of everything it does, from damaged files to a long playback run.</p>
 <ul>
 <li>Chinese and Japanese characters in signs styled with a Western font are drawn, not boxes.</li>
 <li>A film that can't open says why in plain words, and where to allow an external drive.</li>

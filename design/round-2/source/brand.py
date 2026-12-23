@@ -99,7 +99,7 @@ def social_preview():
             '<rect width="1280" height="640" fill="url(#room)"/>'
             f'<circle cx="{f(ox + 50 * s)}" cy="{f(oy + 71 * s)}" r="{f(11 * s)}" fill="url(#light)"/>{paths}'
             f'<text x="640" y="470" text-anchor="middle" font-family="{font}" font-size="40" font-weight="500" fill="#E4E4E7">A free video player for your Mac</text>'
-            f'<text x="640" y="526" text-anchor="middle" font-family="{font}" font-size="25" fill="#A1A1AA">Plays almost anything · No account, no ads, no tracking · Open source</text>'
+            f'<text x="640" y="526" text-anchor="middle" font-family="{font}" font-size="25" fill="#A1A1AA">Skips the intro · No account, no ads, no tracking · Open source</text>'
             '</svg>\n')
 
 

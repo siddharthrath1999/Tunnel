@@ -8,7 +8,7 @@
 <h3 align="center">A free video player for your Mac.</h3>
 
 <p align="center">
-  It plays almost anything, skips the intro for you,<br>
+  It plays your films in 4K and HDR, skips the intro for you,<br>
   and turns your own films and drives into a calm, beautiful library.
 </p>
 
@@ -35,7 +35,7 @@
 
 **Your library, as calm as streaming.** Posters, stories and seasons from the files you already keep, and from TMDB if you switch it on. Drives can come and go: their films stay, and Tunnel tells you which drive to plug in.
 
-**It plays almost anything.** MKV and MP4; HEVC and H.264; HDR10 and Dolby Vision; Dolby Atmos, TrueHD and DTS; anime subtitles styled exactly as they were made. Your Mac's own media chips do the work, so it stays cool and quiet.
+**Your best copies, as they were made.** MKV, MP4, MOV, AVI and TS files, with HEVC or H.264 picture; HDR10 and Dolby Vision; Dolby Atmos, TrueHD and DTS; anime subtitles styled exactly as they were made. Your Mac's own media chips decode the picture. Still to come: VP9 (most WebM files), AV1, MPEG-2 and Xvid.
 
 **Yours alone.** No account, no ads, no tracking. Tunnel goes online only for what you switch on or ask for.
 
@@ -83,7 +83,7 @@ Why the extra step? Tunnel isn't notarized by Apple: that needs a paid Apple Dev
 - [x] Beta 6: Tunnel updates itself (Check for Updates, with Sparkle), an Audio and Subtitles panel that scrolls and works by keyboard, and an installer window that fits every screen
 - [x] Beta 7: the first update to arrive inside Tunnel, with steadier self-checks behind the scenes
 - [x] Beta 8: Start Over beside every Resume, ticks on what you've watched, the next episode waiting on Home, and a steadier, safer Tunnel underneath
-- [x] 1.0: out of beta, after a full check of everything Tunnel does: thousands of damaged files, security and privacy, a two-hour run and accessibility
+- [x] 1.0: out of beta, after a full check of everything Tunnel does: thousands of damaged files, security and privacy, a long playback run and accessibility
 - [ ] 1.x: speed and frame step, chapters on the timeline, Blu-ray and DVD picture subtitles, fixing a wrong match, and more from your feedback
 
 Found a problem or have an idea? [Open an issue](https://github.com/siddharthrath1999/Tunnel/issues/new/choose).

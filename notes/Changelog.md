@@ -2,7 +2,7 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
-## 1.0.1 · not out yet
+## 1.0.1 · 24 December 2026
 
 - TS and M2TS files (TV recordings, Blu-ray rips) and H.264 in AVI files show their picture. They played as sound over a black screen.
 - When a film's picture can't play yet (VP9, AV1 on M1 and M2, Xvid, MPEG-2, ProRes and others), Tunnel says so and which kind it is, and the sound plays on.

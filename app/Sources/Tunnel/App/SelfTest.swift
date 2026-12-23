@@ -493,6 +493,7 @@ enum SelfTest {
         guard let window = player.window, let container = window.contentView,
               let overlay = container.subviews.compactMap({ $0 as? OverlayHostingView<PlayerOverlay> }).first,
               let video = container.subviews.compactMap({ $0 as? VideoView }).first else { return }
+        window.level = .floating // nothing hovers in a window that others cover
         func after(_ seconds: Double, _ step: @escaping @MainActor () -> Void) {
             DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { MainActor.assumeIsolated { step() } }
         }
@@ -615,10 +616,12 @@ enum SelfTest {
                 guard within > 0 else { return then(false) }
                 after(0.1) { waitFor(condition, within: within - 0.1, then: then) }
             }
-            // A locked screen counts every window as hidden, so nothing hovers then (clicks still
-            // arrive): the hover checks can't run, and say so instead of failing.
-            let hovers = (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool != true
-            if !hovers { print("qa: skip the volume level's hover checks: the screen is locked, so macOS counts every window as hidden") }
+            // Nothing hovers while the screen is locked or another app is in front (clicks still
+            // arrive): the hover checks can't run then, and say so instead of failing. To run them,
+            // open the copy with `open`, without -g, on a Mac nobody is using.
+            let locked = (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true
+            let hovers = !locked && NSApp.isActive
+            if !hovers { print("qa: skip the volume level's hover checks: \(locked ? "the screen is locked" : "another app is in front")") }
             after(at + 0.3) {
                 model.touch()
                 move(NSPoint(x: size.width / 2, y: size.height / 2))

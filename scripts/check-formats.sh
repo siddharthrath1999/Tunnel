@@ -7,6 +7,11 @@
 #   TUNNEL_FEED=callbacks ...           through macOS 26's way of feeding Apple's renderers
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# On a locked Mac nothing hovers or shows, and once it sleeps, a test's clicks and its clock bunch up.
+if [[ "$(ioreg -n Root -d1 -a | plutil -extract IOConsoleUsers.0.CGSSessionScreenIsLocked raw - 2> /dev/null)" == true ]]; then
+  echo "The screen is locked: unlock the Mac first."
+  exit 2
+fi
 # The copy runs from the startup disk: on a disk that's being backed up, macOS can take a
 # running app for the backup's own copy of it, and not find its frameworks.
 copy=$(mktemp -d) logs=build/check

@@ -8,6 +8,7 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 - When a film's picture can't play yet (VP9, AV1 on M1 and M2, Xvid, MPEG-2, ProRes and others), Tunnel says so and which kind it is, and the sound plays on.
 - Opening a file Tunnel can't play at all yet, like .wmv or .mpg, says so plainly.
 - TV recordings start at 0:00 on the timeline, and jumps in them land on a clean picture.
+- A folder added through a shortcut to another drive brings its films in. The library stayed empty.
 
 ## 1.0 · 18 December 2026
 

@@ -86,6 +86,14 @@ struct EpisodeNumber: Equatable {
 }
 
 enum Episodes {
+    /// Kinds of file Tunnel can't open yet, whatever is in them: what to say when one won't open.
+    static func cantPlayYet(_ url: URL) -> String? {
+        let kind = url.pathExtension.lowercased()
+        guard ["wmv", "asf", "mpg", "mpeg", "vob", "flv", "f4v", "ogv", "ogm", "rm", "rmvb", "divx"].contains(kind),
+              FileManager.default.isReadableFile(atPath: url.path) else { return nil }
+        return "Tunnel doesn't play .\(kind) files yet. MKV, MP4, MOV, AVI and TS files are the ones to try."
+    }
+
     static let videoExtensions: Set<String> = ["mkv", "mp4", "m4v", "mov", "avi", "webm", "ts", "m2ts", "mts", "wmv", "mpg", "mpeg"]
 
     /// The episode after this one in the same folder: the next number in its

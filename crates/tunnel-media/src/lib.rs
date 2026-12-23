@@ -1,6 +1,7 @@
 //! Opens media files with FFmpeg and hands out stream descriptions and
 //! compressed packets. Platform-neutral: no Apple APIs live here.
 
+use std::collections::VecDeque;
 use std::ffi::{CStr, CString, c_char, c_int};
 use std::fmt;
 use std::path::Path;
@@ -12,7 +13,11 @@ pub mod audio;
 mod bits;
 pub mod dovi;
 pub mod eac3;
+pub mod h264;
 pub mod hevc;
+mod pictures;
+
+use pictures::{Picture, Pictures};
 
 /// FFmpeg's end-of-file error code: `-MKTAG('E','O','F',' ')`.
 pub const AVERROR_EOF: i32 = -0x2046_4F45;
@@ -22,7 +27,13 @@ pub const NO_TIMESTAMP: i64 = i64::MIN;
 const AV_PKT_FLAG_KEY: c_int = 0x0001;
 const AV_DISPOSITION_DEFAULT: c_int = 1 << 0;
 const AV_DISPOSITION_FORCED: c_int = 1 << 6;
+const AV_DISPOSITION_ATTACHED_PIC: c_int = 1 << 10;
 const AV_TIME_BASE: f64 = 1_000_000.0;
+/// How far before a jump's target a transport stream is searched for a full picture, in
+/// microseconds: they come every half second to two seconds in most, ten at the outside.
+const LOOK_BACK: [i64; 4] = [1_000_000, 3_000_000, 8_000_000, 20_000_000];
+/// Packets read at most to learn what a file's headers leave out, or to find a full picture.
+const MOST_READ_AHEAD: usize = 4_000;
 
 /// An error from FFmpeg or from Tunnel's own checks.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -313,6 +324,30 @@ pub struct Packet<'a> {
     pub duration: i64,
     pub keyframe: bool,
     pub data: &'a [u8],
+    /// This stream's setup bytes (and maybe its size and colours) changed: ask for
+    /// `streams()` again before describing this packet to Apple.
+    pub new_setup: bool,
+}
+
+/// What the engine does to one stream's packets on their way out.
+#[derive(Debug, Default)]
+struct Conversion {
+    /// H.264 or HEVC stored with start codes, as in MPEG transport streams.
+    pictures: Option<Pictures>,
+    /// Dolby Vision profile 7, handed over as 8.1.
+    dolby: Option<dovi::Profile7To81>,
+    /// AAC with a header on every packet (ADTS), which Apple doesn't want.
+    adts: bool,
+}
+
+/// An FFmpeg packet kept for later.
+struct KeptPacket(*mut ff::AVPacket);
+
+impl Drop for KeptPacket {
+    fn drop(&mut self) {
+        // SAFETY: allocated by FFmpeg, freed exactly once.
+        unsafe { ff::av_packet_free(&mut self.0) };
+    }
 }
 
 /// A chapter marker in a file (MKV and MP4 carry them): where it starts and
@@ -329,10 +364,23 @@ pub struct Demuxer {
     ctx: *mut ff::AVFormatContext,
     packet: *mut ff::AVPacket,
     streams: Vec<StreamInfo>,
-    /// Per stream: the packet converter it needs, if any.
-    converters: Vec<Option<dovi::Profile7To81>>,
+    /// Per stream: what its packets need.
+    conversions: Vec<Conversion>,
     /// The last converted packet.
     converted: Vec<u8>,
+    /// Packets read ahead, in order, to hand out before reading on.
+    replay: VecDeque<KeptPacket>,
+    /// Converted pictures to hand out first, and the last one handed out.
+    ready: VecDeque<Picture>,
+    current: Option<Picture>,
+    /// Setup bytes a stream no longer uses: the app may still point at them.
+    retired: Vec<Vec<u8>>,
+    /// Where the file's own clock starts, in microseconds. Transport streams start it
+    /// anywhere (a recording at hours, a Blu-ray at 11 minutes), so theirs is taken off
+    /// every time, and films start at zero; 0 for every other kind of file.
+    start: i64,
+    /// A transport stream: no index, so jumps have to look for a full picture.
+    transport_stream: bool,
     /// The stream seeks go by once the demuxer reads only one stream (`read_only`); -1 before.
     seek_stream: i32,
 }
@@ -366,16 +414,137 @@ impl Demuxer {
             return Err(Error::other("out of memory"));
         }
         // SAFETY: `ctx` is open and its streams are initialised.
-        let mut streams = unsafe { read_streams(ctx) };
-        let converters = streams.iter_mut().map(prepare_stream).collect();
-        Ok(Self {
+        let streams = unsafe { read_streams(ctx) };
+        // SAFETY: FFmpeg names every input format with a static string.
+        let container = unsafe { CStr::from_ptr((*(*ctx).iformat).name) };
+        let transport_stream = container == c"mpegts";
+        let start_time = unsafe { (*ctx).start_time };
+        let mut demuxer = Self {
             ctx,
             packet,
+            conversions: streams.iter().map(|_| Conversion::default()).collect(),
             streams,
-            converters,
             converted: Vec::new(),
+            replay: VecDeque::new(),
+            ready: VecDeque::new(),
+            current: None,
+            retired: Vec::new(),
+            start: if transport_stream && start_time != NO_TIMESTAMP {
+                start_time
+            } else {
+                0
+            },
+            transport_stream,
             seek_stream: -1,
-        })
+        };
+        demuxer.prepare(transport_stream || container == c"avi");
+        Ok(demuxer)
+    }
+
+    /// Works out what each stream's packets need, and corrects what the container says about
+    /// it before the app sees it. `bare`: the kind of file that may leave setup bytes out.
+    fn prepare(&mut self, bare: bool) {
+        for (info, conversion) in self.streams.iter().zip(&mut self.conversions) {
+            let missing = bare && info.extradata.is_empty();
+            match info.codec {
+                Codec::H264 | Codec::Hevc
+                    if missing || pictures::has_start_code(&info.extradata) =>
+                {
+                    let frame = one_frame(info.frame_rate, info.time_base);
+                    conversion.pictures = Some(Pictures::new(
+                        info.codec,
+                        &info.extradata,
+                        frame,
+                        self.transport_stream,
+                    ));
+                }
+                Codec::Aac if missing => conversion.adts = true,
+                _ => {}
+            }
+        }
+        if self
+            .conversions
+            .iter()
+            .any(|c| c.adts || c.pictures.is_some())
+        {
+            self.read_ahead();
+        }
+        for (info, conversion) in self.streams.iter_mut().zip(&mut self.conversions) {
+            if let Some(setup) = conversion.pictures.as_ref().and_then(Pictures::setup) {
+                apply_setup(info, setup);
+            }
+            conversion.dolby = prepare_stream(info);
+        }
+    }
+
+    /// Reads the first packets, to learn from them what the file's headers left out; they're
+    /// handed out again afterwards. Stops as soon as nothing is missing.
+    fn read_ahead(&mut self) {
+        /// Enough pictures to see how far apart they are in display order.
+        const PICTURES: usize = 24;
+        let mut untimed: Vec<usize> = vec![0; self.streams.len()];
+        let mut seen = vec![false; self.streams.len()];
+        while self.replay.len() < MOST_READ_AHEAD {
+            let missing = (0..self.streams.len()).any(|i| {
+                let c = &self.conversions[i];
+                c.adts && self.streams[i].extradata.is_empty()
+                    || c.pictures.as_ref().is_some_and(|p| p.setup().is_none())
+                    || c.pictures.is_some() && (!seen[i] || (1..PICTURES).contains(&untimed[i]))
+            });
+            if !missing || !matches!(self.fetch(), Ok(true)) {
+                break;
+            }
+            // SAFETY: `packet` holds what `fetch` just read.
+            let p = unsafe { &*self.packet };
+            let index = p.stream_index as usize;
+            let untimed_here = p.pts == NO_TIMESTAMP;
+            // SAFETY: the bytes are read before the packet moves on.
+            let data = unsafe { packet_data(p) };
+            if let Some(conversion) = self.conversions.get_mut(index) {
+                seen[index] = true;
+                if let Some(pictures) = &mut conversion.pictures {
+                    if pictures.setup().is_none() {
+                        pictures.learn(data);
+                    }
+                    untimed[index] += usize::from(untimed_here || untimed[index] > 0);
+                }
+                if conversion.adts && self.streams[index].extradata.is_empty() {
+                    match Adts::parse(data) {
+                        Some(header) => header.describe(&mut self.streams[index]),
+                        // Not what it looked like: leave this stream's packets alone.
+                        None => conversion.adts = false,
+                    }
+                }
+            }
+            if !self.keep() {
+                break;
+            }
+        }
+        for (index, conversion) in self.conversions.iter_mut().enumerate() {
+            if let Some(pictures) = &mut conversion.pictures
+                && untimed[index] > 0
+            {
+                // SAFETY: kept packets own their bytes.
+                pictures.learn_step(self.replay.iter().filter_map(|kept| unsafe {
+                    let p = &*kept.0;
+                    (p.stream_index as usize == index).then(|| packet_data(p))
+                }));
+            }
+        }
+    }
+
+    /// Moves the packet just read to the end of `replay`. False when memory runs out.
+    fn keep(&mut self) -> bool {
+        // SAFETY: both packets are valid; the bytes move without being copied.
+        unsafe {
+            let kept = ff::av_packet_alloc();
+            if kept.is_null() {
+                return false;
+            }
+            ff::av_packet_move_ref(kept, self.packet);
+            self.replay.push_back(KeptPacket(kept));
+        }
+        true
     }
 
     /// Reads only `stream` from now on (a second reader for a subtitle track, say), plus the
@@ -426,7 +595,11 @@ impl Demuxer {
     /// For a stream converted from Dolby Vision profile 7: what its
     /// enhancement layer carried, once the first RPU has been read.
     pub fn dolby_vision_enhancement_layer(&self, stream: usize) -> Option<dovi::EnhancementLayer> {
-        self.converters.get(stream)?.as_ref()?.enhancement_layer()
+        self.conversions
+            .get(stream)?
+            .dolby
+            .as_ref()?
+            .enhancement_layer()
     }
 
     /// The file's chapter markers, in the order the file lists them.
@@ -467,79 +640,232 @@ impl Demuxer {
         }
     }
 
+    /// Reads the next packet of the file into `packet`, its times counted from the film's
+    /// start. False at the end of the file.
+    fn fetch(&mut self) -> Result<bool, Error> {
+        // SAFETY: `ctx` and `packet` are valid.
+        unsafe {
+            ff::av_packet_unref(self.packet);
+            let rc = ff::av_read_frame(self.ctx, self.packet);
+            // A failed read (a drive pulled out mid-film, say) can surface as the
+            // end of the file, or as one cut-short packet before the error. The
+            // file's I/O context keeps the real error: report that instead.
+            let pb = (*self.ctx).pb;
+            let io_error = if pb.is_null() { 0 } else { (*pb).error };
+            if io_error < 0 && (rc >= 0 || rc == AVERROR_EOF) {
+                ff::av_packet_unref(self.packet);
+                return Err(Error::from_av(io_error));
+            }
+            if rc == AVERROR_EOF {
+                return Ok(false);
+            }
+            if rc < 0 {
+                return Err(Error::from_av(rc));
+            }
+            if self.start != 0 {
+                let p = &mut *self.packet;
+                let st = *(*self.ctx).streams.add(p.stream_index as usize);
+                let start = ff::av_rescale_q(self.start, MICROSECONDS, (*st).time_base);
+                for time in [&mut p.pts, &mut p.dts] {
+                    if *time != NO_TIMESTAMP {
+                        *time = time.saturating_sub(start).max(NO_TIMESTAMP + 1);
+                    }
+                }
+            }
+        }
+        Ok(true)
+    }
+
+    /// The next packet into `packet`: one read ahead, or the file's next.
+    fn next_packet(&mut self) -> Result<bool, Error> {
+        loop {
+            if let Some(kept) = self.replay.pop_front() {
+                // SAFETY: both packets are valid; the kept one is freed empty.
+                unsafe {
+                    ff::av_packet_unref(self.packet);
+                    ff::av_packet_move_ref(self.packet, kept.0);
+                }
+            } else if !self.fetch()? {
+                return Ok(false);
+            }
+            // A one-track reader (`read_only`) keeps only the picture's keyframes: not
+            // every container's reader leaves the others out by itself.
+            // SAFETY: `packet` holds the packet just read.
+            let p = unsafe { &*self.packet };
+            if self.seek_stream < 0
+                || p.stream_index != self.seek_stream
+                || p.flags & AV_PKT_FLAG_KEY != 0
+            {
+                return Ok(true);
+            }
+        }
+    }
+
     /// Reads the next packet, or `None` at the end of the file.
     pub fn read(&mut self) -> Result<Option<Packet<'_>>, Error> {
-        // SAFETY: `ctx` and `packet` are valid; the returned slice borrows
-        // `self`, so it can't outlive the next unref.
-        unsafe {
-            loop {
-                ff::av_packet_unref(self.packet);
-                let rc = ff::av_read_frame(self.ctx, self.packet);
-                // A failed read (a drive pulled out mid-film, say) can surface as the
-                // end of the file, or as one cut-short packet before the error. The
-                // file's I/O context keeps the real error: report that instead.
-                let pb = (*self.ctx).pb;
-                let io_error = if pb.is_null() { 0 } else { (*pb).error };
-                if io_error < 0 && (rc >= 0 || rc == AVERROR_EOF) {
-                    ff::av_packet_unref(self.packet);
-                    return Err(Error::from_av(io_error));
+        while self.ready.is_empty() {
+            if !self.next_packet()? {
+                for conversion in &mut self.conversions {
+                    if let Some(pictures) = &mut conversion.pictures {
+                        pictures.finish(&mut self.ready);
+                    }
                 }
-                if rc == AVERROR_EOF {
+                if self.ready.is_empty() {
                     return Ok(None);
-                }
-                if rc < 0 {
-                    return Err(Error::from_av(rc));
-                }
-                // A one-track reader (`read_only`) keeps only the picture's keyframes: not
-                // every container's reader leaves the others out by itself.
-                let p = &*self.packet;
-                if self.seek_stream >= 0
-                    && p.stream_index == self.seek_stream
-                    && p.flags & AV_PKT_FLAG_KEY == 0
-                {
-                    continue;
                 }
                 break;
             }
-            let p = &*self.packet;
-            let raw = if p.data.is_null() || p.size <= 0 {
-                &[][..]
+            // SAFETY: `packet` is valid; the slice borrows `self`, so it can't outlive the
+            // next read.
+            let p = unsafe { &*self.packet };
+            let raw = unsafe { packet_data(p) };
+            let index = p.stream_index as usize;
+            let mut unchanged = Conversion::default();
+            let conversion = self.conversions.get_mut(index).unwrap_or(&mut unchanged);
+            if let Some(pictures) = &mut conversion.pictures {
+                let picture = Picture {
+                    stream_index: index,
+                    pts: p.pts,
+                    dts: p.dts,
+                    duration: p.duration,
+                    keyframe: p.flags & AV_PKT_FLAG_KEY != 0,
+                    data: Vec::new(),
+                    setup: None,
+                };
+                pictures.take(picture, raw, &mut self.ready);
+                continue;
+            }
+            let dolby = conversion.dolby.as_mut();
+            let data = if dolby.is_some_and(|d| d.convert(raw, &mut self.converted)) {
+                &self.converted[..]
+            } else if conversion.adts {
+                Adts::strip(raw)
             } else {
-                std::slice::from_raw_parts(p.data, p.size as usize)
+                raw
             };
-            let converter = self
-                .converters
-                .get_mut(p.stream_index as usize)
-                .and_then(Option::as_mut);
-            let converted = converter.is_some_and(|c| c.convert(raw, &mut self.converted));
-            let data = if converted { &self.converted[..] } else { raw };
-            Ok(Some(Packet {
-                stream_index: p.stream_index as usize,
+            return Ok(Some(Packet {
+                stream_index: index,
                 pts: p.pts,
                 dts: p.dts,
                 duration: p.duration,
                 keyframe: p.flags & AV_PKT_FLAG_KEY != 0,
                 data,
-            }))
+                new_setup: false,
+            }));
         }
+        self.current = self.ready.pop_front();
+        let Some(picture) = &mut self.current else {
+            return Ok(None);
+        };
+        let index = picture.stream_index;
+        let new_setup = picture.setup.is_some();
+        if let (Some(setup), Some(info)) = (picture.setup.take(), self.streams.get_mut(index)) {
+            self.retired.push(std::mem::take(&mut info.extradata));
+            apply_setup(info, setup);
+        }
+        let dolby = self
+            .conversions
+            .get_mut(index)
+            .and_then(|c| c.dolby.as_mut());
+        let converted = dolby.is_some_and(|d| d.convert(&picture.data, &mut self.converted));
+        Ok(Some(Packet {
+            stream_index: index,
+            pts: picture.pts,
+            dts: picture.dts,
+            duration: picture.duration,
+            keyframe: picture.keyframe,
+            data: if converted {
+                &self.converted
+            } else {
+                &picture.data
+            },
+            new_setup,
+        }))
     }
 
     /// Moves to the keyframe at or before `seconds`.
     pub fn seek(&mut self, seconds: f64) -> Result<(), Error> {
+        self.replay.clear();
+        self.ready.clear();
+        for conversion in &mut self.conversions {
+            if let Some(pictures) = &mut conversion.pictures {
+                pictures.restart();
+            }
+        }
         let target = (seconds.max(0.0) * AV_TIME_BASE) as i64;
+        let Some(video) = self
+            .transport_stream
+            .then(|| self.picture_stream())
+            .flatten()
+        else {
+            return self.seek_file(target);
+        };
+        // A transport stream has no index, so FFmpeg lands anywhere: look a little before the
+        // target for a full picture, and further back if there's none.
+        for back in LOOK_BACK {
+            let beginning = target <= back;
+            // The first pictures are decoded a moment before the film's start: aim well before
+            // it, and FFmpeg goes to the file's first byte.
+            self.seek_file(if beginning {
+                -LOOK_BACK[3]
+            } else {
+                target - back
+            })?;
+            if beginning || self.find_keyframe(video, target)? {
+                return Ok(());
+            }
+            self.replay.clear();
+        }
+        self.seek_file(target)
+    }
+
+    /// The stream whose full pictures jumps land on.
+    fn picture_stream(&self) -> Option<usize> {
+        let converted = self.conversions.iter().position(|c| c.pictures.is_some());
+        converted.or_else(|| {
+            let is_video = |s: &StreamInfo| s.kind == MediaKind::Video;
+            self.streams.iter().position(is_video)
+        })
+    }
+
+    /// Reads on until a full picture of stream `video`, keeping what it reads for later.
+    /// False when the first one comes after `target` (in microseconds).
+    fn find_keyframe(&mut self, video: usize, target: i64) -> Result<bool, Error> {
+        let (num, den) = self.streams[video].time_base;
+        let target = (i128::from(target) * i128::from(den)
+            / (i128::from(num.max(1)) * AV_TIME_BASE as i128)) as i64;
+        while self.replay.len() < MOST_READ_AHEAD && self.fetch()? {
+            // SAFETY: `packet` holds what `fetch` just read.
+            let p = unsafe { &*self.packet };
+            let is_video = p.stream_index as usize == video;
+            let time = if p.pts != NO_TIMESTAMP { p.pts } else { p.dts };
+            let late = time != NO_TIMESTAMP && time > target;
+            let full = p.flags & AV_PKT_FLAG_KEY != 0;
+            // Pictures come a little out of order, so go by when this one is decoded.
+            let past = p.dts != NO_TIMESTAMP && p.dts > target;
+            if !self.keep() {
+                return Err(Error::other("out of memory"));
+            }
+            if is_video && full {
+                return Ok(!late);
+            }
+            if is_video && past {
+                return Ok(false);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Moves reading to `target` microseconds into the film: an index's keyframe at or before
+    /// it, or thereabouts in a file without one.
+    fn seek_file(&mut self, target: i64) -> Result<(), Error> {
+        let target = target.saturating_add(self.start);
         // SAFETY: `ctx` and `packet` are valid; `seek_stream` is one of its streams when set.
         let rc = unsafe {
             ff::av_packet_unref(self.packet);
             if self.seek_stream >= 0 {
                 let st = *(*self.ctx).streams.add(self.seek_stream as usize);
-                let ts = ff::av_rescale_q(
-                    target,
-                    ff::AVRational {
-                        num: 1,
-                        den: AV_TIME_BASE as i32,
-                    },
-                    (*st).time_base,
-                );
+                let ts = ff::av_rescale_q(target, MICROSECONDS, (*st).time_base);
                 ff::avformat_seek_file(self.ctx, self.seek_stream, i64::MIN, ts, ts, 0)
             } else {
                 ff::avformat_seek_file(self.ctx, -1, i64::MIN, target, target, 0)
@@ -558,6 +884,96 @@ impl Drop for Demuxer {
         unsafe {
             ff::av_packet_free(&mut self.packet);
             ff::avformat_close_input(&mut self.ctx);
+        }
+    }
+}
+
+const MICROSECONDS: ff::AVRational = ff::AVRational {
+    num: 1,
+    den: AV_TIME_BASE as i32,
+};
+
+/// A packet's bytes.
+///
+/// # Safety
+/// `p` must be a valid packet, and the bytes mustn't be used once it moves on.
+unsafe fn packet_data<'a>(p: &ff::AVPacket) -> &'a [u8] {
+    if p.data.is_null() || p.size <= 0 {
+        &[]
+    } else {
+        // SAFETY: FFmpeg packets hold `size` bytes at `data`.
+        unsafe { std::slice::from_raw_parts(p.data, p.size as usize) }
+    }
+}
+
+/// How long one frame lasts, in a stream's time base (1 when the file doesn't say).
+fn one_frame(rate: (i32, i32), time_base: (i32, i32)) -> i64 {
+    let ticks = i64::from(rate.1) * i64::from(time_base.1);
+    let per = i64::from(rate.0) * i64::from(time_base.0);
+    if ticks > 0 && per > 0 {
+        ((ticks + per / 2) / per).max(1)
+    } else {
+        1
+    }
+}
+
+/// The header each AAC packet carries in a transport stream (ADTS, ISO/IEC 13818-7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Adts {
+    object_type: u8,
+    rate_index: u8,
+    channels: u8,
+    length: usize,
+}
+
+impl Adts {
+    fn parse(data: &[u8]) -> Option<Self> {
+        let &[sync, flags, a, b, ..] = data else {
+            return None;
+        };
+        if sync != 0xFF || flags & 0xF6 != 0xF0 || data.len() < 7 {
+            return None;
+        }
+        let header = Self {
+            object_type: (a >> 6) + 1,
+            rate_index: (a >> 2) & 0x0F,
+            channels: ((a & 1) << 2) | (b >> 6),
+            length: if flags & 1 == 0 { 9 } else { 7 },
+        };
+        (header.sample_rate().is_some() && data.len() > header.length).then_some(header)
+    }
+
+    fn sample_rate(self) -> Option<i32> {
+        const RATES: [i32; 13] = [
+            96_000, 88_200, 64_000, 48_000, 44_100, 32_000, 24_000, 22_050, 16_000, 12_000, 11_025,
+            8_000, 7_350,
+        ];
+        RATES.get(usize::from(self.rate_index)).copied()
+    }
+
+    /// Fills in what the packets say about their stream, setup bytes (AudioSpecificConfig)
+    /// included.
+    fn describe(self, info: &mut StreamInfo) {
+        info.extradata = vec![
+            (self.object_type << 3) | (self.rate_index >> 1),
+            (self.rate_index << 7) | (self.channels << 3),
+        ];
+        info.sample_rate = self.sample_rate().unwrap_or(info.sample_rate);
+        info.channels = match self.channels {
+            0 => info.channels,
+            7 => 8,
+            n => i32::from(n),
+        };
+        if info.frame_size <= 0 {
+            info.frame_size = 1024;
+        }
+    }
+
+    /// The packet without its header.
+    fn strip(data: &[u8]) -> &[u8] {
+        match Self::parse(data) {
+            Some(header) => &data[header.length..],
+            None => data,
         }
     }
 }
@@ -603,6 +1019,10 @@ unsafe fn stream_info(st: &ff::AVStream, index: usize) -> StreamInfo {
     unsafe {
         let par = &*st.codecpar;
         let kind = match par.codec_type {
+            // A poster kept in the file, not the film's picture.
+            ff::AVMEDIA_TYPE_VIDEO if st.disposition & AV_DISPOSITION_ATTACHED_PIC != 0 => {
+                MediaKind::Other
+            }
             ff::AVMEDIA_TYPE_VIDEO => MediaKind::Video,
             ff::AVMEDIA_TYPE_AUDIO => MediaKind::Audio,
             ff::AVMEDIA_TYPE_SUBTITLE => MediaKind::Subtitle,
@@ -734,6 +1154,17 @@ fn prepare_stream(info: &mut StreamInfo) -> Option<dovi::Profile7To81> {
     info.dolby_vision_source = Some(source);
     info.dolby_vision = Some(dovi::converted_record(&source));
     Some(dovi::Profile7To81::new(length_size))
+}
+
+/// Describes a stream by its own parameter sets, as a setup record Apple can use.
+fn apply_setup(info: &mut StreamInfo, setup: pictures::Setup) {
+    info.extradata = setup.record;
+    (info.width, info.height) = (setup.width, setup.height);
+    if let Some(shape) = setup.sample_aspect_ratio {
+        info.sample_aspect_ratio = shape;
+    }
+    info.bit_depth = setup.bit_depth;
+    fill_unknown_colour(info, setup.colour);
 }
 
 /// Fills colour tags the container left unknown from the video stream's own

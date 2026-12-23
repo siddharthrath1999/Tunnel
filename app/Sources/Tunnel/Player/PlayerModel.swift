@@ -95,6 +95,9 @@ final class PlayerModel {
     private(set) var selectedSubtitle: Int32?
     private(set) var notice: PlaybackNotice? { didSet { noticeShownAt = Date() } }
     @ObservationIgnored private var noticeShownAt = Date()
+    /// The film's picture can't be shown: said for as long as the window would be black without
+    /// a word, coming back after any other message.
+    @ObservationIgnored private var pictureNotice: PlaybackNotice?
     private(set) var pictureInPictureActive = false
     private(set) var isFullScreen = false
     /// Where the film carried on from when it opened part-watched, while
@@ -199,7 +202,9 @@ final class PlayerModel {
             videoSize = nil
         }
         adopt(session)
-        if let problem = session.soundProblem {
+        if let problem = session.pictureProblem {
+            pictureCantShow(PlayerModel.pictureNotice(problem, sound: session.audio != nil))
+        } else if let problem = session.soundProblem {
             notice = PlaybackNotice(
                 title: "This film’s sound can’t play yet",
                 message: "Tunnel doesn’t play \(problem) sound yet. The picture carries on without it.",
@@ -478,6 +483,25 @@ final class PlayerModel {
         replaceSession(audio: selectedAudio, subtitle: id)
     }
 
+    private func pictureCantShow(_ notice: PlaybackNotice) {
+        pictureNotice = notice
+        self.notice = notice
+    }
+
+    /// What to say when a film's picture can't be shown. `oneOfAKind`: Tunnel plays this format,
+    /// but not the way this film has it.
+    static func pictureNotice(_ format: String, sound: Bool, oneOfAKind: Bool = false) -> PlaybackNotice {
+        let why = if oneOfAKind {
+            "Its \(format) picture is damaged, or of a kind this Mac can’t show."
+        } else if format == "AV1" {
+            "It’s in AV1, which Tunnel plays only on Macs with an M3 chip or later for now."
+        } else {
+            "It’s in \(format), which Tunnel doesn’t play yet."
+        }
+        return PlaybackNotice(title: "This film’s picture can’t play\(oneOfAKind ? "" : " yet")", message: why,
+                              detail: sound ? "The sound plays on without it." : nil, symbol: "eye.slash")
+    }
+
     /// Shows a passing message over the film.
     func post(_ notice: PlaybackNotice) {
         self.notice = notice
@@ -531,7 +555,7 @@ final class PlayerModel {
             adopt(next)
             onSessionChange?(next)
             next.start(at: at, playing: playing)
-            if notice?.clearsItself == true { notice = nil }
+            if notice?.clearsItself == true { notice = pictureNotice }
         } catch {
             notice = PlaybackNotice(title: "That track can’t be played", message: "\(error)", detail: nil,
                                     symbol: "exclamationmark.triangle", clearsItself: true)
@@ -545,7 +569,7 @@ final class PlayerModel {
         session.audioRenderer.volume = volume
         session.audioRenderer.isMuted = muted
         session.onNotice = { [weak self] notice in
-            DispatchQueue.main.async { self?.notice = notice }
+            DispatchQueue.main.async { self?.notice = notice ?? self?.pictureNotice }
         }
         audioTracks = session.audioTracks.map {
             Track(id: $0.index, name: PlayerModel.name(of: $0), detail: PlayerModel.audioDetail($0), enabled: canPlaySound($0))
@@ -616,7 +640,10 @@ final class PlayerModel {
         autoSkip()
         if isPlaying != wasPlaying { NowPlaying.shared.update(self) }
         if isPlaying, Date().timeIntervalSince(lastSaved) > 10 { rememberPlace() }
-        if let notice, notice.clearsItself, Date().timeIntervalSince(noticeShownAt) > notice.lasts { self.notice = nil }
+        if let notice, notice.clearsItself, Date().timeIntervalSince(noticeShownAt) > notice.lasts { self.notice = pictureNotice }
+        if pictureNotice == nil, session.pictureNeverCame, let v = session.video {
+            pictureCantShow(PlayerModel.pictureNotice(pictureName(cString(v.codec_name)), sound: session.audio != nil, oneOfAKind: true))
+        }
         if resumedFrom != nil, Date() > resumeOfferUntil { resumedFrom = nil } // the offer has passed
         if pulse != nil, Date().timeIntervalSince(pulseShownAt) > 0.9 { pulse = nil }
         let waiting = !ended && notice == nil && !pictureInPictureActive && (seekTarget != nil || !session.isShowingPicture)

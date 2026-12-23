@@ -9,6 +9,7 @@
 // sees and quits. It plays muted, uses its own preferences and needs no
 // screen recording.
 import AppKit
+import CoreImage
 import CoreMedia
 import MediaPlayer
 import SwiftUI
@@ -419,6 +420,7 @@ enum SelfTest {
         if environment["TUNNEL_PROBE"] == "subtitle-seek" { return probeSubtitleSeek(player) }
         if environment["TUNNEL_PROBE"] == "long-run" { return probeLongRun(player) }
         if environment["TUNNEL_PROBE"] == "damaged-play" { return probeDamagedPlay(player) }
+        if environment["TUNNEL_PROBE"] == "picture" { return probePicture(player) }
         if environment["TUNNEL_PROBE"] == "subtitles-make" { return probeMakingSubtitles(player) }
         if environment["TUNNEL_PROBE"] == "subtitles-translate" { return probeTranslatingSubtitles(player) }
         if let folder = environment["TUNNEL_THUMBS_DIR"] { // preview pictures at three points, saved as images
@@ -1392,9 +1394,165 @@ enum SelfTest {
     /// its language; chosen, its lines show; Sync to the Speech moves them 2.4 s later, within a tenth of a second
     /// of the truth, straight away and remembered; and a file timed for a 25 fps release, added by hand, is
     /// stretched to fit as well.
+    /// TUNNEL_PROBE=picture, on a film from testdata/formats (scripts/make-format-clips.sh): what's
+    /// really on screen, not only what was queued. Each film's pictures carry their own number, so
+    /// this pauses, reads the number off the picture Apple is showing and compares it with the
+    /// clock: as it plays, after jumps on and back, after a jump while paused, near the end, and
+    /// with captions drawn in (as picture in picture does); then the previews above the timeline.
+    /// A film whose picture can't be shown must say so, and keep saying it, while its sound plays.
+    static func probePicture(_ player: PlayerWindowController) {
+        let model = player.model
+        let name = model.url.deletingPathExtension().lastPathComponent
+        var looks: [(what: String, clock: Double, number: Int?)] = []
+        // macOS stops drawing a window it can't see, so several tests at once each take their own
+        // corner of the screen, above everything else (TUNNEL_SLOT, 0 to 3).
+        if let window = player.window, let slot = Int(ProcessInfo.processInfo.environment["TUNNEL_SLOT"] ?? ""),
+           let screen = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame {
+            let size = NSSize(width: 480, height: 270)
+            window.level = .floating
+            window.setFrame(NSRect(x: slot % 2 == 0 ? screen.minX : screen.maxX - size.width,
+                                   y: slot / 2 == 0 ? screen.minY : screen.maxY - size.height, width: size.width, height: size.height), display: true)
+        }
+        func look(_ what: String, _ next: @escaping @MainActor () -> Void) {
+            model.session.setPlaying(false) // Apple hands over the picture on screen only while paused
+            after(0.4) {
+                let shown = model.session.videoRenderer.displayedPixelBuffer().flatMap { buffer in
+                    let image = CIImage(cvPixelBuffer: buffer)
+                    return CIContext().createCGImage(image, from: image.extent)
+                }
+                let number = shown.flatMap(pictureNumber)
+                looks.append((what, model.session.currentTime, number))
+                if let shown, let folder = ProcessInfo.processInfo.environment["TUNNEL_PICTURES_DIR"] { // to see for oneself
+                    let file = URL(fileURLWithPath: folder).appendingPathComponent("\(name) \(looks.count).png")
+                    try? NSBitmapImageRep(cgImage: shown).representation(using: .png, properties: [:])?.write(to: file)
+                }
+                model.session.setPlaying(true)
+                next()
+            }
+        }
+        func saysSo() {
+            let title = model.notice?.title ?? "nothing"
+            check(title.contains("picture can’t play"), "“\(name)”: the viewer is told (“\(title)” “\(model.notice?.message ?? "")”)")
+            let from = model.time
+            after(5) {
+                check(model.notice?.title == title && model.time > from + 4, String(format: "still told 5 s later, and the sound plays on (%.1f s)", model.time))
+                finish()
+            }
+        }
+        func previews() {
+            let reader = Thumbnails(path: model.url.path)
+            let at = [0.2, 0.9].map { (model.duration * $0 / Thumbnails.step).rounded() * Thumbnails.step }
+            let shift = looks.compactMap { l in l.number.map { l.clock - Double($0) / 24 } }.first ?? 0
+            var seen: [String] = [], right = true
+            func one(_ i: Int) {
+                guard i < at.count else {
+                    check(right, "previews show pictures from just before their time: \(seen.joined(separator: ", "))")
+                    return finish()
+                }
+                reader.picture(at: at[i]) { image in
+                    let time = image.flatMap(pictureNumber).map { Double($0) / 24 + shift }
+                    seen.append(String(format: "%@ for %.0f s", time.map { String(format: "%.1f s", $0) } ?? "none", at[i]))
+                    if let time { right = right && time < at[i] + 0.5 && time > at[i] - 4 } else { right = false }
+                    one(i + 1)
+                }
+            }
+            one(0)
+        }
+        func report() {
+            for l in looks {
+                print(String(format: "picture: %@: clock %.2f s, picture %@", l.what, l.clock, l.number.map { String(format: "%.2f s", Double($0) / 24) } ?? "none"))
+            }
+            let late = looks.compactMap { l in l.number.map { l.clock - Double($0) / 24 } }
+            let spread = (late.max() ?? 0) - (late.min() ?? 0)
+            check(late.count == looks.count && spread < 0.13, String(format: "“%@”: the right picture every time (%d of %d looks, within %.2f s of each other)", name, late.count, looks.count, spread))
+            if !name.contains("cut mid-scene"), !name.contains("changes size") { // those two's numbers don't start with their clock
+                check(late.allSatisfy { $0 > -0.05 && $0 < 0.15 }, String(format: "and in step with the clock (%.2f to %.2f s behind it)", late.min() ?? 0, late.max() ?? 0))
+            }
+            check(model.notice == nil && model.session.failedPictures == 0, "nothing failed to decode (\(model.session.failedPictures)), and no message is in the way (\(model.notice?.title ?? "none"))")
+        }
+        func theEnd() {
+            let started = Date()
+            func wait() {
+                if !model.ended, Date().timeIntervalSince(started) < 6 { return after(0.2, wait) }
+                report()
+                check(model.ended, String(format: "and the film ends (%.1f s of %.1f s)", model.time, model.duration))
+                previews()
+            }
+            wait()
+        }
+        func burnedIn(_ next: @escaping @MainActor () -> Void) {
+            guard let file = model.subtitleFiles.first else { return next() }
+            if model.selectedSubtitle == nil {
+                model.selectSubtitle(file.id) // a new session: give it a moment
+                return after(1) { burnedIn(next) }
+            }
+            model.session.setBurnIn(true) { on in
+                MainActor.assumeIsolated {
+                    check(on, "captions can be drawn into the picture")
+                    model.seek(to: 4.6)
+                    after(0.8) { look("captions drawn in") { after(1.2) { look("captions drawn in, at its new size") {
+                        model.session.setBurnIn(false) { _ in MainActor.assumeIsolated { next() } }
+                    } } } }
+                }
+            }
+        }
+        after(1.2) {
+            if name.hasPrefix("sound only") || model.session.pictureProblem != nil || model.session.pictureNeverCame {
+                check(!name.hasPrefix("plays"), "“\(name)”: its picture can’t be shown")
+                return saysSo()
+            }
+            look("starting") { after(0.8) { look("playing") {
+                model.seek(to: model.duration * 0.6)
+                after(1) { look("after a jump on") { after(0.7) { look("playing on") {
+                    model.seek(to: 1.5)
+                    after(0.8) { look("after a jump back") {
+                        model.session.setPlaying(false)
+                        after(0.2) {
+                            model.seek(to: model.duration * 0.45)
+                            after(0.6) { look("after a jump while paused") { burnedIn {
+                                model.seek(to: model.duration - 2.5)
+                                after(0.8) { look("near the end", theEnd) }
+                            } } }
+                        }
+                    } }
+                } } } }
+            } } }
+        }
+    }
+
+    /// How many pictures Apple has really put on screen since the film opened.
+    private static func framesShown(_ session: Session) -> Int {
+        let done = DispatchSemaphore(value: 0)
+        final class Box: @unchecked Sendable { var frames = 0 }
+        let box = Box()
+        session.videoRenderer.loadVideoPerformanceMetrics { metrics in
+            if let metrics { box.frames = metrics.totalNumberOfFrames - metrics.numberOfDroppedFrames - metrics.numberOfCorruptedFrames }
+            done.signal()
+        }
+        return done.wait(timeout: .now() + 1) == .success ? box.frames : 0
+    }
+
+    /// The number a test picture carries: ten blocks along its top, white for 1, the smallest first.
+    static func pictureNumber(_ image: CGImage) -> Int? {
+        let width = 200, height = 100
+        var pixels = [UInt8](repeating: 0, count: width * height)
+        let drawn = pixels.withUnsafeMutableBytes { bytes in
+            guard let context = CGContext(data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                                          space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard drawn else { return nil }
+        var levels = (0..<10).map { Int(pixels[5 * width + $0 * 20 + 10]) }
+        // An interlaced picture holds two in a row, every other line: they differ in the first block.
+        if (70...185).contains(levels[0]) { levels[0] = 0 }
+        guard levels.allSatisfy({ $0 < 70 || $0 > 185 }) else { return nil } // another kind of picture
+        return levels.enumerated().reduce(0) { $0 + ($1.element > 128 ? 1 << $1.offset : 0) }
+    }
+
     /// TUNNEL_PROBE=damaged-play, on a damaged film (scripts/make-damaged-clips.sh): it starts
     /// playing, keeps going after a jump into the middle, and a jump near the end plays on or ends
-    /// the film; nothing hangs or closes. (One that can't open at all says why in plain words,
+    /// the film; a picture really shows, or the viewer is told it can't; nothing hangs or closes. (One that can't open at all says why in plain words,
     /// from AppDelegate, and quits.)
     static func probeDamagedPlay(_ player: PlayerWindowController) {
         let model = player.model
@@ -1402,6 +1560,8 @@ enum SelfTest {
         after(4) {
             let early = model.time
             let middle = model.duration * 0.5
+            let shown = framesShown(model.session)
+            let told = model.notice?.title.contains("picture can’t play") == true
             model.seek(to: middle)
             after(4) {
                 let afterMiddle = model.time
@@ -1409,6 +1569,7 @@ enum SelfTest {
                 model.seek(to: nearEnd)
                 after(9) {
                     check(early > 1, String(format: "“%@” starts playing (%.1f s in 4 s)", name, early))
+                    check(shown > 24 || told, "and its picture shows (\(shown) frames), or the viewer is told it can’t (\(told ? "told" : "not told"))")
                     check(afterMiddle > middle + 1 || model.ended, String(format: "and plays on after a jump to the middle (%.1f s, 4 s after jumping to %.1f s)", afterMiddle, middle))
                     check(model.ended || model.time > nearEnd + 1, String(format: "and near the end plays on or ends the film (%.1f s of %.1f s, ended: %@)", model.time, model.duration, model.ended ? "yes" : "no"))
                     finish()
@@ -1449,6 +1610,10 @@ enum SelfTest {
             let growth = worstMemory - (memoryAtFive ?? worstMemory)
             check(growth < 150, String(format: "memory stayed steady: %.0f MB after five minutes, at most %.0f MB (%.0f MB more)", memoryAtFive ?? 0, worstMemory, growth))
             check(!failed, "neither renderer failed (last: \(lastStatus))")
+            // (Queued isn't shown: a picture this Mac can't decode is queued just the same.)
+            let shown = framesShown(model.session)
+            check(shown > expected * 95 / 100 && model.session.failedPictures == 0 && model.notice == nil,
+                  "its picture really showed: \(shown) frames for \(expected), \(model.session.failedPictures) failed to decode")
             finish()
         }
         func minute(_ n: Int) {

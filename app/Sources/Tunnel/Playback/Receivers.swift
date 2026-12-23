@@ -91,6 +91,7 @@ final class Receivers {
                             session.counted(video: true)
                         case .enqueuedWithDecodeFailures(let errors):
                             self?.set(video: true, "rendering", problem: "decode failures: \(errors)")
+                            session.pictureFailed()
                         case .cancelledDueToFlush:
                             return
                         case .cancelledDueToFlushRequiredToResume(let error):
@@ -99,6 +100,7 @@ final class Receivers {
                             return
                         case .cancelledDueToError(let error):
                             self?.set(video: true, "FAILED", problem: "\(error)")
+                            session.pictureFailed()
                             return
                         @unknown default:
                             self?.set(video: true, "rendering", problem: "unknown enqueue result")

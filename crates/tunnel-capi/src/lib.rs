@@ -80,6 +80,7 @@ pub struct TNPacket {
     pub duration: i64,
     pub data: *const u8,
     pub size: i32,
+    pub new_setup: bool,
 }
 
 const ERR_INVALID_ARGUMENT: i32 = -22; // -EINVAL
@@ -372,6 +373,7 @@ pub unsafe extern "C" fn tn_demuxer_read(demuxer: *mut TNDemuxer, out: *mut TNPa
                     },
                     data: p.data.as_ptr(),
                     size: p.data.len() as i32,
+                    new_setup: p.new_setup,
                 };
                 unsafe { *out = packet };
                 0

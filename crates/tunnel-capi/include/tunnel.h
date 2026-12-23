@@ -81,6 +81,8 @@ typedef struct TNPacket {
     int64_t duration;
     const uint8_t *data;          /* valid until the next read, seek or close */
     int32_t size;
+    bool new_setup;               /* the stream's setup bytes, size or colours changed: ask for its
+                                     TNStreamInfo again before describing this packet to Apple */
 } TNPacket;
 
 /* Returns 0 on success, a negative error code otherwise. */

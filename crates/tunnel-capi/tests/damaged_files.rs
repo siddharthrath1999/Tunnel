@@ -11,12 +11,14 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use tunnel_media::audio::AudioDecoder;
 use tunnel_media::{Codec, Demuxer, MediaKind, eac3, hevc};
 use tunnel_subtitles::{Format, Lines, Subtitles, plain_from_ass, plain_from_srt, srt_to_ass_text};
 
-const FILMS: [&str; 18] = [
+const FILMS: &[&str] = &[
     "p4-opus-71-voice.mkv",
     "p4-aac-71-voice.mkv",
     "p4-ac3-51-tones.mkv",
@@ -35,6 +37,12 @@ const FILMS: [&str; 18] = [
     "p3-dv81-ass.mkv",
     "p3-sdr-srt.mkv",
     "app-multi-track.mkv",
+    "formats/plays - H.264 in TS, AAC.ts",
+    "formats/plays - Blu-ray M2TS.m2ts",
+    "formats/plays - HEVC in TS.ts",
+    "formats/plays - H.264 in AVI.avi",
+    "formats/plays - TS in two fields.ts",
+    "formats/plays - TS that changes size.ts",
 ];
 const SUBTITLE_FILES: [&str; 2] = ["p3-subs.srt", "p3-subs.ass"];
 /// Enough of a film to reach its headers, its first seconds and a seek or two.
@@ -257,6 +265,42 @@ fn read_subtitles(text: &str) {
     }
 }
 
+/// Reads `rounds` broken copies of one file: how many were read, and what panicked.
+fn break_and_read(name: &str, rounds: usize, seed: u64, folder: &Path) -> (usize, Vec<String>) {
+    let mut panics = Vec::new();
+    let Some(path) = testdata(name) else {
+        return (0, panics);
+    };
+    let mut original = std::fs::read(&path).expect("the test file");
+    if path.extension().is_some_and(|e| e == "ts") {
+        original.truncate(4_000_000); // still a whole film, and quicker to write out
+    }
+    let copy = folder.join(format!("damaged-{}", name.replace('/', "-")));
+    for round in 0..rounds {
+        let mut rng =
+            Rng(seed ^ (round as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ name.len() as u64);
+        let (broken, what) = damage(&original, &mut rng);
+        let outcome = if SUBTITLE_FILES.contains(&name) {
+            let text = String::from_utf8_lossy(&broken).into_owned();
+            catch_unwind(AssertUnwindSafe(|| read_subtitles(&text)))
+        } else {
+            std::fs::write(&copy, &broken).expect("writing a broken copy");
+            catch_unwind(AssertUnwindSafe(|| read_film(&copy, &mut rng)))
+        };
+        if let Err(panic) = outcome {
+            let message = panic
+                .downcast_ref::<String>()
+                .cloned()
+                .or_else(|| panic.downcast_ref::<&str>().map(|s| s.to_string()))
+                .unwrap_or_default();
+            panics.push(format!("{name}, round {round} ({what}): {message}"));
+        }
+    }
+    let _ = std::fs::remove_file(&copy);
+    eprintln!("{name}: {rounds} broken copies read");
+    (rounds, panics)
+}
+
 #[test]
 fn damaged_files_never_panic() {
     let rounds: usize = std::env::var("TUNNEL_DAMAGE_ROUNDS")
@@ -274,37 +318,23 @@ fn damaged_files_never_panic() {
     std::fs::create_dir_all(&folder).expect("a folder for the broken copies");
     let quiet = std::panic::take_hook();
     std::panic::set_hook(Box::new(|_| {})); // panics are counted and reported below
-    let mut panics = Vec::new();
-    let mut tried = 0;
-    for name in FILMS.iter().chain(SUBTITLE_FILES.iter()) {
-        let Some(path) = testdata(name) else { continue };
-        let original = std::fs::read(&path).expect("the test file");
-        let copy = folder.join(format!("damaged-{name}"));
-        for round in 0..rounds {
-            let mut rng = Rng(seed
-                ^ (round as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15)
-                ^ name.len() as u64);
-            let (broken, what) = damage(&original, &mut rng);
-            let outcome = if SUBTITLE_FILES.contains(name) {
-                let text = String::from_utf8_lossy(&broken).into_owned();
-                catch_unwind(AssertUnwindSafe(|| read_subtitles(&text)))
-            } else {
-                std::fs::write(&copy, &broken).expect("writing a broken copy");
-                catch_unwind(AssertUnwindSafe(|| read_film(&copy, &mut rng)))
-            };
-            tried += 1;
-            if let Err(panic) = outcome {
-                let message = panic
-                    .downcast_ref::<String>()
-                    .cloned()
-                    .or_else(|| panic.downcast_ref::<&str>().map(|s| s.to_string()))
-                    .unwrap_or_default();
-                panics.push(format!("{name}, round {round} ({what}): {message}"));
-            }
+    // Four films at a time: most of it is writing the broken copies out.
+    let names: Vec<&str> = FILMS.iter().chain(&SUBTITLE_FILES).copied().collect();
+    let next = AtomicUsize::new(0);
+    let results = Mutex::new((0, Vec::new()));
+    std::thread::scope(|scope| {
+        for _ in 0..4 {
+            scope.spawn(|| {
+                while let Some(name) = names.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    let found = break_and_read(name, rounds, seed, &folder);
+                    let mut results = results.lock().expect("no panic holds this");
+                    results.0 += found.0;
+                    results.1.extend(found.1);
+                }
+            });
         }
-        let _ = std::fs::remove_file(&copy);
-        eprintln!("{name}: {rounds} broken copies read");
-    }
+    });
+    let (tried, panics) = results.into_inner().expect("no panic holds this");
     std::panic::set_hook(quiet);
     assert!(
         panics.is_empty(),

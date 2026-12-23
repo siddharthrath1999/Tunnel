@@ -11,6 +11,11 @@
 # checks only run with Tunnel in front (see probeClicks), and are skipped here.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# On a locked Mac nothing hovers or shows, and once it sleeps, a test's clicks and its clock bunch up.
+if [[ "$(ioreg -n Root -d1 -a | plutil -extract IOConsoleUsers.0.CGSSessionScreenIsLocked raw - 2> /dev/null)" == true ]]; then
+  echo "The screen is locked: unlock the Mac first."
+  exit 2
+fi
 groups="windows others" words=()
 case "${1:-all}" in
   all) ;;

@@ -8,6 +8,21 @@
     <language>en</language>
     <!-- versions -->
     <item>
+      <title>Tunnel 1.0.1</title>
+      <pubDate>Wed, 23 Dec 2026 20:47:57 +0000</pubDate>
+      <sparkle:version>10</sparkle:version>
+      <sparkle:shortVersionString>1.0.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p><b>Tunnel 1.0.1</b> fixes films that played their sound over a black picture.</p>
+<ul>
+<li>TS and M2TS files (TV recordings, Blu-ray rips) and H.264 in AVI files show their picture.</li>
+<li>When Tunnel can't play a film's picture yet, it says so and which kind it is, and the sound plays on.</li>
+<li>Opening a .wmv or .mpg file says plainly that Tunnel can't play it yet.</li>
+<li>A folder added through a shortcut to another drive brings its films in.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.0.1/Tunnel-1.0.1.dmg" length="6067614" type="application/x-apple-diskimage" sparkle:edSignature="/k+46pP1DO+Rwa/7lH5VYQPTUyzzfECnhOZX0XxO7TEzlDyTjZ7sjFPnODQjbqTMBayckLlwsWpag+D3dhKCDw=="/>
+    </item>
+    <item>
       <title>Tunnel 1.0</title>
       <pubDate>Thu, 17 Dec 2026 18:53:55 +0000</pubDate>
       <sparkle:version>9</sparkle:version>

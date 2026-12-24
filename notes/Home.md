@@ -2,7 +2,7 @@
 
 A free, open-source video player for Apple silicon Macs: a great player plus your own library, built from folders on your Mac and external drives.
 
-**Latest: 1.0.1 · 24 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.0.1), or Tunnel > Check for Updates on Beta 6 or later · [website](https://siddharthrath1999.github.io/Tunnel/) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
+**Latest: 1.0.1 · 24 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.0.1), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
 
 ## Where we are
 
@@ -24,7 +24,7 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
 - [x] Tunnel 1.0 (18 Dec, D52)
 - [x] 1.0.1 built: pictures in TS, M2TS and AVI, and a plain message when a picture can't play (D53)
 - [x] 1.0.1 out (24 Dec, D54)
-- [ ] Tunnel's own web address, tunnellabs.online
+- [x] Tunnel's own web address, [tunnellabs.online](https://tunnellabs.online) (24 Dec, D55)
 - [ ] Next: 1.1, then 1.2, from the [Roadmap](Roadmap.md)
 
 ## The notes

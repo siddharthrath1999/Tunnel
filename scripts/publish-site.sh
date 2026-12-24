@@ -34,7 +34,10 @@ fi
 url="${SITE_URL:-https://tunnellabs.online}"
 same() { # one file: the page's own address for a page, as a visitor would ask for it
   path="${1#site/}"; path="${path%index.html}"
-  curl -sf --retry 3 -m 60 "$2/$path?check=$RANDOM" | cmp -s - "$1" || { echo "  differs: $path"; exit 1; }
+  # Asked for as Safari would: Cloudflare adds its tracking script only for real browsers.
+  curl -sf --retry 3 -m 60 -H "Accept: text/html,*/*" \
+    -A "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15" \
+    "$2/$path?check=$RANDOM" | cmp -s - "$1" || { echo "  differs: $path"; exit 1; }
 }
 export -f same
 cd "$out"

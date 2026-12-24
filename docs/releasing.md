@@ -12,4 +12,6 @@ Tunnel is signed ad hoc and not notarized: the project doesn't pay for Apple's D
    (add `--prerelease` for a beta).
 7. Once the release is up, point everything at the new file (and push `site/appcast.xml` with the website, so installed copies find it): the website's download buttons and the version and size it mentions (`site/index.html`, `site/install/index.html`), the README, and the version shown in `.github/ISSUE_TEMPLATE/problem.yml`. Raise the `?v=` number on the website's stylesheet and script links when they change, so visitors get the new ones straight away.
 
+8. Publish the website at tunnellabs.online: `scripts/publish-site.sh`. The old address, `siddharthrath1999.github.io/Tunnel`, publishes itself from main, and its `appcast.xml` is the list installed copies read, so never give GitHub Pages a custom domain: that would move the list (D55).
+
 The app's TMDB key comes from `TMDB_TOKEN_FILE` or `Keys and Secrets/tmdb-token.txt` beside the projects folder; it's never in the repository. A build without it simply has no TMDB switch.

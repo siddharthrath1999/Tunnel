@@ -9,6 +9,7 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 - Uncompressed sound from Blu-rays and DVDs, and Windows Media sound.
 - Skip Credits for films: a button when the credits start. If there's one more scene to come, it says so and takes you there.
 - A film you close during its credits counts as watched.
+- Jump into the middle of a subtitle line, and it shows even while something else is using the drive (heavy 4K films can still miss it).
 - The licences of everything Tunnel is built with come inside the app.
 
 ## 1.0.1 · 24 December 2026

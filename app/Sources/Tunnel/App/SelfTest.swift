@@ -1603,7 +1603,8 @@ enum SelfTest {
                 reader.picture(at: at[i]) { image in
                     let time = image.flatMap(pictureNumber).map { Double($0) / 24 + shift }
                     seen.append(String(format: "%@ for %.0f s", time.map { String(format: "%.1f s", $0) } ?? "none", at[i]))
-                    if let time { right = right && time < at[i] + 0.5 && time > at[i] - 4 } else { right = false }
+                    // A preview is the last full picture before its time, and the VP9 films have one every 5.3 s.
+                    if let time { right = right && time < at[i] + 0.5 && time > at[i] - 5.5 } else { right = false }
                     one(i + 1)
                 }
             }
@@ -1792,6 +1793,22 @@ enum SelfTest {
     /// and no line is kept twice.
     static func probeSubtitleSeek(_ player: PlayerWindowController) {
         let model = player.model
+        /// Jumps, and says how soon the picture and the line at `line` were there: 2 s at most.
+        func jump(to target: Double, line: Double, _ message: String, then step: @escaping @MainActor () -> Void) {
+            let started = Date()
+            var picture: Double?, words: Double?
+            model.seek(to: target)
+            func look() {
+                let passed = Date().timeIntervalSince(started)
+                if picture == nil, model.seekTarget == nil, model.session.isShowingPicture { picture = passed }
+                if words == nil, model.session.subtitlesShowing(at: line) { words = passed }
+                if passed < 2 { return after(0.02) { look() } }
+                func told(_ time: Double?) -> String { time.map { String(format: "after %.2f s", $0) } ?? "not in 2 s" }
+                check(words != nil, "\(message) (the picture \(told(picture)), the line \(told(words)))")
+                step()
+            }
+            look()
+        }
         after(1.5) {
             guard let own = model.subtitleTracks.first else {
                 check(false, "the film's own subtitle track is listed")
@@ -1799,13 +1816,8 @@ enum SelfTest {
             }
             if model.selectedSubtitle != own.id { model.selectSubtitle(own.id) }
             after(1.5) {
-                model.seek(to: 22)
-                after(2) {
-                    check(model.session.subtitlesShowing(at: 22.5),
-                          "a jump to 22 s shows the line that began at 20 s, though reading starts again after it began")
-                    model.seek(to: 47)
-                    after(2) {
-                        check(model.session.subtitlesShowing(at: 47.5), "and a second jump, to 47 s, the line that began at 45 s")
+                jump(to: 22, line: 22.5, "a jump to 22 s shows the line that began at 20 s, though reading starts again after it began") {
+                    jump(to: 47, line: 47.5, "and a second jump, to 47 s, the line that began at 45 s") {
                         // Lines can share a start (a styled file's layers and signs), never a start and an end.
                         let cues = model.session.subtitleCueTimes().map { "\($0.0)-\($0.1)" }
                         check(!cues.isEmpty && Set(cues).count == cues.count, "no line is kept twice (\(cues.count) lines read so far)")

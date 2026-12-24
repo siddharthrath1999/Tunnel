@@ -476,22 +476,32 @@ final class Session: @unchecked Sendable {
 
     /// Reading restarts at the keyframe before a seek's target, so a subtitle line that began a
     /// little earlier and is still on screen there would be missed until the next one. A second
-    /// reader, for the subtitle track alone, reads the seconds before the target off to the side,
-    /// at low priority, and hands those lines over; lines it hands over twice are kept once. It's
-    /// opened at the first seek and kept for the next, and touched only on its own queue.
+    /// reader, for the subtitle track alone, reads the seconds before the target off to the side
+    /// and hands those lines over; lines it hands over twice are kept once. It's opened at the
+    /// first seek and kept for the next, and touched only on its own queue.
+    ///
+    /// In a heavy film those seconds are a hundred megabytes, and it reads them at low priority:
+    /// on a slow drive the picture would wait for them otherwise. In a lighter one it doesn't,
+    /// because macOS holds low-priority reading back while anything else reads the drive, and the
+    /// line came too late.
     private var catchUpReader: OpaquePointer? // TNDemuxer
     private let catchUpQueue = DispatchQueue(label: "app.tunnel.subtitle-catch-up", qos: .utility)
     /// The newest catch-up: an older one still reading stops (guarded by `seekLock`).
     private var catchUpRun = 0
     /// How far back a line still on screen can have begun: longer than nearly every line lasts.
     static let catchUpWindow = 10.0
+    /// The most those seconds may weigh to be read at normal priority: half a second's reading
+    /// from a drive on USB 2.
+    private static let lightCatchUp = 20_000_000.0
 
     /// Runs on `queue`, once reading has moved to `target`.
     private func catchUpSubtitles(at target: Double) {
         seekLock.lock(); catchUpRun += 1; let mine = catchUpRun; seekLock.unlock()
         guard let info = subtitle, subtitles != nil, target > 0 else { return }
-        let path = currentPath, picture = video, sound = audio
-        catchUpQueue.async { [weak self] in
+        let path = currentPath, picture = video, sound = audio, asked = CACurrentMediaTime()
+        let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Double) ?? .infinity
+        let light = duration > 0 && size / duration * Self.catchUpWindow < Self.lightCatchUp
+        catchUpQueue.async(qos: light ? .userInitiated : .utility, flags: .enforceQoS) { [weak self] in
             guard let self else { return }
             func current() -> Bool { seekLock.lock(); defer { seekLock.unlock() }; return mine == catchUpRun }
             if catchUpReader == nil {
@@ -516,6 +526,7 @@ final class Session: @unchecked Sendable {
                     if reached.isFinite, reached > target + 2 { break }
                 }
             }
+            Trace.note(String(format: "earlier subtitle lines: %d read for %.1f s, in %.2f s", lines.count, target, CACurrentMediaTime() - asked))
             guard !lines.isEmpty, current() else { return }
             queue.async { [weak self] in
                 guard let self, current(), subtitle?.index == info.index, let subtitles else { return }

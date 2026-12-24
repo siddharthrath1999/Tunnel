@@ -70,6 +70,9 @@ final class Session: @unchecked Sendable {
     /// The picture's setup as it is now: a stream can change it partway (a TV recording's
     /// size, say), and the engine marks the first packet that needs the new one.
     private var videoFormat: CMVideoFormatDescription?
+    /// The engine's decoder, for a picture Apple can't decode on this Mac (then `videoFormat` is nil).
+    private var pictures: PictureDecoder?
+    private var wrapper = FrameWrapper()
     private var videoNow: TNStreamInfo?
     private var audioFormat: CMAudioFormatDescription?
     /// For audio Apple can't decode from this container: the engine's decoder,
@@ -164,7 +167,11 @@ final class Session: @unchecked Sendable {
             do {
                 if info.kind == 1, video == nil { // TN_KIND_VIDEO
                     do {
-                        videoFormat = try makeVideoFormat(info, dolbyVision: mode)
+                        do {
+                            videoFormat = try makeVideoFormat(info, dolbyVision: mode)
+                        } catch where canDecodePicture(info) {
+                            pictures = try PictureDecoder(handle, info)
+                        }
                     } catch {
                         pictureProblem = pictureProblem ?? pictureName(cString(info.codec_name))
                         throw error
@@ -447,6 +454,7 @@ final class Session: @unchecked Sendable {
         batchFrames = 0
         pendingVideo.removeAll()
         pendingAudio.removeAll()
+        pictures?.flush()
         if let demuxer {
             let rc = tn_demuxer_seek(demuxer, target.seconds)
             if rc < 0 { log("seek failed: \(engineErrorText(rc))") }
@@ -536,7 +544,7 @@ final class Session: @unchecked Sendable {
     /// Whether this file's captions can be drawn into its frames: not for
     /// Dolby Vision, whose frames carry metadata drawing would contradict.
     var canBurnIn: Bool {
-        video != nil && subtitles != nil && !(video?.has_dolby_vision == true && dolbyVisionMode != .off)
+        video != nil && subtitles != nil && (pictures != nil || !(video?.has_dolby_vision == true && dolbyVisionMode != .off))
     }
 
     /// Picture in picture shows only the video layer: while it's on, decode the
@@ -547,10 +555,8 @@ final class Session: @unchecked Sendable {
         queue.async { [self] in
             let wanted = on && canBurnIn
             if wanted != (burnIn != nil) {
-                if wanted, let format = videoFormat, let subtitles, let v = videoNow {
-                    // Captions are drawn at the video's own size, then scaled with it.
-                    tn_subtitles_set_size(subtitles, v.width, v.height, v.width, v.height)
-                    burnIn = BurnIn(format: format, tenBit: v.bit_depth > 8, subtitles: subtitles)
+                if wanted, pictures != nil || videoFormat != nil, let subtitles, let v = videoNow {
+                    burnIn = BurnIn(format: videoFormat, tenBit: v.bit_depth > 8, subtitles: subtitles)
                 } else {
                     burnIn = nil
                 }
@@ -572,7 +578,7 @@ final class Session: @unchecked Sendable {
                 guard wanted == run else { return continuation.resume(returning: .finished) }
                 if let sample = nextSample(video: isVideo) {
                     continuation.resume(returning: .sample(sample))
-                } else if endOfFile, isVideo ? pendingVideo.isEmpty : pendingAudio.isEmpty {
+                } else if isVideo ? videoIsOver : endOfFile && pendingAudio.isEmpty {
                     continuation.resume(returning: .finished)
                 } else {
                     continuation.resume(returning: .notYet)
@@ -606,6 +612,7 @@ final class Session: @unchecked Sendable {
         endOfFile = true
         pendingVideo.removeAll()
         pendingAudio.removeAll()
+        pictures?.flush()
         batch.removeAll(keepingCapacity: true)
         batchFrames = 0
         let name = drive?.name ?? "the drive"
@@ -678,66 +685,101 @@ final class Session: @unchecked Sendable {
             renderer.enqueue(sample)
             if isVideo { enqueuedVideo += 1 } else { enqueuedAudio += 1 }
         }
-        let drained = isVideo ? pendingVideo.isEmpty : pendingAudio.isEmpty
-        if endOfFile, drained {
+        if isVideo ? videoIsOver : endOfFile && pendingAudio.isEmpty {
             renderer.stopRequestingMediaData()
             if isVideo { requestingVideo = false } else { requestingAudio = false }
         }
         // Reading for one renderer may have queued packets for the other.
         if isVideo, audio != nil, !pendingAudio.isEmpty, audioRenderer.isReadyForMoreMediaData {
             queue.async { [weak self] in self?.feed(video: false) }
-        } else if !isVideo, video != nil, !pendingVideo.isEmpty, videoRenderer.isReadyForMoreMediaData {
+        } else if !isVideo, video != nil, videoWaiting > 0, videoRenderer.isReadyForMoreMediaData {
             queue.async { [weak self] in self?.feed(video: true) }
         }
     }
 
+    /// Packets and frames read for the picture and not yet handed over.
+    private var videoWaiting: Int { pendingVideo.count + (pictures?.waiting ?? 0) }
+    /// Every frame has been handed over (or the drive is away).
+    private var videoIsOver: Bool {
+        endOfFile && pendingVideo.isEmpty && (demuxer == nil || pictures?.isOver ?? true)
+    }
+
+    /// The next sample for one renderer, reading as far as it takes; what's read for the other
+    /// one waits its turn. Nil when there's none for now.
     private func nextSample(video isVideo: Bool) -> CMSampleBuffer? {
-        if isVideo, !pendingVideo.isEmpty { return pendingVideo.removeFirst() }
-        if !isVideo, !pendingAudio.isEmpty { return pendingAudio.removeFirst() }
-        var packet = TNPacket()
-        while !endOfFile, let demuxer {
-            if pendingVideo.count >= pendingLimit || pendingAudio.count >= maxPending { return nil }
-            let rc = tn_demuxer_read(demuxer, &packet)
-            if rc < 0, let drive, !drive.isConnected {
-                lostDrive(ejected: false)
-                return nil
-            }
-            if rc != 0 {
-                endOfFile = true
-                if rc < 0 { log("read error: \(engineErrorText(rc))") }
-                if let last = flushBatch() { pendingAudio.append(last) }
-                if let burnIn { pendingVideo.append(contentsOf: burnIn.finish(from: seekTarget)) }
-                break
-            }
-            if let info = video, packet.stream_index == info.index {
-                guard let sample = makeVideoSample(packet, info) else { continue }
-                if let burnIn {
-                    pendingVideo.append(contentsOf: burnIn.decode(sample, from: seekTarget))
-                    if isVideo, !pendingVideo.isEmpty { return pendingVideo.removeFirst() }
-                    continue
+        // After a jump the engine may have many frames to pass over: it does that a little at a
+        // time, so the sound and the next jump get theirs in between.
+        let deadline = CACurrentMediaTime() + 0.03
+        while true {
+            if isVideo {
+                if !pendingVideo.isEmpty { return pendingVideo.removeFirst() }
+                if let pictures {
+                    let failed = pictures.failures
+                    let next = pictures.next(after: seekTarget, until: deadline)
+                    for _ in failed..<pictures.failures { pictureFailed() }
+                    switch next {
+                    case .frame(let frame):
+                        if let sample = makeSample(frame) { return sample }
+                        continue
+                    case .later: return nil
+                    case .wantsPackets: break
+                    }
                 }
-                if isVideo { return sample }
-                pendingVideo.append(sample)
-            } else if let info = audio, packet.stream_index == info.index {
-                if let audioDecoder {
-                    pendingAudio.append(contentsOf: decodeAudio(audioDecoder, info))
-                    if !isVideo, !pendingAudio.isEmpty { return pendingAudio.removeFirst() }
-                    continue
-                }
-                guard let sample = makeAudioSample(packet, info) else { continue }
-                if !isVideo { return sample }
-                pendingAudio.append(sample)
-            } else if let info = subtitle, packet.stream_index == info.index, let subtitles {
-                tn_subtitles_add_packet(subtitles, &packet)
+            } else if !pendingAudio.isEmpty {
+                return pendingAudio.removeFirst()
             }
+            let limit = pictures == nil ? pendingLimit : maxPending // (the engine's wait compressed)
+            guard !endOfFile, videoWaiting < limit, pendingAudio.count < maxPending else { return nil }
+            readPacket()
         }
-        if isVideo, !pendingVideo.isEmpty { return pendingVideo.removeFirst() }
-        return nil
+    }
+
+    /// Reads one packet and puts what it holds in line. Runs on `queue`.
+    private func readPacket() {
+        guard let demuxer else { return }
+        var packet = TNPacket()
+        let rc = tn_demuxer_read(demuxer, &packet)
+        if rc < 0, let drive, !drive.isConnected { return lostDrive(ejected: false) }
+        if rc != 0 {
+            endOfFile = true
+            if rc < 0 { log("read error: \(engineErrorText(rc))") }
+            if let last = flushBatch() { pendingAudio.append(last) }
+            if let pictures {
+                pictures.finish()
+            } else if let burnIn {
+                pendingVideo.append(contentsOf: burnIn.finish(from: seekTarget))
+            }
+        } else if let info = video, packet.stream_index == info.index {
+            if let pictures { return pictures.send(from: demuxer) }
+            guard let sample = makeVideoSample(packet, info) else { return }
+            if let burnIn {
+                pendingVideo.append(contentsOf: burnIn.decode(sample, from: seekTarget))
+            } else {
+                pendingVideo.append(sample)
+            }
+        } else if let info = audio, packet.stream_index == info.index {
+            if let audioDecoder {
+                pendingAudio.append(contentsOf: decodeAudio(audioDecoder, info))
+            } else if let sample = makeAudioSample(packet, info) {
+                pendingAudio.append(sample)
+            }
+        } else if let info = subtitle, packet.stream_index == info.index, let subtitles {
+            tn_subtitles_add_packet(subtitles, &packet)
+        }
+    }
+
+    /// A frame the engine decoded, for Apple's renderer. Runs on `queue`.
+    private func makeSample(_ frame: PictureDecoder.Frame) -> CMSampleBuffer? {
+        if firstVideoTime == nil, frame.pts.isValid { firstVideoTime = frame.pts }
+        let sample = burnIn != nil ? burnIn!.finished(frame.image, pts: frame.pts, duration: frame.duration)
+            : wrapper.sample(frame.image, pts: frame.pts, duration: frame.duration)
+        if sample == nil { reportOnce("video sample from a decoded frame") }
+        return sample
     }
 
     /// Describes the picture again from the engine's word on it now. Runs on `queue`.
     private func refreshVideoFormat() {
-        guard let demuxer, let index = video?.index else { return }
+        guard pictures == nil, let demuxer, let index = video?.index else { return }
         var info = TNStreamInfo()
         guard tn_demuxer_stream_info(demuxer, index, &info) == 0 else { return }
         do {
@@ -747,7 +789,6 @@ final class Session: @unchecked Sendable {
         }
         if let now = videoNow, (now.width, now.height) != (info.width, info.height) {
             log("video: now \(info.width)x\(info.height) (was \(now.width)x\(now.height))")
-            if burnIn != nil, let subtitles { tn_subtitles_set_size(subtitles, info.width, info.height, info.width, info.height) }
         }
         videoNow = info
     }
@@ -968,7 +1009,7 @@ final class Session: @unchecked Sendable {
             if v.has_mastering_display { hdr += String(format: ", mastering %.0f–%.4f nits", v.mastering_max_luminance, v.mastering_min_luminance) }
             if v.has_content_light { hdr += ", MaxCLL \(v.max_cll) MaxFALL \(v.max_fall)" }
             if let dolbyVision { hdr += "\n  \(dolbyVision)" }
-            lines.append("video: \(cString(v.codec_name)) \(v.width)x\(v.height) @ \(v.frame_rate_num)/\(v.frame_rate_den), \(hdr)")
+            lines.append("video: \(cString(v.codec_name)) \(v.width)x\(v.height) @ \(v.frame_rate_num)/\(v.frame_rate_den), \(pictures == nil ? "passed to Apple" : "decoded by Tunnel"), \(hdr)")
         }
         if let a = audio {
             lines.append("audio: \(cString(a.codec_name)) \(a.channels) ch @ \(a.sample_rate) Hz, \(audioPath ?? "")")

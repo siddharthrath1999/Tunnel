@@ -313,7 +313,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         case 125: model.setVolume(model.volume - 0.1, pulse: true) // ↓
         case 36, 76:                                      // return, enter: the button in the corner
             if model.upNextProgress != nil { model.playNext(from: "the return key") }
-            else if model.skippable != nil { model.skipIntro() }
+            else if model.skippable != nil { model.takeSkip() }
             else { return false }
         case 53:                                          // esc
             if window?.styleMask.contains(.fullScreen) == true { window?.toggleFullScreen(nil) } else { return false }

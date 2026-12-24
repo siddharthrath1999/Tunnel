@@ -30,6 +30,21 @@ if [ -r "$token_file" ]; then cp "$token_file" "$app/Contents/Resources/tmdb-tok
 mkdir -p "$app/Contents/Frameworks"
 ditto app/.build/release/Sparkle.framework "$app/Contents/Frameworks/Sparkle.framework"
 cp app/Resources/Sparkle-LICENSE.txt "$app/Contents/Resources/"
+# The licences of everything built into the engine, which ask to go along with it.
+licences="$app/Contents/Resources/Licences"
+mkdir -p "$licences"
+cp third_party/src/ffmpeg/COPYING.LGPLv2.1 "$licences/FFmpeg-LGPL-2.1.txt"
+cp third_party/dav1d/COPYING "$licences/dav1d-BSD-2-Clause.txt"
+cp third_party/libass/licences/*.txt "$licences/"
+crates="${CARGO_HOME:-$HOME/.cargo}/registry/src"
+cargo tree -e normal -p tunnel-capi --prefix none --format "{p}" | grep -v '(' | sort -u | while read -r name version; do
+  # The MIT text where a crate offers a choice, else the one it has.
+  for file in "$crates"/*/"$name-${version#v}"/{LICENSE-MIT*,LICENSE,LICENSE.txt,LICENSES/MIT*}; do
+    [ -f "$file" ] && cp "$file" "$licences/Rust-$name.txt" && continue 2
+  done
+  echo "no licence found for $name $version" >&2
+  exit 1
+done
 # Signed ad hoc (D31), with macOS's hardened runtime: no code slipped in through DYLD settings,
 # no other app reading Tunnel's memory. app/Tunnel.entitlements says why its one exception is there.
 codesign --force --options runtime --entitlements app/Tunnel.entitlements --sign - "$app" 2>&1 | grep -v "replacing existing signature" || true

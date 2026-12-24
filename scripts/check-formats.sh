@@ -41,10 +41,16 @@ lane() {
     # It quits by itself; one that doesn't within 60 s is stopped, and fails.
     TUNNEL_SELFTEST=qa TUNNEL_PROBE=picture TUNNEL_SLOT=$1 TUNNEL_TEST_VOLUME0=1 perl -e 'alarm 60; exec @ARGV' \
       "$app/Contents/MacOS/Tunnel" "${films[i]}" > "$logs/$(basename "${films[i]}").txt" 2>&1 || true
+    grep -q "this window can't be seen" "$logs/$(basename "${films[i]}").txt" && touch "$logs/unseen"
+    [[ ! -e "$logs/unseen" ]] || return 0
   done
 }
 for n in 0 1 2 3; do lane $n & done
 wait
+if [[ -e "$logs/unseen" ]]; then
+  echo "The test windows can't be seen (is something in full screen?), so macOS doesn't draw them. Nothing was checked."
+  exit 2
+fi
 
 failed=0
 for film in "${films[@]}"; do

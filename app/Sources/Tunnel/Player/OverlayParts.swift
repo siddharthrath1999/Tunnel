@@ -25,7 +25,7 @@ struct OverlayPreview {
     var pulse: Pulse?
     var resumeFrom: Double?
     var loading = false
-    var skip: String?
+    var skip: PlayerModel.Skip?
     var upNext: Double?
     /// A subtitle action in the Audio and Subtitles panel, lit as if the pointer were on it.
     var hoveredAction: String?

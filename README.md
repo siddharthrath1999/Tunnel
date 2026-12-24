@@ -95,6 +95,7 @@ Found a problem or have an idea? [Open an issue](https://github.com/siddharthrat
 You'll need an Apple silicon Mac with macOS 26 or later, Xcode 27 and a stable Rust toolchain.
 
 ```bash
+scripts/build-dav1d.sh        # dav1d, for AV1 on M1 and M2
 scripts/build-ffmpeg.sh       # FFmpeg, built LGPL-only
 scripts/build-libass.sh       # libass, for styled subtitles
 scripts/build-app.sh --open   # builds Tunnel.app and opens it
@@ -129,7 +130,7 @@ A Rust engine reads your files with FFmpeg and keeps sound and picture in step; 
 | --- | --- |
 | App | Swift and SwiftUI, macOS 26 and later, Apple silicon only |
 | Engine | Rust: reads files, keeps sound and picture in step, handles subtitles and the library |
-| File reading | FFmpeg, built LGPL-only |
+| File reading, and formats Apple doesn't decode | FFmpeg, built LGPL-only, with dav1d for AV1 |
 | Presentation | Apple's sample-buffer pipeline: hardware decoding, HDR and Dolby Vision mapping, picture in picture |
 | Styled subtitles | libass |
 | Posters and details | Your own NFO files and artwork first; TMDB if you switch it on |
@@ -144,7 +145,7 @@ Bug reports and ideas are very welcome as [issues](https://github.com/siddharthr
 
 ## Licence and credits
 
-Tunnel is licensed under the [Mozilla Public License 2.0](LICENSE). It's made with FFmpeg (LGPL 2.1 or later), libass, FreeType, HarfBuzz and FriBidi; the exact source of each is attached to every release. All third-party parts and their licences are in [LEGAL.md](LEGAL.md).
+Tunnel is licensed under the [Mozilla Public License 2.0](LICENSE). It's made with FFmpeg (LGPL 2.1 or later), dav1d, libass, FreeType, HarfBuzz and FriBidi; the exact source of each is attached to every release. All third-party parts and their licences are in [LEGAL.md](LEGAL.md).
 
 This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
 

@@ -590,6 +590,10 @@ struct LibraryEntry: Identifiable, Equatable, Sendable {
     var showBackdrop: URL?
     /// The year a show's file names give it ("Doctor.Who.2005.S01E01"), to look the right one up.
     var showYear: Int? = nil
+    /// TMDB says a scene comes during or after the film's credits.
+    var sceneAfterCredits = false
+    /// The film's details came from TMDB before Tunnel asked it about scenes after the credits.
+    var asksAboutCredits = false
 }
 
 /// A drive, or the Mac's own disk, as the sidebar shows it.
@@ -693,6 +697,8 @@ extension Library {
             if entry.year == nil { entry.year = tmdb.year }
             if entry.genres.isEmpty { entry.genres = tmdb.genres }
             if entry.certification == nil { entry.certification = tmdb.certification }
+            entry.sceneAfterCredits = tmdb.sceneAfterCredits ?? false
+            entry.asksAboutCredits = tmdb.source == nil && tmdb.sceneAfterCredits == nil
         }
     }
 

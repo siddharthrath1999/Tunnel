@@ -7,18 +7,18 @@ This page records Tunnel's licence stack and the legal choices behind it. It is 
 | Component | Licence | How Tunnel uses it |
 | --- | --- | --- |
 | Tunnel's own code | MPL-2.0 | Everything in this repository unless marked otherwise |
-| FFmpeg (libavformat, libavcodec, libswresample, libavutil) | LGPL-2.1-or-later | Built from source by `scripts/build-ffmpeg.sh` without `--enable-gpl` or `--enable-nonfree`; the script fails if either is enabled. Decoders: audio only (TrueHD/MLP, DTS, FLAC, Opus, Vorbis, Apple Lossless, PCM); MP3 and MP2 are only framed by FFmpeg and decoded by Apple |
+| FFmpeg (libavformat, libavcodec, libswresample, libavutil) | LGPL-2.1-or-later | Built from source by `scripts/build-ffmpeg.sh` without `--enable-gpl` or `--enable-nonfree`; the script fails if either is enabled. Sound decoders: TrueHD/MLP, DTS, FLAC, Opus, Vorbis, Apple Lossless, Windows Media Audio, PCM, Blu-ray's and DVD's LPCM, and a few kinds from old AVI and Flash files; MP3 and MP2 are only framed by FFmpeg and decoded by Apple. Picture decoders (since 1.1): VP8, VP9, MPEG-1, MPEG-2, MPEG-4 Part 2 (Xvid, DivX), Windows Media Video and VC-1, ProRes, Motion JPEG and Flash's (Sorenson H.263, VP6). H.264 and HEVC are decoded by Apple only |
 | libass 0.17.5 | ISC | Styled subtitles; built from source by `scripts/build-libass.sh` |
 | FreeType 2.15.0 (via libass) | FreeType License (chosen over its GPL option) | Font rendering |
 | HarfBuzz 15.2.0 (via libass) | MIT | Text shaping |
 | FriBidi 1.0.18 (via libass) | LGPL-2.1-or-later | Bidirectional text; static, so the same relinking note as FFmpeg applies |
-| dav1d (planned) | BSD-2-Clause | AV1 software decoding on M1 and M2 |
+| dav1d 1.5.5 | BSD-2-Clause, with the Alliance for Open Media's patent licence | AV1 decoding on Macs whose chip has no AV1 decoder (M1 and M2); built from source by `scripts/build-dav1d.sh` and called through FFmpeg |
 | Sparkle 2.11.0 | MIT (its notice ships in the app as `Sparkle-LICENSE.txt`) | In-app updates (D46): the framework as Sparkle builds and signs it |
 | `dolby_vision` Rust crate, with bitvec, bitvec_helpers, bitstream-io, crc, tinyvec, anyhow and their small helpers | MIT (the helpers: MIT, Apache-2.0 or Zlib, all permissive) | Reads and rewrites Dolby Vision RPUs to convert profile 7 to 8.1 |
 
-Rust dependencies and their licences: `cargo tree -e normal --format "{p} {l}"`. Release builds will bundle their licence notices, including the libass libraries' licence files (kept in `third_party/libass/licences`) and the FreeType License's required credit: "Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved."
+Rust dependencies and their licences: `cargo tree -e normal --format "{p} {l}"`. Since 1.1 every build carries their licence texts, and those of FFmpeg, dav1d and the libass libraries, in `Tunnel.app/Contents/Resources/Licences` (`scripts/build-app.sh`; up to 1.0.1 only Sparkle's went along). The FreeType License's required credit is in the About window: "Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved."
 
-**LGPL compliance.** FFmpeg and FriBidi are linked statically. Because Tunnel is open source, anyone can rebuild it, including against a modified FFmpeg or FriBidi, from this repository; `scripts/build-ffmpeg.sh` holds the exact configure line. Each GitHub release attaches the exact source of every library in that build (FFmpeg 9.1 from its official tag, and the libass, FreeType, HarfBuzz and FriBidi archives the build scripts download with pinned checksums), and the About window credits them. Releases are signed ad hoc and not notarised by Apple (the project doesn't pay for Apple's Developer Program), which adds no relinking restriction. *Open question:* a lawyer's review of this before 1.0.
+**LGPL compliance.** FFmpeg and FriBidi are linked statically. Because Tunnel is open source, anyone can rebuild it, including against a modified FFmpeg or FriBidi, from this repository; `scripts/build-ffmpeg.sh` holds the exact configure line. Each GitHub release attaches the exact source of every library in that build (FFmpeg 9.1 from its official tag, and the dav1d, libass, FreeType, HarfBuzz and FriBidi archives the build scripts download with pinned checksums), and the About window credits them. Releases are signed ad hoc and not notarised by Apple (the project doesn't pay for Apple's Developer Program), which adds no relinking restriction. *Open question:* a lawyer's review of this before 1.0.
 
 ## Methods from GPL projects, written afresh
 
@@ -30,7 +30,7 @@ Some of the best descriptions of what Tunnel needs come from GPL projects, so Tu
 
 ## Patents
 
-Tunnel prefers Apple's system decoders (VideoToolbox and AudioToolbox), which Apple licenses, for H.264, HEVC, AC-3 and E-AC-3. *Open question:* whether to keep FFmpeg's own software H.264/HEVC decoders as a fallback for files Apple's hardware rejects; to decide with a lawyer and record here. *Open question:* FFmpeg's TrueHD and DTS (including DTS-HD) decoders are in the build since prototype 4, because Apple has no decoder for them; whether any patents still apply to decoding them in software is for the same lawyer's review.
+Tunnel prefers Apple's system decoders (VideoToolbox and AudioToolbox), which Apple licenses, for H.264, HEVC, AC-3 and E-AC-3. *Open question:* whether to keep FFmpeg's own software H.264/HEVC decoders as a fallback for files Apple's hardware rejects; to decide with a lawyer and record here. *Open question:* FFmpeg's TrueHD and DTS (including DTS-HD) decoders are in the build since prototype 4, because Apple has no decoder for them; whether any patents still apply to decoding them in software is for the same lawyer's review. *Open question:* the picture decoders added in 1.1. VP8, VP9 and AV1 come with royalty-free patent licences from their makers; MPEG-2, MPEG-4 Part 2 and VC-1 had paid patent pools, and whether every patent has run out in every country is for that review too.
 
 ## Trademarks
 

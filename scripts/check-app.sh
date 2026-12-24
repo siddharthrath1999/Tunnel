@@ -61,6 +61,7 @@ windows() {
   run 0 clicks 200 qa clicks "$episode"
   run 0 loading 120 qa loading "$episode"
   run 0 episodes 240 qa episodes "$episode"
+  run 0 credits 120 qa credits "credits/The Night Ferry (2024).mkv"
   run 0 menu 180 qa menu "tracks/Many Tracks.mkv"
   run 0 subtitle-seek-srt 120 qa subtitle-seek p3-sdr-srt.mkv
   run 0 subtitle-seek-ass 120 qa subtitle-seek p3-sdr-ass.mkv

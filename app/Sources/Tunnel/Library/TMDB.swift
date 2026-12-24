@@ -39,6 +39,8 @@ enum TMDB {
         var episodes: [String: String]?
         /// Where it came from: nil for TMDB, else "tvmaze" or "anilist".
         var source: String? = nil
+        /// A film with a scene during or after its credits, for Skip Credits' warning. Nil: not asked yet.
+        var sceneAfterCredits: Bool? = nil
     }
 
     /// Where fetched posters and backdrops are kept (the tests keep their own).
@@ -95,7 +97,7 @@ enum TMDB {
             }
         }
         guard let id = found else { return nil }
-        let extra = kind == .movie ? "release_dates" : "content_ratings"
+        let extra = kind == .movie ? "release_dates,keywords" : "content_ratings"
         var info = try await get("\(kind.rawValue)/\(id)", [URLQueryItem(name: "language", value: language),
                                                              URLQueryItem(name: "append_to_response", value: extra)])
         if ((info["overview"] as? String) ?? "").isEmpty, language != "en-US", // no story in the viewer's language: TMDB's English one
@@ -110,6 +112,7 @@ enum TMDB {
                               certification: certification(info, kind: kind),
                               posterPath: info["poster_path"] as? String,
                               backdropPath: info["backdrop_path"] as? String)
+        if kind == .movie { details.sceneAfterCredits = sceneAfterCredits(info) }
         if kind == .tv, !seasons.isEmpty {
             var episodes: [String: String] = [:]
             for season in seasons.prefix(20) {
@@ -123,6 +126,12 @@ enum TMDB {
             details.episodes = episodes.isEmpty ? nil : episodes
         }
         return details
+    }
+
+    /// Whether a film's TMDB keywords say it has a scene during or after its credits.
+    static func sceneAfterCredits(_ info: [String: Any]) -> Bool {
+        let keywords = ((info["keywords"] as? [String: Any])?["keywords"] as? [[String: Any]]) ?? []
+        return keywords.contains { ["aftercreditsstinger", "duringcreditsstinger"].contains(($0["name"] as? String)?.lowercased()) }
     }
 
     /// A poster or backdrop, at a width TMDB offers ("w500", "w1280").

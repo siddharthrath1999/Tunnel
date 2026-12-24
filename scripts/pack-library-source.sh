@@ -2,11 +2,12 @@
 # Packs the exact source of the open-source libraries built into Tunnel, for attaching to
 # each GitHub release beside the disk image (LEGAL.md, "LGPL compliance"):
 #   build/Tunnel-<version>-library-source.tar
-# FFmpeg from its official tag (git archive of third_party/src/ffmpeg), and the libass,
-# FreeType, HarfBuzz and FriBidi archives scripts/build-libass.sh downloaded (checksums
-# pinned there), with the two build scripts, which hold the exact configure lines.
+# FFmpeg from its official tag (git archive of third_party/src/ffmpeg), and the dav1d, libass,
+# FreeType, HarfBuzz and FriBidi archives scripts/build-dav1d.sh and scripts/build-libass.sh
+# downloaded (checksums pinned there), with the three build scripts, which hold the exact
+# configure lines.
 #
-#   scripts/pack-library-source.sh    (after build-ffmpeg.sh and build-libass.sh)
+#   scripts/pack-library-source.sh    (after the three build scripts)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -28,8 +29,8 @@ whole() { xz -t "$1" 2>/dev/null && [ "$(xz -dc "$1" 2>/dev/null | head -c 1024 
 # The copies go first: on the external drive this is built on, xz writing the first file into a
 # new folder has left it empty while reporting success. So each archive is checked, and
 # FFmpeg's is made again if it didn't come out whole.
-cp scripts/build-ffmpeg.sh scripts/build-libass.sh "$WORK/"
-for archive in libass-0.17.5 freetype-2.15.0 harfbuzz-15.2.0 fribidi-1.0.18; do
+cp scripts/build-dav1d.sh scripts/build-ffmpeg.sh scripts/build-libass.sh "$WORK/"
+for archive in dav1d-1.5.5 libass-0.17.5 freetype-2.15.0 harfbuzz-15.2.0 fribidi-1.0.18; do
   cp "third_party/src/$archive.tar.xz" "$WORK/"
 done
 FFMPEG_ARCHIVE="$WORK/ffmpeg-${TAG#n}.tar.xz"
@@ -48,13 +49,14 @@ The source of the open-source libraries in Tunnel $VERSION${RELEASE:+ ($RELEASE)
 Tunnel links these libraries statically. This is their exact source, as built:
 
   ffmpeg-${TAG#n}.tar.xz       FFmpeg ${TAG#n}, LGPL 2.1 or later (official tag $TAG)
+  dav1d-1.5.5.tar.xz        dav1d, BSD 2-Clause
   libass-0.17.5.tar.xz      libass, ISC
   freetype-2.15.0.tar.xz    FreeType, FreeType License
   harfbuzz-15.2.0.tar.xz    HarfBuzz, MIT
   fribidi-1.0.18.tar.xz     FriBidi, LGPL 2.1 or later
 
-build-ffmpeg.sh and build-libass.sh are the scripts that built them, with the exact
-configure lines. FFmpeg is built without --enable-gpl and without --enable-nonfree.
+build-dav1d.sh, build-ffmpeg.sh and build-libass.sh are the scripts that built them, with
+the exact configure lines. FFmpeg is built without --enable-gpl and without --enable-nonfree.
 
 To rebuild Tunnel against your own changes to any of them, get Tunnel's source:
 https://github.com/siddharthrath1999/Tunnel (Mozilla Public License 2.0), put the

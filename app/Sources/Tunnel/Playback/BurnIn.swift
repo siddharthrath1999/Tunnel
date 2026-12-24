@@ -3,21 +3,25 @@
 // video isn't Dolby Vision, whose frames can't be drawn into) Tunnel decodes
 // the video itself with VideoToolbox, draws the subtitles into each frame with
 // Core Image, and enqueues the finished frames instead of the compressed ones.
+// Frames the engine decodes (`PictureDecoder`) are drawn into the same way.
 import AVFoundation
 import CoreImage
 import CTunnel
 import VideoToolbox
 
 final class BurnIn {
-    private var decoder: VTDecompressionSession
+    /// Apple's decoder; nil when the engine decodes this film's picture.
+    private var decoder: VTDecompressionSession?
     /// What `decoder` was made for: a film can change its picture's setup partway.
-    private var decoding: CMVideoFormatDescription
+    private var decoding: CMVideoFormatDescription?
     private let attributes: CFDictionary
     private let subtitles: OpaquePointer
     private let context = CIContext(options: [.cacheIntermediates: false])
     private var pool: CVPixelBufferPool?
     private var poolKey: (OSType, Int, Int) = (0, 0, 0)
-    private var format: CMVideoFormatDescription?
+    private var wrapper = FrameWrapper()
+    /// The picture's size the captions were last laid out for.
+    private var captionSize = (0, 0)
     private let lock = NSLock()
     private var decoded: [(image: CVImageBuffer, pts: CMTime, duration: CMTime)] = []
     private(set) var frames = 0
@@ -25,7 +29,8 @@ final class BurnIn {
     /// How bright subtitle white comes out in these frames, measured once.
     private(set) var white: String?
 
-    init?(format: CMVideoFormatDescription, tenBit: Bool, subtitles: OpaquePointer) {
+    /// `format`: what Apple's decoder is to decode, or nil for frames that come decoded.
+    init?(format: CMVideoFormatDescription?, tenBit: Bool, subtitles: OpaquePointer) {
         let pixelFormat = tenBit ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
             : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
         attributes = [
@@ -33,10 +38,11 @@ final class BurnIn {
             kCVPixelBufferIOSurfacePropertiesKey: [:] as [CFString: Any],
             kCVPixelBufferMetalCompatibilityKey: true,
         ] as [CFString: Any] as CFDictionary
+        self.subtitles = subtitles
+        guard let format else { return }
         guard let session = Self.makeDecoder(format, attributes) else { return nil }
         decoder = session
         decoding = format
-        self.subtitles = subtitles
     }
 
     private static func makeDecoder(_ format: CMVideoFormatDescription, _ attributes: CFDictionary) -> VTDecompressionSession? {
@@ -52,23 +58,24 @@ final class BurnIn {
     /// A new decoder where the old one can't take the picture's new setup, once the old one
     /// has handed over every frame it held back.
     private func follow(_ format: CMVideoFormatDescription) {
-        guard format !== decoding else { return }
+        guard format !== decoding, let decoder else { return }
         if !VTDecompressionSessionCanAcceptFormatDescription(decoder, formatDescription: format) {
             guard let next = Self.makeDecoder(format, attributes) else { return }
             VTDecompressionSessionFinishDelayedFrames(decoder)
             VTDecompressionSessionWaitForAsynchronousFrames(decoder)
             VTDecompressionSessionInvalidate(decoder)
-            decoder = next
+            self.decoder = next
         }
         decoding = format
     }
 
-    deinit { VTDecompressionSessionInvalidate(decoder) }
+    deinit { if let decoder { VTDecompressionSessionInvalidate(decoder) } }
 
     /// Decodes one compressed frame. Returns the finished frames the decoder
     /// has released, in display order, dropping any before `from`.
     func decode(_ sample: CMSampleBuffer, from: CMTime?) -> [CMSampleBuffer] {
         if let format = CMSampleBufferGetFormatDescription(sample) { follow(format) }
+        guard let decoder else { return [] }
         let status = VTDecompressionSessionDecodeFrame(
             decoder, sampleBuffer: sample, flags: [._EnableTemporalProcessing], infoFlagsOut: nil
         ) { [weak self] status, _, image, pts, duration in
@@ -83,6 +90,7 @@ final class BurnIn {
 
     /// At the end of the file: the frames the decoder held back for reordering.
     func finish(from: CMTime?) -> [CMSampleBuffer] {
+        guard let decoder else { return [] }
         VTDecompressionSessionFinishDelayedFrames(decoder)
         VTDecompressionSessionWaitForAsynchronousFrames(decoder)
         return collect(from: from)
@@ -95,13 +103,24 @@ final class BurnIn {
         lock.unlock()
         return ready.compactMap { frame in
             if let from, frame.pts.isValid, frame.pts < from { return nil }
-            return makeSample(burn(frame.image, at: frame.pts), pts: frame.pts, duration: frame.duration)
+            return finished(frame.image, pts: frame.pts, duration: frame.duration)
         }
+    }
+
+    /// A decoded frame with its captions drawn in, ready to show.
+    func finished(_ image: CVImageBuffer, pts: CMTime, duration: CMTime) -> CMSampleBuffer? {
+        wrapper.sample(burn(image, at: pts), pts: pts, duration: duration)
     }
 
     /// Draws the subtitles showing at `pts` into a copy of the frame.
     private func burn(_ image: CVImageBuffer, at pts: CMTime) -> CVImageBuffer {
         frames += 1
+        // Captions are drawn at the picture's own size, then scaled with it.
+        let size = (CVPixelBufferGetWidth(image), CVPixelBufferGetHeight(image))
+        if size != captionSize {
+            captionSize = size
+            tn_subtitles_set_size(subtitles, Int32(size.0), Int32(size.1), Int32(size.0), Int32(size.1))
+        }
         var caption = TNSubtitleImage()
         guard pts.isValid, tn_subtitles_render(subtitles, Int64(pts.seconds * 1000), &caption) == 1,
               let overlay = makeCaptionImage(caption),
@@ -117,42 +136,26 @@ final class BurnIn {
         CVBufferPropagateAttachments(image, target)
         context.render(placed.composited(over: base), to: target, bounds: base.extent, colorSpace: colorSpace)
         framesWithCaptions += 1
-        if white == nil { white = measureWhite(colorSpace, CVPixelBufferGetPixelFormatType(image)) }
+        if white == nil { white = measureWhite(colorSpace, CVPixelBufferGetPixelFormatType(target)) }
         return target
     }
 
     private func makeBuffer(like image: CVImageBuffer) -> CVPixelBuffer? {
-        let key = (CVPixelBufferGetPixelFormatType(image), CVPixelBufferGetWidth(image), CVPixelBufferGetHeight(image))
+        // Core Image draws into the usual kind of frame: half the colour detail, 8 or 10 bits.
+        let deep = [kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange, kCVPixelFormatType_420YpCbCr10BiPlanarFullRange,
+                    kCVPixelFormatType_422YpCbCr10BiPlanarVideoRange, kCVPixelFormatType_422YpCbCr10BiPlanarFullRange,
+                    kCVPixelFormatType_444YpCbCr10BiPlanarVideoRange, kCVPixelFormatType_444YpCbCr10BiPlanarFullRange]
+            .contains(CVPixelBufferGetPixelFormatType(image))
+        let key = (deep ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+                   CVPixelBufferGetWidth(image), CVPixelBufferGetHeight(image))
         if pool == nil || poolKey != key {
-            let attributes: [CFString: Any] = [
-                kCVPixelBufferPixelFormatTypeKey: NSNumber(value: key.0),
-                kCVPixelBufferWidthKey: key.1,
-                kCVPixelBufferHeightKey: key.2,
-                kCVPixelBufferIOSurfacePropertiesKey: [:] as [CFString: Any],
-                kCVPixelBufferMetalCompatibilityKey: true,
-            ]
-            pool = nil
-            CVPixelBufferPoolCreate(nil, nil, attributes as CFDictionary, &pool)
+            pool = makePixelBufferPool(key.0, width: key.1, height: key.2)
             poolKey = key
         }
         guard let pool else { return nil }
         var buffer: CVPixelBuffer?
         CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer)
         return buffer
-    }
-
-    private func makeSample(_ image: CVImageBuffer, pts: CMTime, duration: CMTime) -> CMSampleBuffer? {
-        if format == nil || !CMVideoFormatDescriptionMatchesImageBuffer(format!, imageBuffer: image) {
-            format = nil
-            CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: image, formatDescriptionOut: &format)
-        }
-        guard let format else { return nil }
-        var timing = CMSampleTimingInfo(duration: duration, presentationTimeStamp: pts, decodeTimeStamp: .invalid)
-        var sample: CMSampleBuffer?
-        CMSampleBufferCreateReadyWithImageBuffer(
-            allocator: nil, imageBuffer: image, formatDescription: format,
-            sampleTiming: &timing, sampleBufferOut: &sample)
-        return sample
     }
 
     /// Renders pure sRGB white the same way and reads it back: in PQ (HDR10)

@@ -41,6 +41,16 @@ document.querySelectorAll("video").forEach((video) => {
       if (video.currentSrc) video.load(); // back to its picture, even if it had already started
     }
   }
+  // Some versions of Safari refuse a film from a server that can't send it in parts, as
+  // Cloudflare's can't. Then the whole file comes at once (3 MB at most), and plays.
+  video.addEventListener("error", async () => {
+    const file = await fetch(video.currentSrc || video.src).catch(() => null);
+    if (!file?.ok) return;
+    video.src = URL.createObjectURL(await file.blob());
+    const film = video.closest(".film");
+    const inView = film ? film.dataset.pos === "0" && onScreen.has(reel) : onScreen.has(video);
+    if (inView && !reduce) video.play().catch(() => {});
+  }, { once: true });
   if (video.closest("[data-reel]")) return; // the reel plays only its film in focus
   video.addEventListener("shown", () => { if (!reduce) video.play().catch(() => {}); });
   video.addEventListener("hidden", () => video.pause());

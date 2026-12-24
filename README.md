@@ -14,8 +14,8 @@
 
 <p align="center">
   <a href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.0.1/Tunnel-1.0.1.dmg"><b>Download for Mac</b></a> ·
-  <a href="https://siddharthrath1999.github.io/Tunnel/">Website</a> ·
-  <a href="https://siddharthrath1999.github.io/Tunnel/install/">How to install</a> ·
+  <a href="https://tunnellabs.online/">Website</a> ·
+  <a href="https://tunnellabs.online/install/">How to install</a> ·
   <a href="#build-it-yourself">Build it yourself</a>
 </p>
 
@@ -70,7 +70,7 @@
 2. Drag Tunnel into Applications.
 3. Open it. The first time, macOS asks first: go to **System Settings › Privacy & Security** and click **Open Anyway**.
 
-Why the extra step? Tunnel isn't notarized by Apple: that needs a paid Apple Developer membership ($99 a year), and Tunnel is free and makes no money. The [install guide](https://siddharthrath1999.github.io/Tunnel/install/) walks through it, with what to do if macOS says the app is damaged and how to check your download.
+Why the extra step? Tunnel isn't notarized by Apple: that needs a paid Apple Developer membership ($99 a year), and Tunnel is free and makes no money. The [install guide](https://tunnellabs.online/install/) walks through it, with what to do if macOS says the app is damaged and how to check your download.
 
 ## What's next
 

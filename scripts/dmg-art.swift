@@ -87,7 +87,7 @@ func draw() {
     NSRect(x: 40, y: 344, width: 580, height: 1).fill()
     text("First time opening Tunnel? macOS stops it once, as Tunnel isn’t notarized by Apple.",
          points: 12, weight: .regular, color: cream.withAlphaComponent(0.72), centredAt: 364)
-    text("How to open it: siddharthrath1999.github.io/Tunnel/install",
+    text("How to open it: tunnellabs.online/install",
          points: 12, weight: .medium, color: lamp, centredAt: 384)
 }
 

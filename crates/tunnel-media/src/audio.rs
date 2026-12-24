@@ -1,5 +1,6 @@
 //! Decodes the audio Apple can't take from these containers (TrueHD, DTS
-//! including DTS-HD, FLAC, Opus, Vorbis and PCM) to interleaved 32-bit float,
+//! including DTS-HD, FLAC, Opus, Vorbis, Windows Media Audio, PCM and the rest
+//! `scripts/build-ffmpeg.sh` lists) to interleaved 32-bit float,
 //! keeping FFmpeg's channel order and positions so the app can label every
 //! channel for Apple's renderer and spatial audio (prototype 4). Dolby Atmos
 //! in TrueHD becomes its 7.1 bed: the objects can only be rendered by Dolby.
@@ -96,11 +97,15 @@ impl AudioDecoder {
             if (*packet).stream_index as usize != self.stream {
                 return Err(Error::other("packet from another stream"));
             }
+            // An empty packet would tell FFmpeg the film is over.
+            if (*packet).size <= 0 || (*packet).data.is_null() {
+                return Ok(());
+            }
             ff::avcodec_send_packet(self.ctx, packet)
         };
         // A full decoder (EAGAIN) means frames are waiting; the caller drains
         // them with `receive` and the next packet goes in then.
-        if rc < 0 && rc != averror_eagain() {
+        if rc < 0 && rc != crate::averror_eagain() {
             return Err(Error::from_av(rc));
         }
         Ok(())
@@ -113,7 +118,7 @@ impl AudioDecoder {
         unsafe {
             ff::av_frame_unref(self.frame);
             let rc = ff::avcodec_receive_frame(self.ctx, self.frame);
-            if rc == averror_eagain() || rc == crate::AVERROR_EOF {
+            if rc == crate::averror_eagain() || rc == crate::AVERROR_EOF {
                 return Ok(None);
             }
             if rc < 0 {
@@ -159,10 +164,6 @@ impl Drop for AudioDecoder {
             ff::avcodec_free_context(&mut self.ctx);
         }
     }
-}
-
-fn averror_eagain() -> i32 {
-    -35 // AVERROR(EAGAIN) on macOS
 }
 
 /// The channel bits of a layout, falling back to FFmpeg's default layout for

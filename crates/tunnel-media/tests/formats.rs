@@ -1,10 +1,12 @@
 //! Films as TS, M2TS and AVI store them, read the way the app reads them: every picture there, in
 //! a form Apple's decoder takes, timed from zero, and jumps landing on a full picture. The films
 //! are testdata/formats (scripts/make-format-clips.sh); each is skipped when it isn't there.
+//! Pictures Apple can't take are decoded here, and each frame's number read off its pixels.
 //! `scripts/check-formats.sh` checks the same films on screen.
 
 use std::path::{Path, PathBuf};
 
+use tunnel_media::video::{Chroma, VideoDecoder, VideoFrame};
 use tunnel_media::{Demuxer, MediaKind, NO_TIMESTAMP};
 
 /// Each film, how many pictures it has, and how often one is full.
@@ -19,6 +21,29 @@ const FILMS: &[(&str, usize, f64)] = &[
     ("TS in two fields.ts", 200, 1.0),
     ("TS cut mid-scene.ts", 228, 2.5),
     ("TS that changes size.ts", 288, 2.0),
+    ("H.264 in FLV.flv", 288, 2.0),
+    ("Blu-ray LPCM.m2ts", 288, 2.0),
+];
+
+/// Films whose picture the engine decodes: how many pixels, bits and frames, and how far apart
+/// its full pictures are.
+const DECODED: &[(&str, (usize, usize), u8, usize, f64)] = &[
+    ("VP9 WebM.webm", (640, 360), 8, 288, 6.0),
+    ("VP9 in 10 bits.webm", (640, 360), 10, 288, 6.0),
+    ("VP8 WebM.webm", (640, 360), 8, 288, 6.0),
+    ("Xvid AVI.avi", (640, 360), 8, 288, 2.0),
+    ("DivX 3 AVI.avi", (640, 360), 8, 288, 2.0),
+    ("Motion JPEG AVI.avi", (640, 360), 8, 288, 0.1),
+    ("MPEG-2 TS.ts", (640, 360), 8, 288, 0.6),
+    ("DVD VOB.vob", (720, 480), 8, 288, 0.6),
+    ("MPEG-1 MPG.mpg", (640, 360), 8, 288, 0.6),
+    ("Windows Media 8.wmv", (640, 360), 8, 288, 2.0),
+    ("Windows Media 7.wmv", (640, 360), 8, 288, 2.0),
+    ("Flash FLV.flv", (640, 360), 8, 288, 2.0),
+    ("ProRes.mov", (640, 360), 10, 288, 0.1),
+    ("ProRes 4444.mov", (640, 360), 10, 288, 0.1),
+    ("AV1.mkv", (640, 360), 8, 288, 2.1),
+    ("AV1 in 10 bits.mp4", (640, 360), 10, 288, 2.1),
 ];
 
 fn film(name: &str) -> Option<PathBuf> {
@@ -135,5 +160,178 @@ fn sound_alone_can_be_read_from_anywhere() {
                 "{name}: sound from {target} starts at {from}"
             );
         }
+    }
+}
+
+/// Copies the frame just received and reads the number it carries: ten blocks along the top,
+/// white for 1, the smallest first. Also its two planes, for a look at the colour.
+fn number(decoder: &VideoDecoder, frame: &VideoFrame) -> (usize, Vec<u8>, Vec<u8>) {
+    let bytes = usize::from(frame.bit_depth).div_ceil(8);
+    let stride = frame.width * bytes + 64; // rows with room to spare, as Apple's buffers have
+    let mut luma = vec![0; stride * frame.height];
+    let mut chroma = vec![0; stride * 2 * frame.height];
+    decoder
+        .copy(&mut luma, stride, &mut chroma, stride * 2)
+        .expect("a copy");
+    let row = 10 * stride;
+    let number = (0..10)
+        .filter(|i| {
+            let x = frame.width * (2 * i + 1) / 20;
+            // The brightest byte of a sample is its last.
+            luma[row + x * bytes + bytes - 1] > 128
+        })
+        .map(|i| 1 << i)
+        .sum();
+    (number, luma, chroma)
+}
+
+fn decode_all(decoder: &mut VideoDecoder, mut each: impl FnMut(&VideoDecoder, VideoFrame)) {
+    while let Some(frame) = decoder.receive().expect("a frame") {
+        each(decoder, frame);
+    }
+}
+
+#[test]
+fn the_engine_decodes_every_picture_in_order() {
+    for &(name, size, bits, expected, _) in DECODED {
+        let Some(path) = film(name) else { continue };
+        let mut film = Demuxer::open(&path).expect(name);
+        let (video, tick) = stream(&film, MediaKind::Video).expect(name);
+        assert!(film.streams()[video].decodable, "{name}: decodable");
+        let mut decoder = VideoDecoder::open(&film, video, false).expect(name);
+        let mut seen = Vec::new();
+        let mut look = |decoder: &VideoDecoder, frame: VideoFrame| {
+            assert_eq!((frame.width, frame.height), size, "{name}");
+            assert_eq!(frame.bit_depth, bits, "{name}");
+            let expected = match name {
+                "ProRes.mov" => Chroma::C422,
+                "ProRes 4444.mov" => Chroma::C444,
+                _ => Chroma::C420,
+            };
+            assert_eq!(frame.chroma, expected, "{name}");
+            assert_ne!(frame.pts, NO_TIMESTAMP, "{name}: a time for each");
+            seen.push((number(decoder, &frame).0, frame.pts as f64 * tick));
+        };
+        while let Some(packet) = film.read().expect(name) {
+            if packet.stream_index == video {
+                decoder.send_current(&film).expect(name);
+                decode_all(&mut decoder, &mut look);
+            }
+        }
+        decoder.finish();
+        decode_all(&mut decoder, &mut look);
+        assert_eq!(seen.len(), expected, "{name}: every picture");
+        // (DivX 3's writer left out one frame's place, right after the first.)
+        let late = if name.starts_with("DivX 3") { 1.0 } else { 0.0 };
+        for (i, (number, time)) in seen.iter().enumerate() {
+            assert_eq!(*number, i, "{name}: in order");
+            let at = (i as f64 + if i > 0 { late } else { 0.0 }) / 24.0;
+            assert!(
+                (time - at).abs() < 0.05,
+                "{name}: picture {i} shows at {time}, not {at}"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_engine_decodes_the_right_picture_after_a_jump() {
+    for &(name, _, _, _, group) in DECODED {
+        let Some(path) = film(name) else { continue };
+        let mut film = Demuxer::open(&path).expect(name);
+        let (video, tick) = stream(&film, MediaKind::Video).expect(name);
+        let mut decoder = VideoDecoder::open(&film, video, false).expect(name);
+        let mut single = VideoDecoder::open(&film, video, true).expect(name);
+        for target in [7.0, 3.3, 5.05, 0.0, film.duration_seconds() - 0.5] {
+            // Playing on from there: the frame that's on screen at the target is the right one.
+            film.seek(target).expect(name);
+            decoder.flush();
+            let shown = 'found: loop {
+                match film.read().expect(name) {
+                    Some(packet) if packet.stream_index == video => {
+                        decoder.send_current(&film).expect(name);
+                    }
+                    Some(_) => continue,
+                    None => decoder.finish(),
+                }
+                while let Some(frame) = decoder.receive().expect(name) {
+                    if (frame.pts + frame.duration) as f64 * tick > target {
+                        break 'found (number(&decoder, &frame).0, frame.pts as f64 * tick);
+                    }
+                }
+            };
+            assert!(
+                (shown.0 as f64 / 24.0 - target).abs() < 0.13 && shown.1 < target + 0.09,
+                "{name}: a jump to {target} shows picture {} at {}",
+                shown.0,
+                shown.1
+            );
+            // A preview: one full picture by itself, from just before.
+            film.seek(target).expect(name);
+            loop {
+                let packet = film.read().expect(name).expect(name);
+                if packet.stream_index == video && packet.keyframe {
+                    break;
+                }
+            }
+            single.flush();
+            single.send_current(&film).expect(name);
+            single.finish();
+            let frame = single.receive().expect(name).expect(name);
+            let time = number(&single, &frame).0 as f64 / 24.0;
+            assert!(
+                time < target + 0.13 && time > target - group - 0.6,
+                "{name}: the preview for {target} is from {time}"
+            );
+        }
+    }
+}
+
+#[test]
+fn colour_lands_where_it_belongs() {
+    // Blue and yellow bars in the test picture have the most and the least blue in them; every
+    // layout has to put both in the first of the two colour samples, at the same places.
+    let mut seen: Vec<(String, f64, f64)> = Vec::new();
+    for &(name, size, _, _, _) in DECODED {
+        let Some(path) = film(name) else { continue };
+        let mut film = Demuxer::open(&path).expect(name);
+        let (video, _) = stream(&film, MediaKind::Video).expect(name);
+        let mut decoder = VideoDecoder::open(&film, video, true).expect(name);
+        while film.read().expect(name).expect(name).stream_index != video {}
+        decoder.send_current(&film).expect(name);
+        decoder.finish();
+        let frame = decoder.receive().expect(name).expect(name);
+        let (_, _, chroma) = number(&decoder, &frame);
+        let bytes = usize::from(frame.bit_depth).div_ceil(8);
+        let stride = (frame.width * bytes + 64) * 2;
+        let (across, rows) = match frame.chroma {
+            Chroma::C420 => (size.0 / 2, size.1 / 2),
+            Chroma::C422 => (size.0 / 2, size.1),
+            Chroma::C444 => size,
+        };
+        let mean = |which: usize| {
+            // The left half's average: enough to tell the two samples apart, and the picture's sides.
+            let mut sum = 0u64;
+            for y in rows / 4..rows {
+                for x in 0..across / 2 {
+                    sum += u64::from(chroma[y * stride + (x * 2 + which) * bytes + bytes - 1]);
+                }
+            }
+            sum as f64 / ((rows - rows / 4) * (across / 2)) as f64
+        };
+        seen.push((name.to_owned(), mean(0), mean(1)));
+    }
+    let Some((_, cb, cr)) = seen.iter().find(|s| s.0.starts_with("ProRes.mov")).cloned() else {
+        return;
+    };
+    assert!(
+        (cb - cr).abs() > 4.0,
+        "the test picture tells them apart: {cb} {cr}"
+    );
+    for (name, own_cb, own_cr) in seen.iter().filter(|s| !s.0.starts_with("Motion")) {
+        assert!(
+            (own_cb - cb).abs() < 2.5 && (own_cr - cr).abs() < 2.5,
+            "{name}: {own_cb} {own_cr}, not {cb} {cr}"
+        );
     }
 }

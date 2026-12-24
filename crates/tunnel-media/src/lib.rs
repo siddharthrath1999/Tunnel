@@ -16,11 +16,14 @@ pub mod eac3;
 pub mod h264;
 pub mod hevc;
 mod pictures;
+pub mod video;
 
 use pictures::{Picture, Pictures};
 
 /// FFmpeg's end-of-file error code: `-MKTAG('E','O','F',' ')`.
 pub const AVERROR_EOF: i32 = -0x2046_4F45;
+/// FFmpeg's code for a file that isn't what it should be: `-MKTAG('I','N','D','A')`.
+const AVERROR_INVALIDDATA: i32 = -0x4144_4E49;
 /// Marks a timestamp FFmpeg doesn't know.
 pub const NO_TIMESTAMP: i64 = i64::MIN;
 
@@ -29,9 +32,12 @@ const AV_DISPOSITION_DEFAULT: c_int = 1 << 0;
 const AV_DISPOSITION_FORCED: c_int = 1 << 6;
 const AV_DISPOSITION_ATTACHED_PIC: c_int = 1 << 10;
 const AV_TIME_BASE: f64 = 1_000_000.0;
-/// How far before a jump's target a transport stream is searched for a full picture, in
+/// How far before a jump's target a broadcast stream is searched for a full picture, in
 /// microseconds: they come every half second to two seconds in most, ten at the outside.
 const LOOK_BACK: [i64; 4] = [1_000_000, 3_000_000, 8_000_000, 20_000_000];
+/// The same for Windows Media and Flash files: most jumps land well, so the first try is the
+/// target itself. (Flash files end with a marker that passes for a full picture.)
+const LOOK_BACK_INDEXED: [i64; 4] = [0, 3_000_000, 10_000_000, 30_000_000];
 /// Packets read at most to learn what a file's headers leave out, or to find a full picture.
 const MOST_READ_AHEAD: usize = 4_000;
 
@@ -66,6 +72,11 @@ impl fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
+
+/// FFmpeg's "not now: hand over more, or take what's ready" (`AVERROR(EAGAIN)` on macOS).
+pub(crate) fn averror_eagain() -> i32 {
+    -35
+}
 
 /// Human-readable text for an FFmpeg error code.
 pub fn error_string(code: i32) -> String {
@@ -284,7 +295,9 @@ pub struct StreamInfo {
     pub height: i32,
     pub sample_aspect_ratio: (i32, i32),
     pub frame_rate: (i32, i32),
-    /// Luma bit depth from the stream's own header (HEVC for now); 0 when unknown.
+    /// Whether the engine has a decoder for it: pictures ([`video`]) and sound ([`audio`]).
+    pub decodable: bool,
+    /// Luma bit depth, from the stream's own header or its decoder; 0 when unknown.
     pub bit_depth: u8,
     /// ITU-T H.273 code points (FFmpeg's `AVCOL_*` values).
     pub color_primaries: i32,
@@ -375,12 +388,20 @@ pub struct Demuxer {
     current: Option<Picture>,
     /// Setup bytes a stream no longer uses: the app may still point at them.
     retired: Vec<Vec<u8>>,
-    /// Where the file's own clock starts, in microseconds. Transport streams start it
+    /// Where the file's own clock starts, in microseconds. Broadcast streams start it
     /// anywhere (a recording at hours, a Blu-ray at 11 minutes), so theirs is taken off
     /// every time, and films start at zero; 0 for every other kind of file.
     start: i64,
-    /// A transport stream: no index, so jumps have to look for a full picture.
+    /// A broadcast stream, a transport stream (.ts, .m2ts) or a program stream (.mpg, .vob):
+    /// no index, so jumps have to look for a full picture, and the pictures' own word on their
+    /// shape beats the file's.
+    broadcast: bool,
+    /// The transport kind of the two.
     transport_stream: bool,
+    /// How far back jumps look for a full picture, where the file may have no index.
+    look_back: Option<&'static [i64; 4]>,
+    /// AVI and Matroska may give only the order pictures are decoded in, not when they show.
+    may_be_untimed: bool,
     /// The stream seeks go by once the demuxer reads only one stream (`read_only`); -1 before.
     seek_stream: i32,
 }
@@ -402,6 +423,14 @@ impl Demuxer {
         if rc < 0 {
             return Err(Error::from_av(rc));
         }
+        // SAFETY: FFmpeg names every input format with a static string.
+        let container = unsafe { CStr::from_ptr((*(*ctx).iformat).name) };
+        // Bare pictures without a file around them (or damage that looks like it): no times, no
+        // sound, no jumps. FFmpeg knows them only to recognise what's inside a program stream.
+        if [c"mpegvideo", c"h264", c"hevc"].contains(&container) {
+            unsafe { ff::avformat_close_input(&mut ctx) };
+            return Err(Error::from_av(AVERROR_INVALIDDATA));
+        }
         // SAFETY: `ctx` was just opened successfully.
         let rc = unsafe { ff::avformat_find_stream_info(ctx, ptr::null_mut()) };
         if rc < 0 {
@@ -415,9 +444,8 @@ impl Demuxer {
         }
         // SAFETY: `ctx` is open and its streams are initialised.
         let streams = unsafe { read_streams(ctx) };
-        // SAFETY: FFmpeg names every input format with a static string.
-        let container = unsafe { CStr::from_ptr((*(*ctx).iformat).name) };
         let transport_stream = container == c"mpegts";
+        let broadcast = transport_stream || container == c"mpeg";
         let start_time = unsafe { (*ctx).start_time };
         let mut demuxer = Self {
             ctx,
@@ -429,15 +457,24 @@ impl Demuxer {
             ready: VecDeque::new(),
             current: None,
             retired: Vec::new(),
-            start: if transport_stream && start_time != NO_TIMESTAMP {
+            start: if broadcast && start_time != NO_TIMESTAMP {
                 start_time
             } else {
                 0
             },
+            broadcast,
             transport_stream,
+            look_back: if broadcast {
+                Some(&LOOK_BACK)
+            } else if container == c"asf" || container == c"flv" {
+                Some(&LOOK_BACK_INDEXED)
+            } else {
+                None
+            },
+            may_be_untimed: container == c"avi" || container == c"matroska,webm",
             seek_stream: -1,
         };
-        demuxer.prepare(transport_stream || container == c"avi");
+        demuxer.prepare(broadcast || container == c"avi");
         Ok(demuxer)
     }
 
@@ -585,6 +622,11 @@ impl Demuxer {
             let ctx = &*self.ctx;
             (index < ctx.nb_streams as usize).then(|| *ctx.streams.add(index))
         }
+    }
+
+    /// Whether the file may leave out when its pictures show (see [`video`]).
+    pub(crate) fn may_be_untimed(&self) -> bool {
+        self.may_be_untimed
     }
 
     /// The packet the last `read` returned (FFmpeg's own, with side data).
@@ -793,21 +835,19 @@ impl Demuxer {
             }
         }
         let target = (seconds.max(0.0) * AV_TIME_BASE) as i64;
-        let Some(video) = self
-            .transport_stream
-            .then(|| self.picture_stream())
-            .flatten()
-        else {
+        let (Some(look_back), Some(video)) = (self.look_back, self.picture_stream()) else {
             return self.seek_file(target);
         };
-        // A transport stream has no index, so FFmpeg lands anywhere: look a little before the
-        // target for a full picture, and further back if there's none.
-        for back in LOOK_BACK {
+        // Without an index FFmpeg lands anywhere: look a little before the target for a full
+        // picture, and further back if there's none.
+        for &back in look_back {
             let beginning = target <= back;
             // The first pictures are decoded a moment before the film's start: aim well before
             // it, and FFmpeg goes to the file's first byte.
-            self.seek_file(if beginning {
+            self.seek_file(if beginning && self.broadcast {
                 -LOOK_BACK[3]
+            } else if beginning {
+                0
             } else {
                 target - back
             })?;
@@ -863,12 +903,20 @@ impl Demuxer {
         // SAFETY: `ctx` and `packet` are valid; `seek_stream` is one of its streams when set.
         let rc = unsafe {
             ff::av_packet_unref(self.packet);
-            if self.seek_stream >= 0 {
+            let target = if self.seek_stream >= 0 {
                 let st = *(*self.ctx).streams.add(self.seek_stream as usize);
-                let ts = ff::av_rescale_q(target, MICROSECONDS, (*st).time_base);
-                ff::avformat_seek_file(self.ctx, self.seek_stream, i64::MIN, ts, ts, 0)
+                ff::av_rescale_q(target, MICROSECONDS, (*st).time_base)
             } else {
-                ff::avformat_seek_file(self.ctx, -1, i64::MIN, target, target, 0)
+                target
+            };
+            let rc =
+                ff::avformat_seek_file(self.ctx, self.seek_stream, i64::MIN, target, target, 0);
+            if rc < 0 {
+                // Nothing before the target (Flash files begin a moment after zero): go to the
+                // first full picture after it.
+                ff::av_seek_frame(self.ctx, self.seek_stream, target, 0)
+            } else {
+                rc
             }
         };
         if rc < 0 {
@@ -1104,8 +1152,13 @@ unsafe fn stream_info(st: &ff::AVStream, index: usize) -> StreamInfo {
             width: par.width,
             height: par.height,
             sample_aspect_ratio: (par.sample_aspect_ratio.num, par.sample_aspect_ratio.den),
-            frame_rate: (st.avg_frame_rate.num, st.avg_frame_rate.den),
-            bit_depth: 0,
+            frame_rate: frame_rate(st),
+            decodable: video::VideoDecoder::exists_for(par.codec_id),
+            bit_depth: if kind == MediaKind::Video {
+                bit_depth(par.format)
+            } else {
+                0
+            },
             color_primaries: par.color_primaries as i32,
             color_transfer: par.color_trc as i32,
             color_matrix: par.color_space as i32,
@@ -1130,6 +1183,22 @@ unsafe fn stream_info(st: &ff::AVStream, index: usize) -> StreamInfo {
             mime_type: dict_value(st.metadata, c"mimetype"),
         }
     }
+}
+
+/// Frames a second: the average, or the codec's own word where the file gives no average.
+fn frame_rate(st: &ff::AVStream) -> (i32, i32) {
+    let known = |r: ff::AVRational| (r.num > 0 && r.den > 0).then_some((r.num, r.den));
+    known(st.avg_frame_rate)
+        .or_else(|| known(st.r_frame_rate))
+        .unwrap_or((st.avg_frame_rate.num, st.avg_frame_rate.den))
+}
+
+/// The bits in a pixel format's brightness samples; 0 when FFmpeg doesn't know the format.
+fn bit_depth(format: i32) -> u8 {
+    // SAFETY: a lookup in FFmpeg's own table, null for a format it doesn't have.
+    unsafe { ff::av_pix_fmt_desc_get(format).as_ref() }
+        .and_then(|d| u8::try_from(d.comp[0].depth).ok())
+        .unwrap_or(0)
 }
 
 /// Corrects what the container says before the app sees it, and returns the

@@ -28,7 +28,8 @@ Tunnel is a free, open-source (MPL-2.0) video player for Apple Silicon Macs. A R
 | `scripts/make-update-key.swift`, `scripts/appcast.swift` | In-app updates (Sparkle, D46): the update-signing key (made once, kept in Keys and Secrets, never in git), and adding a signed release to `site/appcast.xml`, the list of versions the app checks |
 | `scripts/pack-library-source.sh` | Packs the LGPL libraries' exact source for each release |
 | `docs/releasing.md` | How to make a release |
-| `site/` | The website (GitHub Pages, published by `.github/workflows/pages.yml`): home page and install guide |
+| `site/` | The website: home page and install guide. Two places publish it (D55): Cloudflare at tunnellabs.online, by hand with `scripts/publish-site.sh` after pushing; and GitHub Pages at the old address, by itself (`.github/workflows/pages.yml`), whose pages send people on and whose `appcast.xml` is where Tunnel looks for updates |
+| `scripts/publish-site.sh` | Publishes `site/` to Cloudflare (files only, `wrangler.jsonc`, the free plan), then checks every live file is ours, byte for byte; `--check` only checks |
 | `scripts/make-loops.sh` | Makes the website's, README's and Notion's moving pictures of Tunnel (videos and GIFs in `site/assets/loops`) from the real player controls drawn frame by frame |
 | `scripts/make-demo-library.sh` | Makes a demo library of made-up films (art by `scripts/demo-art.swift`) for pictures of Tunnel; open it with `TUNNEL_SELFTEST=library-demo TUNNEL_DEMO=testdata/demo` |
 | `scripts/build-ffmpeg.sh` | Builds the LGPL-only FFmpeg into `third_party/ffmpeg` and checks its licence |

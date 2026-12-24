@@ -101,7 +101,12 @@ enum IntroFinder {
         SHA256.hash(data: Data(text.utf8)).prefix(16).map { String(format: "%02x", $0) }.joined()
     }
 
-    private static func keep<T: Encodable>(_ value: T, at file: URL) {
+    /// Where something found out about a film is kept: a changed file is looked at again.
+    static func keptFile(for url: URL, kind: String) -> URL {
+        cacheFolder.appendingPathComponent(key(for: identity(of: url).text) + "." + kind)
+    }
+
+    static func keep<T: Encodable>(_ value: T, at file: URL) {
         let encoder = PropertyListEncoder()
         encoder.outputFormat = .binary
         guard let data = try? encoder.encode(value) else { return }

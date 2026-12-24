@@ -287,7 +287,7 @@ private struct PauseScreen: View {
     }
 }
 
-/// Skip Intro (or Skip Recap) and Up Next, in their one fixed spot: bottom right, above the
+/// Skip Intro (or Skip Recap, or Skip Credits) and Up Next, in their one fixed spot: bottom right, above the
 /// bar. The window lets that spot's buttons take clicks even while the controls are hidden.
 private struct CornerCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -296,15 +296,24 @@ private struct CornerCard: View {
 
     var body: some View {
         let upNext = preview.upNext ?? model.upNextProgress
-        let skip = preview.skip ?? model.skippable?.label
+        let skip = preview.skip ?? model.skippable
         VStack(alignment: .trailing, spacing: 0) {
             Spacer(minLength: 0)
             if let upNext {
                 UpNextCard(model: model, next: model.nextEpisodeName ?? "S1 · E4  The Keeper’s Daughter", progress: upNext)
                     .transition(.moving(.move(edge: .trailing).combined(with: .opacity), reduced: reduceMotion))
             } else if let skip {
-                Button { model.skipIntro() } label: { Text(skip).frame(width: 96) }
-                    .buttonStyle(PillButtonStyle())
+                VStack(alignment: .trailing, spacing: 10) {
+                    if let note = skip.note {
+                        Text(note)
+                            .font(.system(size: 15))
+                            .foregroundStyle(.white.opacity(0.78))
+                            .lineLimit(1)
+                            .shadow(color: .black.opacity(0.6), radius: 6)
+                    }
+                    Button { model.takeSkip() } label: { Text(skip.label).frame(minWidth: 96) }
+                        .buttonStyle(PillButtonStyle())
+                }
                     .transition(.moving(.opacity.combined(with: .scale(scale: 0.9, anchor: .trailing)), reduced: reduceMotion))
             }
         }

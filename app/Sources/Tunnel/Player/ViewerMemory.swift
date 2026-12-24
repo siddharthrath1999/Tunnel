@@ -89,6 +89,10 @@ enum ViewerMemory {
         positions = all
     }
 
+    /// Ticks a film as watched wherever it was left, with nothing to resume: the viewer is done
+    /// with it (Skip Credits, or closed during them).
+    static func finish(_ url: URL) { remember(1, duration: 1, for: url) }
+
     /// Where `url` was left and how long it is, for "Continue watching" (without opening it).
     static func place(for url: URL) -> (time: Double, duration: Double)? {
         guard let entry = positions[key(for: url)], let time = entry["time"], let duration = entry["duration"],

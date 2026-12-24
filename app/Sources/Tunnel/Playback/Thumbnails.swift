@@ -1,6 +1,6 @@
 // Preview pictures for the timeline: the frame near the time under the
 // pointer. A second reader fetches it, so playback never waits; VideoToolbox
-// decodes it, and HDR is tone-mapped to standard range so previews of HDR
+// decodes it (or the engine, where Apple can't), and HDR is tone-mapped to standard range so previews of HDR
 // films look right. Pictures are kept for every few seconds of the film.
 import CoreImage
 import CoreImage.CIFilterBuiltins
@@ -12,10 +12,9 @@ import VideoToolbox
 final class Thumbnails: @unchecked Sendable {
     /// One picture stands for this many seconds.
     static let step = 4.0
-    /// Pictures are this wide, in pixels.
-    static let width: CGFloat = 320
-
     private let path: String
+    /// Pictures are this wide, in pixels.
+    private let width: CGFloat
     private let queue = DispatchQueue(label: "app.tunnel.thumbnails", qos: .userInitiated)
     private let lock = NSLock()
     private var latest = 0
@@ -24,6 +23,7 @@ final class Thumbnails: @unchecked Sendable {
     private var info: TNStreamInfo?
     private var format: CMVideoFormatDescription?
     private var decoder: VTDecompressionSession?
+    private var pictures: PictureDecoder?
     private var cache: [Int: CGImage] = [:]
     private var order: [Int] = []
     private var idleClose: DispatchWorkItem?
@@ -34,7 +34,10 @@ final class Thumbnails: @unchecked Sendable {
     /// One for every reader, made on first use off the main thread: making one takes a while.
     private static let context = CIContext(options: [.cacheIntermediates: false])
 
-    init(path: String) { self.path = path }
+    init(path: String, width: CGFloat = 320) {
+        self.path = path
+        self.width = width
+    }
 
     deinit {
         if let demuxer { tn_demuxer_close(demuxer) }
@@ -54,13 +57,30 @@ final class Thumbnails: @unchecked Sendable {
         }
     }
 
-    /// Lets go of the file at once, so its drive can be ejected.
-    func letGo() { queue.sync { closeFile() } }
+    /// The full picture at `seconds` or just before, right away and not kept (CreditsFinder).
+    func look(at seconds: Double) -> (picture: CGImage, time: Double)? { queue.sync { picture(near: seconds) } }
+
+    /// Lets go of the file at once, so its drive can be ejected. `forGood`: no more pictures after this.
+    func letGo(forGood: Bool = false, now: Bool = true) {
+        let close = { [self] in
+            closeFile()
+            if forGood { unusable = true }
+        }
+        if now { queue.sync(execute: close) } else { queue.async(execute: close) }
+    }
 
     private func make(_ slot: Int) -> CGImage? {
+        guard let image = picture(near: Double(slot) * Self.step)?.picture else { return nil }
+        cache[slot] = image
+        order.append(slot)
+        if order.count > 150 { cache[order.removeFirst()] = nil }
+        return image
+    }
+
+    private func picture(near seconds: Double) -> (picture: CGImage, time: Double)? {
         guard openIfNeeded(), let demuxer, let index = info?.index else { return nil }
         scheduleClose()
-        guard tn_demuxer_seek(demuxer, Double(slot) * Self.step) >= 0 else { return nil }
+        guard tn_demuxer_seek(demuxer, seconds) >= 0 else { return nil }
         var packet = TNPacket()
         for _ in 0..<5_000 { // to the first picture after the seek point, a keyframe
             guard tn_demuxer_read(demuxer, &packet) == 0 else { return nil }
@@ -70,19 +90,25 @@ final class Thumbnails: @unchecked Sendable {
                 setupChanged = true
                 guard openIfNeeded() else { return nil }
             }
-            guard packet.keyframe, packet.size > 0, let bytes = packet.data, let info, let format, let decoder else { continue }
-            guard let image = decode(bytes, Int(packet.size), packet.pts, info, format, decoder) else { return nil }
-            cache[slot] = image
-            order.append(slot)
-            if order.count > 150 { cache[order.removeFirst()] = nil }
-            return image
+            guard packet.keyframe, packet.size > 0, let bytes = packet.data, let info else { continue }
+            var image: CGImage?
+            if let pictures {
+                pictures.flush()
+                pictures.send(from: demuxer)
+                pictures.finish()
+                if case .frame(let frame) = pictures.next() { image = render(frame.image, info) }
+            } else if let format, let decoder {
+                image = decode(bytes, Int(packet.size), packet.pts, info, format, decoder)
+            }
+            let time = streamTime(packet.pts, info).seconds
+            return image.map { ($0, time) }
         }
         return nil
     }
 
     private func forgetSetup() {
         if let decoder { VTDecompressionSessionInvalidate(decoder) }
-        (info, format, decoder) = (nil, nil, nil)
+        (info, format, decoder, pictures) = (nil, nil, nil, nil)
         setupChanged = false
     }
 
@@ -104,7 +130,12 @@ final class Thumbnails: @unchecked Sendable {
             unusable = true
             return false
         }
+        if pictures != nil { return true }
         if format == nil { format = try? makeVideoFormat(info, dolbyVision: .off) }
+        if format == nil, let demuxer, canDecodePicture(info) {
+            pictures = try? PictureDecoder(demuxer, info, single: true)
+            if pictures != nil { return true }
+        }
         if decoder == nil, let format {
             var session: VTDecompressionSession?
             let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [String: Any]()] as CFDictionary
@@ -149,7 +180,7 @@ final class Thumbnails: @unchecked Sendable {
             image = toneMap.outputImage ?? image
         }
         let pixelAspect = info.sar_num > 0 && info.sar_den > 0 ? Double(info.sar_num) / Double(info.sar_den) : 1
-        let scale = Self.width / (image.extent.width * pixelAspect)
+        let scale = width / (image.extent.width * pixelAspect)
         let resize = CIFilter.lanczosScaleTransform()
         resize.inputImage = image
         resize.scale = Float(scale)

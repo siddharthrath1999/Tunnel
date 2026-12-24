@@ -616,21 +616,24 @@ final class LibraryModel {
     func fetchFromTMDB() {
         guard tmdbOn, tmdbAvailable, tmdbTask == nil else { return }
         var wanted: [String: (kind: TMDB.Kind, title: String, year: Int?, seasons: [Int], anime: Bool)] = [:]
+        var again = Set<String>() // found before Tunnel asked about scenes after the credits (1.1): once more
         for entry in entries where !entry.missing {
             let needs = entry.episode == nil ? entry.poster == nil || entry.plot == nil : entry.showPoster == nil || entry.showPlot == nil
-            guard needs else { continue }
+            guard needs || entry.asksAboutCredits else { continue }
             let lookup = TMDB.lookup(for: entry)
             let key = TMDB.key(lookup.kind, title: lookup.title, year: lookup.year)
+            if entry.asksAboutCredits { again.insert(key) }
             var item = wanted[key] ?? (lookup.kind, lookup.title, lookup.year, [], MediaName.parse(entry.url).looksLikeAnime)
             if let season = entry.episode?.season, !item.seasons.contains(season) { item.seasons.append(season) }
             wanted[key] = item
         }
         guard !wanted.isEmpty else { return countMisses() }
+        let againNow = again
         box.run({ library in try library.tmdbAsked() }) { [weak self] asked in
             guard let self, tmdbOn, tmdbTask == nil, let asked else { return }
             let now = Date().timeIntervalSince1970
             let todo = wanted.filter { key, _ in
-                guard let before = asked[key] else { return true }
+                guard let before = asked[key], !againNow.contains(key) else { return true }
                 return now - before.fetched > (before.found ? TMDB.keepFor : TMDB.askAgainAfter)
             }
             guard !todo.isEmpty else { return countMisses() }

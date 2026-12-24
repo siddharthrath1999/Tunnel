@@ -14,11 +14,13 @@ Tunnel is a free, open-source (MPL-2.0) video player for Apple Silicon Macs. A R
 | `scripts/make-library-clips.sh` | Makes three short films in `testdata/library/Films` (one with its own NFO file, poster and backdrop), for checking the library |
 | `scripts/make-subtitle-clips.sh` | Makes `testdata/subs` from prototype 7's spoken film, for checking subtitle files, Sync to the Speech and subtitles made on the Mac |
 | `scripts/make-track-clips.sh` | Makes `testdata/tracks`: a short film with 24 subtitle files beside it, for checking the Audio and Subtitles panel scrolls and works by keyboard |
+| `scripts/make-credits-clips.sh` | Makes `testdata/credits`: a film with end credits, a scene between them and no chapters (the page of credits drawn by `scripts/credits-text.swift`), for checking Skip Credits (`TUNNEL_PROBE=credits`); `TUNNEL_PROBE=credits-look` says where any film's credits were found, such as the open films' |
 | `scripts/make-damaged-clips.sh` | Makes `testdata/damaged`: films cut short, scrambled or emptied, for `TUNNEL_PROBE=damaged-play` and the message a film that can't open gets |
-| `scripts/make-sound-format-clips.sh` | Makes test films for the sound formats the app's self-test checks (MP3, MP2, Apple Lossless, HE-AAC, WMA) |
+| `scripts/make-sound-format-clips.sh` | Makes test films for the sound formats the app's self-test checks (MP3, MP2, Apple Lossless, HE-AAC, WMA, Blu-ray's and DVD's LPCM), and one Tunnel can't play |
 | `scripts/make-format-clips.sh`, `scripts/field-stream.py` | Makes `testdata/formats`: short films in every container and picture format, playable and not yet, with their number written in the picture |
 | `scripts/check-app.sh` | Runs the app's whole self-test suite on test copies of the built app and prints a line per run; `windows`, `others` or names pick a part; needs an unlocked screen and to run outside a sandbox |
 | `scripts/check-formats.sh` | Plays them all in a copy of the built app, four at a time, and reads the number on screen (`TUNNEL_PROBE=picture`); needs an unlocked screen, takes about a minute. `TUNNEL_FEED=callbacks` checks macOS 26's way of feeding |
+| `scripts/fetch-windows-media-samples.sh` | Fetches six short Windows Media and Flash films (FFmpeg's test samples, pinned checksums) for the damaged-films test: the Mac's ffmpeg can't make VC-1 or VP6 |
 | `scripts/fetch-open-films.sh` | Fetches six of Blender Studio's open films (Creative Commons Attribution) into `testdata/open-films`, with pinned checksums: the website's film clips are cut from them |
 | `scripts/make-film-clips.sh` | Cuts the website's reel of film clips into `site/assets/clips` from those films |
 | `scripts/make-player-clips.sh` | Has the app draw its own player over scenes of those films, frame by frame, for every picture of the player on the website (`site/assets/player`): the website never draws the player itself |
@@ -32,6 +34,7 @@ Tunnel is a free, open-source (MPL-2.0) video player for Apple Silicon Macs. A R
 | `scripts/publish-site.sh` | Publishes `site/` to Cloudflare (files only, `wrangler.jsonc`, the free plan), then checks every live file is ours, byte for byte; `--check` only checks |
 | `scripts/make-loops.sh` | Makes the website's, README's and Notion's moving pictures of Tunnel (videos and GIFs in `site/assets/loops`) from the real player controls drawn frame by frame |
 | `scripts/make-demo-library.sh` | Makes a demo library of made-up films (art by `scripts/demo-art.swift`) for pictures of Tunnel; open it with `TUNNEL_SELFTEST=library-demo TUNNEL_DEMO=testdata/demo` |
+| `scripts/build-dav1d.sh` | Builds dav1d (AV1 for Macs without a decoder for it) into `third_party/dav1d`; run it before `build-ffmpeg.sh` |
 | `scripts/build-ffmpeg.sh` | Builds the LGPL-only FFmpeg into `third_party/ffmpeg` and checks its licence |
 | `scripts/build-libass.sh` | Builds libass with FreeType, HarfBuzz and FriBidi into `third_party/libass` (styled subtitles) |
 | `LEGAL.md` | Licence stack, third-party licences, trademarks and data credits |

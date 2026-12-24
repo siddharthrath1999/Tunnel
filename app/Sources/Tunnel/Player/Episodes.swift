@@ -1,7 +1,7 @@
-// Skip Intro and Up Next (decision D20): where a film's or an episode's recap,
-// intro and credits are, and which episode comes next. Chapter names come
-// first, then Tunnel's own audio matching (IntroFinder); community databases
-// are the layer still to come.
+// Skip Intro, Skip Credits and Up Next (decisions D20 and D56): where a film's or an
+// episode's recap, intro and credits are, and which episode comes next. Chapter names
+// come first, then Tunnel's own audio matching (IntroFinder) for episodes and its look at
+// the last pictures (CreditsFinder) for films; community databases are the layer still to come.
 import Foundation
 
 /// A chapter marker from the file.
@@ -13,11 +13,13 @@ struct Chapter: Equatable {
 
 /// Where the recap, the intro and the credits are, and what told us.
 struct Markers: Equatable {
-    enum Source: String { case chapters, listening, chaptersAndListening }
+    enum Source: String { case chapters, listening, chaptersAndListening, looking }
     var recap: ClosedRange<Double>?
     var intro: ClosedRange<Double>?
     /// Where the credits start.
     var credits: Double?
+    /// Scenes between the credits or after them, in a film (or a last episode).
+    var scenes: [ClosedRange<Double>] = []
     var source: Source
 
     /// From chapter names, as releases name them: "Previously on" or "Recap";
@@ -69,6 +71,15 @@ struct Markers: Equatable {
         return merged
     }
 
+    /// What looking at the last pictures found: the credits, unless they were known, and scenes after them.
+    static func adding(_ found: CreditsFinder.Found, to markers: Markers?) -> Markers? {
+        guard markers?.credits != nil || found.credits != nil else { return markers }
+        var merged = markers ?? Markers(source: .looking)
+        if merged.credits == nil { merged.credits = found.credits }
+        merged.scenes = found.scenes
+        return merged
+    }
+
     private init(source: Source) { self.source = source }
 }
 
@@ -89,12 +100,16 @@ enum Episodes {
     /// Kinds of file Tunnel can't open yet, whatever is in them: what to say when one won't open.
     static func cantPlayYet(_ url: URL) -> String? {
         let kind = url.pathExtension.lowercased()
-        guard ["wmv", "asf", "mpg", "mpeg", "vob", "flv", "f4v", "ogv", "ogm", "rm", "rmvb", "divx"].contains(kind),
+        guard ["ogv", "ogm", "rm", "rmvb", "iso", "ifo"].contains(kind),
               FileManager.default.isReadableFile(atPath: url.path) else { return nil }
-        return "Tunnel doesn't play .\(kind) files yet. MKV, MP4, MOV, AVI and TS files are the ones to try."
+        return "Tunnel doesn't play .\(kind) files yet. MKV, MP4, MOV, AVI, WMV, MPG and TS files are the ones to try."
     }
 
-    static let videoExtensions: Set<String> = ["mkv", "mp4", "m4v", "mov", "avi", "webm", "ts", "m2ts", "mts", "wmv", "mpg", "mpeg"]
+    /// The kinds of file the library and Up Next look for. (.vob files open too, but a DVD keeps
+    /// one film in several, with its menus: they'd make a mess of the library.)
+    static let videoExtensions: Set<String> = [
+        "mkv", "mp4", "m4v", "mov", "avi", "divx", "webm", "ts", "m2ts", "mts", "wmv", "asf", "mpg", "mpeg", "flv", "f4v",
+    ]
 
     /// The episode after this one in the same folder: the next number in its
     /// season, or the first of a later season. Nil for a film or the last episode.

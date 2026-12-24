@@ -73,7 +73,7 @@ func streamTime(_ ticks: Int64, _ info: TNStreamInfo) -> CMTime {
 
 // MARK: - Video
 
-private func colorPrimaries(_ code: Int32) -> CFString? {
+func colorPrimaries(_ code: Int32) -> CFString? {
     switch code {
     case 1: return kCMFormatDescriptionColorPrimaries_ITU_R_709_2
     case 5: return kCMFormatDescriptionColorPrimaries_EBU_3213
@@ -85,7 +85,7 @@ private func colorPrimaries(_ code: Int32) -> CFString? {
     }
 }
 
-private func transferFunction(_ code: Int32) -> CFString? {
+func transferFunction(_ code: Int32) -> CFString? {
     switch code {
     case 1, 6, 14, 15: return kCMFormatDescriptionTransferFunction_ITU_R_709_2
     case 7: return kCMFormatDescriptionTransferFunction_SMPTE_240M_1995
@@ -96,7 +96,7 @@ private func transferFunction(_ code: Int32) -> CFString? {
     }
 }
 
-private func ycbcrMatrix(_ code: Int32) -> CFString? {
+func ycbcrMatrix(_ code: Int32) -> CFString? {
     switch code {
     case 1: return kCMFormatDescriptionYCbCrMatrix_ITU_R_709_2
     case 5, 6: return kCMFormatDescriptionYCbCrMatrix_ITU_R_601_4
@@ -112,7 +112,7 @@ private func appendBigEndian<T: FixedWidthInteger>(_ value: T, to data: inout Da
 
 /// SMPTE ST 2086 in the 24-byte 'mdcv' layout: primaries G, B, R, white point,
 /// then max and min luminance.
-private func masteringDisplayData(_ info: TNStreamInfo) -> Data {
+func masteringDisplayData(_ info: TNStreamInfo) -> Data {
     var data = Data()
     let p = info.mastering_primaries // Rx, Ry, Gx, Gy, Bx, By
     for value in [p.2, p.3, p.4, p.5, p.0, p.1, info.mastering_white_point.0, info.mastering_white_point.1] {
@@ -123,7 +123,7 @@ private func masteringDisplayData(_ info: TNStreamInfo) -> Data {
     return data
 }
 
-private func contentLightData(_ info: TNStreamInfo) -> Data {
+func contentLightData(_ info: TNStreamInfo) -> Data {
     var data = Data()
     appendBigEndian(UInt16(clamping: info.max_cll), to: &data)
     appendBigEndian(UInt16(clamping: info.max_fall), to: &data)
@@ -153,6 +153,8 @@ func dolbyVisionSummary(_ info: TNStreamInfo, _ mode: DolbyVisionMode) -> String
     return "\(name): sent as \(useDvh1 ? "dvh1" : "hvc1") + \(fourCCString(info.dv_config_box))"
 }
 
+/// How Apple is to decode this picture itself; it throws for one it can't on this Mac, which the
+/// engine may (`canDecodePicture`).
 func makeVideoFormat(_ info: TNStreamInfo, dolbyVision mode: DolbyVisionMode = .auto) throws -> CMVideoFormatDescription {
     var codecType: CMVideoCodecType
     let atom: String
@@ -162,8 +164,8 @@ func makeVideoFormat(_ info: TNStreamInfo, dolbyVision mode: DolbyVisionMode = .
     case fourCC("av01"): (codecType, atom) = (kCMVideoCodecType_AV1, "av1C")
     default: throw PlayerError.unsupported("video codec \(cString(info.codec_name))")
     }
-    // Apple has no AV1 decoder in software: before the M3, there's none at all.
-    guard codecType != kCMVideoCodecType_AV1 || VTIsHardwareDecodeSupported(codecType) else {
+    // Apple decodes AV1 only in hardware, from the M3 on, and only its Main profile.
+    guard codecType != kCMVideoCodecType_AV1 || (VTIsHardwareDecodeSupported(codecType) && info.profile <= 0 && hasPlainColours(info)) else {
         throw PlayerError.unsupported("video codec av1 on this Mac")
     }
     // H.264 and HEVC can't be decoded without their setup.
@@ -211,6 +213,14 @@ func makeVideoFormat(_ info: TNStreamInfo, dolbyVision mode: DolbyVisionMode = .
     return format
 }
 
+/// Whether the engine can decode this picture where Apple can't. Dolby Vision without ordinary
+/// colours underneath (AV1's profile 10.0) needs Dolby's own decoder: it would come out purple and green.
+func canDecodePicture(_ info: TNStreamInfo) -> Bool { info.decodable && hasPlainColours(info) }
+
+private func hasPlainColours(_ info: TNStreamInfo) -> Bool {
+    !(info.has_dolby_vision && info.dv_bl_signal_compatibility_id == 0)
+}
+
 // MARK: - Audio
 
 /// Wraps an AAC AudioSpecificConfig in an MPEG-4 ES_Descriptor, the magic
@@ -234,14 +244,14 @@ func esdsCookie(audioSpecificConfig asc: Data) -> Data {
 
 /// Whether Tunnel can play this sound at all: Apple decodes the first group,
 /// the engine the rest.
-func canPlaySound(_ info: TNStreamInfo) -> Bool {
-    needsDecoding(info) || ["ec-3", "ac-3", "aac ", ".mp3", ".mp2"].map(fourCC).contains(info.codec)
+func canPlaySound(_ info: TNStreamInfo) -> Bool { appleDecodes(info) || info.decodable }
+
+private func appleDecodes(_ info: TNStreamInfo) -> Bool {
+    ["ec-3", "ac-3", "aac ", ".mp3", ".mp2"].map(fourCC).contains(info.codec)
 }
 
 /// Audio Apple can't decode from these containers: the engine decodes it to PCM.
-func needsDecoding(_ info: TNStreamInfo) -> Bool {
-    ["mlpa", "dtsc", "flac", "opus", "vorb", "lpcm", "alac"].map(fourCC).contains(info.codec)
-}
+func needsDecoding(_ info: TNStreamInfo) -> Bool { !appleDecodes(info) && info.decodable }
 
 /// FFmpeg's default channel positions for a channel count, for PCM that comes
 /// without any (Matroska PCM, say). The engine's decoder uses the same table.
@@ -504,7 +514,8 @@ func pictureName(_ codecName: String) -> String {
     case "mjpeg": "Motion JPEG"
     case "dvvideo": "DV"
     case "theora": "Theora"
-    case "flv1": "Flash video"
+    case "flv1", "vp6", "vp6f", "vp6a": "Flash video"
+    case "h263", "h263i": "H.263"
     case let name: name.uppercased()
     }
 }

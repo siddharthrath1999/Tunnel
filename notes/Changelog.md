@@ -2,6 +2,15 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
+## 1.1 · not out yet
+
+- Plays the pictures that were missing: WebM (VP9 and VP8), AV1 on every Apple silicon Mac, MPEG-2, Xvid and DivX, Windows Media, ProRes, Motion JPEG and Flash.
+- Opens .wmv, .asf, .mpg, .vob, .divx and .flv files.
+- Uncompressed sound from Blu-rays and DVDs, and Windows Media sound.
+- Skip Credits for films: a button when the credits start. If there's one more scene to come, it says so and takes you there.
+- A film you close during its credits counts as watched.
+- The licences of everything Tunnel is built with come inside the app.
+
 ## 1.0.1 · 24 December 2026
 
 - TS and M2TS files (TV recordings, Blu-ray rips) and H.264 in AVI files show their picture. They played as sound over a black screen.

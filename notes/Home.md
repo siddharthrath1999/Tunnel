@@ -25,7 +25,9 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
 - [x] 1.0.1 built: pictures in TS, M2TS and AVI, and a plain message when a picture can't play (D53)
 - [x] 1.0.1 out (24 Dec, D54)
 - [x] Tunnel's own web address, [tunnellabs.online](https://tunnellabs.online) (24 Dec, D55)
-- [ ] Next: 1.1, then 1.2, from the [Roadmap](Roadmap.md)
+- [x] 1.1 built: the formats still missing, and Skip Credits for films (25 Dec, D56)
+- [ ] 1.1 checked on screen, and out
+- [ ] Next: 1.2, from the [Roadmap](Roadmap.md)
 
 ## The notes
 

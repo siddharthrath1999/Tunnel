@@ -414,6 +414,8 @@ enum SelfTest {
         if environment["TUNNEL_PROBE"] == "titlebar" { return probeTitlebar(player) }
         if environment["TUNNEL_PROBE"] == "loading" { return probeLoading(player) }
         if environment["TUNNEL_PROBE"] == "episodes" { return probeEpisodes(player) }
+        if environment["TUNNEL_PROBE"] == "credits" { return probeCredits(player) }
+        if environment["TUNNEL_PROBE"] == "credits-look" { return probeCreditsLook(player) }
         if environment["TUNNEL_PROBE"] == "menu" { return probeMenu(player) }
         if environment["TUNNEL_PROBE"] == "matching" { return probeMatching(player) }
         if environment["TUNNEL_PROBE"] == "subtitles" { return probeSubtitles(player) }
@@ -791,6 +793,143 @@ enum SelfTest {
             check(now.upNextProgress == 0 || now.ended, "Up Next waits for a click: no countdown, and nothing plays by itself at the end")
             finish()
         }
+    }
+
+    /// TUNNEL_PROBE=credits, on testdata/credits/The Night Ferry (2024).mkv (scripts/make-credits-clips.sh:
+    /// credits from 160 s, a scene at 195–215 s, credits again to 240 s, and no chapters): the credits and
+    /// the scene are found; the corner's button goes to the scene, then out of the film, which is watched.
+    static func probeCredits(_ player: PlayerWindowController) {
+        guard let window = player.window, let container = window.contentView else { return }
+        checkCreditsSearch()
+        let model = player.model
+        var closed = false
+        player.onClose = { closed = true } // instead of going back to the library
+        func post(_ type: NSEvent.EventType, _ point: NSPoint) {
+            NSApp.postEvent(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                               windowNumber: window.windowNumber, context: nil, eventNumber: testEventNumber,
+                                               clickCount: type == .mouseMoved ? 0 : 1, pressure: type == .leftMouseDown ? 1 : 0)!,
+                            atStart: false)
+        }
+        let button = NSPoint(x: container.bounds.width - PlayerModel.cornerTrailing(in: container.bounds.width) - 70, y: PlayerModel.cornerBottom + 20)
+        let middle = NSPoint(x: container.bounds.midX, y: container.bounds.midY)
+        func click() {
+            post(.mouseMoved, button)
+            after(0.25) { post(.leftMouseDown, button); after(0.15) { post(.leftMouseUp, button) } }
+        }
+        func whenLooked(_ tries: Int, _ then: @escaping @MainActor () -> Void) {
+            if model.lookedForCredits != nil || tries == 0 { then() } else { after(0.5) { whenLooked(tries - 1, then) } }
+        }
+        whenLooked(80) {
+            print("qa: \(model.lookedForCredits ?? "never looked for the credits")")
+            let credits = model.markers?.credits ?? 0, scene = model.markers?.scenes.first
+            check(credits >= 160 && credits <= 166, String(format: "the credits are found where they start, 160 s (%.1f s)", credits))
+            check(model.markers?.scenes.count == 1 && (scene?.lowerBound ?? 0) > 188 && (scene?.lowerBound ?? 0) <= 195.1 && (scene?.upperBound ?? 0) >= 212,
+                  "the scene between them too, from its start (\(scene.map { "\($0)" } ?? "none"))")
+            check(model.skippable == nil, "nothing to skip before the credits")
+            model.seek(to: 157)
+            post(.mouseMoved, middle)
+            after(11) {
+                check(model.skippable == PlayerModel.Skip(label: "Skip to Scene", end: scene?.lowerBound, note: "There’s one more scene to come")
+                      && !model.controlsVisible, "as the credits start, the button offers the scene to come, with the controls hidden")
+                model.seek(to: 180)
+                post(.mouseMoved, middle)
+            }
+            after(12.5) { check(model.skippable != nil, "later in the credits, the button comes with the controls") }
+            after(17) {
+                check(model.skippable == nil && !model.controlsVisible, "and goes with them: nothing sits on the credits")
+                post(.mouseMoved, middle)
+                after(0.3) { click() }
+            }
+            after(19.5) {
+                check(model.time >= (scene?.lowerBound ?? 0) && model.time < (scene?.lowerBound ?? 0) + 4 && model.isPlaying,
+                      String(format: "a click goes to the start of the scene, and it plays (at %.1f s)", model.time))
+                model.seek(to: 201)
+            }
+            after(20.5) {
+                check(model.skippable == nil, "nothing to skip in the scene")
+                model.seek(to: 218)
+            }
+            after(22) {
+                check(model.skippable == PlayerModel.Skip(label: "Skip Credits"), "in the last credits, Skip Credits (\(model.skippable?.label ?? "nothing"))")
+                let film = ViewerMemory.key(for: model.url)
+                check(ViewerMemory.watched[film] == nil, "not watched yet")
+                click()
+                after(1.5) {
+                    check(closed && !window.isVisible, "Skip Credits closes the film")
+                    check(ViewerMemory.watched[film] != nil && ViewerMemory.resumePoint(for: model.url, duration: model.duration) == nil,
+                          "and it’s watched, with nothing to resume")
+                    finish()
+                }
+            }
+        }
+    }
+
+    /// TUNNEL_PROBE=credits-look, on any film: only says where its credits were found, to compare by eye.
+    /// With TUNNEL_CREDITS_PICTURES=1, also what it sees in each picture: its time, how dark, how many lines of writing.
+    static func probeCreditsLook(_ player: PlayerWindowController) {
+        if ProcessInfo.processInfo.environment["TUNNEL_CREDITS_PICTURES"] != nil {
+            let (path, duration) = (player.model.url.path, player.model.duration)
+            let reader = Thumbnails(path: path, width: CreditsFinder.width)
+            let step = max(2, duration * 0.4 / 75)
+            print("qa: pictures: " + stride(from: duration * 0.6, to: duration, by: step).map { time in
+                guard let seen = reader.look(at: time) else { return "\(Int(time)):none" }
+                let (dark, lines) = CreditsFinder.measure(seen.picture)
+                return "\(Int(time))→\(Int(seen.time)):\(Int(dark * 100))%/\(lines)"
+            }.joined(separator: " "))
+        }
+        func wait(_ tries: Int) {
+            if let words = player.model.lookedForCredits {
+                print("qa: \(player.model.url.lastPathComponent): \(words)")
+                check(true, "looked")
+                finish()
+            } else if tries == 0 {
+                check(false, "\(player.model.url.lastPathComponent): never finished looking")
+                finish()
+            } else {
+                after(0.5) { wait(tries - 1) }
+            }
+        }
+        wait(200)
+    }
+
+    /// The search for the credits, on films told rather than made: a two-hour one, one with cards of
+    /// writing in it, one without credits, one whose studio's logo ends it, and one that can't be read.
+    private static func checkCreditsSearch() {
+        func search(_ duration: Double, known: Double? = nil, gop: Double = 4,
+                    _ film: @escaping (Double) -> CreditsFinder.Look?) -> (found: CreditsFinder.Found?, looks: Int) {
+            var looks = 0
+            let found = CreditsFinder.search(duration: duration, known: known) { time in
+                looks += 1
+                let full = (time / gop).rounded(.down) * gop // full pictures come every `gop` seconds
+                return film(full).map { ($0, full) }
+            }
+            return (found, looks)
+        }
+        // Credits at 1:52:00, a scene at 1:55:00–1:55:50, more credits, a last scene at 1:59:20.
+        let long = search(7_200, gop: 10) { t in
+            t < 6_720 ? .picture : t < 6_900 ? .credits : t < 6_950 ? .picture : t < 7_160 ? .credits : .picture
+        }
+        let scenes = long.found?.scenes ?? []
+        check((6_720...6_732).contains(long.found?.credits ?? 0) && scenes.count == 2
+              && (6_885...6_900).contains(scenes.first?.lowerBound ?? 0) && (7_145...7_160).contains(scenes.last?.lowerBound ?? 0),
+              "a two-hour film: its credits, the scene between them and the one after (\(long.looks) pictures looked at)")
+        let cards = search(5_400) { t in (4_000..<4_020).contains(t) || (4_500..<4_530).contains(t) ? .credits : t < 5_100 ? .picture : .credits }
+        check((5_100...5_106).contains(cards.found?.credits ?? 0) && cards.found?.scenes.isEmpty == true,
+              "cards of writing in the film aren't its credits (\(cards.found?.credits ?? 0) s)")
+        check(search(5_400) { _ in .picture }.found == CreditsFinder.Found(), "a film without credits has none")
+        check(search(5_400) { t in (4_000..<4_200).contains(t) ? .credits : .picture }.found == CreditsFinder.Found(),
+              "a page read for minutes in the middle of a film isn't its credits")
+        check(search(5_400) { t in Int(t / 60) % 4 == 0 ? .picture : .credits }.found == CreditsFinder.Found(),
+              "a lecture, with writing all along, has none")
+        let logo = search(5_400) { t in t < 5_000 ? .picture : t < 5_388 ? .credits : .picture }
+        check(logo.found?.credits != nil && logo.found?.scenes.isEmpty == true, "a studio's logo at the end isn't a scene")
+        let black = search(5_400, known: 5_000) { t in t < 5_100 ? .credits : t < 5_200 ? .black : t < 5_300 ? .picture : .credits }
+        check(black.found?.credits == 5_000 && black.found?.scenes.count == 1 && (5_185...5_200).contains(black.found?.scenes[0].lowerBound ?? 0),
+              "credits its chapters name are kept, and the scene after a long black found")
+        check(search(5_400) { _ in nil }.found == nil, "a film that can't be read is left for another time")
+        check(TMDB.sceneAfterCredits(["keywords": ["keywords": [["id": 1, "name": "superhero"], ["id": 2, "name": "aftercreditsstinger"]]]])
+              && !TMDB.sceneAfterCredits(["keywords": ["keywords": [["id": 1, "name": "superhero"]]]]) && !TMDB.sceneAfterCredits([:]),
+              "TMDB's keywords say when a scene comes after the credits")
     }
 
     // MARK: The library
@@ -1417,6 +1556,11 @@ enum SelfTest {
                                    y: slot / 2 == 0 ? screen.minY : screen.maxY - size.height, width: size.width, height: size.height), display: true)
         }
         func look(_ what: String, _ next: @escaping @MainActor () -> Void) {
+            // Behind a full-screen app macOS doesn't draw this window at all: that's not the film's fault.
+            if let window = player.window, !window.occlusionState.contains(.visible) {
+                print("self-test: this window can't be seen")
+                return finish()
+            }
             model.session.setPlaying(false) // Apple hands over the picture on screen only while paused
             after(0.4) {
                 let shown = model.session.videoRenderer.displayedPixelBuffer().flatMap { buffer in
@@ -1424,7 +1568,11 @@ enum SelfTest {
                     return CIContext().createCGImage(image, from: image.extent)
                 }
                 let number = shown.flatMap(pictureNumber)
-                looks.append((what, model.session.currentTime, number))
+                let clock = model.session.currentTime
+                looks.append((what, clock, number))
+                if let number, abs(clock - Double(number) / 24) > 0.2 { // for the log: a wrong picture, or a late one?
+                    model.session.status { print("picture: “\(what)” shows \(Double(number) / 24) s at \(clock) s: \($0)") }
+                }
                 if let shown, let folder = ProcessInfo.processInfo.environment["TUNNEL_PICTURES_DIR"] { // to see for oneself
                     let file = URL(fileURLWithPath: folder).appendingPathComponent("\(name) \(looks.count).png")
                     try? NSBitmapImageRep(cgImage: shown).representation(using: .png, properties: [:])?.write(to: file)
@@ -2000,8 +2148,11 @@ enum SelfTest {
                 ("6-paused", OverlayPreview(pauseScreen: true)),
                 ("7-end", OverlayPreview(endScreen: true)),
                 ("9-loading", OverlayPreview(loading: true)),
-                ("10-skip-intro", OverlayPreview(skip: "Skip Intro")),
+                ("10-skip-intro", OverlayPreview(skip: PlayerModel.Skip(label: "Skip Intro"))),
                 ("11-up-next", OverlayPreview(upNext: 0.35)),
+                ("12-skip-credits", OverlayPreview(skip: PlayerModel.Skip(label: "Skip Credits"))),
+                ("13-skip-to-scene", OverlayPreview(skip: PlayerModel.Skip(label: "Skip to Scene", note: "There’s one more scene to come"),
+                                                    controlsHidden: true)),
             ]
             for (name, preview) in states {
                 write(scene(preview), to: folder.appendingPathComponent("player-\(name).png"))
@@ -2154,7 +2305,7 @@ enum SelfTest {
         case "skip":
             length = 7
             beat = { t in
-                var b = Beat(preview: OverlayPreview(skip: "Skip Intro"))
+                var b = Beat(preview: OverlayPreview(skip: PlayerModel.Skip(label: "Skip Intro")))
                 if t < 0.8 { b.preview = nil }
                 b.opacity = t < 2.75 ? ramp(t, 0.8, 1.2) : 1 - ramp(t, 4.8, 5.2)
                 if t >= 2.75 { b.preview = t < 5.2 ? OverlayPreview() : nil }

@@ -51,6 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 players.removeAll { $0 === player }
                 if players.isEmpty { showLibrary() }
             }
+            player.model.sceneAfterCredits = library?.model.entries.first { $0.url == url }?.sceneAfterCredits ?? false
             players.append(player)
             // (TUNNEL_SELFTEST=library checks the library; =library-view just opens the test library to look at.)
             let checkingPlayer = SelfTest.enabled && SelfTest.mode?.hasPrefix("library") != true && players.count == 1
@@ -79,7 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func openDocument(_ sender: Any?) {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.movie, .audiovisualContent] +
-            ["org.matroska.mkv", "org.webmproject.webm"].compactMap { UTType($0) }
+            ["org.matroska.mkv", "org.webmproject.webm", "org.videolan.vob", "org.videolan.divx"].compactMap { UTType($0) }
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
         panel.message = "Choose films or episodes to play"

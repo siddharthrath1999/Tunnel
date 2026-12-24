@@ -66,7 +66,7 @@ var list = (try? String(contentsOfFile: file, encoding: .utf8)) ?? """
     <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
       <channel>
         <title>Tunnel</title>
-        <link>https://siddharthrath1999.github.io/Tunnel/</link>
+        <link>https://tunnellabs.online/</link>
         <description>Free video player for Mac</description>
         <language>en</language>
         <!-- versions -->

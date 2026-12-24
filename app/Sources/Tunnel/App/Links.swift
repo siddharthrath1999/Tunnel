@@ -5,6 +5,6 @@ enum Links {
     static let github = URL(string: "https://github.com/siddharthrath1999/Tunnel")!
     static let releases = URL(string: "https://github.com/siddharthrath1999/Tunnel/releases")!
     static let issues = URL(string: "https://github.com/siddharthrath1999/Tunnel/issues/new/choose")!
-    static let website = URL(string: "https://siddharthrath1999.github.io/Tunnel/")!
-    static let install = URL(string: "https://siddharthrath1999.github.io/Tunnel/install/")!
+    static let website = URL(string: "https://tunnellabs.online/")!
+    static let install = URL(string: "https://tunnellabs.online/install/")!
 }

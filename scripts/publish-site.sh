@@ -1,0 +1,42 @@
+#!/bin/bash
+# Publishes the website to Cloudflare (tunnellabs.online, D55), then checks that every live file
+# is ours, byte for byte. GitHub Pages publishes the same files at the old address by itself
+# (.github/workflows/pages.yml), where Tunnel reads its list of versions.
+#
+#   scripts/publish-site.sh                 publish, then check https://tunnellabs.online
+#   scripts/publish-site.sh --check         only check
+#   SITE_URL=https://… scripts/publish-site.sh --check    check another address
+#
+# Needs Node and `npx wrangler login`, once, by whoever owns the Cloudflare account. It publishes
+# what's committed and on GitHub, never half-finished work.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+out="$PWD/build/site-publish"
+mkdir -p "$out"
+git archive HEAD site wrangler.jsonc | tar -x -C "$out"
+# Files that have left the website since the last time
+(cd "$out" && find site -type f) | while read -r file; do
+  git cat-file -e "HEAD:$file" 2>/dev/null || rm "$out/$file"
+done
+
+if [ "${1:-}" != "--check" ]; then
+  git fetch -q origin main
+  if ! git diff --quiet HEAD -- site wrangler.jsonc; then
+    echo "The website has changes that aren't committed." >&2; exit 1
+  fi
+  if ! git diff --quiet HEAD origin/main -- site wrangler.jsonc; then
+    echo "The website here isn't what's on GitHub's main: push it first." >&2; exit 1
+  fi
+  (cd "$out" && WRANGLER_SEND_METRICS=false npx --yes --prefer-offline wrangler deploy)
+fi
+
+url="${SITE_URL:-https://tunnellabs.online}"
+same() { # one file: the page's own address for a page, as a visitor would ask for it
+  path="${1#site/}"; path="${path%index.html}"
+  curl -sf --retry 3 -m 60 "$2/$path?check=$RANDOM" | cmp -s - "$1" || { echo "  differs: $path"; exit 1; }
+}
+export -f same
+cd "$out"
+find site -type f ! -name _headers -print0 | xargs -0 -P 8 -I{} bash -c 'same "$1" "$2"' _ {} "$url" \
+  && echo "Every file at $url is ours ($(find site -type f ! -name _headers | wc -l | tr -d ' ') files)."

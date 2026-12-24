@@ -1,13 +1,14 @@
 //! Damaged files: real test films and subtitle files, broken in thousands of small random ways
 //! (bytes flipped, a stretch overwritten, zeroed, repeated or cut out, the file cut short), then
 //! read through every part of the engine the app uses: opening, every packet, seeking, sound
-//! decoding, E-AC-3 and HEVC parsing, Dolby Vision conversion, subtitle rendering and the lines
+//! and picture decoding, E-AC-3 and HEVC parsing, Dolby Vision conversion, subtitle rendering and the lines
 //! Sync to the Speech reads. Nothing may panic: a damaged file should fail to play, not close
 //! Tunnel. A crash inside FFmpeg or libass stops the test, which is the point too.
 //!
 //! Each file is skipped when it isn't there (scripts/make-test-clips.sh and its kin make them).
-//! TUNNEL_DAMAGE_ROUNDS sets the broken copies per file (default 120); TUNNEL_DAMAGE_DIR where
-//! they're written (default: Cargo's own scratch folder for tests); TUNNEL_DAMAGE_SEED a run.
+//! TUNNEL_DAMAGE_ROUNDS sets the broken copies per file (default 60; 250 before a release);
+//! TUNNEL_DAMAGE_DIR where they're written (default: the Mac's own temporary folder, since an
+//! external drive makes this ten times slower); TUNNEL_DAMAGE_SEED a run.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
@@ -15,6 +16,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use tunnel_media::audio::AudioDecoder;
+use tunnel_media::video::{Chroma, VideoDecoder};
 use tunnel_media::{Codec, Demuxer, MediaKind, eac3, hevc};
 use tunnel_subtitles::{Format, Lines, Subtitles, plain_from_ass, plain_from_srt, srt_to_ass_text};
 
@@ -43,6 +45,28 @@ const FILMS: &[&str] = &[
     "formats/plays - H.264 in AVI.avi",
     "formats/plays - TS in two fields.ts",
     "formats/plays - TS that changes size.ts",
+    "formats/plays - Blu-ray LPCM.m2ts",
+    "formats/plays - H.264 in FLV.flv",
+    "formats/plays - VP9 WebM.webm",
+    "formats/plays - VP9 in 10 bits.webm",
+    "formats/plays - VP8 WebM.webm",
+    "formats/plays - Xvid AVI.avi",
+    "formats/plays - DivX 3 AVI.avi",
+    "formats/plays - Motion JPEG AVI.avi",
+    "formats/plays - MPEG-2 TS.ts",
+    "formats/plays - DVD VOB.vob",
+    "formats/plays - MPEG-1 MPG.mpg",
+    "formats/plays - Windows Media 8.wmv",
+    "formats/plays - Windows Media 7.wmv",
+    "formats/plays - Flash FLV.flv",
+    "formats/plays - ProRes.mov",
+    "formats/plays - ProRes 4444.mov",
+    "formats/plays - AV1.mkv",
+    "formats/plays - AV1 in 10 bits.mp4",
+    "samples/windows-media/SA10143.mkv",
+    "samples/windows-media/ilaced_twomv.mkv",
+    "samples/windows-media/SMM0015.wmv",
+    "samples/windows-media/wmv8_x8intra.wmv",
 ];
 const SUBTITLE_FILES: [&str; 2] = ["p3-subs.srt", "p3-subs.ass"];
 /// Enough of a film to reach its headers, its first seconds and a seek or two.
@@ -163,6 +187,11 @@ fn read_film(path: &Path, rng: &mut Rng) {
         .filter(|s| s.kind == MediaKind::Audio)
         .filter_map(|s| AudioDecoder::open(&demuxer, s.index).ok())
         .collect();
+    let mut pictures: Option<VideoDecoder> = streams
+        .iter()
+        .find(|s| s.kind == MediaKind::Video && s.decodable)
+        .and_then(|s| VideoDecoder::open(&demuxer, s.index, rng.below(3) == 0).ok());
+    let mut planes = (Vec::new(), Vec::new());
     let mut renderers: Vec<(usize, Subtitles)> = streams
         .iter()
         .filter_map(|s| {
@@ -186,6 +215,7 @@ fn read_film(path: &Path, rng: &mut Rng) {
                 break;
             }
             decoders.iter_mut().for_each(AudioDecoder::flush);
+            pictures.iter_mut().for_each(VideoDecoder::flush);
         }
         let (index, data, millis, length) = match demuxer.read() {
             Ok(Some(packet)) => {
@@ -205,6 +235,11 @@ fn read_film(path: &Path, rng: &mut Rng) {
             }
             Ok(None) | Err(_) => break,
         };
+        if let Some(decoder) = pictures.as_mut().filter(|d| d.stream() == index)
+            && decoder.send_current(&demuxer).is_ok()
+        {
+            read_pictures(decoder, &mut planes);
+        }
         let Some(stream) = streams.get(index) else {
             continue;
         };
@@ -239,7 +274,42 @@ fn read_film(path: &Path, rng: &mut Rng) {
             _ => {}
         }
     }
+    if let Some(decoder) = &mut pictures {
+        decoder.finish();
+        read_pictures(decoder, &mut planes);
+    }
     let _ = lines.lines().len();
+}
+
+/// Copies every frame there is, as the app does: into planes of just the size it takes, so a
+/// frame that isn't what it says would be caught.
+fn read_pictures(decoder: &mut VideoDecoder, planes: &mut (Vec<u8>, Vec<u8>)) {
+    let mut errors = 0;
+    loop {
+        match decoder.receive() {
+            Ok(Some(frame)) => {
+                let bytes = usize::from(frame.bit_depth).div_ceil(8);
+                let (across, rows) = match frame.chroma {
+                    Chroma::C420 => (frame.width, frame.height / 2),
+                    Chroma::C422 => (frame.width, frame.height),
+                    Chroma::C444 => (frame.width * 2, frame.height),
+                };
+                planes.0.resize(frame.width * bytes * frame.height, 0);
+                planes.1.resize(across * bytes * rows, 0);
+                let _ = decoder.copy(
+                    &mut planes.0,
+                    frame.width * bytes,
+                    &mut planes.1,
+                    across * bytes,
+                );
+            }
+            Ok(None) => return,
+            Err(_) => {
+                errors += 1;
+                assert!(errors < 10_000, "a damaged picture is passed over once");
+            }
+        }
+    }
 }
 
 /// Reads a (damaged) subtitle file the way the app does: to show, and for Sync to the Speech.
@@ -306,13 +376,13 @@ fn damaged_files_never_panic() {
     let rounds: usize = std::env::var("TUNNEL_DAMAGE_ROUNDS")
         .ok()
         .and_then(|r| r.parse().ok())
-        .unwrap_or(120);
+        .unwrap_or(60);
     let seed: u64 = std::env::var("TUNNEL_DAMAGE_SEED")
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(0x7E57_1DEA);
     let folder = std::env::var("TUNNEL_DAMAGE_DIR").map_or_else(
-        |_| PathBuf::from(env!("CARGO_TARGET_TMPDIR")),
+        |_| std::env::temp_dir().join("tunnel-damaged-films"),
         PathBuf::from,
     );
     std::fs::create_dir_all(&folder).expect("a folder for the broken copies");

@@ -54,7 +54,8 @@ typedef struct TNStreamInfo {
     uint8_t dv_md_compression;
     uint8_t dv_source_profile;              /* the file's own profile when the engine converted it (7 to 8.1); 0 otherwise */
     uint8_t dv_source_bl_compatibility_id;
-    uint8_t bit_depth;                      /* luma bits from the stream's header (HEVC); 0 if unknown */
+    uint8_t bit_depth;                      /* luma bits, from the stream's header or its decoder; 0 if unknown */
+    bool decodable;                         /* the engine has a decoder for it: tn_audio_decoder, tn_video_decoder */
     double mastering_primaries[6];   /* Rx, Ry, Gx, Gy, Bx, By (CIE 1931) */
     double mastering_white_point[2];
     double mastering_min_luminance;  /* cd/m2 */
@@ -158,7 +159,7 @@ int32_t tn_subtitle_lines_count(TNSubtitleLines *lines);
 const char *tn_subtitle_lines_get(TNSubtitleLines *lines, int32_t index, double *start, double *end);
 
 /* Audio decoding (prototype 4): FFmpeg decodes what Apple can't take from these
- * containers (TrueHD, DTS, FLAC, Opus, Vorbis, PCM) to interleaved float. */
+ * containers (TrueHD, DTS, FLAC, Opus, Vorbis, Windows Media, PCM) to interleaved float. */
 typedef struct TNAudioDecoder TNAudioDecoder;
 typedef struct TNAudioFrame {
     const float *samples;         /* interleaved; valid until the next receive */
@@ -177,6 +178,43 @@ int32_t tn_audio_decoder_receive(TNAudioDecoder *decoder, TNAudioFrame *out);
 void tn_audio_decoder_flush(TNAudioDecoder *decoder);
 /* 1 once the decoder has seen Dolby Atmos (TrueHD; decoded as its 7.1 bed). */
 int32_t tn_audio_decoder_is_atmos(const TNAudioDecoder *decoder);
+
+/* Picture decoding: FFmpeg decodes what Apple can't on this Mac (VP8, VP9, AV1 before the M3,
+ * MPEG-2, MPEG-4, Windows Media, ProRes and more). Packets wait compressed until a frame is
+ * asked for. */
+typedef struct TNVideoDecoder TNVideoDecoder;
+typedef struct TNVideoFrame {
+    int64_t pts;                  /* in the stream's time base; INT64_MIN when unknown */
+    int64_t duration;
+    int32_t width;                /* always even */
+    int32_t height;
+    int32_t sar_num;              /* the pixels' shape; 0 when unknown */
+    int32_t sar_den;
+    int32_t color_primaries;      /* ITU-T H.273 code points; 2 when unspecified */
+    int32_t color_transfer;
+    int32_t color_matrix;
+    bool full_range;
+    uint8_t bit_depth;            /* 8, or 10 (at the top of 16 bits) */
+    int32_t chroma;               /* 420, 422 or 444 */
+} TNVideoFrame;
+/* `single`: for one keyframe at a time (previews), so nothing is held back. */
+int32_t tn_video_decoder_open(const TNDemuxer *demuxer, int32_t stream_index, bool single, TNVideoDecoder **out);
+void tn_video_decoder_close(TNVideoDecoder *decoder);
+/* Takes the packet tn_demuxer_read just returned, for later; it must be from this decoder's stream. */
+int32_t tn_video_decoder_send(TNVideoDecoder *decoder, const TNDemuxer *demuxer);
+/* How many packets wait to be decoded. */
+int32_t tn_video_decoder_waiting(const TNVideoDecoder *decoder);
+/* The film has no more packets: receive also hands out the last frames. */
+void tn_video_decoder_finish(TNVideoDecoder *decoder);
+/* Drops every packet and frame, after a jump. */
+void tn_video_decoder_flush(TNVideoDecoder *decoder);
+/* 0 with the next frame in display order, 1 when more packets are needed (or, after finish, when
+ * the film is over), a negative error for a damaged packet: ask again for the frames after it. */
+int32_t tn_video_decoder_receive(TNVideoDecoder *decoder, TNVideoFrame *out);
+/* Copies the frame just received into two planes: brightness, then Cb and Cr in turn. The strides
+ * and sizes are in bytes. */
+int32_t tn_video_decoder_copy(const TNVideoDecoder *decoder, uint8_t *luma, size_t luma_stride, size_t luma_size,
+                              uint8_t *chroma, size_t chroma_stride, size_t chroma_size);
 
 /* Dolby Digital Plus (prototype 4): the true layout and the Atmos flag, read
  * from a packet's frame headers, and a dec3 box saying the same for Apple. */
@@ -229,6 +267,7 @@ int32_t tn_align_cues(const uint8_t *speech, size_t frames, const double *cues, 
 
 /* sizeof(TNStreamInfo) as Rust sees it; the app checks it matches. */
 int32_t tn_stream_info_size(void);
+int32_t tn_video_frame_size(void); /* the same for TNVideoFrame */
 
 /* Copy text into `buffer` (always NUL-terminated); return the full length. */
 int32_t tn_error_string(int32_t code, char *buffer, int32_t size);

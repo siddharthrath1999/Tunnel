@@ -30,6 +30,11 @@ fn main() {
     for name in ["avformat", "avcodec", "swresample", "avutil"] {
         println!("cargo:rustc-link-lib=static={name}");
     }
+    // Its AV1 decoder is dav1d (BSD, scripts/build-dav1d.sh).
+    let dav1d = manifest.join("../../third_party/dav1d/lib");
+    println!("cargo:rerun-if-changed={}", dav1d.display());
+    println!("cargo:rustc-link-search=native={}", dav1d.display());
+    println!("cargo:rustc-link-lib=static=dav1d");
     println!("cargo:rustc-link-lib=z");
     for framework in [
         "CoreFoundation",

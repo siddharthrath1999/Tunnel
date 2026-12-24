@@ -8,6 +8,7 @@ use std::ptr;
 use std::sync::Mutex;
 
 use tunnel_media::audio::AudioDecoder;
+use tunnel_media::video::{Chroma, VideoDecoder};
 use tunnel_media::{Codec, Demuxer, Error, MediaKind, NO_TIMESTAMP, StreamInfo};
 use tunnel_subtitles::{Format, Lines, Subtitles};
 
@@ -52,6 +53,7 @@ pub struct TNStreamInfo {
     pub dv_source_profile: u8,
     pub dv_source_bl_compatibility_id: u8,
     pub bit_depth: u8,
+    pub decodable: bool,
     pub mastering_primaries: [f64; 6],
     pub mastering_white_point: [f64; 2],
     pub mastering_min_luminance: f64,
@@ -167,6 +169,7 @@ fn to_c(info: &StreamInfo) -> TNStreamInfo {
         dv_source_profile: 0,
         dv_source_bl_compatibility_id: 0,
         bit_depth: info.bit_depth,
+        decodable: info.decodable,
         mastering_primaries: [0.0; 6],
         mastering_white_point: [0.0; 2],
         mastering_min_luminance: 0.0,
@@ -554,6 +557,195 @@ pub unsafe extern "C" fn tn_audio_decoder_is_atmos(decoder: *const TNAudioDecode
     })
 }
 
+// MARK: Picture decoding
+
+/// A picture decoder for one stream. Opaque to C.
+pub struct TNVideoDecoder {
+    inner: VideoDecoder,
+}
+
+/// A decoded picture, described; `tn_video_decoder_copy` hands over its pixels.
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct TNVideoFrame {
+    pub pts: i64,
+    pub duration: i64,
+    pub width: i32,
+    pub height: i32,
+    pub sar_num: i32,
+    pub sar_den: i32,
+    pub color_primaries: i32,
+    pub color_transfer: i32,
+    pub color_matrix: i32,
+    pub full_range: bool,
+    pub bit_depth: u8,
+    pub chroma: i32,
+}
+
+/// # Safety
+/// `demuxer` must be a live demuxer; `out` must be a valid pointer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_video_decoder_open(
+    demuxer: *const TNDemuxer,
+    index: i32,
+    single: bool,
+    out: *mut *mut TNVideoDecoder,
+) -> i32 {
+    guarded(ERR_ENGINE_FAULT, || {
+        let (Some(d), false, Ok(index)) = (
+            unsafe { demuxer.as_ref() },
+            out.is_null(),
+            usize::try_from(index),
+        ) else {
+            return ERR_INVALID_ARGUMENT;
+        };
+        match VideoDecoder::open(&d.inner, index, single) {
+            Ok(inner) => {
+                // SAFETY: `out` is a valid pointer (checked above).
+                unsafe { *out = Box::into_raw(Box::new(TNVideoDecoder { inner })) };
+                0
+            }
+            Err(error) => code_of(&error),
+        }
+    })
+}
+
+/// # Safety
+/// `decoder` must come from `tn_video_decoder_open` and not be used afterwards.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_video_decoder_close(decoder: *mut TNVideoDecoder) {
+    guarded((), || {
+        if !decoder.is_null() {
+            // SAFETY: created by Box::into_raw in tn_video_decoder_open.
+            drop(unsafe { Box::from_raw(decoder) });
+        }
+    })
+}
+
+/// # Safety
+/// Both must be live; the demuxer's last packet must be from the decoder's stream.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_video_decoder_send(
+    decoder: *mut TNVideoDecoder,
+    demuxer: *const TNDemuxer,
+) -> i32 {
+    guarded(ERR_ENGINE_FAULT, || {
+        let (Some(v), Some(d)) = (unsafe { decoder.as_mut() }, unsafe { demuxer.as_ref() }) else {
+            return ERR_INVALID_ARGUMENT;
+        };
+        match v.inner.send_current(&d.inner) {
+            Ok(()) => 0,
+            Err(error) => code_of(&error),
+        }
+    })
+}
+
+/// # Safety
+/// `decoder` must be live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_video_decoder_waiting(decoder: *const TNVideoDecoder) -> i32 {
+    guarded(0, || {
+        unsafe { decoder.as_ref() }.map_or(0, |v| v.inner.waiting() as i32)
+    })
+}
+
+/// # Safety
+/// `decoder` must be live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_video_decoder_finish(decoder: *mut TNVideoDecoder) {
+    guarded((), || {
+        if let Some(v) = unsafe { decoder.as_mut() } {
+            v.inner.finish();
+        }
+    })
+}
+
+/// # Safety
+/// `decoder` must be live.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_video_decoder_flush(decoder: *mut TNVideoDecoder) {
+    guarded((), || {
+        if let Some(v) = unsafe { decoder.as_mut() } {
+            v.inner.flush();
+        }
+    })
+}
+
+/// # Safety
+/// `decoder` must be live; `out` must be a valid pointer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_video_decoder_receive(
+    decoder: *mut TNVideoDecoder,
+    out: *mut TNVideoFrame,
+) -> i32 {
+    guarded(ERR_ENGINE_FAULT, || {
+        let (Some(v), false) = (unsafe { decoder.as_mut() }, out.is_null()) else {
+            return ERR_INVALID_ARGUMENT;
+        };
+        match v.inner.receive() {
+            Ok(Some(f)) => {
+                let frame = TNVideoFrame {
+                    pts: f.pts,
+                    duration: f.duration,
+                    width: f.width as i32,
+                    height: f.height as i32,
+                    sar_num: f.sample_aspect_ratio.0,
+                    sar_den: f.sample_aspect_ratio.1,
+                    color_primaries: f.color_primaries,
+                    color_transfer: f.color_transfer,
+                    color_matrix: f.color_matrix,
+                    full_range: f.full_range,
+                    bit_depth: f.bit_depth,
+                    chroma: match f.chroma {
+                        Chroma::C420 => 420,
+                        Chroma::C422 => 422,
+                        Chroma::C444 => 444,
+                    },
+                };
+                // SAFETY: `out` is a valid pointer (checked above).
+                unsafe { *out = frame };
+                0
+            }
+            Ok(None) => 1,
+            Err(error) => code_of(&error),
+        }
+    })
+}
+
+/// # Safety
+/// `decoder` must be live; `luma` and `chroma` must point to `luma_size` and `chroma_size`
+/// writable bytes that nothing else uses during the call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_video_decoder_copy(
+    decoder: *const TNVideoDecoder,
+    luma: *mut u8,
+    luma_stride: usize,
+    luma_size: usize,
+    chroma: *mut u8,
+    chroma_stride: usize,
+    chroma_size: usize,
+) -> i32 {
+    guarded(ERR_ENGINE_FAULT, || {
+        let (Some(v), false) = (
+            unsafe { decoder.as_ref() },
+            luma.is_null() || chroma.is_null(),
+        ) else {
+            return ERR_INVALID_ARGUMENT;
+        };
+        // SAFETY: the caller guarantees both buffers and their sizes.
+        let (luma, chroma) = unsafe {
+            (
+                std::slice::from_raw_parts_mut(luma, luma_size),
+                std::slice::from_raw_parts_mut(chroma, chroma_size),
+            )
+        };
+        match v.inner.copy(luma, luma_stride, chroma, chroma_stride) {
+            Ok(()) => 0,
+            Err(error) => code_of(&error),
+        }
+    })
+}
+
 // MARK: Dolby Digital Plus
 
 #[repr(C)]
@@ -907,6 +1099,14 @@ pub unsafe extern "C" fn tn_subtitles_render(
 pub extern "C" fn tn_stream_info_size() -> i32 {
     guarded(ERR_ENGINE_FAULT, || {
         std::mem::size_of::<TNStreamInfo>() as i32
+    })
+}
+
+/// The same for `TNVideoFrame`.
+#[unsafe(no_mangle)]
+pub extern "C" fn tn_video_frame_size() -> i32 {
+    guarded(ERR_ENGINE_FAULT, || {
+        std::mem::size_of::<TNVideoFrame>() as i32
     })
 }
 

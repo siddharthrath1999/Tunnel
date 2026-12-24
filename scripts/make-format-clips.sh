@@ -8,6 +8,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT=testdata/formats
 mkdir -p "$OUT"
+rm -f "$OUT"/{plays,either,"sound only"}" - "*   # made again below, some under other names
 ff() { ffmpeg -v error -nostdin -y "$@"; }
 # A moving picture, and a tone each second. Ten blocks along the top say which picture it is, in
 # twos (white is 1, the first block the smallest), so the self-test can check that the right
@@ -50,20 +51,39 @@ size=$(stat -f %z "$OUT/.whole.ts")
 tail -c +$((size / 5 / 188 * 188 + 1)) "$OUT/.whole.ts" > "$OUT/plays - TS cut mid-scene.ts"
 cat "$OUT/.first.ts" "$OUT/.second.ts" > "$OUT/plays - TS that changes size.ts"
 
-# Films whose picture Tunnel can't show yet.
-go from -c:v libvpx-vp9 -deadline realtime -cpu-used 8 -b:v 1M -c:a libopus "$OUT/sound only - VP9 WebM.webm"
-go from -c:v libvpx -deadline realtime -cpu-used 8 -b:v 1M -c:a libopus "$OUT/sound only - VP8 WebM.webm"
-go from -c:v mpeg4 -vtag XVID -b:v 1500k -c:a libmp3lame "$OUT/sound only - Xvid AVI.avi"
-go from -c:v mpeg2video -b:v 4M "${ac3[@]}" "$OUT/sound only - MPEG-2 TS.ts"
+# Films whose picture Apple can't take, so the engine decodes it.
+go from -c:v libvpx-vp9 -deadline realtime -cpu-used 8 -b:v 1M -c:a libopus "$OUT/plays - VP9 WebM.webm"
+go from -c:v libvpx-vp9 -pix_fmt yuv420p10le -profile:v 2 -deadline realtime -cpu-used 8 -b:v 1M -c:a libopus "$OUT/plays - VP9 in 10 bits.webm"
+go from -c:v libvpx -deadline realtime -cpu-used 8 -b:v 1M -c:a vorbis -strict experimental "$OUT/plays - VP8 WebM.webm"
+go from -c:v mpeg4 -vtag XVID -bf 2 -g 48 -b:v 1500k -c:a libmp3lame "$OUT/plays - Xvid AVI.avi"
+go from -c:v msmpeg4 -vtag DIV3 -g 48 -b:v 1500k -c:a libmp3lame "$OUT/plays - DivX 3 AVI.avi"
+go from -c:v mjpeg -q:v 4 -c:a pcm_u8 "$OUT/plays - Motion JPEG AVI.avi"
+settle
+go from -c:v mpeg2video -bf 2 -b:v 4M "${ac3[@]}" "$OUT/plays - MPEG-2 TS.ts"
+go from -c:v mpeg2video -bf 2 -b:v 4M -vf scale=720:480 -aspect 16:9 "${ac3[@]}" -f vob "$OUT/plays - DVD VOB.vob"
+go from -c:v mpeg1video -bf 2 -b:v 2M -c:a mp2 "$OUT/plays - MPEG-1 MPG.mpg"
+go from -c:v wmv2 -g 48 -b:v 1500k -c:a wmav2 "$OUT/plays - Windows Media 8.wmv"
+go from -c:v wmv1 -g 48 -b:v 1500k -c:a wmav1 "$OUT/plays - Windows Media 7.wmv"
+go from -c:v flv -g 48 -b:v 1500k -c:a libmp3lame -ar 44100 "$OUT/plays - Flash FLV.flv"
+go from "${h264[@]}" "${aac[@]}" "$OUT/plays - H.264 in FLV.flv"
+go from "${h264[@]}" -c:a pcm_bluray -output_ts_offset 700 -mpegts_m2ts_mode 1 "$OUT/plays - Blu-ray LPCM.m2ts"
+settle
+go from -c:v prores_ks -profile:v 0 -c:a pcm_s16le "$OUT/plays - ProRes.mov"
+go from -c:v prores_ks -profile:v 4444 -pix_fmt yuva444p10le -c:a pcm_s24le "$OUT/plays - ProRes 4444.mov"
+go from -c:v libsvtav1 -preset 10 -crf 28 -g 48 -svtav1-params lp=2 -c:a libopus "$OUT/plays - AV1.mkv"
+go from -c:v libsvtav1 -pix_fmt yuv420p10le -preset 10 -crf 28 -g 48 -svtav1-params lp=2 "${aac[@]}" "$OUT/plays - AV1 in 10 bits.mp4"
+settle
+
+# A picture Tunnel can't show: archives keep films this way.
+cp "$source_film" "$OUT/sound only - FFV1.mkv"
 # Kinds of H.264 and HEVC that Apple's decoder may not know: a moving picture, or the message.
 go from "${h264[@]}" -pix_fmt yuv420p10le "${aac[@]}" "$OUT/either - H.264 in 10 bits.mkv"
 go from "${h264[@]}" -pix_fmt yuv444p "${aac[@]}" "$OUT/either - H.264 in 4-4-4.mkv"
 go from "${hevc[@]}" -pix_fmt yuv422p10le "${aac[@]}" "$OUT/either - HEVC in 4-2-2.mkv"
 settle
-go from -c:v prores_ks -profile:v 0 -c:a pcm_s16le "$OUT/sound only - ProRes.mov"
-go from -c:v libsvtav1 -preset 12 -crf 40 -svtav1-params lp=2 -c:a libopus "$OUT/either - AV1.mkv"
-settle
 # Words to show, for checking captions drawn into the picture (as picture in picture does).
-printf '1\n00:00:00,500 --> 00:00:11,500\nThe picture changes size at six seconds\n' > "$OUT/plays - TS that changes size.srt"
+for film in "TS that changes size" "VP9 in 10 bits" "ProRes 4444" "Xvid AVI"; do
+  printf '1\n00:00:00,500 --> 00:00:11,500\nThese words are drawn into the picture\n' > "$OUT/plays - $film.srt"
+done
 rm -f "$source_film" "$OUT/.whole.ts" "$OUT/.first.ts" "$OUT/.second.ts"
 ls "$OUT" | sed "s/^/  /"

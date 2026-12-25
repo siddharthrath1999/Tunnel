@@ -91,16 +91,16 @@ enum SelfTest {
         }
     }
 
-    private static func check(_ ok: Bool, _ text: String) {
+    static func check(_ ok: Bool, _ text: String) {
         if !ok { failures += 1 }
         print("self-test \(ok ? "PASS" : "FAIL"): \(text)")
     }
 
-    private static func after(_ seconds: Double, _ step: @escaping @MainActor () -> Void) {
+    static func after(_ seconds: Double, _ step: @escaping @MainActor () -> Void) {
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { MainActor.assumeIsolated { step() } }
     }
 
-    private static func finish() {
+    static func finish() {
         print("self-test: \(failures == 0 ? "all passed" : "\(failures) failed")")
         NSApp.terminate(nil)
     }
@@ -1155,6 +1155,7 @@ enum SelfTest {
     /// added, and pulled out like a cable: they stay, say which drive to connect, and are back when it is.
     static func library(_ controller: LibraryWindowController) {
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "tmdb" { return libraryTMDB(controller) }
+        if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "match" { return MatchTest.run(controller) }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "smooth" { return librarySmooth(controller) }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "odd-files" { return libraryOddFiles(controller) }
         let model = controller.model
@@ -1691,6 +1692,14 @@ enum SelfTest {
                             let fromAniList = try? await AniList.find(.tv, title: "Frieren", year: nil)
                             check(fromAniList?.posterPath != nil && fromAniList?.title.contains("Frieren") == true,
                                   "AniList knows Frieren, with its poster (\(fromAniList?.title ?? "none"))")
+                            // "Fix the Match…": the 1990 film instead of the 1968 one.
+                            let others = (try? await TMDB.search(.movie, "Night of the Living Dead 1990")) ?? []
+                            if let dead, let remake = others.first {
+                                let done = await model.setMatch(dead, .chosen(remake.id))
+                                let now = model.films.first { $0.id == dead.id }
+                                check(done && remake.year == 1990 && now?.year == 1990 && now?.plot != nil && now?.poster != nil && now?.poster != dead.poster,
+                                      "a match put right by hand: Night of the Living Dead becomes the 1990 film")
+                            } else { check(false, "TMDB finds the 1990 Night of the Living Dead") }
                             let picture = bunny?.poster
                             model.tmdbOn = false // nothing more goes out
                             model.ageTMDBForTests(by: TMDB.keepFor + 24 * 3600) {

@@ -72,6 +72,8 @@ final class LibraryModel {
     var pages: [Page] = []
     var message: LibraryMessage?
     var away: AwayItem?
+    /// The film, or a show's episode, whose match the viewer is putting right.
+    var fixing: LibraryEntry?
     /// What the search field at the top of the sidebar holds.
     var searchText = "" { didSet { if searchText.isEmpty != oldValue.isEmpty { pages = [] } } }
 
@@ -104,11 +106,12 @@ final class LibraryModel {
             guard tmdbOn != oldValue else { return }
             ViewerMemory.tmdbOn = tmdbOn
             Trace.note("TMDB switched \(tmdbOn ? "on" : "off")")
+            askNoSooner = .distantPast
             if tmdbOn { fetchFromTMDB() } else { tmdbRun += 1; tmdbTask?.cancel(); tmdbTask = nil; tmdbActivity = nil }
         }
     }
     /// This build has a TMDB key (the build copies it in).
-    var tmdbAvailable: Bool { TMDB.token != nil }
+    var tmdbAvailable: Bool { TMDB.token != nil || TMDB.standIn != nil }
     private(set) var tmdbActivity: String?
     @ObservationIgnored private var tmdbTask: Task<Void, Never>?
 
@@ -128,6 +131,10 @@ final class LibraryModel {
 
     init() {
         box = LibraryBox(path: Self.databaseURL.path)
+        PlayerModel.chosenTitle = { [weak self] url in
+            guard let entry = self?.entries.first(where: { $0.url == url }), case .chosen = entry.match, entry.tmdbID != nil else { return nil }
+            return entry.title
+        }
         // A drive coming or going changes what can play; a drive of the library's coming back is
         // looked through again (only that drive: other disks, such as disk images, change nothing).
         watcher = DriveWatcher(mounted: { [weak self] volume in
@@ -614,21 +621,25 @@ final class LibraryModel {
     /// time, in the background: TMDB, then TVmaze for shows and AniList for anime. Stops quietly
     /// when offline and tries again later.
     func fetchFromTMDB() {
-        guard tmdbOn, tmdbAvailable, tmdbTask == nil else { return }
+        guard tmdbOn, tmdbAvailable, tmdbTask == nil, Date() >= askNoSooner else { return }
         var wanted: [String: (kind: TMDB.Kind, title: String, year: Int?, seasons: [Int], anime: Bool)] = [:]
         var again = Set<String>() // found before Tunnel asked about scenes after the credits (1.1): once more
-        for entry in entries where !entry.missing {
-            let needs = entry.episode == nil ? entry.poster == nil || entry.plot == nil : entry.showPoster == nil || entry.showPlot == nil
+        var chosen: [String: Int] = [:]
+        for entry in entries where !entry.missing && entry.match != .none {
+            var needs = entry.episode == nil ? entry.poster == nil || entry.plot == nil : entry.showPoster == nil || entry.showPlot == nil
+            let lookup = entry.lookup, key = lookup.key
+            if case .chosen(let id) = entry.match {
+                chosen[key] = id
+                if entry.tmdbID != id { needs = true }
+            }
             guard needs || entry.asksAboutCredits else { continue }
-            let lookup = TMDB.lookup(for: entry)
-            let key = TMDB.key(lookup.kind, title: lookup.title, year: lookup.year)
             if entry.asksAboutCredits { again.insert(key) }
             var item = wanted[key] ?? (lookup.kind, lookup.title, lookup.year, [], MediaName.parse(entry.url).looksLikeAnime)
             if let season = entry.episode?.season, !item.seasons.contains(season) { item.seasons.append(season) }
             wanted[key] = item
         }
         guard !wanted.isEmpty else { return countMisses() }
-        let againNow = again
+        let againNow = again, chosenNow = chosen
         box.run({ library in try library.tmdbAsked() }) { [weak self] asked in
             guard let self, tmdbOn, tmdbTask == nil, let asked else { return }
             let now = Date().timeIntervalSince1970
@@ -642,15 +653,21 @@ final class LibraryModel {
             tmdbActivity = "Looking up posters and details…"
             tmdbTask = Task { [weak self] in
                 var done = 0
+                /// Something couldn't be reached: it's asked again in a while.
+                var later = false
                 for (key, item) in todo {
                     if Task.isCancelled { break }
                     do {
-                        let answer = try await Online.find(item.kind, title: item.title, year: item.year, seasons: item.seasons, anime: item.anime)
+                        let answer: Online.Answer = if let id = chosenNow[key] {
+                            .found(try await TMDB.details(item.kind, id: id, title: item.title, seasons: item.seasons))
+                        } else {
+                            try await Online.find(item.kind, title: item.title, year: item.year, seasons: item.seasons, anime: item.anime)
+                        }
                         let details: TMDB.Details??
                         switch answer {
                         case .found(let found): await Self.download(found); details = .some(found)
                         case .notFound: details = .some(nil)
-                        case .unsure: details = nil // a backup couldn't be reached: ask again next time
+                        case .unsure: (details, later) = (nil, true) // a backup couldn't be reached
                         }
                         if let details {
                             await withCheckedContinuation { (resume: CheckedContinuation<Void, Never>) in
@@ -662,6 +679,7 @@ final class LibraryModel {
                         Trace.note("online: \(item.title): \(source.isEmpty ? "no clear match" : "found on \(source)")")
                     } catch {
                         Trace.note("online: stopped (\(error.localizedDescription)); trying again later")
+                        later = true
                         break
                     }
                     done += 1
@@ -671,8 +689,53 @@ final class LibraryModel {
                 guard let self, run == tmdbRun else { return }
                 tmdbTask = nil
                 tmdbActivity = nil
+                if later { askLater() }
                 reload()
                 countMisses()
+            }
+        }
+    }
+
+    /// After something couldn't be reached, nothing is asked for a while: five minutes, or until the
+    /// viewer asks. (Every look at the library may ask, and each round of asking ends in one.)
+    @ObservationIgnored private var askNoSooner = Date.distantPast
+    private static let askAgainIn: TimeInterval = 300
+
+    private func askLater() {
+        askNoSooner = Date() + Self.askAgainIn
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.askAgainIn + 1) { [weak self] in
+            MainActor.assumeIsolated { self?.fetchFromTMDB() }
+        }
+    }
+
+    // MARK: Fixing a wrong match
+
+    /// The viewer's choice for a film or a show: one of TMDB's titles, none, or back to automatic. It's
+    /// kept for good, and comes back with the film when its folder is removed and added again.
+    /// False when TMDB couldn't be reached: then nothing changes.
+    func setMatch(_ entry: LibraryEntry, _ match: TMDB.Match) async -> Bool {
+        let key = entry.lookup.key
+        var details: TMDB.Details?
+        if case .chosen(let id) = match {
+            let seasons = Set(entries.filter { $0.lookup.key == key }.compactMap { $0.episode?.season }).sorted()
+            guard let found = try? await TMDB.details(entry.lookup.kind, id: id, title: entry.lookup.title, seasons: seasons) else { return false }
+            await Self.download(found)
+            details = found
+        }
+        let kept = details
+        let old = self.entry(entry.id)?.title ?? entry.title
+        askNoSooner = .distantPast
+        return await withCheckedContinuation { resume in
+            box.run({ library in try library.choose(match, for: key, kept) }) { [weak self] done in
+                guard let self, done != nil else { return resume.resume(returning: false) }
+                Trace.note("online: \(old): the viewer chose \(match)")
+                reload {
+                    // A show goes by its name: its page follows to the new one.
+                    if entry.episode != nil, let new = self.entry(entry.id)?.title, new != old {
+                        self.pages = self.pages.map { $0 == .show(old) ? .show(new) : $0 }
+                    }
+                    resume.resume(returning: true)
+                }
             }
         }
     }
@@ -688,6 +751,7 @@ final class LibraryModel {
         tmdbTask?.cancel()
         tmdbTask = nil
         tmdbActivity = nil
+        askNoSooner = .distantPast
         box.run({ library in try library.forgetMisses() }) { [weak self] _ in
             self?.onlineMisses = 0
             self?.fetchFromTMDB()
@@ -696,10 +760,7 @@ final class LibraryModel {
 
     /// Counts the library's titles that were asked about and not found.
     private func countMisses() {
-        let keys = Set(entries.filter { !$0.missing }.map { entry in
-            let lookup = TMDB.lookup(for: entry)
-            return TMDB.key(lookup.kind, title: lookup.title, year: lookup.year)
-        })
+        let keys = Set(entries.filter { !$0.missing }.map(\.lookup.key))
         box.run({ library in try library.tmdbAsked() }) { [weak self] asked in
             guard let asked else { return }
             self?.onlineMisses = keys.filter { asked[$0]?.found == false }.count
@@ -760,6 +821,11 @@ final class LibraryModel {
     /// For the self-test: makes everything from TMDB look `seconds` older.
     func ageTMDBForTests(by seconds: Double, then done: @escaping @MainActor () -> Void) {
         box.run({ library in try library.store.run("UPDATE tmdb SET fetched = fetched - ?", seconds) }) { _ in done() }
+    }
+
+    /// For the self-test: makes films found so far look as if a Tunnel before 1.1 had asked.
+    func forgetCreditsForTests(then done: @escaping @MainActor () -> Void) {
+        box.run({ library in try library.store.run("UPDATE tmdb SET json = json_remove(json, '$.sceneAfterCredits')") }) { _ in done() }
     }
 
     /// For the self-test: (found, not found).

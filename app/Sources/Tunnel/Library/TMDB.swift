@@ -22,6 +22,11 @@ enum TMDB {
         return token.isEmpty ? nil : token
     }()
 
+    /// For the self-test: stands in for TMDB and its pictures, so nothing goes out (the backups
+    /// aren't asked then either). Set once, before the library opens.
+    nonisolated(unsafe) static var standIn: (@Sendable (_ path: String, _ query: [String: String]) throws -> [String: Any])?
+    nonisolated(unsafe) static var standInPicture: Data?
+
     enum Kind: String, Sendable { case movie, tv }
 
     /// What Tunnel keeps about one film or show, from TMDB or a backup.
@@ -55,14 +60,52 @@ enum TMDB {
     }
 
     /// What a library entry is looked up as: a film by its title and year, a show by its
-    /// name and the year its file names give it ("Doctor.Who.2005.S01E01"), if any.
-    static func lookup(for entry: LibraryEntry) -> (kind: Kind, title: String, year: Int?) {
-        entry.episode == nil ? (.movie, entry.title, entry.year) : (.tv, entry.title, entry.showYear)
+    /// name and the year its file names give it ("Doctor.Who.2005.S01E01"), if any. Always as the
+    /// viewer's own files have them, never as an answer changed them.
+    struct Lookup: Equatable, Sendable {
+        let kind: Kind
+        let title: String
+        let year: Int?
+        /// What it's kept under: the same film in two places is asked about once.
+        var key: String { "\(kind.rawValue)|\(normalized(title))|\(year ?? 0)" }
     }
 
-    /// The key a lookup is kept under: the same film in two places is asked about once.
-    static func key(_ kind: Kind, title: String, year: Int?) -> String {
-        "\(kind.rawValue)|\(normalized(title))|\(year ?? 0)"
+    /// Which film or show an entry is: found by its title, or the viewer's own choice ("Fix the
+    /// Match…"), which stays for good: one of TMDB's titles, or none at all.
+    enum Match: Equatable, Sendable { case automatic, chosen(Int), none }
+
+    /// One of TMDB's answers to a search, for the viewer to pick from.
+    struct Candidate: Identifiable, Equatable, Sendable {
+        let id: Int
+        let title: String
+        let year: Int?
+        let overview: String
+        let posterPath: String?
+    }
+
+    /// What TMDB finds for the viewer's own words, best first. A year at the end ("Crash 1996")
+    /// counts as one, but may be part of the title too ("Wonder Woman 1984").
+    static func search(_ kind: Kind, _ text: String) async throws -> [Candidate] {
+        let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard !words.isEmpty else { return [] }
+        var tries: [(title: String, year: Int?)] = [(words.joined(separator: " "), nil)]
+        let last = words.last!.trimmingCharacters(in: CharacterSet(charactersIn: "()"))
+        if words.count > 1, last.count == 4, let year = Int(last), (1880...2100).contains(year) {
+            tries.insert((words.dropLast().joined(separator: " "), year), at: 0)
+        }
+        var found: [Candidate] = []
+        for attempt in tries {
+            var query = [URLQueryItem(name: "query", value: attempt.title), URLQueryItem(name: "include_adult", value: "false"),
+                         URLQueryItem(name: "language", value: language)]
+            if let year = attempt.year { query.append(URLQueryItem(name: kind == .movie ? "year" : "first_air_date_year", value: String(year))) }
+            for result in (try await get("search/\(kind.rawValue)", query))["results"] as? [[String: Any]] ?? [] {
+                guard let id = result["id"] as? Int, !found.contains(where: { $0.id == id }),
+                      let title = result[kind == .movie ? "title" : "name"] as? String else { continue }
+                found.append(Candidate(id: id, title: title, year: yearOf(result[kind == .movie ? "release_date" : "first_air_date"]),
+                                       overview: result["overview"] as? String ?? "", posterPath: result["poster_path"] as? String))
+            }
+        }
+        return found
     }
 
     /// The viewer's language for TMDB: "en-US" for any English (TMDB's fullest), else "fr-FR" and so on.
@@ -97,6 +140,11 @@ enum TMDB {
             }
         }
         guard let id = found else { return nil }
+        return try await details(kind, id: id, title: title, seasons: seasons)
+    }
+
+    /// Everything Tunnel keeps about one of TMDB's titles.
+    static func details(_ kind: Kind, id: Int, title: String, seasons: [Int]) async throws -> Details {
         let extra = kind == .movie ? "release_dates,keywords" : "content_ratings"
         var info = try await get("\(kind.rawValue)/\(id)", [URLQueryItem(name: "language", value: language),
                                                              URLQueryItem(name: "append_to_response", value: extra)])
@@ -136,6 +184,10 @@ enum TMDB {
 
     /// A poster or backdrop, at a width TMDB offers ("w500", "w1280").
     static func image(_ path: String, width: String) async throws -> Data {
+        if standIn != nil {
+            guard let standInPicture else { throw URLError(.badServerResponse) }
+            return standInPicture
+        }
         guard let url = URL(string: "https://image.tmdb.org/t/p/\(width)\(path)") else { throw URLError(.badURL) }
         return try await Online.data(from: url)
     }
@@ -214,6 +266,7 @@ enum TMDB {
     // MARK: Asking
 
     private static func get(_ path: String, _ query: [URLQueryItem], attempt: Int = 0) async throws -> [String: Any] {
+        if let standIn { return try standIn(path, Dictionary(query.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { first, _ in first })) }
         guard let token else { throw URLError(.userAuthenticationRequired) }
         var components = URLComponents(string: "https://api.themoviedb.org/3/\(path)")!
         components.queryItems = query

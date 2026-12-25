@@ -56,6 +56,7 @@ struct LibraryView: View {
             return true
         }
         .sheet(item: $model.away) { item in AwayView(model: model, item: item) }
+        .sheet(item: $model.fixing) { entry in FixMatchView(model: model, entry: entry) }
         .alert(item: $model.message) { message in
             Alert(title: Text(message.title), message: Text(message.detail), dismissButton: .default(Text("OK")))
         }
@@ -187,6 +188,7 @@ private struct EntryMenu: View {
             Button("Mark as Watched") { model.setWatched([entry], true) }
         }
         Button("Show in Finder") { model.showInFinder(entry) }.disabled(!entry.connected || entry.missing)
+        if entry.episode == nil, model.tmdbAvailable { Button("Fix the Match…") { model.fixing = entry } }
         if inContinueWatching { Button("Remove from Continue Watching") { model.forgetPlace(entry) } }
         Button("Remove from Library") { model.hide([entry]) }
     }
@@ -210,6 +212,7 @@ private struct ShowMenu: View {
         let watched = show.episodes.filter { model.isWatched($0) }.count
         if watched < show.episodes.count { Button("Mark All as Watched") { model.setWatched(show.episodes, true) } }
         if watched > 0 { Button("Mark All as Unwatched") { model.setWatched(show.episodes, false) } }
+        if model.tmdbAvailable { Button("Fix the Match…") { model.fixing = show.episodes[0] } }
         Button("Remove “\(show.name)” from Library") { model.hide(show.episodes) }
     }
 }
@@ -500,7 +503,10 @@ private struct ShowView: View {
                         }
                     }
                     .animation(.easeOut(duration: 0.2), value: current)
-                    Text(whereItIs).font(.body).foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(whereItIs).font(.body).foregroundStyle(.secondary)
+                        FixMatchButton(model: model, entry: first)
+                    }
                 }
                 .padding(.horizontal, ShelfSize.margin)
                 .padding(.top, 8)
@@ -802,6 +808,7 @@ private struct FilmView: View {
                         Text("On “\(entry.drive)” · \((entry.path as NSString).deletingLastPathComponent)")
                             .font(.body).foregroundStyle(.secondary)
                         if !entry.connected { NotConnected(drive: entry.drive) }
+                        FixMatchButton(model: model, entry: entry).padding(.top, 6)
                     }
                 }
                 .padding(.horizontal, ShelfSize.margin)
@@ -1102,6 +1109,9 @@ private struct AwayView: View {
 /// TMDB's logo and notice, as its terms ask, and TVmaze's and AniList's credits, wherever
 /// their posters and details can appear.
 struct TMDBCredit: View {
+    /// Whether TVmaze and AniList had a part in it.
+    var withBackups = true
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
@@ -1110,10 +1120,12 @@ struct TMDBCredit: View {
                 }
                 Text(TMDB.notice).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            Text(LocalizedStringKey(TVmaze.credit + " " + AniList.credit)).font(.system(size: 11)).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if withBackups {
+                Text(LocalizedStringKey(TVmaze.credit + " " + AniList.credit)).font(.system(size: 11)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        .frame(maxWidth: 520)
+        .frame(maxWidth: 520, alignment: withBackups ? .center : .leading)
     }
 }
 

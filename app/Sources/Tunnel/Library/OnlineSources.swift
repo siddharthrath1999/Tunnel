@@ -13,6 +13,7 @@ enum Online {
     /// Throws only when TMDB can't be reached (the whole run stops and tries again later).
     static func find(_ kind: TMDB.Kind, title: String, year: Int?, seasons: [Int], anime: Bool) async throws -> Answer {
         if let details = try await TMDB.find(kind, title: title, year: year, seasons: seasons) { return .found(details) }
+        if TMDB.standIn != nil { return .notFound }
         var backups: [@Sendable () async throws -> TMDB.Details?] = []
         if kind == .tv {
             if anime { backups.append { try await AniList.find(kind, title: title, year: year) } }

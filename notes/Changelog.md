@@ -8,6 +8,8 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 - Go through a film picture by picture, on and back: . and , on the keyboard (hold them to run), or the Playback menu.
 - Chapters: small gaps in the timeline where they start, and the chapter's name over the timeline under the pointer. ⇧→ and ⇧← go to the next and the one before, and Playback > Chapters lists them all.
 - TV recordings and DVDs without the comb: moving edges used to show as fine stripes. Movement is now as smooth as it was on television, and films on DVD come back as the whole pictures they were.
+- Fix the Match…: when a film or show got the wrong poster and story, choose the right one from its page or with a right-click. Tunnel remembers it.
+- Without the internet, Tunnel no longer asks for posters again and again while the library is open. The same went for some films matched by an older version.
 - Jumps in many TV recordings and Blu-ray rips could show patches of the old picture for a moment. They don't any more.
 
 ## 1.1.1 · 25 December 2026

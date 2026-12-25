@@ -107,6 +107,8 @@ final class Library {
                 show_title TEXT, show_plot TEXT, show_poster TEXT, show_backdrop TEXT);
             CREATE TABLE IF NOT EXISTS tmdb (       -- what TMDB said (D30), kept six months at most
                 key TEXT PRIMARY KEY, found INTEGER NOT NULL, json TEXT, fetched REAL NOT NULL);
+            CREATE TABLE IF NOT EXISTS matches (    -- the viewer's own choice ("Fix the Match…"): TMDB's number, or 0 for none
+                key TEXT PRIMARY KEY, id INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS scans (
                 id INTEGER PRIMARY KEY, folder_id INTEGER, started REAL, finished REAL, outcome TEXT);
             CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, at REAL, text TEXT);
@@ -562,7 +564,7 @@ struct LibraryEntry: Identifiable, Equatable, Sendable {
     /// Where it is inside its drive ("Films/The Long Evening (2024)/The Long Evening.mkv").
     let path: String
     /// The film's title, or an episode's show.
-    let title: String
+    var title: String
     /// The year for a film; "S1 · E2  Low Tide" for an episode.
     var detail: String?
     let episode: EpisodeNumber?
@@ -588,8 +590,12 @@ struct LibraryEntry: Identifiable, Equatable, Sendable {
     var showPlot: String?
     var showPoster: URL?
     var showBackdrop: URL?
-    /// The year a show's file names give it ("Doctor.Who.2005.S01E01"), to look the right one up.
-    var showYear: Int? = nil
+    /// What it's looked up as online.
+    let lookup: TMDB.Lookup
+    /// Which of TMDB's titles it is: found by its title, or as the viewer chose.
+    var match = TMDB.Match.automatic
+    /// The TMDB title its details come from now.
+    var tmdbID: Int? = nil
     /// TMDB says a scene comes during or after the film's credits.
     var sceneAfterCredits = false
     /// The film's details came from TMDB before Tunnel asked it about scenes after the credits.
@@ -630,7 +636,7 @@ struct FolderSummary: Identifiable, Equatable, Sendable {
 extension Library {
     func entries() throws -> [LibraryEntry] {
         let mounted = Dictionary(Volume.all().map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
-        let fromTMDB = try tmdbFound()
+        let fromTMDB = try tmdbFound(), chosen = try matches()
         return try store.rows("""
             SELECT i.id, i.path, i.duration, i.added, i.missing_since, d.name, d.uuid, d.mount, i.streams,
                    t.title, t.year, t.plot, t.genres, t.certification, t.poster, t.backdrop, t.thumb, t.episode_title,
@@ -665,16 +671,29 @@ extension Library {
                                 genres: (r[12] as? String)?.components(separatedBy: "\n") ?? [], certification: r[13] as? String,
                                 poster: file(r[14]), backdrop: file(r[15]), thumb: file(r[16]),
                                 showPlot: r[19] as? String, showPoster: file(r[20]), showBackdrop: file(r[21]),
-                                showYear: episode == nil ? nil : name.year)
-            if let tmdb = fromTMDB[TMDB.key(TMDB.lookup(for: entry).kind, title: entry.title, year: TMDB.lookup(for: entry).year)] {
-                fill(&entry, from: tmdb)
-            }
+                                lookup: episode == nil ? TMDB.Lookup(kind: .movie, title: title, year: year.map(Int.init) ?? name.year)
+                                    : TMDB.Lookup(kind: .tv, title: title, year: name.year))
+            let key = entry.lookup.key
+            entry.match = chosen[key] ?? .automatic
+            if let tmdb = fromTMDB[key], entry.match != .none { fill(&entry, from: tmdb) }
             return entry
         }
     }
 
-    /// What TMDB adds where the viewer's own files are silent: their own always win.
+    /// What TMDB adds where the viewer's own files are silent: their own always win. Where the
+    /// viewer chose the title themselves its words win, and only their own pictures stay.
     private func fill(_ entry: inout LibraryEntry, from tmdb: TMDB.Details) {
+        if tmdb.source == nil { entry.tmdbID = tmdb.id }
+        if case .chosen(tmdb.id) = entry.match {
+            entry.title = tmdb.title
+            (entry.year, entry.genres, entry.certification) = (tmdb.year, tmdb.genres, tmdb.certification)
+            if entry.episode == nil {
+                entry.plot = tmdb.overview
+                entry.detail = tmdb.year.map(String.init)
+            } else {
+                entry.showPlot = tmdb.overview
+            }
+        }
         func kept(_ kind: String) -> URL? {
             let file = TMDB.picture(tmdb, kind)
             return FileManager.default.fileExists(atPath: file.path) ? file : nil
@@ -729,10 +748,47 @@ extension Library {
         })
     }
 
-    /// Keeps what TMDB said (nil: it didn't know this title).
+    /// Keeps what TMDB said (nil: it didn't know this title). An answer that comes after the viewer
+    /// chose something else is dropped.
     func keepTMDB(_ key: String, _ details: TMDB.Details?) throws {
+        switch try matches()[key] ?? .automatic {
+        case .automatic: break
+        case .chosen(let id): guard details?.id == id, details?.source == nil else { return }
+        case .none: return
+        }
+        try forgetTMDB(key: key, unless: details)
         let json = try details.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }
         try store.run("INSERT OR REPLACE INTO tmdb (key, found, json, fetched) VALUES (?, ?, ?, ?)", key, details != nil, json, now)
+    }
+
+    /// The viewer's own choices, by lookup key.
+    func matches() throws -> [String: TMDB.Match] {
+        Dictionary(uniqueKeysWithValues: try store.rows("SELECT key, id FROM matches").map { row in
+            let id = Int(row[1] as? Int64 ?? 0)
+            return (row[0] as! String, id == 0 ? .none : .chosen(id))
+        })
+    }
+
+    /// Remembers the viewer's choice for a title, with what TMDB says about it; or goes back to
+    /// matching it automatically. Whatever was known before is forgotten.
+    func choose(_ match: TMDB.Match, for key: String, _ details: TMDB.Details? = nil) throws {
+        switch match {
+        case .automatic: try store.run("DELETE FROM matches WHERE key = ?", key)
+        case .chosen(let id): try store.run("INSERT OR REPLACE INTO matches (key, id) VALUES (?, ?)", key, Int64(id))
+        case .none: try store.run("INSERT OR REPLACE INTO matches (key, id) VALUES (?, 0)", key)
+        }
+        try forgetTMDB(key: key, unless: details)
+        if let details { try keepTMDB(key, details) }
+    }
+
+    /// Forgets what's known under one key, with its pictures unless `new` or another title uses them.
+    private func forgetTMDB(key: String, unless new: TMDB.Details?) throws {
+        let all = try tmdbFound()
+        if let old = all[key] {
+            let stillUsed = ([new].compactMap { $0 } + all.filter { $0.key != key }.values).contains { $0.id == old.id && $0.source == old.source }
+            if !stillUsed { for kind in ["poster", "backdrop"] { try? FileManager.default.removeItem(at: TMDB.picture(old, kind)) } }
+        }
+        try store.run("DELETE FROM tmdb WHERE key = ?", key)
     }
 
     /// Forgets what TMDB said before `before` (everything, when nil), with its pictures.

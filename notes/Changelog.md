@@ -2,7 +2,7 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
-## 1.1 · not out yet
+## 1.1 · 25 December 2026
 
 - Plays the pictures that were missing: WebM (VP9 and VP8), AV1 on every Apple silicon Mac, MPEG-2, Xvid and DivX, Windows Media, ProRes, Motion JPEG and Flash.
 - Opens .wmv, .asf, .mpg, .vob, .divx and .flv files.

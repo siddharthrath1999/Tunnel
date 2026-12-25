@@ -8,6 +8,22 @@
     <language>en</language>
     <!-- versions -->
     <item>
+      <title>Tunnel 1.1</title>
+      <pubDate>Fri, 25 Dec 2026 07:02:16 +0000</pubDate>
+      <sparkle:version>11</sparkle:version>
+      <sparkle:shortVersionString>1.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p><b>Tunnel 1.1</b> plays the formats that were missing, and skips the credits of films.</p>
+<ul>
+<li>Plays WebM (VP9 and VP8), AV1, MPEG-2, Xvid and DivX, Windows Media, ProRes and Flash, and opens .wmv, .mpg, .vob, .divx and .flv files.</li>
+<li>Plays uncompressed sound from Blu-rays and DVDs, and Windows Media sound.</li>
+<li>Skip Credits for films: a button when the credits start. If Tunnel finds one more scene after them, it says so and takes you there.</li>
+<li>A film you close during its credits counts as watched.</li>
+<li>Jump into the middle of a subtitle line, and it shows even while something else is using the drive.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.1.0/Tunnel-1.1.0.dmg" length="7170411" type="application/x-apple-diskimage" sparkle:edSignature="FyuxKmDpDe0yqe8msmcYbobCZB3vtEuU+k93WPM0S2xAU8PotjpUCuNDNHgr3xx3EnzlvJZA7RhNl/6gxDGkAA=="/>
+    </item>
+    <item>
       <title>Tunnel 1.0.1</title>
       <pubDate>Wed, 23 Dec 2026 20:47:57 +0000</pubDate>
       <sparkle:version>10</sparkle:version>

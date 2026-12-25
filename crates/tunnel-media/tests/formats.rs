@@ -359,7 +359,11 @@ fn interlaced_films_say_which_half_comes_first() {
         let (video, _) = stream(&film, MediaKind::Video).expect(name);
         let info = &film.streams()[video];
         let engine = info.codec_name == "mpeg2video";
-        assert_eq!(info.interlaced, !engine && expected != Fields::Whole, "{name}");
+        assert_eq!(
+            info.interlaced,
+            !engine && expected != Fields::Whole,
+            "{name}"
+        );
         let mut decoder = engine.then(|| VideoDecoder::open(&film, video, false).expect(name));
         let mut seen = 0;
         while let Some(packet) = film.read().expect(name) {
@@ -379,5 +383,51 @@ fn interlaced_films_say_which_half_comes_first() {
             }
         }
         assert!(seen > 90, "{name}: {seen} pictures");
+    }
+}
+
+/// Going by the file's own index of its subtitles finds just the lines that reading everything
+/// does, at every moment of the film (testdata/p3-*.mkv, 60 s with lines all through).
+#[test]
+fn listed_subtitles_are_the_ones_reading_on_finds() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata");
+    for name in ["p3-sdr-srt.mkv", "p3-sdr-ass.mkv"] {
+        let path = root.join(name);
+        if !path.exists() {
+            eprintln!("skipped: no {name}");
+            continue;
+        }
+        let open = || {
+            let mut demuxer = Demuxer::open(&path).unwrap();
+            let is_subtitle = |s: &tunnel_media::StreamInfo| s.kind == MediaKind::Subtitle;
+            let info = demuxer.streams().iter().find(|s| is_subtitle(s)).unwrap();
+            let (stream, base) = (info.index, info.time_base);
+            demuxer.read_only(stream);
+            (demuxer, stream, f64::from(base.0) / f64::from(base.1))
+        };
+        let (mut demuxer, stream, unit) = open();
+        let mut all = Vec::new();
+        while let Some(packet) = demuxer.read().unwrap() {
+            if packet.stream_index == stream {
+                all.push((packet.pts as f64 * unit, packet.data.to_vec()));
+            }
+        }
+        assert!(all.len() > 5, "{name}: {} lines", all.len());
+        let (mut demuxer, stream, unit) = open();
+        for target in 1..62 {
+            let (from, to) = (f64::from(target) - 10.0, f64::from(target));
+            let expected: Vec<_> = all
+                .iter()
+                .filter(|(at, _)| *at > from && *at <= to)
+                .cloned()
+                .collect();
+            demuxer.seek_listed(stream, from, to).unwrap();
+            let mut found = Vec::new();
+            while let Some(packet) = demuxer.read().unwrap() {
+                assert_eq!(packet.stream_index, stream);
+                found.push((packet.pts as f64 * unit, packet.data.to_vec()));
+            }
+            assert_eq!(found, expected, "{name}: the lines before {target} s");
+        }
     }
 }

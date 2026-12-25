@@ -411,6 +411,26 @@ pub unsafe extern "C" fn tn_demuxer_seek(demuxer: *mut TNDemuxer, seconds: f64) 
 /// # Safety
 /// `demuxer` must be a live demuxer.
 #[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_demuxer_seek_listed(
+    demuxer: *mut TNDemuxer,
+    stream_index: i32,
+    after: f64,
+    to: f64,
+) -> i32 {
+    guarded(ERR_ENGINE_FAULT, || match unsafe { demuxer.as_mut() } {
+        Some(d) if stream_index >= 0 => {
+            match d.inner.seek_listed(stream_index as usize, after, to) {
+                Ok(()) => 0,
+                Err(error) => code_of(&error),
+            }
+        }
+        _ => ERR_INVALID_ARGUMENT,
+    })
+}
+
+/// # Safety
+/// `demuxer` must be a live demuxer.
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn tn_demuxer_read_only(demuxer: *mut TNDemuxer, stream_index: i32) -> i32 {
     guarded(ERR_ENGINE_FAULT, || match unsafe { demuxer.as_mut() } {
         Some(d) if stream_index >= 0 && (stream_index as usize) < d.inner.streams().len() => {

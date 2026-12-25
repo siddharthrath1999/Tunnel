@@ -425,7 +425,25 @@ pub struct Demuxer {
     may_be_untimed: bool,
     /// The stream seeks go by once the demuxer reads only one stream (`read_only`); -1 before.
     seek_stream: i32,
+    /// Whether the file's index lists the packets of the stream `read_only` chose. Known from the
+    /// first `seek_listed` on.
+    lists_stream: Option<bool>,
+    /// The listed packets `read` hands out, after `seek_listed`.
+    listed: Option<Listed>,
 }
+
+/// Packets of one stream being read by the file's own index: those that begin after `after` and no
+/// later than `to` (seconds).
+struct Listed {
+    stream: usize,
+    after: f64,
+    to: f64,
+    /// When the last packet kept at the place being read begins; `None` between two places.
+    last: Option<f64>,
+}
+
+/// Matroska keeps whole milliseconds: times closer than this are the same.
+const SAME_TIME: f64 = 0.0005;
 
 // SAFETY: the FFmpeg context is only used through `&self`/`&mut self`, so
 // moving the demuxer to another thread is fine; it is not `Sync`.
@@ -494,6 +512,8 @@ impl Demuxer {
             },
             may_be_untimed: container == c"avi" || container == c"matroska,webm",
             seek_stream: -1,
+            lists_stream: None,
+            listed: None,
         };
         demuxer.prepare(broadcast || container == c"avi");
         Ok(demuxer)
@@ -631,6 +651,155 @@ impl Demuxer {
                 } else {
                     ff::AVDISCARD_ALL
                 };
+            }
+        }
+    }
+
+    /// For a one-track reader (`read_only` first): from now on, `read` hands out only the packets
+    /// of `stream` that begin after `after` and no later than `to` (seconds), then the end. It
+    /// goes straight to them by the file's own index, and reads one cluster of the file for each,
+    /// a few megabytes at most, where ten seconds of a heavy film are a hundred.
+    ///
+    /// An error when the file doesn't list that stream: only Matroska does, and not every one.
+    pub fn seek_listed(&mut self, stream: usize, after: f64, to: f64) -> Result<(), Error> {
+        let not_listed = || Error::other("the file has no index of this stream");
+        // SAFETY: `ctx` is open, and FFmpeg names every input format with a static string.
+        let container = unsafe { CStr::from_ptr((*(*self.ctx).iformat).name) };
+        let (Some(st), Some(picture)) = (
+            self.av_stream(stream),
+            self.seek_stream().and_then(|i| self.av_stream(i)),
+        ) else {
+            return Err(not_listed());
+        };
+        if !container.to_bytes().starts_with(b"matroska") || st == picture {
+            return Err(not_listed());
+        }
+        if self.lists_stream.is_none() {
+            // FFmpeg reads the index at the first jump. It also adds what it comes across by
+            // itself while it looks, so an index counts only if it reaches well into the film.
+            let before = index_length(st);
+            self.seek(0.0)?;
+            let reaches = index_length(picture).checked_sub(1).is_some_and(|last| {
+                self.index_entry(picture, last).1 > self.duration_seconds() / 2.0
+            });
+            let lists = reaches && index_length(st) > before;
+            self.lists_stream = Some(lists);
+            // The sound says how far reading has got: small packets, evenly spread.
+            let is_sound = |s: &&StreamInfo| s.kind == MediaKind::Audio;
+            let sound = self.streams.iter().find(is_sound).map(|s| s.index);
+            if let Some(sound) = sound.and_then(|i| self.av_stream(i)).filter(|_| lists) {
+                // SAFETY: the stream belongs to the open `ctx`.
+                unsafe { (*sound).discard = ff::AVDISCARD_DEFAULT };
+            }
+        }
+        if self.lists_stream != Some(true) {
+            return Err(not_listed());
+        }
+        self.replay.clear();
+        self.ready.clear();
+        self.listed = Some(Listed {
+            stream,
+            after,
+            to,
+            last: None,
+        });
+        Ok(())
+    }
+
+    /// An entry of a stream's index: the place in the file, and the time in seconds.
+    fn index_entry(&self, st: *mut ff::AVStream, i: i32) -> (i64, f64) {
+        // SAFETY: `st` belongs to the open `ctx`, and `i` is below its index's length. The entry
+        // is copied before anything else touches the demuxer.
+        unsafe {
+            let entry = &*ff::avformat_index_get_entry(st, i);
+            let base = (*st).time_base;
+            let unit = f64::from(base.num) / f64::from(base.den);
+            let start = self.start as f64 / AV_TIME_BASE;
+            (entry.pos, entry.timestamp as f64 * unit - start)
+        }
+    }
+
+    /// Goes to the next place that holds packets of `listed`. False when there are no more.
+    fn next_place(&mut self) -> Result<bool, Error> {
+        let Some(&Listed {
+            stream, after, to, ..
+        }) = self.listed.as_ref()
+        else {
+            return Ok(false);
+        };
+        let Some(st) = self.av_stream(stream) else {
+            return Ok(false);
+        };
+        let count = index_length(st);
+        let (mut i, mut end) = (0, count);
+        while i < end {
+            let middle = i + (end - i) / 2;
+            if self.index_entry(st, middle).1 <= after + SAME_TIME {
+                i = middle + 1;
+            } else {
+                end = middle;
+            }
+        }
+        if i >= count || self.index_entry(st, i).1 > to + SAME_TIME {
+            return Ok(false);
+        }
+        let (place, mut last) = self.index_entry(st, i);
+        for next in i + 1..count {
+            let (at, time) = self.index_entry(st, next);
+            if at != place || time > to + SAME_TIME {
+                break;
+            }
+            last = time;
+        }
+        // A jump by the picture leaves FFmpeg's reader at the start of a cluster, with nothing
+        // read yet; moving to another cluster's start then is the same to it. (Its own jump to a
+        // stream's last listed packet would read on to the end of the file.)
+        self.seek_file(0)?;
+        // SAFETY: `ctx` is open and reads from a file.
+        let rc = unsafe { ff::avio_seek((*self.ctx).pb, place, 0) };
+        if rc < 0 {
+            return Err(Error::from_av(rc as i32));
+        }
+        if let Some(listed) = &mut self.listed {
+            listed.last = Some(last);
+        }
+        Ok(true)
+    }
+
+    /// The next of the `listed` packets into `packet`. False after the last.
+    fn next_listed(&mut self) -> Result<bool, Error> {
+        loop {
+            let last = match self.listed.as_ref().and_then(|l| l.last) {
+                Some(last) => last,
+                None if self.next_place()? => continue,
+                None => return Ok(false),
+            };
+            let more = self.next_packet()?;
+            let Some(listed) = &mut self.listed else {
+                return Ok(false);
+            };
+            // SAFETY: `packet` is valid, and its stream is one of `ctx`'s.
+            let (index, time, sound) = unsafe {
+                let p = &*self.packet;
+                let st = &**(*self.ctx).streams.add(p.stream_index as usize);
+                let unit = f64::from(st.time_base.num) / f64::from(st.time_base.den);
+                let sound = (*st.codecpar).codec_type == ff::AVMEDIA_TYPE_AUDIO;
+                (p.stream_index as usize, p.pts as f64 * unit, sound)
+            };
+            let past = if !more {
+                true
+            } else if index == listed.stream {
+                if time > listed.after + SAME_TIME && time <= last + SAME_TIME {
+                    return Ok(true);
+                }
+                time > last
+            } else {
+                // Lines can share a start, and lie a little after the sound of that moment.
+                time > last + if sound { 0.25 } else { 2.0 }
+            };
+            if past {
+                listed.after = last;
+                listed.last = None;
             }
         }
     }
@@ -775,7 +944,11 @@ impl Demuxer {
     /// Reads the next packet, or `None` at the end of the file.
     pub fn read(&mut self) -> Result<Option<Packet<'_>>, Error> {
         while self.ready.is_empty() {
-            if !self.next_packet()? {
+            let more = match self.listed {
+                Some(_) => self.next_listed()?,
+                None => self.next_packet()?,
+            };
+            if !more {
                 for conversion in &mut self.conversions {
                     if let Some(pictures) = &mut conversion.pictures {
                         pictures.finish(&mut self.ready);
@@ -862,6 +1035,7 @@ impl Demuxer {
 
     /// Moves to the keyframe at or before `seconds`.
     pub fn seek(&mut self, seconds: f64) -> Result<(), Error> {
+        self.listed = None;
         self.replay.clear();
         self.ready.clear();
         for conversion in &mut self.conversions {
@@ -959,6 +1133,12 @@ impl Demuxer {
         }
         Ok(())
     }
+}
+
+/// How many places FFmpeg's index of a stream lists.
+fn index_length(st: *mut ff::AVStream) -> i32 {
+    // SAFETY: called with streams of an open demuxer only.
+    unsafe { ff::avformat_index_get_entries_count(st) }
 }
 
 impl Drop for Demuxer {

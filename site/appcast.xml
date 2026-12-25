@@ -8,6 +8,22 @@
     <language>en</language>
     <!-- versions -->
     <item>
+      <title>Tunnel 1.1.1</title>
+      <pubDate>Fri, 25 Dec 2026 08:42:48 +0000</pubDate>
+      <sparkle:version>12</sparkle:version>
+      <sparkle:shortVersionString>1.1.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p><b>Tunnel 1.1.1</b> shows the subtitles that were missing.</p>
+<ul>
+<li>Subtitle files beside a film, and the subtitles Tunnel makes and translates, now show in the player window. Until now they only showed in Picture in Picture.</li>
+<li>Shows the subtitles of Blu-rays, DVDs, TV recordings and DivX films, and .sup and .idx/.sub files beside a film.</li>
+<li>Shows the subtitles inside MP4 films, and WebVTT subtitles inside MKV films.</li>
+<li>Jump while the film is paused, and the line on screen there shows straight away.</li>
+<li>A folder added through a shortcut now brings in all its films, and removing it takes them out of the library.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.1.1/Tunnel-1.1.1.dmg" length="7226215" type="application/x-apple-diskimage" sparkle:edSignature="OBp08hrS17+p3fcqMQRxx0h8e7VtOna1NaJH6Yg3xReqHhf37VXb64KFZGesc9R3/P6biiwdk4ESdIPg3t6SDA=="/>
+    </item>
+    <item>
       <title>Tunnel 1.1</title>
       <pubDate>Fri, 25 Dec 2026 07:02:16 +0000</pubDate>
       <sparkle:version>11</sparkle:version>

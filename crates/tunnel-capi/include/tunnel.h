@@ -95,6 +95,19 @@ typedef struct TNPacket {
 
 /* Returns 0 on success, a negative error code otherwise. */
 int32_t tn_demuxer_open(const char *path, TNDemuxer **out);
+/* The same for a file on a network drive: a thread of its own keeps `bytes` of it read ahead, and
+   tries again for as long as reads fail. Close it with tn_demuxer_close. */
+int32_t tn_demuxer_open_ahead(const char *path, int64_t bytes, TNDemuxer **out);
+void tn_demuxer_set_ahead(const TNDemuxer *demuxer, int64_t bytes);
+typedef struct {
+    int64_t bytes;    /* in memory from where the player reads next */
+    bool to_the_end;  /* all of the rest of the file is there */
+    bool failing;     /* the last read failed: the drive gives nothing at the moment */
+    bool gave_up;     /* what the film needed couldn't be read (not the end of it): seek, and read on */
+    int64_t file_size;
+} TNBuffered;
+/* 0, or an error code for a file that isn't read ahead. */
+int32_t tn_demuxer_buffered(const TNDemuxer *demuxer, TNBuffered *out);
 void tn_demuxer_close(TNDemuxer *demuxer);
 int32_t tn_demuxer_stream_count(const TNDemuxer *demuxer);
 int32_t tn_demuxer_stream_info(const TNDemuxer *demuxer, int32_t index, TNStreamInfo *out);

@@ -29,6 +29,22 @@ final class PictureInPicture: NSObject, AVPictureInPictureControllerDelegate,
         self.controller = controller
     }
 
+    /// The film's window closed, or its session was replaced. macOS's controller and this object hold
+    /// each other, so without this they'd keep the session, and the film's file open, for good.
+    func close() {
+        possible?.invalidate()
+        possible = nil
+        defer { onChange = nil }
+        guard let controller else { return }
+        if controller.isPictureInPictureActive {
+            controller.stopPictureInPicture()
+            onChange?(false)
+        }
+        controller.delegate = nil
+        controller.contentSource = nil
+        self.controller = nil
+    }
+
     var isActive: Bool { controller?.isPictureInPictureActive ?? false }
 
     func toggle() {

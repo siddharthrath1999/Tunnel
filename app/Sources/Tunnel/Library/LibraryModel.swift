@@ -42,6 +42,8 @@ struct AwayItem: Identifiable {
     let headline: String
     /// "Last connected on 12 December · 210 MB drive · Movies/Film One (2024)"
     let facts: String
+    /// A network drive, which Tunnel can connect to: its address and its name.
+    var network: (link: String, drive: String)?
     var id: Int64 { entry.id }
 }
 
@@ -119,7 +121,7 @@ final class LibraryModel {
     @ObservationIgnored private let box: LibraryBox
     @ObservationIgnored private var watcher: DriveWatcher?
     /// Films copied into the library's folders, noticed by themselves.
-    @ObservationIgnored private var newFiles: NewFiles?
+    @ObservationIgnored private var newFiles: [NewFiles] = []
 
     static var databaseURL: URL {
         if ProcessInfo.processInfo.environment["TUNNEL_SELFTEST"] != nil {
@@ -143,8 +145,11 @@ final class LibraryModel {
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.driveAppeared(volume) } }
         }, unmounting: { [weak self] _ in
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MainActor.assumeIsolated { self?.reload() } }
+        }, gone: { [weak self] in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.reload() } }
         })
-        newFiles = NewFiles(box: box) { [weak self] in self?.reload() }
+        newFiles = [NewFiles(box: box, network: false) { [weak self] in self?.reload() }, NewFiles(box: box, network: true) { [weak self] in self?.reload() }]
+        box.run({ library in try library.refreshDrives() }) { [weak self] _ in self?.reload() }
         // Where the viewer stopped changes as they watch: Continue Watching follows, a moment later.
         placesObserver = NotificationCenter.default.addObserver(forName: ViewerMemory.placesChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.placesChanged() }
@@ -217,7 +222,9 @@ final class LibraryModel {
             }
             if !loaded { loaded = true }
             leaveSectionIfGone()
-            newFiles?.follow(drives.flatMap(\.folders).compactMap(\.url?.path))
+            for looker in newFiles {
+                looker.follow(drives.filter { $0.isNetwork == looker.network }.flatMap(\.folders).compactMap(\.url?.path))
+            }
             // "Play when it's connected": its drive is back.
             if let id = playWhenBack {
                 if let entry = entries.first(where: { $0.id == id }) {
@@ -377,7 +384,8 @@ final class LibraryModel {
     func play(_ entry: LibraryEntry, start: PlayStart = .usual) {
         // The usual case: its drive is here and the file is where it was. Play at once, without
         // waiting for the library (which may be busy looking through a drive).
-        if entry.connected, FileManager.default.fileExists(atPath: entry.url.path) {
+        // (A network drive is only asked away from the main thread, as the film opens.)
+        if entry.connected, NetworkOpening.isNeeded(entry.url) || FileManager.default.fileExists(atPath: entry.url.path) {
             onPlay?(entry.url, start)
             return
         }
@@ -388,8 +396,11 @@ final class LibraryModel {
                 onPlay?(url, start)
             case .driveAway(let drive):
                 let title = entry.episode.map { "\(entry.title), S\($0.season) · E\($0.episode)" } ?? entry.title
-                box.run({ library in try library.driveFacts(for: entry.id) }) { [weak self] facts in
-                    self?.away = AwayItem(entry: entry, headline: "Connect \(drive) to play '\(title)'.", facts: Self.describe(facts ?? nil))
+                box.run({ library in (try library.driveFacts(for: entry.id), try library.link(for: entry.id)) }) { [weak self] found in
+                    guard let self else { return }
+                    connectProblem = nil
+                    away = AwayItem(entry: entry, headline: "Connect \(drive) to play '\(title)'.",
+                                    facts: Self.describe(found?.0, network: found?.1 != nil), network: found?.1)
                 }
             case .missing(let text):
                 message = LibraryMessage(title: text, detail: "It stays in your library. If you put it back, Tunnel finds it again.")
@@ -403,15 +414,35 @@ final class LibraryModel {
         away = nil
     }
 
+    /// Connecting to a network drive for the away page, and why it didn't work.
+    private(set) var connecting = false
+    private(set) var connectProblem: String?
+
+    /// "Connect" on that page: macOS connects to the network drive, and the film plays.
+    func connect(_ item: AwayItem) {
+        guard let network = item.network, !connecting else { return }
+        (connecting, connectProblem) = (true, nil)
+        NetworkConnection.connect(to: network.link, name: network.drive) { [weak self] problem in
+            guard let self else { return }
+            (connecting, connectProblem) = (false, problem)
+            guard problem == nil, away?.id == item.id else { return } // (or the viewer closed the page meanwhile)
+            box.run({ library in library.volume(forDrive: item.entry.driveID) != nil }) { [weak self] there in
+                guard let self, there == true else { return } // Cancel in macOS's own window
+                playWhenConnected(item.entry)
+                reload()
+            }
+        }
+    }
+
     /// "Last connected on 12 December · 210 MB drive · Movies/Film One (2024)".
-    static func describe(_ facts: (lastSeen: Double, capacity: Int64, path: String)?) -> String {
+    static func describe(_ facts: (lastSeen: Double, capacity: Int64, path: String)?, network: Bool = false) -> String {
         guard let facts else { return "" }
         var parts: [String] = []
         if facts.lastSeen > 0 {
             let date = Date(timeIntervalSince1970: facts.lastSeen)
             parts.append("Last connected on " + date.formatted(.dateTime.day().month(.wide)))
         }
-        if facts.capacity > 0 { parts.append("\(sizeText(facts.capacity)) drive") }
+        if facts.capacity > 0 || network { parts.append((facts.capacity > 0 ? sizeText(facts.capacity) + " " : "") + (network ? "network drive" : "drive")) }
         parts.append((facts.path as NSString).deletingLastPathComponent)
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
@@ -844,6 +875,7 @@ final class LibraryModel {
     /// hidden volumes, such as Recovery).
     var drivesConnectedNow: [Volume] {
         Volume.all().filter { volume in
+            if volume.network != nil { return volume.url.path.hasPrefix("/Volumes/") }
             let values = try? volume.url.resourceValues(forKeys: [.volumeIsBrowsableKey, .volumeIsInternalKey, .volumeIsEjectableKey])
             return volume.url.path.hasPrefix("/Volumes/") && values?.volumeIsBrowsable == true
                 && (values?.volumeIsInternal != true || values?.volumeIsEjectable == true)

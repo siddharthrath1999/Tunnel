@@ -85,6 +85,16 @@ Each playback session has one serial queue in the render layer that pulls packet
 - **Playing from a drive that disappears.** The engine reports a cut-short read as an I/O error, never as the end of the file. The player watches drives through Disk Arbitration: before an unmount it closes the file, so ejecting mid-film works; after a read error from a drive that has gone it pauses and names the drive; when a drive with the same ID is mounted it reopens the file (by bookmark or by path inside the drive) and carries on.
 - **The database** (SQLite) lives in Application Support. If SQLite reports that its file changed underneath (backup tools cause this), it reopens and retries.
 
+### Network drives (decision D69)
+
+macOS mounts them; Tunnel never speaks SMB or NFS itself. Three rules follow from a drive that may stop answering for minutes, when everything that asks it for a file waits:
+
+1. **Nothing on the main thread touches a path on one.** What's mounted comes from `getfsstat(MNT_NOWAIT)`, which macOS answers from memory (`NetworkDrive`); a film is opened on a thread of its own (`NetworkOpening`), and its size is kept (`FilmSizes`), because the viewer's place in a film goes by it.
+2. **The film is read ahead by a thread in the engine** (`read_ahead.rs`): FFmpeg gets an input of ours that hands it bytes from memory, 512 KB pieces of up to four places in the file at once, some behind and about 40 seconds (64 to 256 MB) ahead. A read that fails is tried again on the file opened anew. While a film is opened, FFmpeg waits up to 25 seconds for a byte; after that half a second, and then the session is told instead (`gave_up`).
+3. **The session holds the clock** when the renderers are about to run dry or a jump went where nothing is read yet, and lets go once enough is there: a second and a half of film if it comes in quickly, more if it doesn't, twice as much each time it runs dry again. To the viewer the film is still playing.
+
+A network drive is known by its address (`smb://nas/films`), as most have no volume ID. `NetFSMountURLAsync` connects to it again: quietly while a film waits for it, with macOS's own window from the library. What reads other files on one (listening for intros, looking for credits, looking for new films) gives way while the film playing has less than 15 seconds ahead (`NetworkReading`).
+
 ## Signature features (prototype 7)
 
 The heavy work is engine code in `tunnel-analysis`; the render layer decodes the audio and runs Apple's speech engine.

@@ -20,9 +20,13 @@ final class AudioSampler {
     private var stopAt: Double?
     /// Where the first packet read since opening or seeking starts, in seconds.
     private var startTime: Double?
+    /// On a network drive, the film playing comes first.
+    private let onNetwork: Bool
 
     /// `stream`: the track to read, by its index (the first one otherwise).
     init(path: String, rate: Double, stream wanted: Int32? = nil) throws {
+        onNetwork = NetworkDrive.holding(path) != nil
+        if onNetwork { NetworkReading.giveWay() }
         var handle: OpaquePointer?
         let rc = tn_demuxer_open(path, &handle)
         guard rc == 0, let handle else { throw PlayerError.open(rc) }
@@ -137,6 +141,7 @@ final class AudioSampler {
     private func nextInput() -> AVAudioBuffer? {
         var packet = TNPacket()
         while true {
+            if onNetwork { NetworkReading.giveWay() }
             if let decoder {
                 var frame = TNAudioFrame()
                 if tn_audio_decoder_receive(decoder, &frame) == 0, frame.frames > 0 {

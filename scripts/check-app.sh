@@ -8,7 +8,8 @@
 #   scripts/check-app.sh clicks library ...   only those with one of these words in their name
 #   scripts/check-app.sh windows match ...    the same, in one of the two groups
 # The pictures on screen have their own check, scripts/check-formats.sh, and so do the subtitles on
-# screen, scripts/check-disc-subtitles.sh: run them too before a release. The library's checks keep
+# screen, scripts/check-disc-subtitles.sh, and films on a network drive, scripts/check-network.sh:
+# run them too before a release. The library's checks keep
 # pictures in ~/Library/Caches, so they need to run outside a sandbox. The volume level's hover
 # checks only run with Tunnel in front (see probeClicks), and are skipped here.
 set -euo pipefail
@@ -78,6 +79,8 @@ others() {
     TUNNEL_SLOT=0 run 1 said 90 qa said "choices/Foreign Lines (2022).mkv"
     TUNNEL_SLOT=0 run 1 said-listening 90 qa said "subs/Short Talk.mkv"
     TUNNEL_SLOT=0 run 1 speeds 40 qa speeds "episodes/Harbour Lights S01E01.mkv"
+    TUNNEL_SLOT=0 run 1 closes 30 qa closes "library/Films/Saltwater (2019).mkv"
+    TUNNEL_PAUSED=1 TUNNEL_SLOT=0 run 1 closes-paused 30 qa closes "library/Films/Saltwater (2019).mkv"
     TUNNEL_SLOT=0 run 1 chapters 40 qa chapters "episodes/Harbour Lights S01E01.mkv"
     TUNNEL_SLOT=0 run 1 steps 60 qa steps "formats/plays - Blu-ray M2TS.m2ts"
     TUNNEL_SLOT=0 run 1 speeds-decoded-here 40 qa speeds "formats/plays - VP9 WebM.webm" ) &

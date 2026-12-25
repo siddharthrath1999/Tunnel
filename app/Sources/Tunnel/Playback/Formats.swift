@@ -11,6 +11,8 @@ enum PlayerError: Error, CustomStringConvertible {
     /// Neither its picture nor its sound can play yet: their formats' names.
     case unplayable([String])
     case coreMedia(String, OSStatus)
+    /// The network drive it's on, by name.
+    case notAnswering(String)
 
     var description: String {
         switch self {
@@ -18,6 +20,7 @@ enum PlayerError: Error, CustomStringConvertible {
         case .unsupported(let what): return "unsupported \(what)"
         case .unplayable(let formats): return "nothing in it can play yet (\(formats.joined(separator: ", ")))"
         case .coreMedia(let call, let status): return "\(call) failed (\(status))"
+        case .notAnswering(let drive): return "“\(drive)” isn't answering"
         }
     }
 
@@ -27,7 +30,7 @@ enum PlayerError: Error, CustomStringConvertible {
         case .open(let code):
             switch code {
             case -1, -13: // EPERM, EACCES: macOS said no, as it does for a drive Tunnel wasn't allowed to use
-                return "Tunnel isn't allowed to read it. If it's on an external drive, turn on Removable Volumes for Tunnel in System Settings > Privacy & Security > Files and Folders."
+                return "Tunnel isn't allowed to read it. If it's on an external drive, turn on Removable Volumes (or Network Volumes, for a network drive) for Tunnel in System Settings > Privacy & Security > Files and Folders."
             case -2: // ENOENT
                 return "It isn't there any more: it may have been moved, renamed or deleted, or its drive unplugged."
             case -0x4144_4E49: // AVERROR_INVALIDDATA
@@ -39,6 +42,8 @@ enum PlayerError: Error, CustomStringConvertible {
         case .unplayable(let formats):
             return formats.isEmpty ? "There's no picture or sound in it that Tunnel can find."
                 : "Tunnel can't play \(formats.formatted(.list(type: .and))) yet, and there's nothing else in it to play."
+        case .notAnswering(let drive):
+            return "“\(drive)” isn't answering. Check that it's switched on, and that this Mac is on the same network, then try again."
         case .coreMedia: return "macOS couldn't set up playback for it (\(description))."
         }
     }

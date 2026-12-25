@@ -59,8 +59,8 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     }
     var onClose: (() -> Void)?
 
-    init(url: URL, start: PlayStart = .usual) throws {
-        model = try PlayerModel(url: url)
+    init(url: URL, opened: OpenedFilm? = nil, start: PlayStart = .usual) throws {
+        model = try PlayerModel(url: url, opened: opened)
         model.startChoice = start
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 720),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -166,8 +166,15 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
 
     /// Up Next: the next episode plays in this window, in full screen if this one was.
     private func playNext(_ url: URL) {
+        guard NetworkOpening.isNeeded(url) else { return playNext(url, opened: nil) }
+        NetworkOpening.open(url) { [weak self] result in
+            if self?.window?.isVisible == true { self?.playNext(url, opened: result) }
+        }
+    }
+
+    private func playNext(_ url: URL, opened: Result<OpenedFilm, any Error>?) {
         let next: PlayerModel
-        do { next = try PlayerModel(url: url) } catch {
+        do { next = try PlayerModel(url: url, opened: opened?.get()) } catch {
             Trace.note("Up Next: can't open \(url.lastPathComponent): \(error)")
             return
         }

@@ -17,9 +17,12 @@ pub mod eac3;
 pub mod h264;
 pub mod hevc;
 mod pictures;
+mod read_ahead;
 pub mod video;
 
 use pictures::{Picture, Pictures};
+pub use read_ahead::Buffered;
+use read_ahead::{AheadInput, ReadAhead};
 
 /// FFmpeg's end-of-file error code: `-MKTAG('E','O','F',' ')`.
 pub const AVERROR_EOF: i32 = -0x2046_4F45;
@@ -430,6 +433,8 @@ pub struct Demuxer {
     lists_stream: Option<bool>,
     /// The listed packets `read` hands out, after `seek_listed`.
     listed: Option<Listed>,
+    /// Reads the file ahead, for one on a network drive (`open_ahead`). Let go of after `ctx`.
+    ahead: Option<AheadInput>,
 }
 
 /// Packets of one stream being read by the file's own index: those that begin after `after` and no
@@ -452,9 +457,51 @@ unsafe impl Send for Demuxer {}
 impl Demuxer {
     /// Opens a file and reads enough of it to describe every stream.
     pub fn open(path: &Path) -> Result<Self, Error> {
+        Self::open_from(path, None)
+    }
+
+    /// The same for a file on a network drive: a thread of its own keeps `bytes` of it read ahead.
+    pub fn open_ahead(path: &Path, bytes: u64) -> Result<Self, Error> {
+        let reader = ReadAhead::open(path, bytes)
+            .map_err(|e| Error::from_av(-e.raw_os_error().unwrap_or(5)))?;
+        let gave_up = reader.given_up();
+        let demuxer = Self::open_from(path, Some(AheadInput::new(reader)?));
+        // FFmpeg takes a read that gave up for the file's end, and may even open what came before.
+        if gave_up() {
+            return Err(Error::from_av(read_ahead::TIMED_OUT));
+        }
+        if let Some(ahead) = demuxer.as_ref().ok().and_then(|d| d.ahead.as_ref()) {
+            ahead.reader().opened();
+        }
+        demuxer
+    }
+
+    /// How much is read ahead of the player; `None` for a file that isn't (`open`).
+    pub fn buffered(&self) -> Option<Buffered> {
+        self.ahead.as_ref().map(|a| a.reader().buffered())
+    }
+
+    /// Changes how much is kept read ahead, now that the film's length is known, say.
+    pub fn set_ahead(&self, bytes: u64) {
+        if let Some(ahead) = &self.ahead {
+            ahead.reader().set_ahead(bytes);
+        }
+    }
+
+    fn open_from(path: &Path, ahead: Option<AheadInput>) -> Result<Self, Error> {
         let c_path = CString::new(path.as_os_str().as_encoded_bytes())
             .map_err(|_| Error::other("path contains a NUL byte"))?;
         let mut ctx: *mut ff::AVFormatContext = ptr::null_mut();
+        if let Some(ahead) = &ahead {
+            // SAFETY: a new context, given its input before it's opened, as FFmpeg asks.
+            unsafe {
+                ctx = ff::avformat_alloc_context();
+                if ctx.is_null() {
+                    return Err(Error::other("out of memory"));
+                }
+                (*ctx).pb = ahead.context();
+            }
+        }
         // SAFETY: `ctx` is a valid out-pointer and `c_path` outlives the call.
         let rc = unsafe {
             ff::avformat_open_input(&mut ctx, c_path.as_ptr(), ptr::null(), ptr::null_mut())
@@ -514,6 +561,7 @@ impl Demuxer {
             seek_stream: -1,
             lists_stream: None,
             listed: None,
+            ahead,
         };
         demuxer.prepare(broadcast || container == c"avi");
         Ok(demuxer)
@@ -1035,6 +1083,16 @@ impl Demuxer {
 
     /// Moves to the keyframe at or before `seconds`.
     pub fn seek(&mut self, seconds: f64) -> Result<(), Error> {
+        if let Some(ahead) = &self.ahead
+            && ahead.reader().start_again()
+        {
+            // FFmpeg takes bytes that couldn't be read for the end of the file, and keeps to it.
+            // SAFETY: `pb` belongs to the open demuxer.
+            unsafe {
+                (*ahead.context()).eof_reached = 0;
+                (*ahead.context()).error = 0;
+            }
+        }
         self.listed = None;
         self.replay.clear();
         self.ready.clear();

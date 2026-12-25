@@ -25,7 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             open(URL(fileURLWithPath: path))
         }
         DispatchQueue.main.async { [self] in
-            if players.isEmpty { showLibrary() }
+            if players.isEmpty, !NetworkOpening.isBusy { showLibrary() }
             if !SelfTest.inCorner { NSApp.activate() }
             if SelfTest.mode == "library", let library { SelfTest.library(library) }
             if SelfTest.mode == "library-demo", let library { SelfTest.libraryDemo(library) }
@@ -44,8 +44,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func open(_ url: URL, start: PlayStart = .usual) {
+        guard NetworkOpening.isNeeded(url) else { return open(url, opened: nil, start: start) }
+        NetworkOpening.open(url) { [weak self] result in self?.open(url, opened: result, start: start) }
+    }
+
+    private func open(_ url: URL, opened: Result<OpenedFilm, any Error>?, start: PlayStart) {
         do {
-            let player = try PlayerWindowController(url: url, start: start)
+            let player = try PlayerWindowController(url: url, opened: opened?.get(), start: start)
             player.onClose = { [weak self, weak player] in
                 guard let self else { return }
                 players.removeAll { $0 === player }
@@ -62,7 +67,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if checkingPlayer { SelfTest.run(player) }
             NSDocumentController.shared.noteNewRecentDocumentURL(url)
         } catch {
-            let message = Episodes.cantPlayYet(url) ?? (error as? PlayerError)?.forViewer ?? "\(error)"
+            var message = (error as? PlayerError)?.forViewer ?? "\(error)"
+            if case PlayerError.notAnswering = error {} else { message = Episodes.cantPlayYet(url) ?? message }
             // A test copy says so and quits, instead of waiting on an alert nobody will see.
             if SelfTest.enabled {
                 print("self-test: can't play “\(url.lastPathComponent)”: \(message)")
@@ -74,6 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             alert.informativeText = message
             alert.alertStyle = .warning
             alert.runModal()
+            if players.isEmpty, library == nil { showLibrary() }
         }
     }
 

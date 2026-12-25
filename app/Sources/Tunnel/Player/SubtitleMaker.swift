@@ -46,25 +46,22 @@ enum SubtitleMaker {
         return nil
     }
 
-    /// Transcribes `film` and saves the lines beside its other made subtitles. `status`
-    /// gets what's happening and how far along (0 to 1). Returns the saved file.
-    static func make(for film: URL, into folder: URL, locale wanted: Locale, status: @escaping @Sendable (String, Double) -> Void) async throws -> URL {
-        let name = Locale.current.localizedString(forLanguageCode: wanted.language.languageCode?.identifier ?? "") ?? wanted.identifier
-        guard let listener = await listener(for: wanted) else { throw Problem.language(name) }
+    /// A speech model set up for a language, whether this Mac has it, and the lines it hears.
+    private static func model(for listener: Listener) async -> (module: any SpeechModule, isHere: Bool, lines: () -> Task<[Cue], Error>) {
         let locale = listener.locale
         let limit = SubtitleText.rowLimit(for: locale.language.languageCode?.identifier ?? "")
         let module: any SpeechModule
         let installed: [Locale]
-        let collect: () -> Task<[Cue], Error>
+        let lines: () -> Task<[Cue], Error>
         switch listener {
         case .speech:
             let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [], attributeOptions: [.audioTimeRange])
             module = transcriber
             installed = await SpeechTranscriber.installedLocales
-            collect = {
+            lines = {
                 Task {
                     var cues: [Cue] = []
-                    for try await result in transcriber.results { cues.append(contentsOf: lines(from: words(in: result.text), limit: limit)) }
+                    for try await result in transcriber.results { cues.append(contentsOf: self.lines(from: words(in: result.text), limit: limit)) }
                     return cues
                 }
             }
@@ -73,25 +70,62 @@ enum SubtitleMaker {
                                                    reportingOptions: [], attributeOptions: [.audioTimeRange])
             module = transcriber
             installed = await DictationTranscriber.installedLocales
-            collect = {
+            lines = {
                 Task {
                     var cues: [Cue] = []
-                    for try await result in transcriber.results { cues.append(contentsOf: lines(from: words(in: result.text), limit: limit)) }
+                    for try await result in transcriber.results { cues.append(contentsOf: self.lines(from: words(in: result.text), limit: limit)) }
                     return cues
                 }
             }
         }
-        if !installed.contains(where: { $0.identifier(.bcp47) == locale.identifier(.bcp47) }),
-           let request = try await AssetInventory.assetInstallationRequest(supporting: [module]) {
+        return (module, installed.contains { $0.identifier(.bcp47) == locale.identifier(.bcp47) }, lines)
+    }
+
+    /// What's said between two moments of a film, in the film's time; nil when this Mac can't
+    /// listen to the language, or hasn't got its speech model: nothing is downloaded for this.
+    static func hear(_ film: URL, stream: Int32, locale wanted: Locale, from: Double, until: Double) async throws -> [Cue]? {
+        guard let listener = await listener(for: wanted) else { return nil }
+        let model = await model(for: listener)
+        guard model.isHere, let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [model.module]) else { return nil }
+        let sampler = try AudioSampler(path: film.path, rate: format.sampleRate, stream: stream)
+        let sound = try sampler.read(from: from, until: until)
+        guard !sound.samples.isEmpty, let converter = AVAudioConverter(from: sampler.format, to: format),
+              let block = AVAudioPCMBuffer(pcmFormat: sampler.format, frameCapacity: AVAudioFrameCount(sound.samples.count)),
+              let converted = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(sound.samples.count)) else { return nil }
+        sound.samples.withUnsafeBufferPointer { block.floatChannelData![0].update(from: $0.baseAddress!, count: $0.count) }
+        block.frameLength = AVAudioFrameCount(sound.samples.count)
+        try converter.convert(to: converted, from: block)
+        let analyzer = SpeechAnalyzer(modules: [model.module], options: .init(priority: .userInitiated, modelRetention: .processLifetime))
+        let collector = model.lines()
+        let (input, feed) = AsyncStream.makeStream(of: AnalyzerInput.self)
+        feed.yield(AnalyzerInput(buffer: converted))
+        feed.finish()
+        if let end = try await analyzer.analyzeSequence(input) {
+            try await analyzer.finalizeAndFinish(through: end)
+        } else {
+            await analyzer.cancelAndFinishNow()
+        }
+        return try await collector.value.map { Cue(start: $0.start + sound.start, end: $0.end + sound.start, text: $0.text) }
+    }
+
+    /// Transcribes `film` and saves the lines beside its other made subtitles. `status`
+    /// gets what's happening and how far along (0 to 1). `stream`: the sound to listen to, by
+    /// its index. Returns the saved file.
+    static func make(for film: URL, stream: Int32?, into folder: URL, locale wanted: Locale, status: @escaping @Sendable (String, Double) -> Void) async throws -> URL {
+        let name = Locale.current.localizedString(forLanguageCode: wanted.language.languageCode?.identifier ?? "") ?? wanted.identifier
+        guard let listener = await listener(for: wanted) else { throw Problem.language(name) }
+        let locale = listener.locale
+        let model = await model(for: listener)
+        if !model.isHere, let request = try await AssetInventory.assetInstallationRequest(supporting: [model.module]) {
             status("Getting the \(name) speech model from Apple…", 0)
             try await request.downloadAndInstall()
         }
-        let analyzer = SpeechAnalyzer(modules: [module], options: .init(priority: .userInitiated, modelRetention: .whileInUse))
-        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [module]) else { throw Problem.noFormat }
-        let sampler = try AudioSampler(path: film.path, rate: format.sampleRate)
+        let analyzer = SpeechAnalyzer(modules: [model.module], options: .init(priority: .userInitiated, modelRetention: .whileInUse))
+        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [model.module]) else { throw Problem.noFormat }
+        let sampler = try AudioSampler(path: film.path, rate: format.sampleRate, stream: stream)
         guard let converter = AVAudioConverter(from: sampler.format, to: format) else { throw Problem.noFormat }
 
-        let collector = collect()
+        let collector = model.lines()
         let feed = Feed(sampler: sampler, converter: converter, format: format, duration: sampler.duration, status: status)
         status("Listening to the film…", 0)
         try await analyzer.prepareToAnalyze(in: format)

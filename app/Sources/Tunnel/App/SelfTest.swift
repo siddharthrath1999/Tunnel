@@ -610,6 +610,7 @@ enum SelfTest {
         if environment["TUNNEL_PROBE"] == "credits" { return probeCredits(player) }
         if environment["TUNNEL_PROBE"] == "credits-look" { return probeCreditsLook(player) }
         if environment["TUNNEL_PROBE"] == "menu" { return probeMenu(player) }
+        if environment["TUNNEL_PROBE"] == "said" { return after(1) { Task { await probeSaid(player) } } }
         if environment["TUNNEL_PROBE"] == "choices" { return after(1) { probeChoices(player) } }
         if environment["TUNNEL_PROBE"] == "chapters" { return after(1.5) { probeChapters(player) } }
         if environment["TUNNEL_PROBE"] == "halves" {
@@ -2188,6 +2189,80 @@ enum SelfTest {
         pick(show + "1", file: "Downloads/From Elsewhere.fr.srt")
         expect(show + "1", "ja / file From Elsewhere.fr.srt", "one added for an episode too")
         expect(show + "2", "ja / fr", "the next episode doesn't get that file, but its own in that language")
+        finish()
+    }
+
+    /// TUNNEL_PROBE=said: "What did they say?" goes back ten seconds with subtitles, which go again once
+    /// the film is past where it was asked. On testdata/choices' Foreign Lines (its own foreign line
+    /// comes back as before), or a film with no subtitles (testdata/subs/Short Talk: this Mac listens).
+    static func probeSaid(_ player: PlayerWindowController) async {
+        let model = player.model, own = model.selectedSubtitle
+        PlayerModel.viewerLanguageForTests = "en"
+        func pause(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
+        /// Waits until the film gets to `time`, and says whether a line was on screen on the way.
+        func reach(_ time: Double) async -> Bool {
+            var seen = false
+            let until = Date().addingTimeInterval(20)
+            while model.time < time || model.seekTarget != nil, Date() < until {
+                if model.seekTarget == nil, player.shownSubtitle != nil { seen = true }
+                await pause(0.05)
+            }
+            return seen
+        }
+        let listens = model.session.subtitleTracks.isEmpty
+        if listens { model.subtitleFiles = [] } // (one made by another check doesn't count)
+        if !model.isPlaying { model.togglePlay() }
+        model.seek(to: 22)
+        await pause(0.4)
+        _ = await reach(23)
+        check(player.shownSubtitle == nil, "nothing on screen before asking")
+        let asked = Date()
+        model.whatDidTheySay()
+        let from = model.saidAgain?.from ?? -1, until = model.saidAgain?.until ?? -1
+        check(abs(until - 23) < 0.6 && abs(until - from - 10) < 0.01, String(format: "asked at %.1f s, it goes back to %.1f s", until, from))
+        await pause(0.4)
+        while player.shownSubtitle == nil, model.saidAgain != nil, model.time < until, Date().timeIntervalSince(asked) < 12 { await pause(0.02) }
+        check(player.shownSubtitle != nil, String(format: "words on screen %.2f s after the key, at %.1f s", Date().timeIntervalSince(asked), model.time))
+        check(model.selectedSubtitle == own, "the viewer's own choice of subtitles hasn't changed")
+        if !listens { check(model.session.subtitle?.index != own, "they're the full subtitles, not only the foreign lines") }
+        _ = await reach(until - 0.2)
+        check(model.saidAgain != nil, "they stay until the film is back where it was")
+        while model.saidAgain != nil, model.time < until + 8 { await pause(0.05) }
+        check(model.saidAgain == nil && model.time < until + 6, String(format: "and go at %.1f s", model.time))
+        await pause(0.3)
+        check(model.session.subtitle?.index == own || listens && !model.session.hasSubtitles, "the viewer's own subtitles are back")
+        if listens {
+            _ = await reach(until + 6)
+            check(player.shownSubtitle == nil, "nothing on screen after")
+        } else {
+            _ = await reach(26.6)
+            check(player.shownSubtitle == nil, "nothing on screen after, though the full subtitles have a line at 24 s")
+            check(await reach(28.5), "the foreign line at 27 s still shows, read before the full subtitles went")
+            _ = await reach(31)
+            check(player.shownSubtitle == nil, "and nothing at 31 s")
+        }
+        // Twice, quickly: further back; then somewhere else: over.
+        model.seek(to: 32)
+        await pause(0.5)
+        model.whatDidTheySay()
+        model.whatDidTheySay()
+        check((model.saidAgain?.from ?? 99) < 13, String(format: "a second press goes back again, to %.1f s", model.saidAgain?.from ?? -1))
+        await pause(0.8)
+        model.seek(to: 55)
+        await pause(0.8)
+        check(model.saidAgain == nil && player.shownSubtitle == nil, "going somewhere else ends it")
+        // Paused, it plays; and choosing subtitles keeps them.
+        model.togglePlay()
+        await pause(0.4)
+        model.seek(to: 32)
+        await pause(0.4)
+        model.whatDidTheySay()
+        await pause(0.8)
+        check(model.isPlaying, "asked while paused, the film plays")
+        if !listens {
+            model.toggleSubtitles() // off, from the foreign lines
+            check(model.saidAgain == nil, "choosing subtitles ends it")
+        }
         finish()
     }
 

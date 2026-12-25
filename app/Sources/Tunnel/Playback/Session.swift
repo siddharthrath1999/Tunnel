@@ -180,9 +180,16 @@ final class Session: @unchecked Sendable {
     private(set) var subtitle: TNStreamInfo?
     /// The subtitle file showing, if one is (its track id).
     private(set) var subtitleFile: Int32?
-    private var subtitles: OpaquePointer? { // TNSubtitles
-        didSet { if let subtitles, subtitles != oldValue { tn_subtitles_set_text_scale(subtitles, subtitleTextScale) } }
+    /// The subtitles being drawn (TNSubtitles). Changed on `queue`, drawn on the main thread.
+    private var subtitles: OpaquePointer? {
+        get { trackLock.withLock { track } }
+        set {
+            let new = trackLock.withLock { defer { track = newValue }; return newValue != track }
+            if let newValue, new { tn_subtitles_set_text_scale(newValue, subtitleTextScale) }
+        }
     }
+    private let trackLock = NSLock()
+    private var track: OpaquePointer? // guarded by `trackLock`
     /// How big plain subtitles are (1: Tunnel's own size); styled subtitles keep their own sizes.
     var subtitleTextScale: Double = 1 {
         didSet {
@@ -362,6 +369,67 @@ final class Session: @unchecked Sendable {
         return rc == 0 ? track : nil
     }
 
+    // MARK: Subtitles for a moment ("What did they say?")
+
+    /// The viewer's own subtitles, or none, while others show for a moment. They're still fed
+    /// their lines, so they carry on where the film is. On `queue`, like the rest here.
+    private var setAside: (track: OpaquePointer?, info: TNStreamInfo?, file: Int32?)?
+    /// Shown for a moment and done with. The main thread may be drawing one: they're closed with the film.
+    private var finishedWith: [OpaquePointer] = []
+
+    /// Shows other subtitles in place of the viewer's, until `endMoment`. A track of the film's own
+    /// gets its lines from where the film is read next: seek right after this.
+    func showForAMoment(_ choice: SubtitleChoice) {
+        queue.async { [self] in
+            guard let demuxer else { return }
+            var opened: OpaquePointer?, info: TNStreamInfo?, file: Int32?
+            switch choice {
+            case .stream(let index):
+                guard let wanted = subtitleTracks.first(where: { $0.index == index }), tn_subtitles_open(demuxer, index, &opened) == 0 else { return }
+                info = wanted
+            case .file(let id, let content, let scale, let offset):
+                opened = openSubtitles(content)
+                if let opened { tn_subtitles_set_timing(opened, scale, offset) }
+                file = id
+            case .off, .auto: return
+            }
+            guard let opened else { return }
+            if setAside == nil { setAside = (subtitles, subtitle, subtitleFile) } else if let subtitles { finishedWith.append(subtitles) }
+            show(opened, info, file)
+        }
+    }
+
+    /// The viewer's own subtitles again, or none.
+    func endMoment() {
+        queue.async { [self] in
+            guard let own = setAside else { return }
+            if let subtitles { finishedWith.append(subtitles) }
+            setAside = nil
+            show(own.track, own.info, own.file)
+            if own.info != nil { catchUpSubtitles(at: currentTime) }
+        }
+    }
+
+    private func show(_ track: OpaquePointer?, _ info: TNStreamInfo?, _ file: Int32?) {
+        if let track, let video, let size = subtitleFrameSize {
+            tn_subtitles_set_size(track, size.width, size.height, video.width, video.height)
+        }
+        (subtitle, subtitleFile) = (info, file)
+        subtitles = track
+        trackLock.withLock { freshTrack = true }
+        subtitlesChanged()
+    }
+    /// The picture's size on screen, for a track that comes later.
+    private var subtitleFrameSize: (width: Int32, height: Int32)? {
+        get { trackLock.withLock { frameSize } }
+        set { trackLock.withLock { frameSize = newValue } }
+    }
+    private var frameSize: (width: Int32, height: Int32)? // guarded by `trackLock`, like the next
+    /// Another track has just taken over: what's on screen is the last one's.
+    private var freshTrack = false
+    /// Whether a line is on screen now (main thread).
+    private(set) var lineOnScreen = false
+
     /// Whether there are subtitles to draw: the film's own or a file's.
     var hasSubtitles: Bool { subtitles != nil }
 
@@ -429,6 +497,8 @@ final class Session: @unchecked Sendable {
         if let failureObserver { NotificationCenter.default.removeObserver(failureObserver) }
         if let catchUpReader { tn_demuxer_close(catchUpReader) }
         if let subtitles { tn_subtitles_close(subtitles) }
+        if let own = setAside?.track { tn_subtitles_close(own) }
+        for track in finishedWith { tn_subtitles_close(track) }
         if let audioDecoder { tn_audio_decoder_close(audioDecoder) }
         if let demuxer { tn_demuxer_close(demuxer) }
     }
@@ -591,6 +661,7 @@ final class Session: @unchecked Sendable {
         // and the ones after it would show instead.)
         synchronizer.setRate(0, time: target)
         if let subtitles, subtitle != nil { tn_subtitles_jumped(subtitles) }
+        if let own = setAside?.track, setAside?.info != nil { tn_subtitles_jumped(own) }
         if let earlier {
             add(earlier)
         } else if lead == 0 || abs(target.seconds - caughtUpAt) > Self.catchUpWindow / 2 { // (a step has them already)
@@ -1167,6 +1238,8 @@ final class Session: @unchecked Sendable {
         } else if let info = subtitle, packet.stream_index == info.index, let subtitles {
             tn_subtitles_add_packet(subtitles, &packet)
             subtitlesChanged()
+        } else if let own = setAside?.track, packet.stream_index == setAside?.info?.index {
+            tn_subtitles_add_packet(own, &packet)
         }
     }
 
@@ -1393,6 +1466,7 @@ final class Session: @unchecked Sendable {
 
     /// The video's rectangle on screen, in pixels.
     func setSubtitleFrameSize(width: Int, height: Int) {
+        subtitleFrameSize = (Int32(width), Int32(height))
         guard let subtitles, let v = video else { return }
         tn_subtitles_set_size(subtitles, Int32(width), Int32(height), v.width, v.height)
     }
@@ -1400,9 +1474,11 @@ final class Session: @unchecked Sendable {
     /// The subtitles at `time`, or nil when the picture hasn't changed.
     func subtitleFrame(at time: CMTime) -> SubtitleFrame? {
         guard let subtitles, time.isValid else { return nil }
+        let fresh = trackLock.withLock { defer { freshTrack = false }; return freshTrack }
         var out = TNSubtitleImage()
         let onScreen = tn_subtitles_render(subtitles, Int64(time.seconds * 1000), &out)
-        guard out.changed else { return nil }
+        lineOnScreen = onScreen == 1
+        guard out.changed || fresh else { return nil }
         subtitleRedraws += 1
         guard onScreen == 1, let image = makeCaptionImage(out) else { return SubtitleFrame(image: nil, rect: .zero) }
         return SubtitleFrame(image: image, rect: CGRect(x: Int(out.x), y: Int(out.y),

@@ -21,7 +21,8 @@ final class AudioSampler {
     /// Where the first packet read since opening or seeking starts, in seconds.
     private var startTime: Double?
 
-    init(path: String, rate: Double) throws {
+    /// `stream`: the track to read, by its index (the first one otherwise).
+    init(path: String, rate: Double, stream wanted: Int32? = nil) throws {
         var handle: OpaquePointer?
         let rc = tn_demuxer_open(path, &handle)
         guard rc == 0, let handle else { throw PlayerError.open(rc) }
@@ -30,7 +31,7 @@ final class AudioSampler {
         var found: TNStreamInfo?
         for index in 0..<tn_demuxer_stream_count(handle) {
             var stream = TNStreamInfo()
-            if tn_demuxer_stream_info(handle, index, &stream) == 0, stream.kind == 2 { found = stream; break } // TN_KIND_AUDIO
+            if tn_demuxer_stream_info(handle, index, &stream) == 0, stream.kind == 2, wanted == nil || stream.index == wanted { found = stream; break } // TN_KIND_AUDIO
         }
         guard let found else {
             tn_demuxer_close(handle)

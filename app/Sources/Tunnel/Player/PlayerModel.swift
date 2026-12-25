@@ -27,6 +27,8 @@ struct Pulse: Equatable {
         case frame(Double, forward: Bool)
         /// The chapter gone to, by its name.
         case chapter(String, forward: Bool)
+        /// "What did they say?", or that there's nothing to show for it.
+        case sayAgain(String)
     }
     let kind: Kind
 }
@@ -130,6 +132,9 @@ final class PlayerModel {
     private(set) var resumedFrom: Double?
     /// What a key or button just did, shown for a moment.
     private(set) var pulse: Pulse?
+    /// What was said, being heard again with subtitles (WhatDidTheySay.swift).
+    var saidAgain: SaidAgain?
+    @ObservationIgnored var sayAgainTask: Task<Void, Never>?
     /// The time under the pointer on the timeline, and the picture there.
     private(set) var previewTime: Double?
     private(set) var previewImage: CGImage?
@@ -617,6 +622,7 @@ final class PlayerModel {
     }
 
     func selectSubtitle(_ id: Int32?) {
+        endSaidAgain("subtitles chosen")
         guard id != selectedSubtitle else { return }
         rememberSubtitleChoice(id)
         replaceSession(audio: selectedAudio, subtitle: id)
@@ -653,7 +659,7 @@ final class PlayerModel {
     }
 
     /// What a track id asks the session to show.
-    private func subtitleChoice(_ id: Int32?) -> SubtitleChoice {
+    func subtitleChoice(_ id: Int32?) -> SubtitleChoice {
         guard let id else { return .off }
         guard let file = subtitleFiles.first(where: { $0.id == id }) else { return .stream(id) }
         guard let content = SubtitleFiles.content(of: file) else { return .off }
@@ -680,6 +686,7 @@ final class PlayerModel {
         do {
             let next = try Session(path: url.path, audio: audio, audioLanguage: Preferences.shared.audioLanguage, subtitles: subtitleChoice(subtitle))
             session.setPlaying(false)
+            endSaidAgain("another session")
             session = next
             adopt(next)
             onSessionChange?(next)
@@ -768,6 +775,7 @@ final class PlayerModel {
         if ended, nextEpisode != nil, !upNextDismissed, Preferences.shared.playNextEpisode { playNext(from: "the end of the episode"); return }
         updateUpNext()
         autoSkip()
+        updateSaidAgain()
         if isPlaying { stepping = false }
         if isPlaying != wasPlaying { NowPlaying.shared.update(self) }
         if isPlaying, Date().timeIntervalSince(lastSaved) > 10 { rememberPlace() }
@@ -898,8 +906,11 @@ final class PlayerModel {
 
     /// The best track in `language`: plain or SDH as the viewer last chose, and text (sharp at any
     /// size) before a disc's pictures.
-    private static func best(_ tracks: [TNStreamInfo], _ language: String) -> TNStreamInfo? {
-        let matching = tracks.filter { !$0.is_forced && languageCode(cString($0.language)) == language }
+    static func best(_ tracks: [TNStreamInfo], _ language: String) -> TNStreamInfo? {
+        let inLanguage = tracks.filter { !$0.is_forced && languageCode(cString($0.language)) == language }
+        // (Signs and songs alone, or a commentary's, only when there's nothing fuller.)
+        let full = inLanguage.filter { KeptTrack($0).isFull }
+        let matching = full.isEmpty ? inLanguage : full
         let asked = matching.filter { isSDH($0) == ViewerMemory.subtitleSDH }
         return asked.first { !isPictures($0) } ?? asked.first ?? matching.first
     }

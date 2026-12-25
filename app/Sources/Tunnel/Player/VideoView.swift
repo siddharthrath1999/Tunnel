@@ -106,7 +106,11 @@ final class VideoView: NSView {
     /// picture under them, and when there's something new to show: after a jump in a paused film,
     /// the line already on screen there arrives once the picture stands still.
     @objc private func tick(_ link: CADisplayLink) {
-        guard subtitlesEnabled, let session, session.hasSubtitles else { return }
+        guard subtitlesEnabled, let session else { return }
+        guard session.hasSubtitles else { // none, or none any more
+            if !subtitleLayer.isHidden { showSubtitle(nil, rect: .zero) }
+            return
+        }
         let time = session.synchronizer.currentTime()
         let frame = Int64((time.seconds * frameRate).rounded(.down))
         let changes = session.subtitleChanges

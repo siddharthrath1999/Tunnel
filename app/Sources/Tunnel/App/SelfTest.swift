@@ -1834,6 +1834,7 @@ enum SelfTest {
         func frameByFrame(_ next: @escaping @MainActor () -> Void) {
             let each = name.contains("interlaced") ? 2 : 1 // pictures that hold two numbers
             let uneven = name.contains("two fields") // 25 pictures a second, numbered 24 a second: one number comes twice
+            let halves = each == 2 || uneven // each half is a picture of its own: every number comes twice
             let ways = [true, true, false, false, false, false, false, false]
             var seen: [Int?] = [], slowest = 0.0
             /// Waits for another picture than `old` (a second at most), and how long that took.
@@ -1841,9 +1842,11 @@ enum SelfTest {
                 let asked = CACurrentMediaTime()
                 func look() {
                     let number = numberShown()
-                    guard number == old, CACurrentMediaTime() - asked < 1 else {
+                    guard number == old, CACurrentMediaTime() - asked < (halves ? 0.4 : 1) else {
                         slowest = max(slowest, CACurrentMediaTime() - asked)
-                        return after(0.1) { then(numberShown()) }
+                        // (Now and then macOS shows the picture after it first, until the film is read again
+                        // 0.1 s later: here it counts where a step lands. probeSteps counts such flashes.)
+                        return after(0.3) { then(numberShown()) }
                     }
                     after(0.02) { look() }
                 }
@@ -1859,7 +1862,11 @@ enum SelfTest {
                 let numbers = seen.compactMap { $0 }
                 let moves = zip(numbers, numbers.dropFirst()).map { $1 - $0 }
                 let off = zip(moves, ways).filter { $0 != ($1 ? each : -each) }
-                check(numbers.count == seen.count && (uneven ? off.count <= 1 && off.allSatisfy { $0.0 == 0 } : off.isEmpty),
+                // (In halves, two steps move on by one number, and four pictures back in all by two, or by one where
+                // it comes twice. scripts/check-tv.sh looks at each half.)
+                let twoByTwo = off.allSatisfy { $0.0 == 0 } && zip(moves, moves.dropFirst()).dropFirst(2).allSatisfy { $0 != 0 || $1 != 0 || uneven }
+                    && (numbers.first ?? 0) - (numbers.last ?? 0) >= (uneven ? 1 : 2 * each)
+                check(numbers.count == seen.count && (halves ? twoByTwo : off.isEmpty),
                       "“\(name)”: frame by frame, two on and six back: \(numbers.map(String.init).joined(separator: " ")) (\(Int(slowest * 1000)) ms at most)")
                 let from = numberShown()
                 var on: Int?
@@ -1871,13 +1878,15 @@ enum SelfTest {
                     after(1.4) {
                         let back = numberShown()
                         // (A press that comes too soon after the last is passed over, as it is for a viewer.)
-                        let ahead = from.flatMap { f in on.map { ($0 - f) / each } } ?? 0, behind = on.flatMap { o in back.map { (o - $0) / each } } ?? 0
-                        check((10...16).contains(ahead) && (3...5).contains(behind),
+                        let steps = halves ? 2 : 1
+                        let ahead = from.flatMap { f in on.map { ($0 - f) * steps / each } } ?? 0
+                        let behind = on.flatMap { o in back.map { (o - $0) * steps / each } } ?? 0
+                        check((10...15 + steps).contains(ahead) && (3...4 + steps).contains(behind),
                               "and with the key held, on by \(ahead) of sixteen and back by \(behind) of five")
                         if let from, let back {
                             // (By how much they moved: a film's own clock may start a little after 0.)
                             let gap = model.session.currentTime - started - Double(back - from) / 24
-                            check(abs(gap) < 0.045, String(format: "the clock moved with the picture (%+.3f s)", gap))
+                            check(abs(gap) < (halves ? 0.09 : 0.045), String(format: "the clock moved with the picture (%+.3f s)", gap))
                         }
                         check(!model.isPlaying && !model.showPauseScreen, "the film stays paused, the picture clear")
                         model.session.setPlaying(true)

@@ -13,13 +13,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.1.1/Tunnel-1.1.1.dmg"><b>Download for Mac</b></a> ·
+  <a href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.2.0/Tunnel-1.2.0.dmg"><b>Download for Mac</b></a> ·
   <a href="https://tunnellabs.online/">Website</a> ·
   <a href="https://tunnellabs.online/install/">How to install</a> ·
   <a href="#build-it-yourself">Build it yourself</a>
 </p>
 
-<p align="center"><sub>Version 1.1.1 · free and open source · Macs with Apple silicon, macOS 26 or later</sub></p>
+<p align="center"><sub>Version 1.2 · free and open source · Macs with Apple silicon, macOS 26 or later</sub></p>
 
 <p align="center">
   <img src="site/assets/loops/play.gif" alt="Tunnel playing The Last Lighthouse: the glass controls fade in, a preview glides along the timeline, and they fade away again" width="860">
@@ -27,7 +27,7 @@
 
 ## What it's like
 
-**The film comes first.** Nothing sits on the picture. Move the mouse and one bar of glass appears, with a timeline that previews where you're going, then fades away.
+**The film comes first.** Nothing sits on the picture. Move the mouse and one bar of glass appears, with a timeline that previews where you're going and names the chapters, then fades away. Play at half speed or twice as fast, or go picture by picture.
 
 **Skip Intro and Up Next, for your own shows.** Tunnel finds the intro by listening to the season, and when the credits roll, the next episode is ready. Films get Skip Credits, which takes you to a scene after the credits if it finds one.
 
@@ -35,7 +35,7 @@
 
 **Your library, as calm as streaming.** Posters, stories and seasons from the files you already keep, and from TMDB if you switch it on. Drives can come and go: their films stay, and Tunnel tells you which drive to plug in.
 
-**Your best copies, as they were made.** MKV, MP4, MOV, AVI, WebM, TS and WMV files, with HEVC, H.264, VP9, AV1, MPEG-2 or Xvid picture; HDR10 and Dolby Vision; Dolby Atmos, TrueHD and DTS; anime subtitles styled exactly as they were made, and the subtitles of Blu-rays and DVDs. Your Mac's own media chips decode HEVC and H.264; Tunnel decodes the rest.
+**Your best copies, as they were made.** MKV, MP4, MOV, AVI, WebM, TS and WMV files, with HEVC, H.264, VP9, AV1, MPEG-2 or Xvid picture; HDR10 and Dolby Vision; Dolby Atmos, TrueHD and DTS; anime subtitles styled exactly as they were made, and the subtitles of Blu-rays and DVDs. TV recordings and DVDs show without comb-like stripes. Your Mac's own media chips decode HEVC and H.264; Tunnel decodes the rest.
 
 **Yours alone.** No account, no ads, no tracking. Tunnel goes online only for what you switch on or ask for.
 
@@ -66,7 +66,7 @@
 
 ## Install
 
-1. [Download Tunnel](https://github.com/siddharthrath1999/Tunnel/releases/download/v1.1.1/Tunnel-1.1.1.dmg) and open the disk image.
+1. [Download Tunnel](https://github.com/siddharthrath1999/Tunnel/releases/download/v1.2.0/Tunnel-1.2.0.dmg) and open the disk image.
 2. Drag Tunnel into Applications.
 3. Open it. The first time, macOS asks first: go to **System Settings › Privacy & Security** and click **Open Anyway**.
 
@@ -87,7 +87,7 @@ Why the extra step? Tunnel isn't notarized by Apple: that needs a paid Apple Dev
 - [x] 1.0.1: pictures in TS, M2TS and AVI files, and a plain message when a picture can't play yet
 - [x] 1.1: the formats that were missing (WebM, AV1, MPEG-2, Xvid, Windows Media, ProRes) and Skip Credits for films
 - [x] 1.1.1: subtitles from Blu-rays, DVDs and TV recordings, and subtitle files that show in the player window
-- [ ] 1.2: speed and frame step, chapters on the timeline, cleaner TV recordings and fixing a wrong match
+- [x] 1.2: speed and picture by picture, chapters on the timeline, TV recordings and DVDs without the comb, and fixing a wrong match
 
 Found a problem or have an idea? [Open an issue](https://github.com/siddharthrath1999/Tunnel/issues/new/choose).
 

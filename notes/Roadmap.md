@@ -1,6 +1,6 @@
 # Roadmap
 
-Tunnel 1.1.1 is out (25 December 2026): what it does, and what's coming. Bugs and requests live in [GitHub Issues](https://github.com/siddharthrath1999/Tunnel/issues).
+Tunnel 1.2 is out (26 December 2026): what it does, and what's coming. Bugs and requests live in [GitHub Issues](https://github.com/siddharthrath1999/Tunnel/issues).
 
 ## In Tunnel 1.0
 
@@ -25,6 +25,10 @@ Tunnel 1.1.1 is out (25 December 2026): what it does, and what's coming. Bugs an
 | Resume where you left off | Every film keeps its place, Start Over sits beside every Resume, and your subtitle habit is learned |
 | Skip Intro and Skip Recap | Found by comparing a season's episodes; chapter names help |
 | Skip Credits and Up Next | Spots the end credits and counts down to the next episode |
+| Speed, and picture by picture | Half speed to twice as fast with voices at their own pitch; on and back one picture at a time (D60) |
+| Chapters | Gaps on the timeline, names under the pointer, by key and in the menu (D61) |
+| TV recordings and DVDs without the comb | Each half becomes a whole picture, as smooth as on television (D62) |
+| Fix the Match | A wrong poster and story put right by hand, and remembered (D63) |
 | Audio and Subtitles panel | One clear panel with plainly labelled tracks, by pointer or keyboard |
 | Subtitles shown as authored | Styled ASS/SSA exactly as made, SRT and WebVTT, and the picture subtitles of Blu-rays, DVDs and TV, inside the film or beside it |
 | Every audio track and format | AAC, HE-AAC, AC-3, E-AC-3, TrueHD, DTS and DTS-HD, FLAC, Opus, MP3, Apple Lossless and more, with a correct stereo mix |
@@ -41,7 +45,7 @@ Tunnel 1.1.1 is out (25 December 2026): what it does, and what's coming. Bugs an
 1. **1.0.1**: pictures in TS, M2TS and AVI files, and a plain message when a picture can't play (D53). Out.
 2. **1.1**: the pictures still missing (VP9 and VP8 in WebM, AV1 on every Mac, MPEG-2, Xvid and DivX, ProRes, Windows Media), Blu-ray's uncompressed sound (LPCM), .mpg, .wmv and .flv files, and Skip Credits for films (D56). Out.
 3. **1.1.1**: subtitles from Blu-rays, DVDs, TV recordings and DivX, and subtitle files that show in the player window (D58, D59). Out.
-4. **1.2**: speed and frame step, chapters on the timeline, deinterlacing for TV recordings, and fixing a wrong match.
+4. **1.2**: speed and picture by picture, chapters on the timeline, TV recordings and DVDs without the comb, and fixing a wrong match (D60 to D64). Out.
 
 ## Later in 1.x
 

@@ -8,6 +8,23 @@
     <language>en</language>
     <!-- versions -->
     <item>
+      <title>Tunnel 1.2</title>
+      <pubDate>Fri, 25 Dec 2026 19:19:37 +0000</pubDate>
+      <sparkle:version>13</sparkle:version>
+      <sparkle:shortVersionString>1.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p><b>Tunnel 1.2</b> gives you more control over a film, and makes TV recordings look right.</p>
+<ul>
+<li>Speed, from half to twice as fast, with voices at their own pitch: the gauge in the bar, or &lt; and &gt; on the keyboard.</li>
+<li>Go through a film picture by picture, on and back, with . and , on the keyboard.</li>
+<li>Chapters on the timeline, with their names under the pointer. ⇧→ and ⇧← move between them.</li>
+<li>TV recordings and DVDs without the comb-like stripes on moving edges, and as smooth as on television.</li>
+<li>Fix the Match…: when a film or show got the wrong poster and story, choose the right one from its page or with a right-click.</li>
+<li>Subtitle lines come quickly after a jump in heavy films, and Tunnel no longer asks for posters again and again without the internet.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.2.0/Tunnel-1.2.0.dmg" length="7424368" type="application/x-apple-diskimage" sparkle:edSignature="JBmClmPF6Sj8IAn0YAy+Be60l2qr3b+XfZDN2x1JV1KMGB+gEchek3mi8dstF01QsiF/apFBsidn+mOSBjqgDw=="/>
+    </item>
+    <item>
       <title>Tunnel 1.1.1</title>
       <pubDate>Fri, 25 Dec 2026 08:42:48 +0000</pubDate>
       <sparkle:version>12</sparkle:version>

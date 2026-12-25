@@ -2,7 +2,7 @@
 
 A free, open-source video player for Apple silicon Macs: a great player plus your own library, built from folders on your Mac and external drives.
 
-**Latest: 1.1.1 · 25 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.1.1), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
+**Latest: 1.2 · 26 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.2.0), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
 
 ## Where we are
 
@@ -30,7 +30,8 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
 - [x] 1.1 out (25 Dec, D57)
 - [x] Subtitles from Blu-rays, DVDs and TV, and subtitle files that really show (25 Dec, D58)
 - [x] 1.1.1 out, with those subtitles (25 Dec, D59)
-- [ ] 1.2: speed and frame step, chapters on the timeline, cleaner TV recordings, fixing a wrong match
+- [x] 1.2 built: speed and picture by picture, chapters on the timeline, TV recordings without the comb, fixing a wrong match (25 Dec, D60 to D63)
+- [x] 1.2 out (26 Dec, D64)
 
 ## The notes
 

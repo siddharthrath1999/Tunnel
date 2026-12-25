@@ -23,7 +23,8 @@ extension PlayerModel {
     /// The subtitle file that fits the viewer's habit: their usual subtitle language.
     static func preferredFile(_ files: [SubtitleFile]) -> SubtitleFile? {
         guard let habit = ViewerMemory.subtitleLanguage, habit != "off" else { return nil }
-        return files.first { $0.language.flatMap(languageCode) == habit }
+        let fitting = files.filter { $0.language.flatMap(languageCode) == habit }
+        return fitting.first { !$0.isPictures } ?? fitting.first // text is sharp at any size
     }
 
     var selectedSubtitleFile: SubtitleFile? {
@@ -47,9 +48,14 @@ extension PlayerModel {
         }
         let id = (subtitleFiles.map(\.id).max() ?? SubtitleFiles.firstID - 1) + 1
         let stem = file.deletingPathExtension().lastPathComponent
-        let language = SubtitleFiles.language(in: String(stem.drop { $0 != "." }))
-        subtitleFiles.append(SubtitleFile(id: id, url: file, language: language, origin: .added))
-        selectSubtitle(id)
+        let added = SubtitleFiles.languages(in: file, named: String(stem.drop { $0 != "." })).map {
+            SubtitleFile(id: id + $0.stream, url: file, language: $0.language, origin: .added, stream: $0.stream)
+        }
+        subtitleFiles += added
+        // A DVD's file may hold several languages: the viewer's usual one, or their own, if it's there.
+        let wanted = [ViewerMemory.subtitleLanguage, PlayerModel.viewerLanguage].compactMap { $0 }
+        let best = wanted.lazy.compactMap { language in added.first { $0.language.flatMap(PlayerModel.languageCode) == language } }.first
+        selectSubtitle((best ?? added[0]).id)
     }
 
     /// Lines the showing subtitle file up with the speech, and remembers how.
@@ -167,6 +173,8 @@ extension PlayerModel {
         }
         for file in subtitleFiles {
             switch file.origin {
+            case .beside where file.isPictures, .added where file.isPictures:
+                continue // nothing to read
             case .beside, .added:
                 let named = file.language.flatMap(PlayerModel.languageCode)
                 guard let language = named ?? SubtitleTranslator.language(of: SubtitleTranslator.lines(inFile: file.url)),

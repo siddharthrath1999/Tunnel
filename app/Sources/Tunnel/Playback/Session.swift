@@ -32,7 +32,14 @@ struct PlaybackNotice: Equatable {
 enum SubtitleChoice {
     case auto, off
     case stream(Int32)
-    case file(id: Int32, text: String, scale: Double, offset: Double)
+    case file(id: Int32, content: SubtitleContent, scale: Double, offset: Double)
+}
+
+/// What a subtitle file holds: text, or pictures from a disc (.sup, or .idx with its .sub), of
+/// which this is one language.
+enum SubtitleContent {
+    case text(String)
+    case pictures(path: String, stream: Int32)
 }
 
 /// Everything mutable in a session is touched only on its serial `queue`.
@@ -118,7 +125,11 @@ final class Session: @unchecked Sendable {
     }
     /// How big plain subtitles are (1: Tunnel's own size); styled subtitles keep their own sizes.
     var subtitleTextScale: Double = 1 {
-        didSet { if let subtitles, subtitleTextScale != oldValue { tn_subtitles_set_text_scale(subtitles, subtitleTextScale) } }
+        didSet {
+            guard let subtitles, subtitleTextScale != oldValue else { return }
+            tn_subtitles_set_text_scale(subtitles, subtitleTextScale)
+            subtitlesChanged()
+        }
     }
     private(set) var subtitleRedraws = 0
     /// Set while picture in picture needs captions burned into decoded frames.
@@ -234,9 +245,8 @@ final class Session: @unchecked Sendable {
         case .auto: subtitleTracks.first(where: \.is_forced) ?? subtitleTracks.first(where: \.is_default)
         case .stream(let index): subtitleTracks.first { $0.index == index }
         }
-        if case .file(let id, let text, let scale, let offset) = choice {
-            var track: OpaquePointer?
-            if tn_subtitles_open_text(text, &track) == 0, let track {
+        if case .file(let id, let content, let scale, let offset) = choice {
+            if let track = openSubtitles(content) {
                 tn_subtitles_set_timing(track, scale, offset)
                 subtitles = track
                 subtitleFile = id
@@ -275,11 +285,31 @@ final class Session: @unchecked Sendable {
         }
     }
 
+    /// A subtitle file's lines, ready to draw over this film's picture.
+    private func openSubtitles(_ content: SubtitleContent) -> OpaquePointer? {
+        var track: OpaquePointer?
+        let rc = switch content {
+        case .text(let text): tn_subtitles_open_text(text, &track)
+        case .pictures(let path, let stream):
+            tn_subtitles_open_pictures(path, stream, video?.width ?? 0, video?.height ?? 0,
+                                       video.map { $0.sar_num > 0 && $0.sar_den > 0 ? Double($0.sar_num) / Double($0.sar_den) : 1 } ?? 1, &track)
+        }
+        return rc == 0 ? track : nil
+    }
+
+    /// Whether there are subtitles to draw: the film's own or a file's.
+    var hasSubtitles: Bool { subtitles != nil }
+
+    /// Counts what can change the subtitles without the film moving on: lines read, their timing
+    /// and their size. A film paused, or jumped in while paused, shows them too.
+    var subtitleChanges: Int { seekLock.lock(); defer { seekLock.unlock() }; return changesToSubtitles }
+    private var changesToSubtitles = 0 // guarded by `seekLock`
+    private func subtitlesChanged() { seekLock.lock(); changesToSubtitles += 1; seekLock.unlock() }
+
     /// Shows a subtitle file instead, before playback starts (like `chooseSubtitles`).
-    func chooseSubtitleFile(id: Int32, text: String, scale: Double, offset: Double) -> Bool {
+    func chooseSubtitleFile(id: Int32, content: SubtitleContent, scale: Double, offset: Double) -> Bool {
         queue.sync {
-            var track: OpaquePointer?
-            guard tn_subtitles_open_text(text, &track) == 0, let track else { return false }
+            guard let track = openSubtitles(content) else { return false }
             if let subtitles { tn_subtitles_close(subtitles) }
             tn_subtitles_set_timing(track, scale, offset)
             subtitles = track
@@ -326,6 +356,7 @@ final class Session: @unchecked Sendable {
         queue.sync {
             guard let subtitles else { return }
             tn_subtitles_set_timing(subtitles, scale, offset)
+            subtitlesChanged()
         }
     }
 
@@ -433,8 +464,9 @@ final class Session: @unchecked Sendable {
     /// While a seek repositions: whether the film was playing before it (guarded by `seekLock`).
     private var playingThroughSeek: Bool?
 
-    /// Restarts reading and both renderers at `seconds`. Runs on `queue`.
-    private func reposition(to seconds: Double) {
+    /// Restarts reading and both renderers at `seconds`. Runs on `queue`. `earlier`: the subtitle
+    /// lines that began before it, when they've been read already.
+    private func reposition(to seconds: Double, earlier: [EarlierLine]? = nil) {
         let playing = synchronizer.rate != 0
         seekLock.lock(); playingThroughSeek = playing; seekLock.unlock()
         defer { seekLock.lock(); playingThroughSeek = nil; seekLock.unlock() }
@@ -461,7 +493,8 @@ final class Session: @unchecked Sendable {
         }
         endOfFile = demuxer == nil
         seekTarget = target
-        catchUpSubtitles(at: target.seconds)
+        if let subtitles, subtitle != nil { tn_subtitles_jumped(subtitles) }
+        if let earlier { add(earlier) } else { catchUpSubtitles(at: target.seconds) }
         if #available(macOS 27, *), let r = receivers as? Receivers {
             r.start(session: self, run: run)
         } else {
@@ -494,6 +527,27 @@ final class Session: @unchecked Sendable {
     /// from a drive on USB 2.
     private static let lightCatchUp = 20_000_000.0
 
+    /// One subtitle packet and its bytes, which the reader's own copy doesn't outlive.
+    private typealias EarlierLine = (bytes: [UInt8], packet: TNPacket)
+
+    private func add(_ lines: [EarlierLine]) {
+        guard let subtitles else { return }
+        for var line in lines {
+            line.bytes.withUnsafeBufferPointer { buffer in
+                line.packet.data = buffer.baseAddress
+                line.packet.size = Int32(buffer.count)
+                tn_subtitles_add_earlier_packet(subtitles, &line.packet)
+            }
+        }
+        subtitlesChanged()
+    }
+
+    private func lineShows(at seconds: Double) -> Bool {
+        guard let subtitles else { return false }
+        var out = TNSubtitleImage()
+        return tn_subtitles_render(subtitles, Int64(seconds * 1000), &out) == 1
+    }
+
     /// Runs on `queue`, once reading has moved to `target`.
     private func catchUpSubtitles(at target: Double) {
         seekLock.lock(); catchUpRun += 1; let mine = catchUpRun; seekLock.unlock()
@@ -511,7 +565,7 @@ final class Session: @unchecked Sendable {
                 catchUpReader = handle
             }
             guard let reader = catchUpReader, current(), tn_demuxer_seek(reader, max(0, target - Self.catchUpWindow)) >= 0 else { return }
-            var lines: [(bytes: [UInt8], packet: TNPacket)] = []
+            var lines: [EarlierLine] = []
             var packet = TNPacket()
             while current(), lines.count < 400, tn_demuxer_read(reader, &packet) == 0 {
                 if packet.stream_index == info.index {
@@ -529,14 +583,12 @@ final class Session: @unchecked Sendable {
             Trace.note(String(format: "earlier subtitle lines: %d read for %.1f s, in %.2f s", lines.count, target, CACurrentMediaTime() - asked))
             guard !lines.isEmpty, current() else { return }
             queue.async { [weak self] in
-                guard let self, current(), subtitle?.index == info.index, let subtitles else { return }
-                for var line in lines {
-                    line.bytes.withUnsafeBufferPointer { buffer in
-                        line.packet.data = buffer.baseAddress
-                        line.packet.size = Int32(buffer.count)
-                        tn_subtitles_add_packet(subtitles, &line.packet)
-                    }
-                }
+                guard let self, current(), subtitle?.index == info.index else { return }
+                // In picture in picture the frames made ready so far were drawn without a line
+                // that comes now: make them again.
+                let bare = burnIn != nil && !lineShows(at: currentTime)
+                add(lines)
+                if bare, lineShows(at: currentTime) { reposition(to: currentTime, earlier: lines) }
             }
         }
     }
@@ -776,6 +828,7 @@ final class Session: @unchecked Sendable {
             }
         } else if let info = subtitle, packet.stream_index == info.index, let subtitles {
             tn_subtitles_add_packet(subtitles, &packet)
+            subtitlesChanged()
         }
     }
 
@@ -972,7 +1025,7 @@ final class Session: @unchecked Sendable {
         if !reportedSampleError { reportedSampleError = true; log("couldn't build \(text)") }
     }
 
-    // MARK: Subtitles (drawn by libass, shown in a layer above the video)
+    // MARK: Subtitles (drawn by the engine, shown in a layer above the video)
 
     /// What the subtitle layer should show: an sRGB image and where it goes,
     /// in pixels from the top left of the video's rectangle; no image when
@@ -1029,7 +1082,7 @@ final class Session: @unchecked Sendable {
                 : spatial == .multichannel ? "multichannel (Apple's default)" : spatial == .monoAndStereo ? "mono and stereo" : "nothing"))
         }
         if let s = subtitle {
-            lines.append("subtitles: \(cString(s.codec_name)) (stream \(s.index)), drawn by libass in a layer above the video")
+            lines.append("subtitles: \(cString(s.codec_name)) (stream \(s.index)), in a layer above the video")
         }
         lines.append("feeding: " + (usesReceivers ? "macOS 27 receivers" : "callbacks (macOS 26 style)"))
         lines.append(contentsOf: notes.map { "note: \($0)" })
@@ -1065,15 +1118,16 @@ final class Session: @unchecked Sendable {
     }
 }
 
-/// The engine's subtitle pixels (premultiplied BGRA) as an sRGB image.
+/// The engine's subtitle pixels (premultiplied BGRA) as an sRGB image: a disc's at the size they
+/// were made, to be drawn at `out.width` × `out.height`.
 func makeCaptionImage(_ out: TNSubtitleImage) -> CGImage? {
-    guard let pixels = out.pixels, out.width > 0, out.height > 0,
-          let provider = CGDataProvider(data: Data(bytes: pixels, count: Int(out.stride * out.height)) as CFData)
+    guard let pixels = out.pixels, out.pixel_width > 0, out.pixel_height > 0,
+          let provider = CGDataProvider(data: Data(bytes: pixels, count: Int(out.stride) * Int(out.pixel_height)) as CFData)
     else { return nil }
     return CGImage(
-        width: Int(out.width), height: Int(out.height), bitsPerComponent: 8, bitsPerPixel: 32,
+        width: Int(out.pixel_width), height: Int(out.pixel_height), bitsPerComponent: 8, bitsPerPixel: 32,
         bytesPerRow: Int(out.stride), space: CGColorSpace(name: CGColorSpace.sRGB)!,
         bitmapInfo: CGBitmapInfo(rawValue: CGBitmapInfo.byteOrder32Little.rawValue
             | CGImageAlphaInfo.premultipliedFirst.rawValue),
-        provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+        provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
 }

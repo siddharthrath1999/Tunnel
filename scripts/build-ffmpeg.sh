@@ -51,13 +51,16 @@ chmod +x ffbuild/find-dav1d
 #     and Windows Media kinds, VC-1, Flash's (Sorenson H.263, VP6), ProRes and Motion JPEG.
 #   Sound: TrueHD/MLP, DTS (including DTS-HD), FLAC, Opus, Vorbis, Apple Lossless, Windows Media
 #     Audio, PCM (Blu-ray's and DVD's too), and what old AVI and Flash files hold.
+#   Subtitles kept as pictures: Blu-ray's (PGS), DVD's (VobSub), TV's (DVB) and DivX's (XSUB).
 #   Files: MKV and WebM, MP4 and MOV, transport streams, program streams (.mpg, .vob), AVI,
-#     Windows Media and Flash. The three raw kinds at the end are only there to recognise a
+#     Windows Media and Flash, and subtitle files beside a film (.sup, .idx with its .sub).
+#     The three raw kinds at the end are only there to recognise a
 #     program stream's picture: Tunnel doesn't open such files themselves (tunnel-media).
 pictures=libdav1d,vp8,vp9,mpeg1video,mpeg2video,mpeg4,msmpeg4v1,msmpeg4v2,msmpeg4v3,wmv1,wmv2,wmv3,vc1,flv,h263,vp6,vp6f,vp6a,prores,mjpeg
 sound=truehd,mlp,dca,flac,opus,vorbis,alac,wmav1,wmav2,wmapro,wmalossless,wmavoice
 sound+=,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_f32le,pcm_f32be,pcm_f64le,pcm_f64be
 sound+=,pcm_bluray,pcm_dvd,pcm_u8,pcm_alaw,pcm_mulaw,adpcm_ms,adpcm_ima_wav,adpcm_swf,nellymoser,speex
+subtitles=pgssub,dvdsub,dvbsub,xsub
 ./configure \
   --prefix="$PREFIX" \
   --arch=arm64 --cc=clang \
@@ -70,10 +73,10 @@ sound+=,pcm_bluray,pcm_dvd,pcm_u8,pcm_alaw,pcm_mulaw,adpcm_ms,adpcm_ima_wav,adpc
   --enable-libdav1d --pkg-config=ffbuild/find-dav1d \
   --disable-everything \
   --enable-protocol=file \
-  --enable-demuxer=matroska,mov,mpegts,mpegps,avi,asf,flv,ivf,mpegvideo,h264,hevc \
-  --enable-parser=hevc,h264,av1,vp8,vp9,mpeg4video,mpegvideo,vc1,ac3,aac,dca,mlp,opus,flac,vorbis,mpegaudio \
+  --enable-demuxer=matroska,mov,mpegts,mpegps,avi,asf,flv,ivf,sup,vobsub,mpegvideo,h264,hevc \
+  --enable-parser=hevc,h264,av1,vp8,vp9,mpeg4video,mpegvideo,vc1,ac3,aac,dca,mlp,opus,flac,vorbis,mpegaudio,dvdsub,dvbsub \
   --enable-bsf=extract_extradata,hevc_mp4toannexb,h264_mp4toannexb \
-  --enable-decoder="$pictures,$sound"
+  --enable-decoder="$pictures,$sound,$subtitles"
 
 # Licence guard: Tunnel only ships LGPL-2.1-or-later FFmpeg builds.
 if grep -Eq '^#define CONFIG_(GPL|NONFREE|VERSION3) 1' config.h; then

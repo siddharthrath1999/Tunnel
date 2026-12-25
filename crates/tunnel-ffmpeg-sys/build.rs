@@ -54,7 +54,7 @@ fn main() {
     let bindings = bindgen::Builder::default()
         .header("wrapper.h")
         .clang_arg(format!("-I{}", include.display()))
-        .allowlist_function("av_.*|avformat_.*|avcodec_.*|avutil_.*")
+        .allowlist_function("av_.*|avformat_.*|avcodec_.*|avutil_.*|avsubtitle_free")
         .allowlist_type("AV.*")
         .allowlist_var("AV_.*|AVERROR_.*")
         .default_enum_style(bindgen::EnumVariation::Consts)

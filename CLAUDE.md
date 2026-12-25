@@ -13,6 +13,8 @@ Tunnel is a free, open-source (MPL-2.0) video player for Apple Silicon Macs. A R
 | `scripts/make-episode-clips.sh` | Makes three short episodes with chapter markers, and links prototype 7's season as `testdata/season`, for checking Skip Intro, Up Next and listening |
 | `scripts/make-library-clips.sh` | Makes three short films in `testdata/library/Films` (one with its own NFO file, poster and backdrop), for checking the library |
 | `scripts/make-subtitle-clips.sh` | Makes `testdata/subs` from prototype 7's spoken film, for checking subtitle files, Sync to the Speech and subtitles made on the Mac |
+| `scripts/make-disc-subtitle-clips.sh`, `scripts/disc-subtitles.swift`, `scripts/vobsub-index.py` | Makes `testdata/disc-subs` in a few seconds: films with Blu-ray, DVD, TV and DivX picture subtitles, MP4 and WebVTT text, and subtitle files beside one |
+| `scripts/check-disc-subtitles.sh` | Plays those four at a time in a copy of the built app and looks at the subtitles really on screen (`TUNNEL_PROBE=disc-subtitles`); needs an unlocked screen, takes about a minute |
 | `scripts/make-track-clips.sh` | Makes `testdata/tracks`: a short film with 24 subtitle files beside it, for checking the Audio and Subtitles panel scrolls and works by keyboard |
 | `scripts/make-credits-clips.sh` | Makes `testdata/credits`: a film with end credits, a scene between them and no chapters (the page of credits drawn by `scripts/credits-text.swift`), for checking Skip Credits (`TUNNEL_PROBE=credits`); `TUNNEL_PROBE=credits-look` says where any film's credits were found, such as the open films' |
 | `scripts/make-damaged-clips.sh` | Makes `testdata/damaged`: films cut short, scrambled or emptied, for `TUNNEL_PROBE=damaged-play` and the message a film that can't open gets |

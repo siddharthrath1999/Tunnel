@@ -196,9 +196,9 @@ final class PlayerModel {
         session.chooseSubtitles(PlayerModel.preferredSubtitle(in: session.subtitleTracks, audio: session.audio))
         let files = SubtitleFiles.find(for: url)
         subtitleFiles = files
-        if session.subtitle == nil, let file = PlayerModel.preferredFile(files), let text = SubtitleFiles.read(file.url) {
+        if session.subtitle == nil, let file = PlayerModel.preferredFile(files), let content = SubtitleFiles.content(of: file) {
             let timing = ViewerMemory.subtitleTiming(for: file.url) ?? (1, 0)
-            _ = session.chooseSubtitleFile(id: file.id, text: text, scale: timing.scale, offset: timing.offset)
+            _ = session.chooseSubtitleFile(id: file.id, content: content, scale: timing.scale, offset: timing.offset)
         }
         self.session = session
         duration = session.duration
@@ -593,9 +593,9 @@ final class PlayerModel {
     private func subtitleChoice(_ id: Int32?) -> SubtitleChoice {
         guard let id else { return .off }
         guard let file = subtitleFiles.first(where: { $0.id == id }) else { return .stream(id) }
-        guard let text = SubtitleFiles.read(file.url) else { return .off }
+        guard let content = SubtitleFiles.content(of: file) else { return .off }
         let timing = ViewerMemory.subtitleTiming(for: file.url) ?? (1, 0)
-        return .file(id: id, text: text, scale: timing.scale, offset: timing.offset)
+        return .file(id: id, content: content, scale: timing.scale, offset: timing.offset)
     }
 
     /// C: subtitles off, or back on with the track the viewer would want.
@@ -656,7 +656,7 @@ final class PlayerModel {
             Track(id: $0.index, name: PlayerModel.name(of: $0), detail: PlayerModel.audioDetail($0), enabled: canPlaySound($0))
         }
         subtitleTracks = session.subtitleTracks.map {
-            Track(id: $0.index, name: PlayerModel.name(of: $0), detail: PlayerModel.subtitleDetail($0), enabled: PlayerModel.isText($0))
+            Track(id: $0.index, name: PlayerModel.name(of: $0), detail: PlayerModel.subtitleDetail($0), enabled: PlayerModel.canDraw($0))
         } + subtitleFiles.map { Track(id: $0.id, name: $0.name, detail: $0.detail) }
         selectedAudio = session.audio?.index
         selectedSubtitle = session.subtitle?.index ?? session.subtitleFile
@@ -799,7 +799,7 @@ final class PlayerModel {
 
     /// Subtitles the engine can read as plain text, to translate them.
     static func canReadLines(_ info: TNStreamInfo) -> Bool {
-        ["ass", "ssa", "subrip", "webvtt"].contains(cString(info.codec_name))
+        ["ass", "ssa", "subrip", "webvtt", "mov_text", "text"].contains(cString(info.codec_name))
     }
 
     static func isSDH(_ info: TNStreamInfo) -> Bool {
@@ -807,9 +807,12 @@ final class PlayerModel {
         return title.contains("sdh") || title.contains("hearing") || title.hasPrefix("cc")
     }
 
-    /// Text subtitles Tunnel can draw (picture subtitles come later).
-    static func isText(_ info: TNStreamInfo) -> Bool {
-        !["hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle", "xsub"].contains(cString(info.codec_name))
+    /// Subtitles Tunnel can draw: the engine knows their kind (teletext and closed captions it doesn't).
+    static func canDraw(_ info: TNStreamInfo) -> Bool { info.codec != 0 }
+
+    /// Subtitles kept as pictures, as on a disc: no text to read, and one size.
+    static func isPictures(_ info: TNStreamInfo) -> Bool {
+        ["hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle", "xsub"].contains(cString(info.codec_name))
     }
 
     /// Which subtitles a film starts with. Forced lines (the odd line in another
@@ -817,7 +820,7 @@ final class PlayerModel {
     /// choice, then subtitles in the viewer's language when the sound is in
     /// another; otherwise none.
     static func preferredSubtitle(in tracks: [TNStreamInfo], audio: TNStreamInfo?) -> Int32? {
-        let usable = tracks.filter(isText)
+        let usable = tracks.filter(canDraw)
         let spoken = audio.flatMap { languageCode(cString($0.language)) }
         let viewer = viewerLanguage
         if let forced = usable.first(where: {
@@ -838,15 +841,17 @@ final class PlayerModel {
     /// The track C turns on: the viewer's language habit, the file's choice,
     /// their own language, then the first that can be drawn.
     static func subtitleToTurnOn(in tracks: [TNStreamInfo], audio: TNStreamInfo?) -> TNStreamInfo? {
-        let usable = tracks.filter { isText($0) && !$0.is_forced }
+        let usable = tracks.filter { canDraw($0) && !$0.is_forced }
         if let language = ViewerMemory.subtitleLanguage, language != "off", let track = best(usable, language) { return track }
         return usable.first(where: \.is_default) ?? best(usable, viewerLanguage) ?? usable.first
     }
 
-    /// The best track in `language`: plain or SDH as the viewer last chose.
+    /// The best track in `language`: plain or SDH as the viewer last chose, and text (sharp at any
+    /// size) before a disc's pictures.
     private static func best(_ tracks: [TNStreamInfo], _ language: String) -> TNStreamInfo? {
         let matching = tracks.filter { !$0.is_forced && languageCode(cString($0.language)) == language }
-        return matching.first { isSDH($0) == ViewerMemory.subtitleSDH } ?? matching.first
+        let asked = matching.filter { isSDH($0) == ViewerMemory.subtitleSDH }
+        return asked.first { !isPictures($0) } ?? asked.first ?? matching.first
     }
 
     static func name(of info: TNStreamInfo) -> String {
@@ -881,8 +886,11 @@ final class PlayerModel {
         var parts: [String] = []
         switch cString(info.codec_name) {
         case "ass", "ssa": parts.append("Styled")
-        case "hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle", "xsub": parts.append("Picture subtitles: coming later")
-        default: break
+        case "hdmv_pgs_subtitle": parts.append("From the Blu-ray")
+        case "dvd_subtitle": parts.append("From the DVD")
+        case "dvb_subtitle": parts.append("From the broadcast")
+        case "xsub": parts.append("Pictures")
+        default: if !canDraw(info) { parts.append("Can’t show yet") }
         }
         if info.is_forced { parts.append("Forced") }
         return parts.joined(separator: " · ")

@@ -13,6 +13,11 @@ struct SubtitleFile: Equatable {
     let origin: Origin
     /// The language a translated file came from.
     var from: String? = nil
+    /// Which of the languages in a DVD's subtitle file this is.
+    var stream: Int32 = 0
+
+    /// A disc's subtitles, kept as pictures: no text to read or translate.
+    var isPictures: Bool { SubtitleFiles.pictureExtensions.contains(url.pathExtension.lowercased()) }
 
     var name: String {
         guard let language, let named = Locale.current.localizedString(forLanguageCode: language) else {
@@ -22,7 +27,12 @@ struct SubtitleFile: Equatable {
     }
 
     var detail: String {
-        let kind = ["ass", "ssa"].contains(url.pathExtension.lowercased()) ? "Styled file" : "File"
+        let kind = switch url.pathExtension.lowercased() {
+        case "ass", "ssa": "Styled file"
+        case "sup": "Blu-ray file"
+        case "idx": "DVD file"
+        default: "File"
+        }
         switch origin {
         case .made: return "Made on this Mac"
         case .translated:
@@ -37,21 +47,25 @@ struct SubtitleFile: Equatable {
 enum SubtitleFiles {
     /// Track ids for files start here; the film's own tracks use their stream numbers.
     static let firstID: Int32 = 10_000
-    static let extensions: Set<String> = ["srt", "ass", "ssa", "vtt"]
+    static let extensions: Set<String> = pictureExtensions.union(["srt", "ass", "ssa", "vtt"])
+    /// A disc's subtitles: Blu-ray's, and the index of a DVD's (its pictures are in the .sub beside it).
+    static let pictureExtensions: Set<String> = ["sup", "idx"]
 
     /// Files named after the film ("Film.srt", "Film.en.srt", "Film.English.forced.srt"),
     /// then subtitles made on this Mac for it.
     @MainActor static func find(for film: URL) -> [SubtitleFile] {
         let base = film.deletingPathExtension().lastPathComponent.lowercased()
         let folder = film.deletingLastPathComponent()
-        var found: [(URL, String?, SubtitleFile.Origin)] = []
+        var found: [(url: URL, language: String?, origin: SubtitleFile.Origin, stream: Int32)] = []
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
         for name in names.sorted() {
             let url = folder.appendingPathComponent(name)
             guard extensions.contains(url.pathExtension.lowercased()) else { continue }
             let stem = url.deletingPathExtension().lastPathComponent
             guard stem.lowercased() == base || stem.lowercased().hasPrefix(base + ".") else { continue }
-            found.append((url, language(in: String(stem.dropFirst(base.count))), .beside))
+            for (stream, language) in languages(in: url, named: String(stem.dropFirst(base.count))) {
+                found.append((url, language, .beside, stream))
+            }
         }
         var from: [URL: String] = [:]
         let made = madeFolder(for: film)
@@ -59,11 +73,36 @@ enum SubtitleFiles {
         where name.hasSuffix(".srt") {
             let url = made.appendingPathComponent(name), kind = madeKind(name)
             from[url] = kind.from
-            found.append((url, kind.language, kind.from == nil ? .made : .translated))
+            found.append((url, kind.language, kind.from == nil ? .made : .translated, 0))
         }
         return found.enumerated().map {
-            SubtitleFile(id: firstID + Int32($0.offset), url: $0.element.0, language: $0.element.1, origin: $0.element.2, from: from[$0.element.0])
+            SubtitleFile(id: firstID + Int32($0.offset), url: $0.element.url, language: $0.element.language, origin: $0.element.origin,
+                         from: from[$0.element.url], stream: $0.element.stream)
         }
+    }
+
+    /// The languages in a file, by their place in it: one, that the file's name may say, or as many
+    /// as a DVD's index lists ("id: en, index: 0") with lines of their own.
+    static func languages(in file: URL, named: String) -> [(stream: Int32, language: String?)] {
+        let name = language(in: named)
+        guard file.pathExtension.lowercased() == "idx", let text = read(file) else { return [(0, name)] }
+        var listed: [(stream: Int32, language: String?)] = [], waiting: String?
+        for line in text.split(whereSeparator: \.isNewline) {
+            if line.hasPrefix("id:") {
+                waiting = line.dropFirst(3).split(separator: ",").first.map { $0.trimmingCharacters(in: .whitespaces).lowercased() } ?? ""
+            } else if line.hasPrefix("timestamp:"), let code = waiting { // FFmpeg counts only those with lines
+                listed.append((Int32(listed.count), code.count == 2 || code.count == 3 ? code : nil))
+                waiting = nil
+            }
+        }
+        guard listed.count > 1 else { return [(0, name ?? listed.first?.language)] }
+        return listed
+    }
+
+    /// What to show of a file; nil when it can't be read.
+    static func content(of file: SubtitleFile) -> SubtitleContent? {
+        if file.isPictures { return .pictures(path: file.url.path, stream: file.stream) }
+        return read(file.url).map { .text($0) }
     }
 
     /// What a made file's name says: "ja.srt" was heard in Japanese; "en.from-ja.srt" is

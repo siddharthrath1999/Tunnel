@@ -140,7 +140,7 @@ private struct SubtitleSettings: View {
             } header: {
                 Text("Subtitle size")
             } footer: {
-                Note("For plain subtitles (SRT and WebVTT). Styled subtitles keep the sizes their makers chose.")
+                Note("For plain subtitles. Styled subtitles, and those from a Blu-ray or DVD, keep the sizes their makers chose.")
             }
         }
         .formStyle(.grouped)

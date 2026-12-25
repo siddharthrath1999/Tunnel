@@ -16,6 +16,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use tunnel_media::audio::AudioDecoder;
+use tunnel_media::captions::Captions;
 use tunnel_media::video::{Chroma, VideoDecoder};
 use tunnel_media::{Codec, Demuxer, MediaKind, eac3, hevc};
 use tunnel_subtitles::{Format, Lines, Subtitles, plain_from_ass, plain_from_srt, srt_to_ass_text};
@@ -63,6 +64,13 @@ const FILMS: &[&str] = &[
     "formats/plays - ProRes 4444.mov",
     "formats/plays - AV1.mkv",
     "formats/plays - AV1 in 10 bits.mp4",
+    "disc-subs/Blu-ray.mkv",
+    "disc-subs/Blu-ray.m2ts",
+    "disc-subs/DVD.vob",
+    "disc-subs/TV.ts",
+    "disc-subs/DivX.avi",
+    "disc-subs/Text.mp4",
+    "disc-subs/Beside.en.sup",
     "samples/windows-media/SA10143.mkv",
     "samples/windows-media/ilaced_twomv.mkv",
     "samples/windows-media/SMM0015.wmv",
@@ -205,6 +213,11 @@ fn read_film(path: &Path, rng: &mut Rng) {
             Some((s.index, renderer))
         })
         .collect();
+    let mut captions: Vec<(usize, Captions)> = streams
+        .iter()
+        .filter(|s| s.kind == MediaKind::Subtitle)
+        .filter_map(|s| Some((s.index, Captions::open(&demuxer, s.index).ok()?)))
+        .collect();
     let mut lines = Lines::new();
     let mut seeks = 0;
     for count in 0..PACKETS {
@@ -216,6 +229,7 @@ fn read_film(path: &Path, rng: &mut Rng) {
             }
             decoders.iter_mut().for_each(AudioDecoder::flush);
             pictures.iter_mut().for_each(VideoDecoder::flush);
+            captions.iter_mut().for_each(|(_, c)| c.restart());
         }
         let (index, data, millis, length) = match demuxer.read() {
             Ok(Some(packet)) => {
@@ -264,6 +278,12 @@ fn read_film(path: &Path, rng: &mut Rng) {
                 }
             }
             MediaKind::Subtitle => {
+                let _ = tunnel_subtitles::timed_text(&data);
+                for (_, track) in captions.iter_mut().filter(|(i, _)| *i == index) {
+                    track.add_packet(&data, millis, length, rng.below(4) == 0);
+                    let _ = track.render(millis.saturating_add(length / 2));
+                    let _ = track.render(millis - rng.below(9_000) as i64);
+                }
                 let ass = stream.codec == Codec::Ass;
                 lines.add_packet(ass, millis, millis.saturating_add(length), &data);
                 for (_, renderer) in renderers.iter_mut().filter(|(i, _)| *i == index) {

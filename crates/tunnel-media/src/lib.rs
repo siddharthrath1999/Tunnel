@@ -11,6 +11,7 @@ use tunnel_ffmpeg_sys as ff;
 
 pub mod audio;
 mod bits;
+pub mod captions;
 pub mod dovi;
 pub mod eac3;
 pub mod h264;
@@ -135,7 +136,13 @@ pub enum Codec {
     Srt,
     Pgs,
     VobSub,
+    /// TV's picture subtitles.
+    DvbSub,
+    /// DivX's picture subtitles.
+    Xsub,
     WebVtt,
+    /// The text subtitles of MP4 files.
+    MovText,
     Other,
 }
 
@@ -171,9 +178,12 @@ impl Codec {
             | ff::AV_CODEC_ID_PCM_F64LE
             | ff::AV_CODEC_ID_PCM_F64BE => Codec::Pcm,
             ff::AV_CODEC_ID_ASS | ff::AV_CODEC_ID_SSA => Codec::Ass,
-            ff::AV_CODEC_ID_SUBRIP => Codec::Srt,
+            ff::AV_CODEC_ID_SUBRIP | ff::AV_CODEC_ID_TEXT => Codec::Srt,
+            ff::AV_CODEC_ID_MOV_TEXT => Codec::MovText,
             ff::AV_CODEC_ID_HDMV_PGS_SUBTITLE => Codec::Pgs,
             ff::AV_CODEC_ID_DVD_SUBTITLE => Codec::VobSub,
+            ff::AV_CODEC_ID_DVB_SUBTITLE => Codec::DvbSub,
+            ff::AV_CODEC_ID_XSUB => Codec::Xsub,
             ff::AV_CODEC_ID_WEBVTT => Codec::WebVtt,
             _ => Codec::Other,
         }
@@ -206,7 +216,10 @@ impl Codec {
             Codec::Srt => b"srt ",
             Codec::Pgs => b"pgs ",
             Codec::VobSub => b"vobs",
+            Codec::DvbSub => b"dvbs",
+            Codec::Xsub => b"xsub",
             Codec::WebVtt => b"wvtt",
+            Codec::MovText => b"tx3g",
             Codec::Other => return 0,
         };
         u32::from_be_bytes(*code)

@@ -2,6 +2,13 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
+## 1.2 · not out yet
+
+- Subtitles from Blu-rays, DVDs, TV recordings and DivX films show, and so do .sup and .idx/.sub files beside a film.
+- Subtitle files show in the player window. Until now they only showed in Picture in Picture, and so did the subtitles Tunnel makes and translates.
+- MP4 films' own subtitles show, and WebVTT subtitles inside MKV films.
+- Jump while the film is paused, and the line that's on screen there shows straight away.
+
 ## 1.1 · 25 December 2026
 
 - Plays the pictures that were missing: WebM (VP9 and VP8), AV1 on every Apple silicon Mac, MPEG-2, Xvid and DivX, Windows Media, ProRes, Motion JPEG and Flash.

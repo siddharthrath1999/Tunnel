@@ -8,9 +8,10 @@ use std::ptr;
 use std::sync::Mutex;
 
 use tunnel_media::audio::AudioDecoder;
+use tunnel_media::captions::{Captions, milliseconds};
 use tunnel_media::video::{Chroma, VideoDecoder};
 use tunnel_media::{Codec, Demuxer, Error, MediaKind, NO_TIMESTAMP, StreamInfo};
-use tunnel_subtitles::{Format, Lines, Subtitles};
+use tunnel_subtitles::{Format, Lines, Subtitles, timed_text};
 
 /// An open file. Opaque to C.
 pub struct TNDemuxer {
@@ -796,8 +797,25 @@ pub unsafe extern "C" fn tn_eac3_describe(data: *const u8, size: i32, out: *mut 
 /// One subtitle track being rendered. Opaque to C; safe to use from several
 /// threads (packets arrive on the reading queue, rendering on the main thread).
 pub struct TNSubtitles {
-    inner: Mutex<Subtitles>,
+    inner: Mutex<Drawn>,
     time_base: (i32, i32),
+    /// Its packets are an MP4 film's: text with its length before it and styling after it.
+    timed_text: bool,
+}
+
+/// Text that libass draws, or pictures the disc brought along.
+enum Drawn {
+    Text(Subtitles),
+    Pictures(Captions),
+}
+
+impl Drawn {
+    fn cue_times(&self) -> Vec<(f64, f64)> {
+        match self {
+            Drawn::Text(s) => s.cue_times(),
+            Drawn::Pictures(s) => s.cue_times(),
+        }
+    }
 }
 
 /// The subtitles on screen: premultiplied BGRA pixels (blue, green, red,
@@ -809,6 +827,9 @@ pub struct TNSubtitleImage {
     pub y: i32,
     pub width: i32,
     pub height: i32,
+    /// The picture's own size: a disc's is scaled to fit `width` × `height`.
+    pub pixel_width: i32,
+    pub pixel_height: i32,
     pub stride: i32,
     pub changed: bool,
     pub pixels: *const u8,
@@ -827,8 +848,8 @@ fn is_font(info: &StreamInfo) -> bool {
             .any(|ext| name.ends_with(ext))
 }
 
-/// Opens subtitle stream `index` of an open file for rendering (ASS and SRT
-/// for now), with any fonts the file carries.
+/// Opens subtitle stream `index` of an open file for rendering: text (ASS and
+/// SRT) with any fonts the file carries, or a disc's pictures.
 ///
 /// # Safety
 /// `demuxer` must be a live demuxer; `out` must be a valid pointer.
@@ -848,7 +869,20 @@ pub unsafe extern "C" fn tn_subtitles_open(
         };
         let format = match info.codec {
             Codec::Ass => Format::Ass,
-            Codec::Srt => Format::Srt,
+            Codec::Srt | Codec::WebVtt | Codec::MovText => Format::Srt,
+            Codec::Pgs | Codec::VobSub | Codec::DvbSub | Codec::Xsub => {
+                let Ok(captions) = Captions::open(&d.inner, index as usize) else {
+                    return ERR_UNSUPPORTED;
+                };
+                let track = TNSubtitles {
+                    inner: Mutex::new(Drawn::Pictures(captions)),
+                    time_base: info.time_base,
+                    timed_text: false,
+                };
+                // SAFETY: `out` is a valid pointer (checked above).
+                unsafe { *out = Box::into_raw(Box::new(track)) };
+                return 0;
+            }
             _ => return ERR_UNSUPPORTED,
         };
         let Ok(mut subtitles) = Subtitles::new(format, &info.extradata) else {
@@ -861,8 +895,9 @@ pub unsafe extern "C" fn tn_subtitles_open(
             subtitles.add_font(font.filename.as_deref().unwrap_or("font"), &font.extradata);
         }
         let track = TNSubtitles {
-            inner: Mutex::new(subtitles),
+            inner: Mutex::new(Drawn::Text(subtitles)),
             time_base: info.time_base,
+            timed_text: info.codec == Codec::MovText,
         };
         // SAFETY: `out` is a valid pointer (checked above).
         unsafe { *out = Box::into_raw(Box::new(track)) };
@@ -889,8 +924,57 @@ pub unsafe extern "C" fn tn_subtitles_open_text(
             return ERR_UNSUPPORTED;
         };
         let track = TNSubtitles {
-            inner: Mutex::new(subtitles),
+            inner: Mutex::new(Drawn::Text(subtitles)),
             time_base: (1, 1000),
+            timed_text: false,
+        };
+        unsafe { *out = Box::into_raw(Box::new(track)) };
+        0
+    })
+}
+
+/// Opens a file of picture subtitles beside a film (.sup, or .idx with its
+/// .sub): language `stream` of it, read whole. The film's picture is `width` ×
+/// `height` pixels, each `pixel_shape` wide for its height.
+///
+/// # Safety
+/// `path` must be a valid C string and `out` a valid pointer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_subtitles_open_pictures(
+    path: *const c_char,
+    stream: i32,
+    width: i32,
+    height: i32,
+    pixel_shape: f64,
+    out: *mut *mut TNSubtitles,
+) -> i32 {
+    guarded(ERR_ENGINE_FAULT, || {
+        if path.is_null() || out.is_null() {
+            return ERR_INVALID_ARGUMENT;
+        }
+        let path = Path::new(OsStr::from_bytes(
+            unsafe { CStr::from_ptr(path) }.to_bytes(),
+        ));
+        let mut file = match Demuxer::open(path) {
+            Ok(file) => file,
+            Err(error) => return code_of(&error),
+        };
+        let Some(info) = usize::try_from(stream)
+            .ok()
+            .and_then(|i| file.streams().get(i))
+        else {
+            return ERR_INVALID_ARGUMENT;
+        };
+        let time_base = info.time_base;
+        let Ok(captions) =
+            Captions::from_file(&mut file, stream as usize, (width, height), pixel_shape)
+        else {
+            return ERR_UNSUPPORTED;
+        };
+        let track = TNSubtitles {
+            inner: Mutex::new(Drawn::Pictures(captions)),
+            time_base,
+            timed_text: false,
         };
         unsafe { *out = Box::into_raw(Box::new(track)) };
         0
@@ -955,8 +1039,11 @@ pub unsafe extern "C" fn tn_subtitles_set_text_scale(subtitles: *mut TNSubtitles
         let Some(s) = (unsafe { subtitles.as_ref() }) else {
             return;
         };
-        if let Ok(mut inner) = s.inner.lock() {
-            inner.set_text_scale(scale);
+        // A disc's pictures come at the size they were made.
+        if let Ok(mut inner) = s.inner.lock()
+            && let Drawn::Text(text) = &mut *inner
+        {
+            text.set_text_scale(scale);
         }
     })
 }
@@ -976,7 +1063,10 @@ pub unsafe extern "C" fn tn_subtitles_set_timing(
             return;
         };
         if let Ok(mut inner) = s.inner.lock() {
-            inner.set_timing(scale, offset_seconds);
+            match &mut *inner {
+                Drawn::Text(s) => s.set_timing(scale, offset_seconds),
+                Drawn::Pictures(s) => s.set_timing(scale, offset_seconds),
+            }
         }
     })
 }
@@ -1012,10 +1102,11 @@ pub unsafe extern "C" fn tn_subtitles_set_size(
         };
         let size = |v: i32| v.max(1) as u32;
         if let Ok(mut inner) = s.inner.lock() {
-            inner.set_frame_size(
-                (size(frame_width), size(frame_height)),
-                (size(video_width), size(video_height)),
-            );
+            let frame = (size(frame_width), size(frame_height));
+            match &mut *inner {
+                Drawn::Text(s) => s.set_frame_size(frame, (size(video_width), size(video_height))),
+                Drawn::Pictures(s) => s.set_frame_size(frame),
+            }
         }
     })
 }
@@ -1030,19 +1121,60 @@ pub unsafe extern "C" fn tn_subtitles_add_packet(
     subtitles: *mut TNSubtitles,
     packet: *const TNPacket,
 ) {
+    unsafe { add_packet(subtitles, packet, false) }
+}
+
+/// The same for a packet a second reader fetched from just before a jump's target.
+///
+/// # Safety
+/// As for `tn_subtitles_add_packet`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_subtitles_add_earlier_packet(
+    subtitles: *mut TNSubtitles,
+    packet: *const TNPacket,
+) {
+    unsafe { add_packet(subtitles, packet, true) }
+}
+
+/// Reading goes on somewhere else in the film.
+///
+/// # Safety
+/// `subtitles` must be a live track.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_subtitles_jumped(subtitles: *mut TNSubtitles) {
     guarded((), || {
-        let (Some(s), Some(p)) = (unsafe { subtitles.as_ref() }, unsafe { packet.as_ref() }) else {
+        if let Some(s) = unsafe { subtitles.as_ref() }
+            && let Ok(mut inner) = s.inner.lock()
+            && let Drawn::Pictures(pictures) = &mut *inner
+        {
+            pictures.restart();
+        }
+    })
+}
+
+unsafe fn add_packet(subtitles: *mut TNSubtitles, packet: *const TNPacket, earlier: bool) {
+    guarded((), || {
+        let (Some(track), Some(p)) = (unsafe { subtitles.as_ref() }, unsafe { packet.as_ref() })
+        else {
             return;
         };
         if p.data.is_null() || p.size <= 0 || p.pts == NO_TIMESTAMP {
             return;
         }
-        let (num, den) = s.time_base;
-        let to_ms = |t: i64| (t as i128 * num as i128 * 1000 / den.max(1) as i128) as i64;
+        let to_ms = |t: i64| milliseconds(t, track.time_base);
         // SAFETY: the caller guarantees the packet data is valid.
         let data = unsafe { std::slice::from_raw_parts(p.data, p.size as usize) };
-        if let Ok(mut inner) = s.inner.lock() {
-            inner.add_packet(data, to_ms(p.pts), to_ms(p.duration.max(0)));
+        if let Ok(mut inner) = track.inner.lock() {
+            let (start, duration) = (to_ms(p.pts), to_ms(p.duration.max(0)));
+            match &mut *inner {
+                Drawn::Text(s) if track.timed_text => {
+                    if let Some(text) = timed_text(data) {
+                        s.add_packet(text.as_bytes(), start, duration);
+                    }
+                }
+                Drawn::Text(s) => s.add_packet(data, start, duration),
+                Drawn::Pictures(s) => s.add_packet(data, start, duration, earlier),
+            }
         }
     })
 }
@@ -1067,23 +1199,41 @@ pub unsafe extern "C" fn tn_subtitles_render(
         let Ok(mut inner) = s.inner.lock() else {
             return -1;
         };
-        let rendered = inner.render(time_ms);
         let mut image = TNSubtitleImage {
             x: 0,
             y: 0,
             width: 0,
             height: 0,
+            pixel_width: 0,
+            pixel_height: 0,
             stride: 0,
-            changed: rendered.changed,
+            changed: false,
             pixels: ptr::null(),
         };
-        let on_screen = if let Some(b) = rendered.bitmap {
-            image.x = b.x;
-            image.y = b.y;
-            image.width = b.width as i32;
-            image.height = b.height as i32;
-            image.stride = b.width as i32 * 4;
-            image.pixels = b.pixels.as_ptr();
+        let on_screen = match &mut *inner {
+            Drawn::Text(text) => {
+                let rendered = text.render(time_ms);
+                image.changed = rendered.changed;
+                rendered.bitmap.map(|b| {
+                    let size = (b.width, b.height);
+                    (b.x, b.y, size, size, &b.pixels)
+                })
+            }
+            Drawn::Pictures(pictures) => {
+                let (changed, caption) = pictures.render(time_ms);
+                image.changed = changed;
+                caption.map(|c| {
+                    let own = (c.pixel_width, c.pixel_height);
+                    (c.x, c.y, (c.width, c.height), own, &c.pixels)
+                })
+            }
+        };
+        let on_screen = if let Some((x, y, size, own, pixels)) = on_screen {
+            (image.x, image.y) = (x, y);
+            (image.width, image.height) = (size.0 as i32, size.1 as i32);
+            (image.pixel_width, image.pixel_height) = (own.0 as i32, own.1 as i32);
+            image.stride = own.0 as i32 * 4;
+            image.pixels = pixels.as_ptr();
             1
         } else {
             0
@@ -1199,7 +1349,7 @@ pub unsafe extern "C" fn tn_subtitle_lines_add_packet(
         };
         let ass = match info.codec {
             Codec::Ass => true,
-            Codec::Srt | Codec::WebVtt => false,
+            Codec::Srt | Codec::WebVtt | Codec::MovText => false,
             _ => return 0,
         };
         let (num, den) = info.time_base;
@@ -1212,7 +1362,14 @@ pub unsafe extern "C" fn tn_subtitle_lines_add_packet(
         };
         // SAFETY: the caller guarantees the packet data is valid.
         let data = unsafe { std::slice::from_raw_parts(p.data, p.size as usize) };
-        l.inner.add_packet(ass, start, end, data);
+        if info.codec == Codec::MovText {
+            let Some(text) = timed_text(data) else {
+                return 0;
+            };
+            l.inner.add_packet(false, start, end, text.as_bytes());
+        } else {
+            l.inner.add_packet(ass, start, end, data);
+        }
         1
     })
 }

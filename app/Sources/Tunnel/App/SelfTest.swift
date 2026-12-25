@@ -420,6 +420,7 @@ enum SelfTest {
         if environment["TUNNEL_PROBE"] == "matching" { return probeMatching(player) }
         if environment["TUNNEL_PROBE"] == "subtitles" { return probeSubtitles(player) }
         if environment["TUNNEL_PROBE"] == "subtitle-seek" { return probeSubtitleSeek(player) }
+        if environment["TUNNEL_PROBE"] == "disc-subtitles" { return probeDiscSubtitles(player) }
         if environment["TUNNEL_PROBE"] == "long-run" { return probeLongRun(player) }
         if environment["TUNNEL_PROBE"] == "damaged-play" { return probeDamagedPlay(player) }
         if environment["TUNNEL_PROBE"] == "picture" { return probePicture(player) }
@@ -1546,15 +1547,7 @@ enum SelfTest {
         let model = player.model
         let name = model.url.deletingPathExtension().lastPathComponent
         var looks: [(what: String, clock: Double, number: Int?)] = []
-        // macOS stops drawing a window it can't see, so several tests at once each take their own
-        // corner of the screen, above everything else (TUNNEL_SLOT, 0 to 3).
-        if let window = player.window, let slot = Int(ProcessInfo.processInfo.environment["TUNNEL_SLOT"] ?? ""),
-           let screen = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame {
-            let size = NSSize(width: 480, height: 270)
-            window.level = .floating
-            window.setFrame(NSRect(x: slot % 2 == 0 ? screen.minX : screen.maxX - size.width,
-                                   y: slot / 2 == 0 ? screen.minY : screen.maxY - size.height, width: size.width, height: size.height), display: true)
-        }
+        takeCorner(player)
         func look(_ what: String, _ next: @escaping @MainActor () -> Void) {
             // Behind a full-screen app macOS doesn't draw this window at all: that's not the film's fault.
             if let window = player.window, !window.occlusionState.contains(.visible) {
@@ -1670,6 +1663,17 @@ enum SelfTest {
                 } } } }
             } } }
         }
+    }
+
+    /// macOS stops drawing a window it can't see, so several tests at once each take their own
+    /// corner of the screen, above everything else (TUNNEL_SLOT, 0 to 3).
+    private static func takeCorner(_ player: PlayerWindowController) {
+        guard let window = player.window, let slot = Int(ProcessInfo.processInfo.environment["TUNNEL_SLOT"] ?? ""),
+              let screen = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame else { return }
+        let size = NSSize(width: 480, height: 270)
+        window.level = .floating
+        window.setFrame(NSRect(x: slot % 2 == 0 ? screen.minX : screen.maxX - size.width,
+                               y: slot / 2 == 0 ? screen.minY : screen.maxY - size.height, width: size.width, height: size.height), display: true)
     }
 
     /// How many pictures Apple has really put on screen since the film opened.
@@ -1826,6 +1830,120 @@ enum SelfTest {
                 }
             }
         }
+    }
+
+    /// TUNNEL_PROBE=disc-subtitles, on a film from testdata/disc-subs (scripts/make-disc-subtitle-clips.sh; what
+    /// shows when is in scripts/disc-subtitles.swift): every track listed, the film's own and the files beside it,
+    /// is chosen in turn, and what's on screen over the picture is looked at after jumps: a line low down at 3.5 s,
+    /// nothing at 8.5 s, and a line again at 18.5 s; then the same drawn into the picture, as picture in picture does.
+    static func probeDiscSubtitles(_ player: PlayerWindowController) {
+        let model = player.model, folder = ProcessInfo.processInfo.environment["TUNNEL_PICTURES_DIR"]
+        let name = model.url.deletingPathExtension().lastPathComponent
+        takeCorner(player)
+        func shownPicture() -> CGImage? {
+            model.session.videoRenderer.displayedPixelBuffer().flatMap { buffer in
+                let image = CIImage(cvPixelBuffer: buffer)
+                return CIContext().createCGImage(image, from: image.extent)
+            }
+        }
+        /// The picture with the subtitles over it, to see for oneself.
+        func keep(_ what: String, _ picture: CGImage?, _ subtitle: (image: CGImage, place: CGRect)?) {
+            guard let folder, let picture, let size = model.videoSize,
+                  let context = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
+                                          space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+            context.draw(picture, in: CGRect(origin: .zero, size: size))
+            if let subtitle {
+                let p = subtitle.place
+                context.draw(subtitle.image, in: CGRect(x: p.minX * size.width, y: (1 - p.maxY) * size.height, width: p.width * size.width, height: p.height * size.height))
+            }
+            guard let image = context.makeImage() else { return }
+            let file = URL(fileURLWithPath: folder).appendingPathComponent("\(model.url.lastPathComponent) \(what).png")
+            try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: file)
+        }
+        /// Jumps, holds the film still, and hands over what's on screen once `ready` says so, or
+        /// after three seconds: a line comes when the drive has read it, and the film can't go by
+        /// meanwhile. Playing, as a viewer mostly jumps, it's held half a second on.
+        func look(at time: Double, playing: Bool = true, until ready: @escaping @MainActor ((image: CGImage, place: CGRect)?) -> Bool,
+                  _ step: @escaping @MainActor ((image: CGImage, place: CGRect)?, String) -> Void) {
+            model.session.setPlaying(playing)
+            model.seek(to: time)
+            let asked = Date()
+            func again() {
+                let shown = player.shownSubtitle, waited = Date().timeIntervalSince(asked)
+                if ready(shown) || waited > 3 { return step(shown, told(shown) + String(format: ", after %.1f s", waited)) }
+                after(0.1) { again() }
+            }
+            after(playing ? 0.5 : 0.1) {
+                model.session.setPlaying(false)
+                again()
+            }
+        }
+        func told(_ shown: (image: CGImage, place: CGRect)?) -> String {
+            shown.map { String(format: "%.0f to %.0f%% down, %.0f%% wide", $0.place.minY * 100, $0.place.maxY * 100, $0.place.width * 100) } ?? "nothing"
+        }
+        func low(_ shown: (image: CGImage, place: CGRect)?) -> Bool {
+            shown.map { $0.place.minY > 0.75 && $0.place.maxY <= 1.001 && abs($0.place.midX - 0.5) < 0.03 } ?? false
+        }
+        func burnedIn() {
+            model.session.setBurnIn(true) { on in MainActor.assumeIsolated { drawnIn(on) } }
+        }
+        func drawnIn(_ on: Bool) {
+            check(on, "“\(name)”: captions can be drawn into the picture")
+            model.session.setPlaying(true)
+            model.seek(to: 18)
+            after(0.7) {
+                model.session.setPlaying(false) // Apple hands over the picture on screen only while paused
+                after(0.4) {
+                    let picture = shownPicture()
+                    keep("drawn in", picture, nil)
+                    let white = picture.map { whiteParts($0) } ?? (low: 0, rest: 0)
+                    check(white.low > 0.002 && white.rest < 0.0005,
+                          String(format: "“%@”: the line is in the picture, low down (white: %.2f%% there, %.2f%% elsewhere)", name, white.low * 100, white.rest * 100))
+                    finish()
+                }
+            }
+        }
+        func track(_ index: Int) {
+            guard index < model.subtitleTracks.count else { return burnedIn() }
+            let row = model.subtitleTracks[index], what = "\(row.name), \(row.detail)"
+            check(row.enabled, "“\(name)”: listed, and can be chosen: \(what)")
+            if model.selectedSubtitle != row.id { model.selectSubtitle(row.id) }
+            after(1) {
+                look(at: 3.5, until: low) { first, how in
+                    check(low(first), "\(what): a line at 3.5 s (\(how))")
+                    keep("\(index + 1) at 3.5", shownPicture(), first)
+                    look(at: 8.5, until: { $0 == nil }) { none, how in
+                        check(none == nil, "\(what): and none at 8.5 s (\(how))")
+                        look(at: 18.5, playing: false, until: low) { paused, how in
+                            check(low(paused), "\(what): a line that began 2.5 s before a jump in a paused film (\(how))")
+                            look(at: 18.4, until: low) { last, how in
+                                check(low(last), "\(what): and one while playing (\(how))")
+                                track(index + 1)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        after(1.2) {
+            check(!model.subtitleTracks.isEmpty, "“\(name)”: its subtitles are listed (\(model.subtitleTracks.count))")
+            track(0)
+        }
+    }
+
+    /// How much of a picture's lowest quarter, and of the rest, is white.
+    private static func whiteParts(_ image: CGImage) -> (low: Double, rest: Double) {
+        let width = 640, height = 360
+        var pixels = [UInt8](repeating: 0, count: width * height)
+        pixels.withUnsafeMutableBytes { bytes in
+            let context = CGContext(data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                                    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+            context?.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        func part(_ rows: Range<Int>) -> Double {
+            Double(pixels[rows.lowerBound * width..<rows.upperBound * width].count { $0 > 200 }) / Double(rows.count * width)
+        }
+        return (part(height * 3 / 4..<height), part(0..<height * 3 / 4))
     }
 
     static func probeSubtitles(_ player: PlayerWindowController) {

@@ -13,6 +13,7 @@ final class VideoView: NSView {
     private var videoAspect = CGSize(width: 16, height: 9)
     private var frameRate = 24.0
     private var lastSubtitleFrame = Int64.min
+    private var lastSubtitleChanges = 0
     private var link: CADisplayLink?
 
     var onClick: (() -> Void)?
@@ -101,22 +102,32 @@ final class VideoView: NSView {
         needsLayout = true
     }
 
-    /// At most once per video frame: subtitles can't usefully change faster
-    /// than the picture under them.
+    /// At most once per video frame, since subtitles can't usefully change faster than the
+    /// picture under them, and when there's something new to show: after a jump in a paused film,
+    /// the line already on screen there arrives once the picture stands still.
     @objc private func tick(_ link: CADisplayLink) {
-        guard subtitlesEnabled, let session, session.subtitle != nil else { return }
+        guard subtitlesEnabled, let session, session.hasSubtitles else { return }
         let time = session.synchronizer.currentTime()
         let frame = Int64((time.seconds * frameRate).rounded(.down))
-        guard frame != lastSubtitleFrame else { return }
-        lastSubtitleFrame = frame
+        let changes = session.subtitleChanges
+        guard frame != lastSubtitleFrame || changes != lastSubtitleChanges else { return }
+        (lastSubtitleFrame, lastSubtitleChanges) = (frame, changes)
         if let picture = session.subtitleFrame(at: time) { showSubtitle(picture.image, rect: picture.rect) }
+    }
+
+    /// The subtitles on screen, and where, as parts of the film's picture from its top left (for the self-test).
+    var shownSubtitle: (image: CGImage, place: CGRect)? {
+        guard !subtitleLayer.isHidden, let contents = subtitleLayer.contents, CFGetTypeID(contents as CFTypeRef) == CGImage.typeID else { return nil }
+        let video = videoRect, frame = subtitleLayer.frame
+        return (contents as! CGImage, CGRect(x: (frame.minX - video.minX) / video.width, y: (video.maxY - frame.maxY) / video.height,
+                                             width: frame.width / video.width, height: frame.height / video.height))
     }
 
     private func showSubtitle(_ image: CGImage?, rect: CGRect) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         if let image {
-            // libass places the image from the video's top left, in pixels.
+            // The engine places the image from the video's top left, in pixels.
             let video = videoRect
             let size = CGSize(width: rect.width / scale, height: rect.height / scale)
             subtitleLayer.frame = CGRect(x: video.minX + rect.minX / scale,

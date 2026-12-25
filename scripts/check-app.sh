@@ -6,7 +6,8 @@
 #                                  they hover and click in their windows, so nothing may cover them
 #   scripts/check-app.sh others    subtitles, intros and credits, sound formats, damaged films
 #   scripts/check-app.sh clicks library ...   only those with one of these words in their name
-# The pictures on screen have their own check: scripts/check-formats.sh. The library's checks keep
+# The pictures on screen have their own check, scripts/check-formats.sh, and so do the subtitles on
+# screen, scripts/check-disc-subtitles.sh: run them too before a release. The library's checks keep
 # pictures in ~/Library/Caches, so they need to run outside a sandbox. The volume level's hover
 # checks only run with Tunnel in front (see probeClicks), and are skipped here.
 set -euo pipefail

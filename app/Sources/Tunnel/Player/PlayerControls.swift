@@ -462,6 +462,12 @@ private struct PulseView: View {
                     .contentTransition(.numericText(value: speed))
             }
             .foregroundStyle(.white)
+        case .chapter(let name, let forward):
+            HStack(spacing: 10) {
+                Image(systemName: forward ? "forward.end.fill" : "backward.end.fill").font(.system(size: 20, weight: .semibold))
+                Text(name).font(.system(size: 21, weight: .bold)).lineLimit(1).frame(maxWidth: 340).fixedSize()
+            }
+            .foregroundStyle(.white)
         case .frame(let time, let forward):
             HStack(spacing: 10) {
                 Image(systemName: forward ? "forward.frame.fill" : "backward.frame.fill").font(.system(size: 20, weight: .semibold))
@@ -488,6 +494,7 @@ private struct PulseView: View {
     private func alignment(_ pulse: Pulse) -> Alignment {
         switch pulse.kind {
         case .skip(let seconds): seconds < 0 ? .leading : .trailing
+        case .chapter(_, let forward): forward ? .trailing : .leading
         case .frame: .topTrailing // out of the way of the picture being looked at
         case .skipped, .volume, .speed: .trailing
         }

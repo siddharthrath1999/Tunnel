@@ -342,8 +342,9 @@ struct Scrubber: View {
                     })
                 .overlay(alignment: .topLeading) {
                     if let pointer {
-                        let size = PreviewBubble.size(picture: model.previewImage != nil)
-                        PreviewBubble(model: model, time: Double(min(1, max(0, pointer / width))) * model.duration)
+                        let time = Double(min(1, max(0, pointer / width))) * model.duration
+                        let size = PreviewBubble.size(picture: model.previewImage != nil, chapter: model.chapter(at: time) != nil)
+                        PreviewBubble(model: model, time: time)
                             .offset(x: min(max(0, pointer - size.width / 2), width - size.width),
                                     y: -size.height - bubbleLift)
                             .allowsHitTesting(false)
@@ -355,7 +356,7 @@ struct Scrubber: View {
         .frame(height: 28)
         .accessibilityElement()
         .accessibilityLabel("Playback position")
-        .accessibilityValue("\(timeText(model.time)) of \(timeText(model.duration))")
+        .accessibilityValue("\(timeText(model.time)) of \(timeText(model.duration))\(model.chapter(at: model.time)?.title.map { ", \($0)" } ?? "")")
         .accessibilityAdjustableAction { direction in model.skip(direction == .increment ? model.skipSeconds : -model.skipSeconds) }
     }
 }
@@ -372,19 +373,23 @@ private struct ScrubberTrack: View {
         let active = pointer != nil || model.scrubbing != nil
         let thick: CGFloat = active ? 10 : 6
         ZStack(alignment: .leading) {
-            Capsule().fill(.white.opacity(0.3)).frame(height: thick)
-            // Where the recap, the intro and the credits are: a lighter stretch of the track.
-            ForEach(Array(markedStretches.enumerated()), id: \.offset) { _, stretch in
-                Capsule().fill(.white.opacity(0.32))
-                    .frame(width: max(thick, width * (stretch.upperBound - stretch.lowerBound) / model.duration), height: thick)
-                    .offset(x: width * stretch.lowerBound / model.duration)
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.3)).frame(height: thick)
+                // Where the recap, the intro and the credits are: a lighter stretch of the track.
+                ForEach(Array(markedStretches.enumerated()), id: \.offset) { _, stretch in
+                    Capsule().fill(.white.opacity(0.32))
+                        .frame(width: max(thick, width * (stretch.upperBound - stretch.lowerBound) / model.duration), height: thick)
+                        .offset(x: width * stretch.lowerBound / model.duration)
+                }
+                if let pointer {
+                    Capsule().fill(.white.opacity(0.42)).frame(width: min(width, max(0, pointer)), height: thick)
+                }
+                Capsule().fill(Color.lamp)
+                    .frame(width: max(thick, width * fraction), height: thick)
+                    .shadow(color: Color.lamp.opacity(active ? 0.6 : 0.35), radius: active ? 9 : 5)
             }
-            if let pointer {
-                Capsule().fill(.white.opacity(0.42)).frame(width: min(width, max(0, pointer)), height: thick)
-            }
-            Capsule().fill(Color.lamp)
-                .frame(width: max(thick, width * fraction), height: thick)
-                .shadow(color: Color.lamp.opacity(active ? 0.6 : 0.35), radius: active ? 9 : 5)
+            .frame(width: width, alignment: .leading)
+            .mask { ChapterGaps(chapters: model.chapters, duration: model.duration).fill(style: FillStyle(eoFill: true)) }
             Circle().fill(.white)
                 .frame(width: 18, height: 18)
                 .shadow(color: .black.opacity(0.35), radius: 3)
@@ -401,17 +406,21 @@ private struct ScrubberTrack: View {
     }
 }
 
-/// The picture and time under the pointer, floating over the timeline in
-/// glass; just the time for films without preview pictures.
+/// The picture, chapter and time under the pointer, floating over the timeline in
+/// glass; no picture for films without previews.
 struct PreviewBubble: View {
     @Bindable var model: PlayerModel
     let time: Double
 
-    static func size(picture: Bool) -> CGSize { picture ? CGSize(width: 212, height: 150) : CGSize(width: 86, height: 34) }
+    static func size(picture: Bool, chapter: Bool) -> CGSize {
+        if picture { return CGSize(width: 212, height: chapter ? 168 : 150) }
+        return chapter ? CGSize(width: 180, height: 52) : CGSize(width: 86, height: 34)
+    }
 
     var body: some View {
         let picture = model.previewImage
-        let size = Self.size(picture: picture != nil)
+        let chapter = model.chapter(at: time)
+        let size = Self.size(picture: picture != nil, chapter: chapter != nil)
         VStack(spacing: 6) {
             if let picture {
                 Image(decorative: picture, scale: 1)
@@ -420,9 +429,15 @@ struct PreviewBubble: View {
                     .frame(width: 200, height: 112)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
             }
-            Text(timeText(time))
-                .font(.system(size: 13, weight: .semibold).monospacedDigit())
-                .foregroundStyle(.white)
+            VStack(spacing: 1) {
+                if let name = chapter?.title {
+                    Text(name).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                }
+                Text(timeText(time))
+                    .font(.system(size: 13, weight: chapter == nil ? .semibold : .medium).monospacedDigit())
+                    .foregroundStyle(.white.opacity(chapter == nil ? 1 : 0.75))
+            }
+            .padding(.horizontal, 6)
         }
         .padding(6)
         .frame(width: size.width, height: size.height)

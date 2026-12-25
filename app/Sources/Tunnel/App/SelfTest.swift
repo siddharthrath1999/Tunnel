@@ -329,6 +329,63 @@ enum SelfTest {
         }
     }
 
+    /// TUNNEL_PROBE=chapters, on testdata/episodes/Harbour Lights S01E01.mkv: its names, the keys and
+    /// the menu through them, and the gaps in the timeline.
+    private static func probeChapters(_ player: PlayerWindowController) {
+        let model = player.model
+        func key(_ forward: Bool) { // ⇧→ and ⇧←, as the keyboard sends them
+            let text = String(UnicodeScalar(UInt32(forward ? NSRightArrowFunctionKey : NSLeftArrowFunctionKey))!)
+            guard let window = player.window,
+                  let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.shift, .function, .numericPad],
+                                               timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                                               characters: text, charactersIgnoringModifiers: text, isARepeat: false, keyCode: forward ? 124 : 123) else { return }
+            window.sendEvent(event)
+        }
+        func at(_ seconds: Double, _ what: String) {
+            check(abs(model.time - seconds) < 1.2 && model.seekTarget == nil, String(format: "\(what) (at %.1f s)", model.time))
+        }
+        let names = model.chapters.map { $0.title ?? "-" }
+        check(names == ["Cold open", "Intro", "Part 1", "Credits"], "the film's chapters: \(names.joined(separator: ", "))")
+        model.seek(to: 12)
+        after(1) {
+            key(true)
+            after(1) {
+                at(23, "⇧→ goes to the next chapter, Part 1")
+                key(false)
+                after(1) {
+                    at(8, "⇧← just after its start goes to the one before, Intro")
+                    model.seek(to: 60)
+                    after(1) {
+                        key(false)
+                        after(1) {
+                            at(23, "⇧← further in goes to its start")
+                            key(true); key(true) // (there's none after Credits)
+                            after(1) {
+                                at(95, "⇧→ twice stops at the last one, Credits")
+                                let menu = NSMenu()
+                                menu.addItem(withTitle: "Next Chapter", action: nil, keyEquivalent: "")
+                                for _ in 0..<2 { ChaptersMenu.shared.fill(menu, for: player) } // (opened twice)
+                                let rows = menu.items.map { "\($0.state == .on ? "✓" : "")\($0.title) \($0.badge?.stringValue ?? "")" }
+                                check(rows == ["Next Chapter ", " ", "Cold open 0:00", "Intro 0:08", "Part 1 0:23", "✓Credits 1:35"],
+                                      "the menu lists them with their times and a tick: \(rows.dropFirst(2).joined(separator: ", "))")
+                                player.chooseChapter(menu.items[3])
+                                after(1) {
+                                    at(8, "the menu's second chapter is Intro")
+                                    check(model.chapter(at: 8)?.title == "Intro" && model.chapter(at: 7.9)?.title == "Cold open", "each second belongs to one chapter")
+                                    check(ChapterGaps.places(model.chapters, duration: 120, width: 600).map { $0.rounded() } == [40, 115, 475], "three gaps in the timeline, where chapters start")
+                                    let many = Chapter.forViewing((0..<90).map { Chapter(start: Double($0) * 60, end: 0, title: "00:\($0):00.000") }, duration: 5400)
+                                    check(many[4].title == "Chapter 5" && ChapterGaps.places(many, duration: 5400, width: 400).isEmpty,
+                                          "chapters named by their time get a number, and too many leave the timeline whole")
+                                    finish()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// TUNNEL_PROBE=steps, on a film from testdata/formats whose numbers count its pictures: 100 jumps
     /// and steps at random while paused, and whether each lands on the very picture it should.
     private static func probeSteps(_ player: PlayerWindowController) {
@@ -539,6 +596,7 @@ enum SelfTest {
         if environment["TUNNEL_PROBE"] == "credits" { return probeCredits(player) }
         if environment["TUNNEL_PROBE"] == "credits-look" { return probeCreditsLook(player) }
         if environment["TUNNEL_PROBE"] == "menu" { return probeMenu(player) }
+        if environment["TUNNEL_PROBE"] == "chapters" { return after(1.5) { probeChapters(player) } }
         if environment["TUNNEL_PROBE"] == "steps" { return after(1.5) { probeSteps(player) } }
         if environment["TUNNEL_PROBE"] == "speeds" { return after(1.5) { probeSpeeds(player) } }
         if environment["TUNNEL_PROBE"] == "matching" { return probeMatching(player) }

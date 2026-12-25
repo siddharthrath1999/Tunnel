@@ -25,6 +25,8 @@ struct Pulse: Equatable {
         case speed(Double)
         /// One picture on or back, and its time.
         case frame(Double, forward: Bool)
+        /// The chapter gone to, by its name.
+        case chapter(String, forward: Bool)
     }
     let kind: Kind
 }
@@ -63,6 +65,8 @@ final class PlayerModel {
     private(set) var session: Session
     let duration: Double
     private(set) var time: Double = 0
+    /// The film's chapters, each with a name; none when it has fewer than two.
+    var chapters: [Chapter] = []
     private(set) var isPlaying = false
     private(set) var ended = false
     private(set) var controlsVisible = true
@@ -219,6 +223,7 @@ final class PlayerModel {
         (title, detail) = PlayerModel.titles(for: url)
         nextEpisode = Episodes.next(after: url)
         markers = Markers.from(chapters: session.chapters, duration: session.duration)
+        chapters = Chapter.forViewing(session.chapters, duration: session.duration)
         if let v = session.video, v.width > 0, v.height > 0 {
             let sar = v.sar_num > 0 && v.sar_den > 0 ? Double(v.sar_num) / Double(v.sar_den) : 1
             videoSize = CGSize(width: Double(v.width) * sar, height: Double(v.height))
@@ -327,7 +332,7 @@ final class PlayerModel {
         seek(to: from + seconds)
     }
 
-    private func showPulse(_ kind: Pulse.Kind) {
+    func showPulse(_ kind: Pulse.Kind) {
         pulse = Pulse(kind: kind)
         pulseShownAt = Date()
     }

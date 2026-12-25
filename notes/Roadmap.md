@@ -1,6 +1,6 @@
 # Roadmap
 
-Tunnel 1.1 is out (25 December 2026): what it does, and what's coming. Bugs and requests live in [GitHub Issues](https://github.com/siddharthrath1999/Tunnel/issues).
+Tunnel 1.1.1 is out (25 December 2026): what it does, and what's coming. Bugs and requests live in [GitHub Issues](https://github.com/siddharthrath1999/Tunnel/issues).
 
 ## In Tunnel 1.0
 
@@ -26,9 +26,9 @@ Tunnel 1.1 is out (25 December 2026): what it does, and what's coming. Bugs and 
 | Skip Intro and Skip Recap | Found by comparing a season's episodes; chapter names help |
 | Skip Credits and Up Next | Spots the end credits and counts down to the next episode |
 | Audio and Subtitles panel | One clear panel with plainly labelled tracks, by pointer or keyboard |
-| Subtitles shown as authored | Styled ASS/SSA exactly as made, SRT and WebVTT, inside the film or beside it |
+| Subtitles shown as authored | Styled ASS/SSA exactly as made, SRT and WebVTT, and the picture subtitles of Blu-rays, DVDs and TV, inside the film or beside it |
 | Every audio track and format | AAC, HE-AAC, AC-3, E-AC-3, TrueHD, DTS and DTS-HD, FLAC, Opus, MP3, Apple Lossless and more, with a correct stereo mix |
-| Plays the files people keep | MKV, MP4, MOV, AVI, TS and M2TS with H.264 or HEVC picture (TS, M2TS and H.264 in AVI since 1.0.1); damaged files play as far as they can; a picture Tunnel can't play yet says so |
+| Plays the files people keep | MKV, MP4, MOV, AVI, TS, M2TS, WebM, WMV, MPG and FLV files, in every picture format people are likely to have (D53, D56); damaged files play as far as they can; a picture Tunnel can't play yet says so |
 | Hardware decoding | The Mac's media engine decodes H.264 and HEVC |
 | HDR10, HLG and Dolby Vision | Bright, accurate HDR, natural tone mapping on normal screens, Dolby Vision from MKV |
 | Instant open and seek | First frame in a blink; scrubbing feels immediate, even on external drives |
@@ -40,7 +40,8 @@ Tunnel 1.1 is out (25 December 2026): what it does, and what's coming. Bugs and 
 
 1. **1.0.1**: pictures in TS, M2TS and AVI files, and a plain message when a picture can't play (D53). Out.
 2. **1.1**: the pictures still missing (VP9 and VP8 in WebM, AV1 on every Mac, MPEG-2, Xvid and DivX, ProRes, Windows Media), Blu-ray's uncompressed sound (LPCM), .mpg, .wmv and .flv files, and Skip Credits for films (D56). Out.
-3. **1.2**: Blu-ray and DVD picture subtitles (PGS, VobSub), speed and frame step, chapters on the timeline, deinterlacing for TV recordings, and fixing a wrong match. Under way: subtitles from discs are built (D58).
+3. **1.1.1**: subtitles from Blu-rays, DVDs, TV recordings and DivX, and subtitle files that show in the player window (D58, D59). Out.
+4. **1.2**: speed and frame step, chapters on the timeline, deinterlacing for TV recordings, and fixing a wrong match.
 
 ## Later in 1.x
 

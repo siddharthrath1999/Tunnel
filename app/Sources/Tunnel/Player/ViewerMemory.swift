@@ -144,6 +144,7 @@ enum ViewerMemory {
     }
 
     private static var cachedWatched: [String: Double]?
+    static var cachedTracks: [String: KeptTracks]? // (TrackMemory.swift)
 
     private static func storeWatched(_ ticks: [String: Double]) {
         var ticks = ticks
@@ -181,7 +182,6 @@ enum ViewerMemory {
         NotificationCenter.default.post(name: placesChanged, object: nil)
     }
 
-    /// Clears the test store, so every self-test starts from nothing.
     /// How a subtitle file was lined up with the speech: true time = its time × scale + offset.
     static func subtitleTiming(for file: URL) -> (scale: Double, offset: Double)? {
         guard let pair = (defaults.dictionary(forKey: "subtitleTimings") as? [String: [Double]])?[key(for: file)], pair.count == 2 else { return nil }
@@ -194,11 +194,13 @@ enum ViewerMemory {
         defaults.set(all, forKey: "subtitleTimings")
     }
 
+    /// Clears the test store, so every self-test starts from nothing.
     static func resetForTests() {
         guard defaults !== UserDefaults.standard else { return }
-        for key in ["volume", "positions", "watched", "upNextSetAside", "subtitleTimings"] + Preferences.keys { defaults.removeObject(forKey: key) }
+        for key in ["volume", "positions", "watched", "upNextSetAside", "subtitleTimings", "tracks"] + Preferences.keys { defaults.removeObject(forKey: key) }
         cachedPositions = nil
         cachedWatched = nil
+        cachedTracks = nil
         Preferences.shared.load()
     }
 }

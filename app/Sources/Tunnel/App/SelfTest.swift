@@ -9,6 +9,7 @@
 // sees and quits. It plays muted, uses its own preferences and needs no
 // screen recording.
 import AppKit
+import CTunnel
 import CoreImage
 import CoreMedia
 import MediaPlayer
@@ -609,6 +610,7 @@ enum SelfTest {
         if environment["TUNNEL_PROBE"] == "credits" { return probeCredits(player) }
         if environment["TUNNEL_PROBE"] == "credits-look" { return probeCreditsLook(player) }
         if environment["TUNNEL_PROBE"] == "menu" { return probeMenu(player) }
+        if environment["TUNNEL_PROBE"] == "choices" { return after(1) { probeChoices(player) } }
         if environment["TUNNEL_PROBE"] == "chapters" { return after(1.5) { probeChapters(player) } }
         if environment["TUNNEL_PROBE"] == "halves" {
             model.session.setPlaying(false)
@@ -2119,6 +2121,74 @@ enum SelfTest {
             }
         }
         after(60) { minute(1) }
+    }
+
+    /// TUNNEL_PROBE=choices, on testdata/choices (scripts/make-track-clips.sh): the sound and subtitles
+    /// the viewer picks stay with that film, and with the whole show whatever order an episode's tracks
+    /// are in; a show's subtitles don't follow them into films.
+    static func probeChoices(_ player: PlayerWindowController) {
+        let folder = player.model.url.deletingLastPathComponent()
+        player.model.session.setPlaying(false)
+        PlayerModel.viewerLanguageForTests = "en"
+        func open(_ name: String) -> PlayerModel? {
+            let model = try? PlayerModel(url: folder.appendingPathComponent(name + ".mkv"))
+            model?.setMuted(true)
+            return model
+        }
+        /// "ja Commentary / en Dialogue", as `name` would open now.
+        func now(_ name: String) -> String {
+            guard let model = open(name) else { return "can't open" }
+            defer { model.stop() }
+            return words(model)
+        }
+        func words(_ model: PlayerModel) -> String {
+            func text(_ info: TNStreamInfo?) -> String {
+                guard let info else { return "none" }
+                return [PlayerModel.languageCode(cString(info.language)) ?? "?", cString(info.title)].filter { !$0.isEmpty }.joined(separator: " ")
+            }
+            return text(model.session.audio) + " / " + (model.selectedSubtitleFile.map { "file " + $0.url.lastPathComponent } ?? text(model.session.subtitle))
+        }
+        func pick(_ name: String, sound: (String, String)? = nil, subtitles: (String, String)? = nil, off: Bool = false, file: String? = nil) {
+            guard let model = open(name) else { return check(false, "\(name) opens") }
+            func track(_ tracks: [TNStreamInfo], _ wanted: (String, String)) -> Int32? {
+                tracks.first { PlayerModel.languageCode(cString($0.language)) == wanted.0 && cString($0.title) == wanted.1 }?.index
+            }
+            if let sound, let id = track(model.session.audioTracks, sound) { model.selectAudio(id) }
+            if let subtitles, let id = track(model.session.subtitleTracks, subtitles) { model.selectSubtitle(id) }
+            if off { model.selectSubtitle(nil) }
+            if let file { model.addSubtitleFile(folder.appendingPathComponent(file)) }
+            model.stop()
+        }
+        func expect(_ name: String, _ wanted: String, _ message: String) {
+            ViewerMemory.cachedTracks = nil // as kept, not as remembered this minute
+            let got = now(name)
+            check(got == wanted, message + (got == wanted ? " (\(got))" : ": \(got), not \(wanted)"))
+        }
+        let film = "Two Tongues (2020)", other = "Another Film (2021)", show = "Kitsune S01E0"
+        expect(show + "1", "ja / en Signs & Songs", "untouched, an episode opens as its file says")
+        expect(film, "en / none", "untouched, a film in the viewer's language has no subtitles")
+        pick(show + "1", sound: ("en", ""))
+        pick(show + "1", sound: ("ja", ""), subtitles: ("en", "Dialogue"))
+        expect(show + "1", "ja / en Dialogue", "an episode keeps what was picked")
+        expect(show + "2", "ja / en Dialogue", "so does the next, with its tracks in another order, and not the commentary")
+        expect(show + "3", "ja / file Kitsune S01E03.en.srt", "an episode without that track takes the file beside it in that language")
+        expect(show + "4", "en / en SDH", "an episode without that sound plays its own, with the nearest subtitles")
+        expect(film, "en / none", "a show's subtitles don't follow the viewer into a film")
+        pick(show + "2", off: true)
+        expect(show + "3", "ja / none", "subtitles turned off stay off for the show")
+        pick(film, sound: ("fr", ""), subtitles: ("en", ""))
+        expect(film, "fr / en", "a film keeps its own sound and subtitles")
+        expect(other, "en / en", "another film plays its own sound; subtitles picked in a film are a habit")
+        pick(film, sound: ("en", "Director's Commentary"), off: true)
+        expect(film, "en Director's Commentary / none", "a commentary picked for a film stays with it")
+        expect(other, "en / none", "and only with it")
+        pick(film, file: "Downloads/From Elsewhere.fr.srt")
+        expect(film, "en Director's Commentary / file From Elsewhere.fr.srt", "a subtitle file added from elsewhere is still there next time")
+        pick(show + "1", subtitles: ("en", "Dialogue"))
+        pick(show + "1", file: "Downloads/From Elsewhere.fr.srt")
+        expect(show + "1", "ja / file From Elsewhere.fr.srt", "one added for an episode too")
+        expect(show + "2", "ja / fr", "the next episode doesn't get that file, but its own in that language")
+        finish()
     }
 
     /// TUNNEL_PROBE=subtitle-seek, on a film with its own subtitle track (testdata/p3-sdr-srt.mkv

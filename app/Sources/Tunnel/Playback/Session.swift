@@ -206,10 +206,10 @@ final class Session: @unchecked Sendable {
     /// The picture's own: a step forward hands its pictures over again, and leaves the sound be.
     private var videoRun = 0
 
-    /// `audio` picks an audio stream by index (default: one in `audioLanguage` when the film has
-    /// it, else the file's default, else the first).
+    /// `audio` picks an audio stream by index, and `audioPick` from those there are (default: one in
+    /// `audioLanguage` when the film has it, else the file's default, else the first).
     init(path: String, dolbyVision mode: DolbyVisionMode = .auto, audio audioChoice: Int32? = nil,
-         audioLanguage: String? = nil, subtitles choice: SubtitleChoice = .auto, legacyFeeding: Bool = false) throws {
+         audioPick: (([TNStreamInfo]) -> Int32?)? = nil, audioLanguage: String? = nil, subtitles choice: SubtitleChoice = .auto, legacyFeeding: Bool = false) throws {
         dolbyVisionMode = mode
         let environment = ProcessInfo.processInfo.environment // a self-test can ask for macOS 26's way
         let callbacks = legacyFeeding || (environment["TUNNEL_SELFTEST"] != nil && environment["TUNNEL_FEED"] == "callbacks")
@@ -266,7 +266,8 @@ final class Session: @unchecked Sendable {
         let inLanguage = audioLanguage.flatMap { language in
             audioTracks.first { PlayerModel.languageCode(cString($0.language)) == language && canPlaySound($0) }
         }
-        let preferred = audioTracks.first { $0.index == audioChoice } ?? inLanguage
+        let picked = audioChoice ?? audioPick?(audioTracks)
+        let preferred = audioTracks.first { $0.index == picked } ?? inLanguage
             ?? audioTracks.first(where: \.is_default) ?? audioTracks.first
         let ordered = (preferred.map { [$0] } ?? []) + audioTracks.filter { $0.index != preferred?.index }
         for info in ordered where audio == nil {

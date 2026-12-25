@@ -74,6 +74,7 @@ others() {
   copy 1; copy 2; copy 3
   ( run 1 subtitles 900 qa subtitles "subs/Spoken Word.mkv"
     run 1 subtitles-make 600 qa subtitles-make "subs/Short Talk.mkv"
+    TUNNEL_SLOT=0 run 1 choices 60 qa choices "choices/Two Tongues (2020).mkv"
     TUNNEL_SLOT=0 run 1 speeds 40 qa speeds "episodes/Harbour Lights S01E01.mkv"
     TUNNEL_SLOT=0 run 1 chapters 40 qa chapters "episodes/Harbour Lights S01E01.mkv"
     TUNNEL_SLOT=0 run 1 steps 60 qa steps "formats/plays - Blu-ray M2TS.m2ts"

@@ -34,7 +34,7 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
 - [x] 1.2 out (26 Dec, D64)
 - [ ] 1.3 (D65), piece by piece:
   - [x] New films join the library by themselves (D66)
-  - [ ] Sound and subtitle choices remembered for each film and show
+  - [x] Sound and subtitle choices remembered for each film and show (D67)
   - [ ] What did they say?
   - [ ] Films on network drives
   - [ ] Speed and power measured against VLC

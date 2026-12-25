@@ -212,13 +212,18 @@ final class PlayerModel {
 
     init(url: URL) throws {
         self.url = url
-        let session = try Session(path: url.path, audioLanguage: Preferences.shared.audioLanguage)
-        session.chooseSubtitles(PlayerModel.preferredSubtitle(in: session.subtitleTracks, audio: session.audio))
+        let session = try Session(path: url.path, audioPick: { PlayerModel.keptSound(for: url, in: $0) }, audioLanguage: Preferences.shared.audioLanguage)
         let files = SubtitleFiles.find(for: url)
         subtitleFiles = files
-        if session.subtitle == nil, let file = PlayerModel.preferredFile(files), let content = SubtitleFiles.content(of: file) {
-            let timing = ViewerMemory.subtitleTiming(for: file.url) ?? (1, 0)
-            _ = session.chooseSubtitleFile(id: file.id, content: content, scale: timing.scale, offset: timing.offset)
+        switch PlayerModel.startingSubtitles(for: url, tracks: session.subtitleTracks, files: files, audio: session.audio) {
+        case .off: session.chooseSubtitles(nil)
+        case .track(let index): session.chooseSubtitles(index)
+        case .file(let id):
+            session.chooseSubtitles(nil)
+            if let file = files.first(where: { $0.id == id }), let content = SubtitleFiles.content(of: file) {
+                let timing = ViewerMemory.subtitleTiming(for: file.url) ?? (1, 0)
+                _ = session.chooseSubtitleFile(id: file.id, content: content, scale: timing.scale, offset: timing.offset)
+            }
         }
         self.session = session
         duration = session.duration
@@ -607,6 +612,7 @@ final class PlayerModel {
 
     func selectAudio(_ id: Int32) {
         guard id != selectedAudio else { return }
+        if let info = session.audioTracks.first(where: { $0.index == id }) { ViewerMemory.rememberTracks(for: url) { $0.sound = KeptTrack(info) } }
         replaceSession(audio: id, subtitle: selectedSubtitle)
     }
 
@@ -664,21 +670,6 @@ final class PlayerModel {
         } else if let file = PlayerModel.preferredFile(subtitleFiles) ?? subtitleFiles.first {
             selectSubtitle(file.id)
         }
-    }
-
-    /// The viewer's choice becomes their habit: the same language next time, or none.
-    private func rememberSubtitleChoice(_ id: Int32?) {
-        if let id, let file = subtitleFiles.first(where: { $0.id == id }) {
-            if let language = file.language { ViewerMemory.subtitleLanguage = PlayerModel.languageCode(language) }
-            return
-        }
-        guard let id, let info = session.subtitleTracks.first(where: { $0.index == id }) else {
-            ViewerMemory.subtitleLanguage = "off"
-            return
-        }
-        guard !info.is_forced else { return } // forced lines aren't a habit
-        ViewerMemory.subtitleLanguage = PlayerModel.languageCode(cString(info.language))
-        ViewerMemory.subtitleSDH = PlayerModel.isSDH(info)
     }
 
     /// Switching tracks opens the file again at the same moment: simple and
@@ -878,7 +869,7 @@ final class PlayerModel {
     /// language) always show. Then the viewer's habit, then the file's own
     /// choice, then subtitles in the viewer's language when the sound is in
     /// another; otherwise none.
-    static func preferredSubtitle(in tracks: [TNStreamInfo], audio: TNStreamInfo?) -> Int32? {
+    static func preferredSubtitle(in tracks: [TNStreamInfo], audio: TNStreamInfo?, habit: String?) -> Int32? {
         let usable = tracks.filter(canDraw)
         let spoken = audio.flatMap { languageCode(cString($0.language)) }
         let viewer = viewerLanguage
@@ -887,7 +878,7 @@ final class PlayerModel {
         }) {
             return forced.index
         }
-        switch ViewerMemory.subtitleLanguage {
+        switch habit {
         case "off"?: return nil
         case let language?: if let track = best(usable, language) { return track.index }
         case nil: break

@@ -14,7 +14,7 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use crate::h264::{self, Lines, Slice};
+use crate::h264::{self, Fields, Lines, Slice};
 use crate::hevc::{self, VuiColour};
 use crate::{Codec, NO_TIMESTAMP};
 
@@ -31,6 +31,9 @@ pub(crate) struct Setup {
     pub sample_aspect_ratio: Option<(i32, i32)>,
     pub bit_depth: u8,
     pub colour: VuiColour,
+    /// Its pictures may be made of two halves.
+    pub interlaced: bool,
+    pub reorder: u32,
 }
 
 /// One compressed picture, ready for Apple.
@@ -41,6 +44,7 @@ pub(crate) struct Picture {
     pub dts: i64,
     pub duration: i64,
     pub keyframe: bool,
+    pub fields: Fields,
     pub data: Vec<u8>,
     /// The setup this picture and the ones after it need, when it changed.
     pub setup: Option<Setup>,
@@ -103,6 +107,8 @@ impl ParameterSets {
                 sample_aspect_ratio: sps.sample_aspect_ratio,
                 bit_depth: sps.bit_depth,
                 colour: sps.colour,
+                interlaced: false,
+                reorder: sps.reorder,
             })
         } else {
             let sps = h264::parse_sps(first)?;
@@ -112,6 +118,8 @@ impl ParameterSets {
                 height: sps.height,
                 sample_aspect_ratio: sps.sample_aspect_ratio,
                 bit_depth: sps.bit_depth_luma,
+                interlaced: !sps.frames_only,
+                reorder: sps.reorder,
                 colour: sps.colour,
             })
         }
@@ -124,7 +132,8 @@ impl ParameterSets {
         }
         let pps = self.pps.get(&h264::slice_pps(unit)?)?;
         let sps = self.sps.get(&h264::pps_ids(pps)?.1)?;
-        h264::parse_slice(unit, &h264::parse_sps(sps)?)
+        let sps = h264::parse_sps(sps)?;
+        h264::parse_slice(unit, &sps, h264::pps_orders_fields(pps))
     }
 
     /// Units that only make sense between start codes.
@@ -196,6 +205,41 @@ impl Clock {
             Some((time, at)) => time + (place - at) * frame / self.step.max(1),
             None => NO_TIMESTAMP,
         }
+    }
+}
+
+/// Tells which half of an interlaced picture comes first, for H.264 that's stored the way Apple
+/// takes it already (MKV and MP4).
+#[derive(Debug)]
+pub(crate) struct FieldOrder {
+    sets: ParameterSets,
+    length_size: usize,
+}
+
+impl FieldOrder {
+    /// `None` for a film without interlaced pictures. `record`: its `avcC`.
+    pub fn new(record: &[u8]) -> Option<Self> {
+        let (length_size, units) = h264::avcc_units(record)?;
+        let mut sets = ParameterSets {
+            hevc: false,
+            vps: BTreeMap::new(),
+            sps: BTreeMap::new(),
+            pps: BTreeMap::new(),
+        };
+        for unit in units {
+            sets.learn(unit);
+        }
+        let interlaced = |sps: &Vec<u8>| h264::parse_sps(sps).is_some_and(|s| !s.frames_only);
+        sets.sps
+            .values()
+            .any(interlaced)
+            .then_some(Self { sets, length_size })
+    }
+
+    pub fn of(&self, picture: &[u8]) -> Fields {
+        hevc::split_length_prefixed(picture, self.length_size)
+            .and_then(|units| units.iter().find_map(|u| self.sets.slice(u)))
+            .map_or(Fields::Whole, |slice| slice.fields)
     }
 }
 
@@ -307,6 +351,7 @@ impl Pictures {
         }
         let mut slices = units.iter().filter_map(|u| self.sets.slice(u));
         let mut slice = slices.next();
+        packet.fields = slice.map_or(Fields::Whole, |s| s.fields);
         if let Some(first) = &mut slice
             && first.lines != Lines::All
             && slices.any(|s| s.lines != first.lines)
@@ -492,6 +537,7 @@ mod tests {
             dts,
             duration: 10,
             keyframe,
+            fields: Fields::Whole,
             data: Vec::new(),
             setup: None,
         }
@@ -564,6 +610,8 @@ mod tests {
         pictures.finish(&mut out);
         assert_eq!(times(&out), [10, 20]);
         assert_eq!((out[0].duration, out[0].keyframe), (10, true));
+        assert_eq!(out[0].fields, Fields::TopFirst);
+        assert!(pictures.setup().is_some_and(|s| s.interlaced));
         let units = hevc::split_length_prefixed(&out[0].data, 4).expect("lengths");
         assert_eq!(units.len(), 2);
     }

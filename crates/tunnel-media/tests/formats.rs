@@ -335,3 +335,49 @@ fn colour_lands_where_it_belongs() {
         );
     }
 }
+
+/// TV recordings and DVDs (testdata/tv, scripts/make-tv-clips.sh) say which half of each picture
+/// comes first; films stored whole say so.
+#[test]
+fn interlaced_films_say_which_half_comes_first() {
+    use tunnel_media::h264::Fields;
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata");
+    for (name, expected) in [
+        ("tv/TV 1080i.ts", Fields::TopFirst),
+        ("tv/TV 1080i lower first.mkv", Fields::BottomFirst),
+        ("tv/DVD 576i.vob", Fields::TopFirst),
+        ("tv/original 50p.mkv", Fields::Whole),
+        ("formats/plays - TS in two fields.ts", Fields::TopFirst),
+        ("formats/plays - DVD VOB.vob", Fields::Whole),
+    ] {
+        let path = folder.join(name);
+        if !path.exists() {
+            eprintln!("skipped: {name} not found");
+            continue;
+        }
+        let mut film = Demuxer::open(&path).expect(name);
+        let (video, _) = stream(&film, MediaKind::Video).expect(name);
+        let info = &film.streams()[video];
+        let engine = info.codec_name == "mpeg2video";
+        assert_eq!(info.interlaced, !engine && expected != Fields::Whole, "{name}");
+        let mut decoder = engine.then(|| VideoDecoder::open(&film, video, false).expect(name));
+        let mut seen = 0;
+        while let Some(packet) = film.read().expect(name) {
+            if packet.stream_index != video {
+                continue;
+            }
+            let fields = packet.fields;
+            if let Some(decoder) = &mut decoder {
+                decoder.send_current(&film).expect(name);
+                decode_all(decoder, |_, frame| {
+                    assert_eq!(frame.fields, expected, "{name}: frame {seen}");
+                    seen += 1;
+                });
+            } else {
+                assert_eq!(fields, expected, "{name}: picture {seen}");
+                seen += 1;
+            }
+        }
+        assert!(seen > 90, "{name}: {seen} pictures");
+    }
+}

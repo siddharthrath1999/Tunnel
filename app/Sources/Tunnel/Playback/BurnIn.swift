@@ -1,20 +1,14 @@
 // Burned-in captions for picture in picture (prototype 3). Picture in picture
 // shows only what's enqueued on the display layer, so while it's on (and the
 // video isn't Dolby Vision, whose frames can't be drawn into) Tunnel decodes
-// the video itself with VideoToolbox, draws the subtitles into each frame with
-// Core Image, and enqueues the finished frames instead of the compressed ones.
-// Frames the engine decodes (`PictureDecoder`) are drawn into the same way.
+// the video itself (`AppleDecoder`, or the engine's `PictureDecoder`), draws the
+// subtitles into each frame with Core Image, and enqueues the finished frames
+// instead of the compressed ones.
 import AVFoundation
 import CoreImage
 import CTunnel
-import VideoToolbox
 
 final class BurnIn {
-    /// Apple's decoder; nil when the engine decodes this film's picture.
-    private var decoder: VTDecompressionSession?
-    /// What `decoder` was made for: a film can change its picture's setup partway.
-    private var decoding: CMVideoFormatDescription?
-    private let attributes: CFDictionary
     private let subtitles: OpaquePointer
     private let context = CIContext(options: [.cacheIntermediates: false])
     private var pool: CVPixelBufferPool?
@@ -22,92 +16,12 @@ final class BurnIn {
     private var wrapper = FrameWrapper()
     /// The picture's size the captions were last laid out for.
     private var captionSize = (0, 0)
-    private let lock = NSLock()
-    private var decoded: [(image: CVImageBuffer, pts: CMTime, duration: CMTime)] = []
     private(set) var frames = 0
     private(set) var framesWithCaptions = 0
     /// How bright subtitle white comes out in these frames, measured once.
     private(set) var white: String?
 
-    /// `format`: what Apple's decoder is to decode, or nil for frames that come decoded.
-    init?(format: CMVideoFormatDescription?, tenBit: Bool, subtitles: OpaquePointer) {
-        let pixelFormat = tenBit ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
-            : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
-        attributes = [
-            kCVPixelBufferPixelFormatTypeKey: NSNumber(value: pixelFormat),
-            kCVPixelBufferIOSurfacePropertiesKey: [:] as [CFString: Any],
-            kCVPixelBufferMetalCompatibilityKey: true,
-        ] as [CFString: Any] as CFDictionary
-        self.subtitles = subtitles
-        guard let format else { return }
-        guard let session = Self.makeDecoder(format, attributes) else { return nil }
-        decoder = session
-        decoding = format
-    }
-
-    private static func makeDecoder(_ format: CMVideoFormatDescription, _ attributes: CFDictionary) -> VTDecompressionSession? {
-        var session: VTDecompressionSession?
-        let status = VTDecompressionSessionCreate(
-            allocator: nil, formatDescription: format, decoderSpecification: nil,
-            imageBufferAttributes: attributes, outputCallback: nil,
-            decompressionSessionOut: &session)
-        if status != noErr { log("burn-in: couldn't start the decoder (\(status))") }
-        return session
-    }
-
-    /// A new decoder where the old one can't take the picture's new setup, once the old one
-    /// has handed over every frame it held back.
-    private func follow(_ format: CMVideoFormatDescription) {
-        guard format !== decoding, let decoder else { return }
-        if !VTDecompressionSessionCanAcceptFormatDescription(decoder, formatDescription: format) {
-            guard let next = Self.makeDecoder(format, attributes) else { return }
-            VTDecompressionSessionFinishDelayedFrames(decoder)
-            VTDecompressionSessionWaitForAsynchronousFrames(decoder)
-            VTDecompressionSessionInvalidate(decoder)
-            self.decoder = next
-        }
-        decoding = format
-    }
-
-    deinit { if let decoder { VTDecompressionSessionInvalidate(decoder) } }
-
-    /// Decodes one compressed frame. Returns the finished frames the decoder
-    /// has released, in display order, dropping any before `from`.
-    func decode(_ sample: CMSampleBuffer, from: CMTime?) -> [CMSampleBuffer] {
-        if let format = CMSampleBufferGetFormatDescription(sample) { follow(format) }
-        guard let decoder else { return [] }
-        let status = VTDecompressionSessionDecodeFrame(
-            decoder, sampleBuffer: sample, flags: [._EnableTemporalProcessing], infoFlagsOut: nil
-        ) { [weak self] status, _, image, pts, duration in
-            guard status == noErr, let image, let self else { return }
-            self.lock.lock()
-            self.decoded.append((image, pts, duration))
-            self.lock.unlock()
-        }
-        if status != noErr { log("burn-in: decode failed (\(status))") }
-        return collect(from: from)
-    }
-
-    /// At the end of the file: the frames the decoder held back for reordering.
-    func finish(from: CMTime?) -> [CMSampleBuffer] {
-        guard let decoder else { return [] }
-        VTDecompressionSessionFinishDelayedFrames(decoder)
-        VTDecompressionSessionWaitForAsynchronousFrames(decoder)
-        return collect(from: from)
-    }
-
-    private func collect(from: CMTime?) -> [CMSampleBuffer] {
-        lock.lock()
-        let ready = decoded
-        decoded.removeAll()
-        lock.unlock()
-        return ready.compactMap { frame in
-            // (One that's still on screen as a jump lands is shown.)
-            let end = frame.duration.isValid ? frame.pts + frame.duration : frame.pts
-            if let from, frame.pts.isValid, frame.pts < from, end <= from { return nil }
-            return finished(frame.image, pts: frame.pts, duration: frame.duration)
-        }
-    }
+    init(subtitles: OpaquePointer) { self.subtitles = subtitles }
 
     /// A decoded frame with its captions drawn in, ready to show.
     func finished(_ image: CVImageBuffer, pts: CMTime, duration: CMTime) -> CMSampleBuffer? {

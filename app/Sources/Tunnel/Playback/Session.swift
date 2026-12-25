@@ -58,6 +58,15 @@ struct FrameTimes {
         if times.count > Self.most { times.removeFirst(times.count - Self.most) }
     }
 
+    /// Adds a picture whose length is known for certain: no other is shown before it's over.
+    mutating func add(_ time: CMTime, lasting length: CMTime) {
+        add(time)
+        guard time.isValid, length.isValid else { return }
+        let end = time + length - CMTime(value: 1, timescale: 1_000)
+        let first = index(after: time)
+        while first < times.count, times[first] < end { times.remove(at: first) }
+    }
+
     /// How many are at or before `time`.
     private func index(after time: CMTime) -> Int {
         var low = 0, high = times.count
@@ -124,6 +133,12 @@ final class Session: @unchecked Sendable {
     private var videoFormat: CMVideoFormatDescription?
     /// The engine's decoder, for a picture Apple can't decode on this Mac (then `videoFormat` is nil).
     private var pictures: PictureDecoder?
+    /// Apple's decoder, at work here rather than behind the screen: while captions are drawn into
+    /// the pictures, and for films whose pictures come in halves (TV recordings).
+    private var apple: AppleDecoder?
+    /// The finished pictures of whichever of the two there is. Without one, pictures go to the
+    /// screen compressed.
+    private var decoded: WholePictures?
     private var wrapper = FrameWrapper()
     private var videoNow: TNStreamInfo?
     private var audioFormat: CMAudioFormatDescription?
@@ -179,8 +194,6 @@ final class Session: @unchecked Sendable {
     private(set) var subtitleRedraws = 0
     /// Set while picture in picture needs captions burned into decoded frames.
     private var burnIn: BurnIn?
-    /// Decoded frames are big, so far fewer wait in line than compressed ones.
-    private var pendingLimit: Int { burnIn == nil ? maxPending : 12 }
 
     /// On macOS 27 samples go through the synchronizer's receivers (`Receivers`);
     /// on macOS 26, or with `legacyFeeding`, through the older callbacks.
@@ -314,6 +327,7 @@ final class Session: @unchecked Sendable {
             }
         }
         audioRenderer.audioTimePitchAlgorithm = .timeDomain // made for voices, at any speed
+        chooseDecoder()
         displayLayer.videoGravity = .resizeAspect
         displayLayer.preventsDisplaySleepDuringVideoPlayback = true
     }
@@ -563,7 +577,7 @@ final class Session: @unchecked Sendable {
         batchFrames = 0
         pendingVideo.removeAll()
         pendingAudio.removeAll()
-        pictures?.flush()
+        decoded?.flush()
         if let demuxer {
             let rc = tn_demuxer_seek(demuxer, max(0, target.seconds - lead))
             if rc < 0 { log("seek failed: \(engineErrorText(rc))") }
@@ -631,7 +645,7 @@ final class Session: @unchecked Sendable {
         guard moved else { return nil }
         pausedAt = now
         synchronizer.setRate(0, time: now)
-        if pictures != nil || burnIn != nil {
+        if decoded != nil {
             handOverAgain(from: now)
         } else {
             clockSteps += steps
@@ -679,12 +693,12 @@ final class Session: @unchecked Sendable {
     /// stored in the order they're shown, so a few more are read to be sure which is next.)
     private func readAhead(of now: CMTime, pictures wanted: Int) {
         let deadline = CACurrentMediaTime() + 1
-        guard let pictures else {
-            while !endOfFile, frameTimes.count(after: now) < wanted + Self.reorder, videoWaiting < pendingLimit { readPacket() }
+        guard decoded != nil else {
+            while !endOfFile, frameTimes.count(after: now) < wanted + Self.reorder, videoWaiting < maxPending { readPacket() }
             return
         }
-        while frameTimes.count(after: now) < wanted, CACurrentMediaTime() < deadline {
-            switch pictures.next(after: seekTarget, until: deadline) {
+        while frameTimes.count(after: now) < wanted, CACurrentMediaTime() < deadline, let decoded {
+            switch decoded.next(after: seekTarget, until: deadline) {
             case .frame(let frame): if let sample = makeSample(frame) { pendingVideo.append(sample) }
             case .later: return
             case .wantsPackets:
@@ -711,8 +725,9 @@ final class Session: @unchecked Sendable {
             reposition(to: target, lead: Self.stepLead)
             return target.seconds
         }
-        let length = 1 / (video.frame_rate_num > 0 && video.frame_rate_den > 0 ? Double(video.frame_rate_num) / Double(video.frame_rate_den) : 25)
-        readFrameTimes(until: now, from: now.seconds - (Double(steps) + 0.5) * length)
+        let stored = 1 / (video.frame_rate_num > 0 && video.frame_rate_den > 0 ? Double(video.frame_rate_num) / Double(video.frame_rate_den) : 25)
+        let length = decoded?.comesInHalves == true ? stored / 2 : stored
+        readFrameTimes(until: now, from: now.seconds - (Double(steps) + 0.5) * stored)
         if let target = earlier() {
             reposition(to: target, lead: Self.stepLead)
             return target.seconds
@@ -745,6 +760,8 @@ final class Session: @unchecked Sendable {
             let pts = streamTime(packet.pts, info)
             guard pts.isValid else { return frameTimes.removeAll() } // some are missing: none are to be trusted
             frameTimes.add(pts)
+            // (If it turns out to be whole, showing it takes the second one off again.)
+            if decoded?.comesInHalves == true, packet.duration > 0 { frameTimes.add(pts + CMTimeMultiplyByRatio(streamTime(packet.duration, info), multiplier: 1, divisor: 2)) }
             if pts > end { past += 1 }
         }
     }
@@ -864,16 +881,25 @@ final class Session: @unchecked Sendable {
         queue.async { [self] in
             let wanted = on && canBurnIn
             if wanted != (burnIn != nil) {
-                if wanted, pictures != nil || videoFormat != nil, let subtitles, let v = videoNow {
-                    burnIn = BurnIn(format: videoFormat, tenBit: v.bit_depth > 8, subtitles: subtitles)
-                } else {
-                    burnIn = nil
-                }
+                burnIn = nil
+                if wanted, let subtitles { burnIn = BurnIn(subtitles: subtitles) }
+                apple = nil
+                decoded = nil
+                chooseDecoder()
                 reposition(to: currentTime)
             }
             let active = burnIn != nil
             DispatchQueue.main.async { completion(active) }
         }
+    }
+
+    /// Starts a decoder here if the pictures are needed before the screen gets them.
+    private func chooseDecoder() {
+        guard decoded == nil, let videoNow else { return }
+        if pictures == nil, videoFormat != nil, burnIn != nil || (videoNow.interlaced && !videoNow.has_dolby_vision) {
+            apple = AppleDecoder(videoNow)
+        }
+        if let decoder: any FrameSource = pictures ?? apple { decoded = WholePictures(decoder) }
     }
 
     func seek(by delta: Double) { seek(to: currentTime + delta) }
@@ -921,7 +947,7 @@ final class Session: @unchecked Sendable {
         endOfFile = true
         pendingVideo.removeAll()
         pendingAudio.removeAll()
-        pictures?.flush()
+        decoded?.flush()
         batch.removeAll(keepingCapacity: true)
         batchFrames = 0
         let name = drive?.name ?? "the drive"
@@ -1010,16 +1036,16 @@ final class Session: @unchecked Sendable {
     }
 
     /// Packets and frames read for the picture and not yet handed over.
-    private var videoWaiting: Int { pendingVideo.count + (pictures?.waiting ?? 0) }
+    private var videoWaiting: Int { pendingVideo.count + (decoded?.waiting ?? 0) }
     /// Every frame has been handed over (or the drive is away).
     private var videoIsOver: Bool {
-        endOfFile && pendingVideo.isEmpty && (demuxer == nil || pictures?.isOver ?? true)
+        endOfFile && pendingVideo.isEmpty && (demuxer == nil || decoded?.isOver ?? true)
     }
 
     /// The next sample for one renderer. Nil when there's none for now.
     private func nextSample(video isVideo: Bool) -> CMSampleBuffer? {
         guard let sample = readSample(video: isVideo) else { return nil }
-        if isVideo, pictures != nil || burnIn != nil {
+        if isVideo, decoded != nil {
             handedOver.append(sample)
             if handedOver.count > 8 { handedOver.removeFirst() }
         }
@@ -1029,16 +1055,16 @@ final class Session: @unchecked Sendable {
     /// Reads as far as it takes for one renderer's next sample; what's read for the other one
     /// waits its turn.
     private func readSample(video isVideo: Bool) -> CMSampleBuffer? {
-        // After a jump the engine may have many frames to pass over: it does that a little at a
+        // After a jump there may be many frames to decode and pass over: that's done a little at a
         // time, so the sound and the next jump get theirs in between.
         let deadline = CACurrentMediaTime() + 0.03
         while true {
             if isVideo {
                 if !pendingVideo.isEmpty { return pendingVideo.removeFirst() }
-                if let pictures {
-                    let failed = pictures.failures
-                    let next = pictures.next(after: seekTarget, until: deadline)
-                    for _ in failed..<pictures.failures { pictureFailed() }
+                if let decoded {
+                    let failed = decoded.failures
+                    let next = decoded.next(after: seekTarget, until: deadline)
+                    for _ in failed..<decoded.failures { pictureFailed() }
                     switch next {
                     case .frame(let frame):
                         if let sample = makeSample(frame) { return sample }
@@ -1050,8 +1076,7 @@ final class Session: @unchecked Sendable {
             } else if !pendingAudio.isEmpty {
                 return pendingAudio.removeFirst()
             }
-            let limit = pictures == nil ? pendingLimit : maxPending // (the engine's wait compressed)
-            guard !endOfFile, videoWaiting < limit, pendingAudio.count < maxPending else { return nil }
+            guard !endOfFile, videoWaiting < maxPending, pendingAudio.count < maxPending else { return nil }
             readPacket()
         }
     }
@@ -1066,19 +1091,11 @@ final class Session: @unchecked Sendable {
             endOfFile = true
             if rc < 0 { log("read error: \(engineErrorText(rc))") }
             if let last = flushBatch() { pendingAudio.append(last) }
-            if let pictures {
-                pictures.finish()
-            } else if let burnIn {
-                pendingVideo.append(contentsOf: burnIn.finish(from: seekTarget))
-            }
+            decoded?.finish()
         } else if let info = video, packet.stream_index == info.index {
             if let pictures { return pictures.send(from: demuxer) }
             guard let sample = makeVideoSample(packet, info) else { return }
-            if let burnIn {
-                pendingVideo.append(contentsOf: burnIn.decode(sample, from: seekTarget))
-            } else {
-                pendingVideo.append(sample)
-            }
+            if let apple { apple.send(sample, fields: packet.fields) } else { pendingVideo.append(sample) }
         } else if let info = audio, packet.stream_index == info.index {
             if let audioDecoder {
                 pendingAudio.append(contentsOf: decodeAudio(audioDecoder, info))
@@ -1091,10 +1108,10 @@ final class Session: @unchecked Sendable {
         }
     }
 
-    /// A frame the engine decoded, for Apple's renderer. Runs on `queue`.
-    private func makeSample(_ frame: PictureDecoder.Frame) -> CMSampleBuffer? {
+    /// A frame decoded here, for Apple's renderer. Runs on `queue`.
+    private func makeSample(_ frame: DecodedFrame) -> CMSampleBuffer? {
         if firstVideoTime == nil, frame.pts.isValid { firstVideoTime = frame.pts }
-        frameTimes.add(frame.pts)
+        frameTimes.add(frame.pts, lasting: frame.duration)
         let sample = burnIn != nil ? burnIn!.finished(frame.image, pts: frame.pts, duration: frame.duration)
             : wrapper.sample(frame.image, pts: frame.pts, duration: frame.duration)
         if sample == nil { reportOnce("video sample from a decoded frame") }
@@ -1115,6 +1132,7 @@ final class Session: @unchecked Sendable {
             log("video: now \(info.width)x\(info.height) (was \(now.width)x\(now.height))")
         }
         videoNow = info
+        chooseDecoder()
     }
 
     private func makeVideoSample(_ packet: TNPacket, _ info: TNStreamInfo) -> CMSampleBuffer? {
@@ -1134,6 +1152,10 @@ final class Session: @unchecked Sendable {
             sampleSizeEntryCount: 1, sampleSizeArray: &size, sampleBufferOut: &sample)
         guard status == noErr, let sample else { reportOnce("video sample: \(status)"); return nil }
         if firstVideoTime == nil, pts.isValid { firstVideoTime = pts }
+        if apple != nil {
+            if !packet.keyframe { setSampleFlags(sample, [kCMSampleAttachmentKey_NotSync]) }
+            return sample
+        }
         frameTimes.add(pts)
         if firstSinceJump {
             // A flush leaves the pictures decoded last in the decoder, and in films whose full
@@ -1148,14 +1170,15 @@ final class Session: @unchecked Sendable {
         // jump lands is, however long it lasts.
         let end = timing.duration.isValid ? pts + timing.duration : pts
         let hide = seekTarget.map { pts.isValid && pts < $0 && end <= $0 } ?? false
-        if !packet.keyframe || hide,
-           let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true),
-           CFArrayGetCount(attachments) > 0 {
-            let dict = unsafeBitCast(CFArrayGetValueAtIndex(attachments, 0), to: CFMutableDictionary.self)
-            if !packet.keyframe { setFlag(dict, kCMSampleAttachmentKey_NotSync) }
-            if hide { setFlag(dict, kCMSampleAttachmentKey_DoNotDisplay) }
-        }
+        setSampleFlags(sample, (packet.keyframe ? [] : [kCMSampleAttachmentKey_NotSync]) + (hide ? [kCMSampleAttachmentKey_DoNotDisplay] : []))
         return sample
+    }
+
+    private func setSampleFlags(_ sample: CMSampleBuffer, _ flags: [CFString]) {
+        guard !flags.isEmpty, let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true),
+              CFArrayGetCount(attachments) > 0 else { return }
+        let dict = unsafeBitCast(CFArrayGetValueAtIndex(attachments, 0), to: CFMutableDictionary.self)
+        for flag in flags { setFlag(dict, flag) }
     }
 
     private func makeAudioSample(_ packet: TNPacket, _ info: TNStreamInfo) -> CMSampleBuffer? {
@@ -1344,7 +1367,8 @@ final class Session: @unchecked Sendable {
             if v.has_mastering_display { hdr += String(format: ", mastering %.0f–%.4f nits", v.mastering_max_luminance, v.mastering_min_luminance) }
             if v.has_content_light { hdr += ", MaxCLL \(v.max_cll) MaxFALL \(v.max_fall)" }
             if let dolbyVision { hdr += "\n  \(dolbyVision)" }
-            lines.append("video: \(cString(v.codec_name)) \(v.width)x\(v.height) @ \(v.frame_rate_num)/\(v.frame_rate_den), \(pictures == nil ? "passed to Apple" : "decoded by Tunnel"), \(hdr)")
+            lines.append("video: \(cString(v.codec_name)) \(v.width)x\(v.height) @ \(v.frame_rate_num)/\(v.frame_rate_den), \(pictures != nil ? "decoded by Tunnel" : apple != nil ? "decoded by Apple for Tunnel" : "passed to Apple"), \(hdr)")
+            if let halves = decoded?.report { lines.append(halves) }
         }
         if let a = audio {
             lines.append("audio: \(cString(a.codec_name)) \(a.channels) ch @ \(a.sample_rate) Hz, \(audioPath ?? "")")

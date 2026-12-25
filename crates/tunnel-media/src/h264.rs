@@ -41,6 +41,8 @@ pub struct Sps {
     order_bits: u32,
     /// Only whole frames: no interlaced fields.
     pub frames_only: bool,
+    /// How many pictures can be stored before one that's shown ahead of them.
+    pub reorder: u32,
 }
 
 /// Profiles whose parameter sets carry the chroma format and bit depths.
@@ -60,7 +62,8 @@ pub fn parse_sps(unit: &[u8]) -> Option<Sps> {
     let rbsp = unescape(unit.get(1..)?);
     let mut r = Bits::new(&rbsp);
     let profile = r.bits(8)? as u8;
-    r.skip(16)?; // constraint flags, level_idc
+    r.skip(8)?; // constraint flags
+    let level = r.bits(8)?;
     let id = r.ue()?;
     if id > 31 {
         return None;
@@ -141,6 +144,12 @@ pub fn parse_sps(unit: &[u8]) -> Option<Sps> {
     // The rest says how to show the picture; a stream may leave it out.
     let mut colour = VuiColour::default();
     let mut sample_aspect_ratio = None;
+    // Without a word on it, as many pictures as a decoder has to keep at this size.
+    let blocks = (columns * rows * field) as u32;
+    let mut reorder = match order_type {
+        2 => 0,
+        _ => (most_kept_blocks(level) / blocks.max(1)).min(16),
+    };
     let mut vui = || -> Option<()> {
         if !r.bit()? {
             return None;
@@ -164,6 +173,31 @@ pub fn parse_sps(unit: &[u8]) -> Option<Sps> {
                 colour.matrix = Some(r.bits(8)? as u8);
             }
         }
+        if r.bit()? {
+            r.ue()?; // chroma_sample_loc_type_top_field
+            r.ue()?; // chroma_sample_loc_type_bottom_field
+        }
+        if r.bit()? {
+            r.skip(65)?; // num_units_in_tick, time_scale, fixed_frame_rate_flag
+        }
+        let mut buffering = false;
+        for _ in 0..2 {
+            if r.bit()? {
+                buffering = true;
+                skip_hrd(&mut r)?;
+            }
+        }
+        if buffering {
+            r.skip(1)?; // low_delay_hrd_flag
+        }
+        r.skip(1)?; // pic_struct_present_flag
+        if r.bit()? {
+            r.skip(1)?; // motion_vectors_over_pic_boundaries_flag
+            for _ in 0..4 {
+                r.ue()?; // the most bytes a picture, bits a block, and vectors' lengths
+            }
+            reorder = r.ue()?.min(16);
+        }
         Some(())
     };
     vui();
@@ -182,7 +216,41 @@ pub fn parse_sps(unit: &[u8]) -> Option<Sps> {
         order_type,
         order_bits,
         frames_only,
+        reorder,
     })
+}
+
+/// Table A-1: how many 16x16 blocks of finished pictures a decoder of this level keeps.
+fn most_kept_blocks(level: u32) -> u32 {
+    match level {
+        0..=10 => 396,
+        11 => 900,
+        12..=20 => 2_376,
+        21 => 4_752,
+        22..=30 => 8_100,
+        31 => 18_000,
+        32 => 20_480,
+        33..=41 => 32_768,
+        42 => 34_816,
+        43..=50 => 110_400,
+        51..=52 => 184_320,
+        _ => 696_320,
+    }
+}
+
+/// Passes over how a stream is buffered (E.1.2).
+fn skip_hrd(r: &mut Bits) -> Option<()> {
+    let count = r.ue()?;
+    if count > 31 {
+        return None;
+    }
+    r.skip(8)?;
+    for _ in 0..=count {
+        r.ue()?;
+        r.ue()?;
+        r.skip(1)?;
+    }
+    r.skip(20)
 }
 
 /// Table E-1: the pixel shapes that have a code of their own (H.265 shares it).
@@ -232,6 +300,47 @@ pub fn pps_ids(unit: &[u8]) -> Option<(u32, u32)> {
     (ids.0 <= 255 && ids.1 <= 31).then_some(ids)
 }
 
+/// Whether a picture set's slices say when each half of an interlaced picture shows.
+pub fn pps_orders_fields(unit: &[u8]) -> bool {
+    let read = || {
+        let head = unescape(unit.get(1..unit.len().min(16))?);
+        let mut r = Bits::new(&head);
+        r.ue()?; // pic_parameter_set_id
+        r.ue()?; // seq_parameter_set_id
+        r.skip(1)?; // entropy_coding_mode_flag
+        r.bit()
+    };
+    read().unwrap_or(false)
+}
+
+/// The units in an `avcC` record, and how many bytes their pictures' lengths take.
+pub fn avcc_units(record: &[u8]) -> Option<(usize, Vec<&[u8]>)> {
+    let length_size = usize::from(record.get(4)? & 3) + 1;
+    let mut units = Vec::new();
+    let mut at = 5;
+    for mask in [31, 255] {
+        let count = record.get(at)? & mask;
+        at += 1;
+        for _ in 0..count {
+            let length = usize::from(u16::from_be_bytes([*record.get(at)?, *record.get(at + 1)?]));
+            units.push(record.get(at + 2..at + 2 + length)?);
+            at += 2 + length;
+        }
+    }
+    Some((length_size, units))
+}
+
+/// Whether a picture is made of two halves (fields), each with its own moment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Fields {
+    /// No: all its lines show the same moment.
+    #[default]
+    Whole,
+    /// It may be; the lines from the top one on come first.
+    TopFirst,
+    BottomFirst,
+}
+
 /// Which lines of the picture a coded picture holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lines {
@@ -252,6 +361,7 @@ pub struct Slice {
     pub reference: bool,
     pub frame_num: u32,
     pub lines: Lines,
+    pub fields: Fields,
     /// The low bits of the picture's place in display order (`order_type` 0).
     pub order: Option<u32>,
     /// How many low bits those are.
@@ -267,8 +377,9 @@ pub fn slice_pps(unit: &[u8]) -> Option<u32> {
     r.ue()
 }
 
-/// Reads a slice header (NAL types 1 and 5) as far as the picture's order.
-pub fn parse_slice(unit: &[u8], sps: &Sps) -> Option<Slice> {
+/// Reads a slice header (NAL types 1 and 5) as far as the picture's order. `orders_fields`:
+/// what [`pps_orders_fields`] says of its picture set.
+pub fn parse_slice(unit: &[u8], sps: &Sps, orders_fields: bool) -> Option<Slice> {
     let idr = match nal_type(unit)? {
         nal::SLICE => false,
         nal::IDR => true,
@@ -294,12 +405,22 @@ pub fn parse_slice(unit: &[u8], sps: &Sps) -> Option<Slice> {
         0 => Some(r.bits(sps.order_bits)?),
         _ => None,
     };
+    let bottom_first = match lines {
+        // How much later the bottom half shows than the top one.
+        Lines::All if !sps.frames_only && order.is_some() && orders_fields => r.se()? < 0,
+        lines => lines == Lines::Bottom,
+    };
     Some(Slice {
         idr,
         intra,
         reference: unit[0] >> 5 != 0,
         frame_num,
         lines,
+        fields: match (sps.frames_only, bottom_first) {
+            (true, _) => Fields::Whole,
+            (false, false) => Fields::TopFirst,
+            (false, true) => Fields::BottomFirst,
+        },
         order,
         order_bits: sps.order_bits,
     })
@@ -357,6 +478,7 @@ mod tests {
         assert_eq!((sps.width, sps.height), (1920, 1080));
         assert_eq!((sps.profile, sps.bit_depth_luma), (100, 8));
         assert!(sps.frames_only);
+        assert_eq!(sps.reorder, 2);
         assert_eq!(sps.colour.matrix, Some(1), "BT.709");
         assert_eq!(sps.sample_aspect_ratio, Some((1, 1)));
         assert_eq!(pps_ids(&hex(PPS_1080)), Some((0, 0)));
@@ -372,6 +494,8 @@ mod tests {
         let rest = &record[8 + sps.len()..];
         assert_eq!(rest[..3], [1, 0, pps.len() as u8]);
         assert_eq!(rest[3 + pps.len()..], [0xFD, 0xF8, 0xF8, 0]);
+        assert_eq!(avcc_units(&record), Some((4, vec![&sps[..], &pps[..]])));
+        assert!(avcc_units(&record[..20]).is_none(), "cut short");
         assert!(avcc(&[&sps], &[]).is_none(), "no picture set");
     }
 

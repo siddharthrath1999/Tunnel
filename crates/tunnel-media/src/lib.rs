@@ -310,6 +310,10 @@ pub struct StreamInfo {
     pub frame_rate: (i32, i32),
     /// Whether the engine has a decoder for it: pictures ([`video`]) and sound ([`audio`]).
     pub decodable: bool,
+    /// H.264 whose pictures may be made of two halves (`Fields`).
+    pub interlaced: bool,
+    /// H.264 and HEVC: how many pictures can be stored before one that's shown ahead of them.
+    pub reorder: u32,
     /// Luma bit depth, from the stream's own header or its decoder; 0 when unknown.
     pub bit_depth: u8,
     /// ITU-T H.273 code points (FFmpeg's `AVCOL_*` values).
@@ -349,6 +353,8 @@ pub struct Packet<'a> {
     pub dts: i64,
     pub duration: i64,
     pub keyframe: bool,
+    /// For H.264 (what the engine decodes says it with each frame).
+    pub fields: h264::Fields,
     pub data: &'a [u8],
     /// This stream's setup bytes (and maybe its size and colours) changed: ask for
     /// `streams()` again before describing this packet to Apple.
@@ -360,6 +366,8 @@ pub struct Packet<'a> {
 struct Conversion {
     /// H.264 or HEVC stored with start codes, as in MPEG transport streams.
     pictures: Option<Pictures>,
+    /// Interlaced H.264 that needs no other change.
+    fields: Option<pictures::FieldOrder>,
     /// Dolby Vision profile 7, handed over as 8.1.
     dolby: Option<dovi::Profile7To81>,
     /// AAC with a header on every packet (ADTS), which Apple doesn't want.
@@ -508,6 +516,7 @@ impl Demuxer {
                         self.transport_stream,
                     ));
                 }
+                Codec::H264 => conversion.fields = pictures::FieldOrder::new(&info.extradata),
                 Codec::Aac if missing => conversion.adts = true,
                 _ => {}
             }
@@ -522,6 +531,13 @@ impl Demuxer {
         for (info, conversion) in self.streams.iter_mut().zip(&mut self.conversions) {
             if let Some(setup) = conversion.pictures.as_ref().and_then(Pictures::setup) {
                 apply_setup(info, setup);
+            }
+            info.interlaced |= conversion.fields.is_some();
+            if info.codec == Codec::H264
+                && let Some((_, units)) = h264::avcc_units(&info.extradata)
+                && let Some(sps) = units.into_iter().find_map(h264::parse_sps)
+            {
+                info.reorder = sps.reorder;
             }
             conversion.dolby = prepare_stream(info);
         }
@@ -784,6 +800,7 @@ impl Demuxer {
                     dts: p.dts,
                     duration: p.duration,
                     keyframe: p.flags & AV_PKT_FLAG_KEY != 0,
+                    fields: h264::Fields::Whole,
                     data: Vec::new(),
                     setup: None,
                 };
@@ -804,6 +821,10 @@ impl Demuxer {
                 dts: p.dts,
                 duration: p.duration,
                 keyframe: p.flags & AV_PKT_FLAG_KEY != 0,
+                fields: conversion
+                    .fields
+                    .as_ref()
+                    .map_or(h264::Fields::Whole, |f| f.of(data)),
                 data,
                 new_setup: false,
             }));
@@ -829,6 +850,7 @@ impl Demuxer {
             dts: picture.dts,
             duration: picture.duration,
             keyframe: picture.keyframe,
+            fields: picture.fields,
             data: if converted {
                 &self.converted
             } else {
@@ -1167,6 +1189,8 @@ unsafe fn stream_info(st: &ff::AVStream, index: usize) -> StreamInfo {
             sample_aspect_ratio: (par.sample_aspect_ratio.num, par.sample_aspect_ratio.den),
             frame_rate: frame_rate(st),
             decodable: video::VideoDecoder::exists_for(par.codec_id),
+            interlaced: false,
+            reorder: 0,
             bit_depth: if kind == MediaKind::Video {
                 bit_depth(par.format)
             } else {
@@ -1225,6 +1249,7 @@ fn prepare_stream(info: &mut StreamInfo) -> Option<dovi::Profile7To81> {
     let ipt = info.dolby_vision.is_some_and(|dv| dv.profile == 5);
     if let Some(sps) = hevc::find_sps(&info.extradata).and_then(hevc::sps_info) {
         info.bit_depth = sps.bit_depth;
+        info.reorder = sps.reorder;
         if !ipt {
             fill_unknown_colour(info, sps.colour);
         }
@@ -1246,6 +1271,8 @@ fn apply_setup(info: &mut StreamInfo, setup: pictures::Setup) {
         info.sample_aspect_ratio = shape;
     }
     info.bit_depth = setup.bit_depth;
+    info.interlaced = setup.interlaced;
+    info.reorder = setup.reorder;
     fill_unknown_colour(info, setup.colour);
 }
 

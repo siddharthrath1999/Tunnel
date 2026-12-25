@@ -11,9 +11,12 @@ use std::ptr;
 
 use tunnel_ffmpeg_sys as ff;
 
+use crate::h264::Fields;
 use crate::{AV_PKT_FLAG_KEY, Demuxer, Error, KeptPacket, NO_TIMESTAMP, one_frame};
 
 const AV_CODEC_FLAG_LOW_DELAY: i32 = 1 << 19;
+const AV_FRAME_FLAG_INTERLACED: i32 = 1 << 3;
+const AV_FRAME_FLAG_TOP_FIELD_FIRST: i32 = 1 << 4;
 const FF_THREAD_FRAME: i32 = 1;
 const FF_THREAD_SLICE: i32 = 2;
 /// After opening or a jump, decoding starts at a full picture; a stream that never marks one
@@ -61,6 +64,7 @@ pub struct VideoFrame {
     /// What `copy` writes: 8 bits, or 10 at the top of 16.
     pub bit_depth: u8,
     pub chroma: Chroma,
+    pub fields: Fields,
 }
 
 /// Where a decoded frame's samples are, in FFmpeg's terms.
@@ -359,6 +363,14 @@ impl VideoDecoder {
             full_range: f.color_range == ff::AVCOL_RANGE_JPEG,
             bit_depth: if source.depth > 8 { 10 } else { 8 },
             chroma: source.chroma(),
+            fields: match (
+                f.flags & AV_FRAME_FLAG_INTERLACED != 0,
+                f.flags & AV_FRAME_FLAG_TOP_FIELD_FIRST != 0,
+            ) {
+                (false, _) => Fields::Whole,
+                (true, true) => Fields::TopFirst,
+                (true, false) => Fields::BottomFirst,
+            },
         };
         Ok((frame, source))
     }

@@ -8,21 +8,7 @@ import CoreVideo
 import QuartzCore
 
 /// Not thread-safe: each belongs to the queue of whoever made it.
-final class PictureDecoder {
-    struct Frame {
-        let image: CVPixelBuffer
-        let pts: CMTime
-        let duration: CMTime
-    }
-
-    enum Next {
-        case frame(Frame)
-        /// It needs more packets first (after `finish`: the film is over).
-        case wantsPackets
-        /// Time's up, with frames still to pass over: ask again.
-        case later
-    }
-
+final class PictureDecoder: FrameSource {
     private let decoder: OpaquePointer // TNVideoDecoder
     private let info: TNStreamInfo
     private var finishing = false
@@ -72,7 +58,7 @@ final class PictureDecoder {
 
     /// The next frame to show. Those that end before `target` are only decoded, for the ones
     /// after them to build on; that stops at `deadline`, so a new jump never waits long.
-    func next(after target: CMTime? = nil, until deadline: CFTimeInterval = .infinity) -> Next {
+    func next(after target: CMTime? = nil, until deadline: CFTimeInterval = .infinity) -> NextFrame {
         var frame = TNVideoFrame()
         while true {
             let rc = tn_video_decoder_receive(decoder, &frame)
@@ -86,7 +72,7 @@ final class PictureDecoder {
                 // (A frame that's on screen as the jump lands is shown, however long it lasts.)
                 let end = duration.isValid ? pts + duration : pts
                 if target == nil || !pts.isValid || end > target! {
-                    if let image = copy(frame) { return .frame(Frame(image: image, pts: pts, duration: duration)) }
+                    if let image = copy(frame) { return .frame(DecodedFrame(image: image, pts: pts, duration: duration, fields: frame.fields)) }
                     failures += 1
                 }
             } else {

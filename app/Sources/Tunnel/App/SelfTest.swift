@@ -386,15 +386,19 @@ enum SelfTest {
         }
     }
 
-    /// TUNNEL_PROBE=steps, on a film from testdata/formats whose numbers count its pictures: 100 jumps
+    /// TUNNEL_PROBE=steps, on a film from testdata/formats whose numbers count its pictures (or one from
+    /// testdata/tv, with TUNNEL_ORIGINAL naming the original its pictures are compared with): 100 jumps
     /// and steps at random while paused, and whether each lands on the very picture it should.
     private static func probeSteps(_ player: PlayerWindowController) {
         let model = player.model, context = CIContext()
+        let original = ProcessInfo.processInfo.environment["TUNNEL_ORIGINAL"].flatMap { OriginalFilm($0) }
+        let rate = original?.rate ?? 24
         func shown() -> Int? {
             model.session.videoRenderer.displayedPixelBuffer().flatMap { buffer in
+                if let original { return original.number(of: buffer, near: model.session.currentTime - model.session.startTime.seconds) }
                 let image = CIImage(cvPixelBuffer: buffer)
-                return context.createCGImage(image, from: image.extent)
-            }.flatMap(pictureNumber)
+                return context.createCGImage(image, from: image.extent).flatMap(pictureNumber)
+            }
         }
         var random = SystemRandomNumberGenerator(), wrong: [String] = [], flashes: [String] = [], offset: Int?
         let count = 100
@@ -414,7 +418,7 @@ enum SelfTest {
             default: model.stepFrame(forward: kind == "on")
             }
             after(0.3) {
-                let clock = model.session.currentTime * 24, number = shown()
+                let clock = model.session.currentTime * rate, number = shown()
                 // (A film's own clock may start part of a picture late. A jump may land on a full
                 // picture up to three later.)
                 let gap = number.map { Double($0) - clock } ?? -99
@@ -597,6 +601,13 @@ enum SelfTest {
         if environment["TUNNEL_PROBE"] == "credits-look" { return probeCreditsLook(player) }
         if environment["TUNNEL_PROBE"] == "menu" { return probeMenu(player) }
         if environment["TUNNEL_PROBE"] == "chapters" { return after(1.5) { probeChapters(player) } }
+        if environment["TUNNEL_PROBE"] == "halves" {
+            model.session.setPlaying(false)
+            return HalvesTest.run(model.url.path, original: environment["TUNNEL_ORIGINAL"] ?? "") { results in
+                for (text, ok) in results { check(ok, text) }
+                finish()
+            }
+        }
         if environment["TUNNEL_PROBE"] == "steps" { return after(1.5) { probeSteps(player) } }
         if environment["TUNNEL_PROBE"] == "speeds" { return after(1.5) { probeSpeeds(player) } }
         if environment["TUNNEL_PROBE"] == "matching" { return probeMatching(player) }

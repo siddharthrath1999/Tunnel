@@ -9,6 +9,7 @@ use std::sync::Mutex;
 
 use tunnel_media::audio::AudioDecoder;
 use tunnel_media::captions::{Captions, milliseconds};
+use tunnel_media::h264::Fields;
 use tunnel_media::video::{Chroma, VideoDecoder};
 use tunnel_media::{Codec, Demuxer, Error, MediaKind, NO_TIMESTAMP, StreamInfo};
 use tunnel_subtitles::{Format, Lines, Subtitles, timed_text};
@@ -55,6 +56,8 @@ pub struct TNStreamInfo {
     pub dv_source_bl_compatibility_id: u8,
     pub bit_depth: u8,
     pub decodable: bool,
+    pub interlaced: bool,
+    pub reorder: i32,
     pub mastering_primaries: [f64; 6],
     pub mastering_white_point: [f64; 2],
     pub mastering_min_luminance: f64,
@@ -84,6 +87,7 @@ pub struct TNPacket {
     pub data: *const u8,
     pub size: i32,
     pub new_setup: bool,
+    pub fields: u8,
 }
 
 const ERR_INVALID_ARGUMENT: i32 = -22; // -EINVAL
@@ -171,6 +175,8 @@ fn to_c(info: &StreamInfo) -> TNStreamInfo {
         dv_source_bl_compatibility_id: 0,
         bit_depth: info.bit_depth,
         decodable: info.decodable,
+        interlaced: info.interlaced,
+        reorder: info.reorder as i32,
         mastering_primaries: [0.0; 6],
         mastering_white_point: [0.0; 2],
         mastering_min_luminance: 0.0,
@@ -378,6 +384,7 @@ pub unsafe extern "C" fn tn_demuxer_read(demuxer: *mut TNDemuxer, out: *mut TNPa
                     data: p.data.as_ptr(),
                     size: p.data.len() as i32,
                     new_setup: p.new_setup,
+                    fields: fields_code(p.fields),
                 };
                 unsafe { *out = packet };
                 0
@@ -581,6 +588,16 @@ pub struct TNVideoFrame {
     pub full_range: bool,
     pub bit_depth: u8,
     pub chroma: i32,
+    pub fields: u8,
+}
+
+/// TN_FIELDS_* in tunnel.h.
+fn fields_code(fields: Fields) -> u8 {
+    match fields {
+        Fields::Whole => 0,
+        Fields::TopFirst => 1,
+        Fields::BottomFirst => 2,
+    }
 }
 
 /// # Safety
@@ -702,6 +719,7 @@ pub unsafe extern "C" fn tn_video_decoder_receive(
                         Chroma::C422 => 422,
                         Chroma::C444 => 444,
                     },
+                    fields: fields_code(f.fields),
                 };
                 // SAFETY: `out` is a valid pointer (checked above).
                 unsafe { *out = frame };

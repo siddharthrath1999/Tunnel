@@ -9,16 +9,16 @@ import AppKit
 
 @MainActor
 enum Trace {
-    private static let handle: FileHandle? = {
+    private nonisolated static let handle: FileHandle? = {
         guard let path = ProcessInfo.processInfo.environment["TUNNEL_TRACE"], !path.isEmpty else { return nil }
         FileManager.default.createFile(atPath: path, contents: nil)
         return FileHandle(forWritingAtPath: path)
     }()
-    private static let start = Date()
+    private nonisolated static let start = Date()
 
-    static var enabled: Bool { handle != nil }
+    nonisolated static var enabled: Bool { handle != nil }
 
-    static func note(_ text: String) {
+    nonisolated static func note(_ text: String) {
         guard let handle else { return }
         let line = String(format: "%7.2f  ", Date().timeIntervalSince(start)) + text + "\n"
         handle.write(Data(line.utf8))

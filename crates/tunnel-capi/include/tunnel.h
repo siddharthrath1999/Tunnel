@@ -56,6 +56,8 @@ typedef struct TNStreamInfo {
     uint8_t dv_source_bl_compatibility_id;
     uint8_t bit_depth;                      /* luma bits, from the stream's header or its decoder; 0 if unknown */
     bool decodable;                         /* the engine has a decoder for it: tn_audio_decoder, tn_video_decoder */
+    bool interlaced;                        /* H.264 whose pictures may be made of two halves (TNPacket.fields) */
+    int32_t reorder;                        /* H.264 and HEVC: how many pictures can be stored before one shown ahead of them */
     double mastering_primaries[6];   /* Rx, Ry, Gx, Gy, Bx, By (CIE 1931) */
     double mastering_white_point[2];
     double mastering_min_luminance;  /* cd/m2 */
@@ -74,6 +76,10 @@ typedef struct TNStreamInfo {
     int32_t extradata_size;
 } TNStreamInfo;
 
+/* Whether a picture may be made of two halves (every other line), each with its own moment, and
+ * which half comes first. */
+enum { TN_FIELDS_WHOLE = 0, TN_FIELDS_TOP_FIRST = 1, TN_FIELDS_BOTTOM_FIRST = 2 };
+
 typedef struct TNPacket {
     int32_t stream_index;
     bool keyframe;
@@ -84,6 +90,7 @@ typedef struct TNPacket {
     int32_t size;
     bool new_setup;               /* the stream's setup bytes, size or colours changed: ask for its
                                      TNStreamInfo again before describing this packet to Apple */
+    uint8_t fields;               /* H.264: TN_FIELDS_* */
 } TNPacket;
 
 /* Returns 0 on success, a negative error code otherwise. */
@@ -206,6 +213,7 @@ typedef struct TNVideoFrame {
     bool full_range;
     uint8_t bit_depth;            /* 8, or 10 (at the top of 16 bits) */
     int32_t chroma;               /* 420, 422 or 444 */
+    uint8_t fields;               /* TN_FIELDS_* */
 } TNVideoFrame;
 /* `single`: for one keyframe at a time (previews), so nothing is held back. */
 int32_t tn_video_decoder_open(const TNDemuxer *demuxer, int32_t stream_index, bool single, TNVideoDecoder **out);

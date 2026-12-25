@@ -147,6 +147,8 @@ pub struct SpsInfo {
     pub bit_depth: u8,
     pub bit_depth_chroma: u8,
     pub colour: VuiColour,
+    /// How many pictures can be stored before one that's shown ahead of them.
+    pub reorder: u32,
 }
 
 /// Reads an SPS NAL unit (with its two-byte header). `None` if the unit
@@ -183,9 +185,10 @@ pub fn sps_info(sps: &[u8]) -> Option<SpsInfo> {
     let bit_depth_chroma = u8::try_from(r.ue()?.checked_add(8)?).ok()?;
     let poc_lsb_bits = r.ue()?.checked_add(4)?;
     let first = if r.bit()? { 0 } else { max_sub_layers_minus1 };
+    let mut reorder = 0;
     for _ in first..=max_sub_layers_minus1 {
         r.ue()?; // sps_max_dec_pic_buffering_minus1
-        r.ue()?; // sps_max_num_reorder_pics
+        reorder = r.ue()?.min(16); // sps_max_num_reorder_pics
         r.ue()?; // sps_max_latency_increase_plus1
     }
     for _ in 0..6 {
@@ -229,6 +232,7 @@ pub fn sps_info(sps: &[u8]) -> Option<SpsInfo> {
         bit_depth,
         bit_depth_chroma,
         colour: VuiColour::default(),
+        reorder,
     };
     let colour = &mut info.colour;
     if !r.bit()? {

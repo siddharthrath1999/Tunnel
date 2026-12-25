@@ -21,7 +21,9 @@ Tunnel is a free, open-source (MPL-2.0) video player for Apple Silicon Macs. A R
 | `scripts/make-sound-format-clips.sh` | Makes test films for the sound formats the app's self-test checks (MP3, MP2, Apple Lossless, HE-AAC, WMA, Blu-ray's and DVD's LPCM), and one Tunnel can't play |
 | `scripts/make-format-clips.sh`, `scripts/field-stream.py` | Makes `testdata/formats`: short films in every container and picture format, playable and not yet, with their number written in the picture |
 | `scripts/check-app.sh` | Runs the app's whole self-test suite on test copies of the built app and prints a line per run; `windows`, `others` or names pick a part; needs an unlocked screen and to run outside a sandbox |
-| `scripts/check-formats.sh` | Plays them all in a copy of the built app, four at a time, and reads the number on screen (`TUNNEL_PROBE=picture`); needs an unlocked screen, takes about a minute. `TUNNEL_FEED=callbacks` checks macOS 26's way of feeding |
+| `scripts/check-formats.sh` | Plays them all in a copy of the built app, four at a time, and reads the number on screen (`TUNNEL_PROBE=picture`); needs an unlocked screen, takes two to three minutes. `TUNNEL_FEED=callbacks` checks macOS 26's way of feeding |
+| `scripts/make-tv-clips.sh`, `scripts/tv-text.swift` | Makes `testdata/tv`: made-up TV recordings and DVDs whose pictures come in halves, each with the original it was made from |
+| `scripts/check-tv.sh` | Compares what Tunnel makes of them with the originals (`TUNNEL_PROBE=halves`, about 15 s, works while the screen is locked), then jumps and steps in them (needs an unlocked screen) |
 | `scripts/fetch-windows-media-samples.sh` | Fetches six short Windows Media and Flash films (FFmpeg's test samples, pinned checksums) for the damaged-films test: the Mac's ffmpeg can't make VC-1 or VP6 |
 | `scripts/fetch-open-films.sh` | Fetches six of Blender Studio's open films (Creative Commons Attribution) into `testdata/open-films`, with pinned checksums: the website's film clips are cut from them |
 | `scripts/make-film-clips.sh` | Cuts the website's reel of film clips into `site/assets/clips` from those films |

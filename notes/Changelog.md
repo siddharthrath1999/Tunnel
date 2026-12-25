@@ -2,6 +2,12 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
+## 1.2 · being built
+
+- Play from half speed to twice as fast, voices at their own pitch: the gauge in the bar, < and > on the keyboard, or Playback > Speed. The next episode keeps the speed, and "Ends at" counts with it.
+- Go through a film picture by picture, on and back: . and , on the keyboard (hold them to run), or the Playback menu.
+- Jumps in many TV recordings and Blu-ray rips could show patches of the old picture for a moment. They don't any more.
+
 ## 1.1.1 · 25 December 2026
 
 - Subtitles from Blu-rays, DVDs, TV recordings and DivX films show, and so do .sup and .idx/.sub files beside a film.

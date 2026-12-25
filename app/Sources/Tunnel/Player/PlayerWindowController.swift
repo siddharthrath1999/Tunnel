@@ -183,6 +183,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         // The sound carries on as the viewer left it: muted stays muted.
         next.setVolume(previous.volume)
         next.setMuted(previous.muted)
+        next.setSpeed(previous.speed)
         setChromeVisible(true)
         videoView.subtitleLift = 128
         next.start()
@@ -307,6 +308,15 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
             }
             return true
         }
+        if model.speedOpen { // the speed panel's keys
+            switch event.keyCode {
+            case 123: model.changeSpeed(faster: false)     // ←
+            case 124: model.changeSpeed(faster: true)      // →
+            case 36, 76, 49, 53: model.speedOpen = false   // return, enter, space, escape
+            default: return false
+            }
+            return true
+        }
         switch event.keyCode {
         case 49: model.togglePlay(from: "the space key")    // space
         case 123: model.skip(-model.skipSeconds)          // ←
@@ -329,6 +339,10 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
             case "c": model.toggleSubtitles()
             case "p": model.togglePictureInPicture()
             case "0": model.startOver()
+            case "<": model.changeSpeed(faster: false, pulse: true)
+            case ">": model.changeSpeed(faster: true, pulse: true)
+            case ",": model.stepFrame(forward: false, held: event.isARepeat)
+            case ".": model.stepFrame(forward: true, held: event.isARepeat)
             default: return false
             }
         }
@@ -350,6 +364,11 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     @objc func makeSubtitles(_ sender: Any?) { model.makeSubtitles() }
     @objc func togglePictureInPicture(_ sender: Any?) { model.togglePictureInPicture() }
     @objc func startOver(_ sender: Any?) { model.startOver() }
+    @objc func chooseSpeed(_ sender: NSMenuItem) { model.setSpeed(Double(sender.tag) / 100, pulse: true) }
+    @objc func slower(_ sender: Any?) { model.changeSpeed(faster: false, pulse: true) }
+    @objc func faster(_ sender: Any?) { model.changeSpeed(faster: true, pulse: true) }
+    @objc func nextFrame(_ sender: Any?) { model.stepFrame(forward: true, held: NSApp.currentEvent.map { $0.type == .keyDown && $0.isARepeat } ?? false) }
+    @objc func previousFrame(_ sender: Any?) { model.stepFrame(forward: false, held: NSApp.currentEvent.map { $0.type == .keyDown && $0.isARepeat } ?? false) }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
@@ -362,6 +381,10 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
             return model.selectedSubtitle != nil || model.subtitleTracks.contains { $0.enabled }
         case #selector(togglePictureInPicture(_:)):
             item.title = model.pictureInPictureActive ? "Exit Picture in Picture" : "Picture in Picture"
+        case #selector(chooseSpeed(_:)): item.state = Double(item.tag) / 100 == model.speed ? .on : .off
+        case #selector(slower(_:)): return model.speed > PlayerModel.speeds.first!
+        case #selector(faster(_:)): return model.speed < PlayerModel.speeds.last!
+        case #selector(nextFrame(_:)), #selector(previousFrame(_:)): return model.session.video != nil
         case #selector(makeSubtitles(_:)):
             item.title = model.makeSubtitlesTitle
             return model.subtitleWork == nil && model.canMakeSubtitles

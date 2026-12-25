@@ -158,6 +158,8 @@ struct ControlButton: View {
     var diameter: CGFloat = 50
     var variableValue: Double?
     var spin: Spin?
+    /// Shown instead of the icon, in Lamp ("1.5×").
+    var words: String?
     let action: () -> Void
     @State private var hovering = false
     @State private var presses = 0
@@ -181,9 +183,18 @@ struct ControlButton: View {
         .animation(.easeOut(duration: 0.16), value: hovering)
         .help(label)
         .accessibilityLabel(label)
+        .accessibilityValue(words ?? "")
     }
 
     @ViewBuilder private var icon: some View {
+        if let words {
+            Text(words).font(.system(size: 16, weight: .bold).monospacedDigit()).foregroundStyle(Color.lamp).fixedSize()
+        } else {
+            symbolIcon
+        }
+    }
+
+    @ViewBuilder private var symbolIcon: some View {
         let image = Image(systemName: symbol, variableValue: variableValue)
             .contentTransition(.symbolEffect(.replace.magic(fallback: .replace)))
         switch spin {
@@ -431,6 +442,61 @@ struct TimeLabel: View {
             .foregroundStyle(.white)
             .contentTransition(.numericText())
             .animation(.snappy(duration: 0.3), value: rollsWith)
+    }
+}
+
+// MARK: - Speed
+
+/// The speeds in a row, the one in use in Lamp. Each applies at once, and ← and → go through them.
+struct SpeedMenu: View {
+    @Bindable var model: PlayerModel
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(PlayerModel.speeds, id: \.self) { speed in
+                SpeedChoice(speed: speed, selected: model.speed == speed) { model.setSpeed(speed) }
+            }
+        }
+        .padding(12)
+        .environment(\.colorScheme, .dark)
+        .focusable()
+        .focusEffectDisabled()
+        .focused($focused)
+        .onAppear { focused = true }
+        .onKeyPress(keys: [.leftArrow, .rightArrow, .return, .space, .escape]) { press in
+            switch press.key {
+            case .leftArrow: model.changeSpeed(faster: false)
+            case .rightArrow: model.changeSpeed(faster: true)
+            default: model.speedOpen = false
+            }
+            return .handled
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Speed")
+    }
+}
+
+private struct SpeedChoice: View {
+    let speed: Double
+    let selected: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(speedText(speed))
+                .font(.system(size: 14, weight: selected ? .bold : .medium).monospacedDigit())
+                .foregroundStyle(selected ? Color.black.opacity(0.85) : .white)
+                .frame(width: 56, height: 34)
+                .background(Capsule().fill(selected ? Color.lamp : .white.opacity(hovering ? 0.16 : 0.06)))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(PressStyle())
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.14), value: hovering)
+        .accessibilityLabel(speed == 1 ? "Normal speed" : "\(speedText(speed)) speed")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

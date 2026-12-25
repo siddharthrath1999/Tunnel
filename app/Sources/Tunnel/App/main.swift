@@ -6,6 +6,6 @@ MainActor.assumeIsolated {
     let application = NSApplication.shared
     let delegate = AppDelegate()
     application.delegate = delegate // held weakly by AppKit
-    application.setActivationPolicy(.regular)
+    application.setActivationPolicy(SelfTest.inCorner ? .accessory : .regular)
     withExtendedLifetime(delegate) { application.run() }
 }

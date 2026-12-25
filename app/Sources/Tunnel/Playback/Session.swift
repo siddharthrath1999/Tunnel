@@ -42,6 +42,51 @@ enum SubtitleContent {
     case pictures(path: String, stream: Int32)
 }
 
+/// When pictures are shown, in order, around where the film is: for going frame by frame.
+struct FrameTimes {
+    private var times: [CMTime] = [] // sorted
+    /// Enough for the few seconds read ahead and those since the last full picture.
+    private static let most = 4_000
+
+    mutating func removeAll() { times.removeAll(keepingCapacity: true) }
+
+    mutating func add(_ time: CMTime) {
+        guard time.isValid else { return }
+        let at = index(after: time)
+        if at > 0, times[at - 1] == time { return }
+        times.insert(time, at: at)
+        if times.count > Self.most { times.removeFirst(times.count - Self.most) }
+    }
+
+    /// How many are at or before `time`.
+    private func index(after time: CMTime) -> Int {
+        var low = 0, high = times.count
+        while low < high {
+            let middle = (low + high) / 2
+            if times[middle] <= time { low = middle + 1 } else { high = middle }
+        }
+        return low
+    }
+
+    /// The picture on screen at `time`: the last to start by then (a hair early still counts).
+    func showing(at time: CMTime) -> CMTime? {
+        let at = index(after: time + CMTime(value: 1, timescale: 10_000))
+        return at > 0 ? times[at - 1] : nil
+    }
+
+    func after(_ time: CMTime) -> CMTime? {
+        let at = index(after: time + CMTime(value: 1, timescale: 10_000))
+        return at < times.count ? times[at] : nil
+    }
+
+    func before(_ picture: CMTime) -> CMTime? {
+        let at = index(after: picture)
+        return at > 1 ? times[at - 2] : nil
+    }
+
+    func count(after time: CMTime) -> Int { times.count - index(after: time) }
+}
+
 /// Everything mutable in a session is touched only on its serial `queue`.
 final class Session: @unchecked Sendable {
     let displayLayer = AVSampleBufferDisplayLayer()
@@ -143,6 +188,10 @@ final class Session: @unchecked Sendable {
     private var receivers: AnyObject?
     /// Bumped by every seek, so samples read for an earlier run are never shown.
     private var run = 0
+    /// The next compressed picture is the first after a jump.
+    private var firstSinceJump = false
+    /// The picture's own: a step forward hands its pictures over again, and leaves the sound be.
+    private var videoRun = 0
 
     /// `audio` picks an audio stream by index (default: one in `audioLanguage` when the film has
     /// it, else the file's default, else the first).
@@ -264,6 +313,7 @@ final class Session: @unchecked Sendable {
                 notes.append("subtitles: stream \(chosen.index) (\(cString(chosen.codec_name))) isn't supported yet")
             }
         }
+        audioRenderer.audioTimePitchAlgorithm = .timeDomain // made for voices, at any speed
         displayLayer.videoGravity = .resizeAspect
         displayLayer.preventsDisplaySleepDuringVideoPlayback = true
     }
@@ -369,12 +419,20 @@ final class Session: @unchecked Sendable {
     }
 
     var currentTime: Double { synchronizer.currentTime().seconds }
-    /// Whether the film is playing. A seek stops the clock for a moment while it
-    /// repositions; that stop isn't the viewer's, so it doesn't count (otherwise
-    /// the play button would flicker on every skip).
-    var isPlaying: Bool {
-        seekLock.lock(); defer { seekLock.unlock() }
-        return playingThroughSeek ?? (synchronizer.rate != 0)
+    /// Whether the film is playing. Apple's clock isn't asked: it stops for a moment while a seek
+    /// repositions (the play button would flicker on every skip), and says 0 for a moment after its
+    /// speed changes (a skip just then would leave the film paused).
+    var isPlaying: Bool { seekLock.lock(); defer { seekLock.unlock() }; return clockRuns }
+    private var clockRuns = false // guarded by `seekLock`, changed on `queue`
+
+    /// Starts or stops the clock, at `time` or where it is. Runs on `queue`.
+    private func runClock(_ runs: Bool, at time: CMTime? = nil) {
+        seekLock.lock(); clockRuns = runs; seekLock.unlock()
+        if let time {
+            synchronizer.setRate(runs ? speed : 0, time: time)
+        } else {
+            synchronizer.rate = runs ? speed : 0
+        }
     }
     /// The first video frame's time: where the timeline starts.
     var startTime: CMTime { firstVideoTime ?? .zero }
@@ -402,7 +460,17 @@ final class Session: @unchecked Sendable {
 
     func setPlaying(_ playing: Bool) {
         queue.async { [self] in
-            synchronizer.setRate(playing ? 1 : 0, time: synchronizer.currentTime())
+            runClock(playing, at: pausedAt ?? synchronizer.currentTime())
+            if playing { pausedAt = nil }
+        }
+    }
+
+    /// How fast the film plays: 1 is as it was made. Voices keep their pitch at any speed.
+    private var speed: Float = 1 // on `queue`
+    func setSpeed(_ value: Double) {
+        queue.async { [self] in
+            speed = Float(value)
+            if isPlaying { synchronizer.rate = speed }
         }
     }
 
@@ -418,7 +486,7 @@ final class Session: @unchecked Sendable {
                                   video: video != nil ? videoRenderer : nil,
                                   audio: audio != nil ? audioRenderer : nil)
                 receivers = r
-                r.start(session: self, run: run)
+                r.start(session: self, run: run, videoRun: videoRun)
             } else {
                 failureObserver = NotificationCenter.default.addObserver(
                     forName: AVSampleBufferVideoRenderer.didFailToDecodeNotification, object: videoRenderer, queue: nil
@@ -434,17 +502,19 @@ final class Session: @unchecked Sendable {
             // Give both renderers a moment to fill before the clock starts.
             queue.asyncAfter(deadline: .now() + 0.25) { [self] in
                 let from = seconds.map { CMTime(seconds: max(0, min($0, duration - 0.5)), preferredTimescale: 90_000) }
-                synchronizer.setRate(playing ? 1 : 0, time: from ?? firstVideoTime ?? .zero)
+                runClock(playing, at: from ?? firstVideoTime ?? .zero)
+                pausedAt = nil
             }
         }
     }
 
     func togglePause() {
         queue.async { [self] in
-            if synchronizer.rate == 0 {
-                synchronizer.setRate(1, time: synchronizer.currentTime())
+            if isPlaying {
+                runClock(false)
             } else {
-                synchronizer.rate = 0
+                runClock(true, at: pausedAt ?? synchronizer.currentTime())
+                pausedAt = nil
             }
         }
     }
@@ -455,24 +525,31 @@ final class Session: @unchecked Sendable {
         seekLock.lock(); latestSeek += 1; let mine = latestSeek; seekLock.unlock()
         queue.async { [self] in
             seekLock.lock(); let newest = mine == latestSeek; seekLock.unlock()
-            if newest { reposition(to: seconds) }
+            if newest {
+                frameTimes.removeAll()
+                reposition(to: seconds)
+            }
             completion?()
         }
     }
     private let seekLock = NSLock()
     private var latestSeek = 0
-    /// While a seek repositions: whether the film was playing before it (guarded by `seekLock`).
-    private var playingThroughSeek: Bool?
 
     /// Restarts reading and both renderers at `seconds`. Runs on `queue`. `earlier`: the subtitle
     /// lines that began before it, when they've been read already.
     private func reposition(to seconds: Double, earlier: [EarlierLine]? = nil) {
-        let playing = synchronizer.rate != 0
-        seekLock.lock(); playingThroughSeek = playing; seekLock.unlock()
-        defer { seekLock.lock(); playingThroughSeek = nil; seekLock.unlock() }
-        let target = CMTime(seconds: max(0, min(seconds, duration - 0.5)), preferredTimescale: 90_000)
+        reposition(to: CMTime(seconds: max(0, min(seconds, duration - 0.5)), preferredTimescale: 90_000), earlier: earlier)
+    }
+
+    /// `lead`: how much earlier to look for the full picture to start from.
+    private func reposition(to target: CMTime, lead: Double = 0, earlier: [EarlierLine]? = nil) {
+        let playing = isPlaying
         synchronizer.rate = 0
         run += 1
+        videoRun += 1
+        handedOver.removeAll()
+        clockSteps = 0
+        firstSinceJump = true
         if #available(macOS 27, *), let r = receivers as? Receivers {
             r.flush()
         } else {
@@ -488,21 +565,188 @@ final class Session: @unchecked Sendable {
         pendingAudio.removeAll()
         pictures?.flush()
         if let demuxer {
-            let rc = tn_demuxer_seek(demuxer, target.seconds)
+            let rc = tn_demuxer_seek(demuxer, max(0, target.seconds - lead))
             if rc < 0 { log("seek failed: \(engineErrorText(rc))") }
         }
         endOfFile = demuxer == nil
         seekTarget = target
+        // (Before the first picture is handed over: by the old clock it could be too late already,
+        // and the ones after it would show instead.)
+        synchronizer.setRate(0, time: target)
         if let subtitles, subtitle != nil { tn_subtitles_jumped(subtitles) }
-        if let earlier { add(earlier) } else { catchUpSubtitles(at: target.seconds) }
+        if let earlier {
+            add(earlier)
+        } else if lead == 0 || abs(target.seconds - caughtUpAt) > Self.catchUpWindow / 2 { // (a step has them already)
+            catchUpSubtitles(at: target.seconds)
+        }
         if #available(macOS 27, *), let r = receivers as? Receivers {
-            r.start(session: self, run: run)
+            r.start(session: self, run: run, videoRun: videoRun)
         } else {
             requestData()
             if video != nil { feed(video: true) }
             if audio != nil { feed(video: false) }
         }
-        synchronizer.setRate(playing ? 1 : 0, time: target)
+        synchronizer.setRate(playing ? speed : 0, time: target)
+        pausedAt = playing ? nil : target
+    }
+
+    // MARK: Frame by frame
+
+    /// When the pictures around the clock are shown, as they were read.
+    private var frameTimes = FrameTimes()
+
+    /// Steps asked for and not taken yet: on is more than 0, back less (guarded by `seekLock`).
+    private var stepsWaiting = 0
+    /// Where the film stands while it's paused, exactly.
+    private var pausedAt: CMTime?
+
+    /// Pauses, and shows the next picture (or the one before), exactly. Calls back on the main
+    /// thread with the new time, or nil when there's none that way. Quick presses add up: those
+    /// that come while one is being taken are taken together after it.
+    func step(forward: Bool, completion: @escaping @MainActor (Double?) -> Void) {
+        seekLock.lock(); stepsWaiting += forward ? 1 : -1; seekLock.unlock()
+        queue.async { [self] in
+            seekLock.lock(); let steps = stepsWaiting; stepsWaiting = 0; seekLock.unlock()
+            guard steps != 0 else { return }
+            let moved = steps > 0 ? stepOn(steps) : stepBack(-steps)
+            DispatchQueue.main.async { MainActor.assumeIsolated { completion(moved) } }
+        }
+    }
+
+    /// Runs on `queue`.
+    private func stepOn(_ steps: Int) -> Double? {
+        guard video != nil, demuxer != nil else { return nil }
+        if isPlaying { runClock(false) }
+        var now = pausedAt ?? synchronizer.currentTime()
+        readAhead(of: now, pictures: steps + 1)
+        // Paused as a picture was about to change, the next one is on screen already.
+        if pausedAt == nil, let next = frameTimes.after(now), (next - now).seconds < 0.02 { now = next }
+        // The next pictures are ready already: only the clock moves.
+        var moved = false
+        for _ in 0..<steps {
+            guard let next = frameTimes.after(now) else { break }
+            now = next
+            moved = true
+        }
+        guard moved else { return nil }
+        pausedAt = now
+        synchronizer.setRate(0, time: now)
+        if pictures != nil || burnIn != nil {
+            handOverAgain(from: now)
+        } else {
+            clockSteps += steps
+            if clockSteps > 1 {
+                reposition(to: now, lead: Self.stepLead)
+                return now.seconds
+            }
+            // The next one is nearly always decoded already. To be sure, and to have the one after
+            // it ready too, the film is read from here again once the key rests.
+            let mine = videoRun
+            queue.asyncAfter(deadline: .now() + 0.1) { [self] in
+                if mine == videoRun, pausedAt == now { reposition(to: now, lead: Self.stepLead) }
+            }
+        }
+        return now.seconds
+    }
+
+    /// Pictures stepped on since the last jump, for those Apple decodes. While the clock stands
+    /// still it decodes only a few ahead (just one in some films), and shows none after them.
+    private var clockSteps = 0
+
+    /// The last few pictures handed to Apple's renderer already decoded.
+    private var handedOver: [CMSampleBuffer] = []
+
+    /// Pictures that are decoded already, Apple's renderer takes only three ahead of the clock, and
+    /// asks for more only while it runs. So for a step, those from `time` on are handed over anew.
+    private func handOverAgain(from time: CMTime) {
+        func isOver(_ sample: CMSampleBuffer) -> Bool {
+            let from = sample.presentationTimeStamp, length = sample.duration
+            return from.isValid && (length.isValid ? from + length <= time : from < time)
+        }
+        pendingVideo = (handedOver + pendingVideo).filter { !isOver($0) }
+        handedOver.removeAll()
+        videoRun += 1
+        if #available(macOS 27, *), let r = receivers as? Receivers {
+            r.restartVideo(session: self, run: videoRun)
+        } else {
+            videoRenderer.flush()
+            requestData()
+            feed(video: true)
+        }
+    }
+
+    /// Reads until the times of so many pictures after `now` are known. (Compressed ones aren't
+    /// stored in the order they're shown, so a few more are read to be sure which is next.)
+    private func readAhead(of now: CMTime, pictures wanted: Int) {
+        let deadline = CACurrentMediaTime() + 1
+        guard let pictures else {
+            while !endOfFile, frameTimes.count(after: now) < wanted + Self.reorder, videoWaiting < pendingLimit { readPacket() }
+            return
+        }
+        while frameTimes.count(after: now) < wanted, CACurrentMediaTime() < deadline {
+            switch pictures.next(after: seekTarget, until: deadline) {
+            case .frame(let frame): if let sample = makeSample(frame) { pendingVideo.append(sample) }
+            case .later: return
+            case .wantsPackets:
+                guard !endOfFile else { return }
+                readPacket()
+            }
+        }
+    }
+
+    /// Runs on `queue`.
+    private func stepBack(_ steps: Int) -> Double? {
+        guard let video, demuxer != nil else { return nil }
+        if isPlaying { runClock(false) }
+        let now = pausedAt ?? synchronizer.currentTime()
+        func earlier() -> CMTime? {
+            guard var picture = frameTimes.showing(at: now) else { return nil }
+            for _ in 0..<steps {
+                guard let previous = frameTimes.before(picture) else { return nil }
+                picture = previous
+            }
+            return picture
+        }
+        if let target = earlier() {
+            reposition(to: target, lead: Self.stepLead)
+            return target.seconds
+        }
+        let length = 1 / (video.frame_rate_num > 0 && video.frame_rate_den > 0 ? Double(video.frame_rate_num) / Double(video.frame_rate_den) : 25)
+        readFrameTimes(until: now, from: now.seconds - (Double(steps) + 0.5) * length)
+        if let target = earlier() {
+            reposition(to: target, lead: Self.stepLead)
+            return target.seconds
+        }
+        // The film's first pictures; or the file doesn't say when its pictures are shown (Xvid in
+        // AVI), and it goes by their length, to a little after the start of the one wanted.
+        let shown = ((now - startTime).seconds / length + 0.01).rounded(.down)
+        let picture = max(0, shown - Double(steps))
+        reposition(to: startTime + CMTime(seconds: picture == 0 ? 0 : (picture + 0.25) * length, preferredTimescale: 90_000), lead: Self.stepLead)
+        return shown <= 0 ? nil : pausedAt?.seconds
+    }
+
+    /// Some files find a full picture by when it's decoded, which is a little before it's shown: a
+    /// step to the picture just before one would land on it instead, or start too late to decode it.
+    private static let stepLead = 0.4
+
+    /// Later pictures to know of before taking the nearest for the next: more than any film
+    /// stores out of order.
+    private static let reorder = 17
+
+    /// Notes when the pictures before `end` are shown, from a full picture at or before `start`,
+    /// without decoding them. (Reading has to start again somewhere after this.)
+    private func readFrameTimes(until end: CMTime, from start: Double) {
+        guard let demuxer, let info = video, tn_demuxer_seek(demuxer, max(0, start)) >= 0 else { return }
+        frameTimes.removeAll()
+        var packet = TNPacket()
+        var past = 0
+        while past < Self.reorder, tn_demuxer_read(demuxer, &packet) == 0 { // (pictures aren't stored in the order they're shown)
+            guard packet.stream_index == info.index else { continue }
+            let pts = streamTime(packet.pts, info)
+            guard pts.isValid else { return frameTimes.removeAll() } // some are missing: none are to be trusted
+            frameTimes.add(pts)
+            if pts > end { past += 1 }
+        }
     }
 
     // MARK: The line already on screen after a seek (#4)
@@ -519,6 +763,7 @@ final class Session: @unchecked Sendable {
     /// line came too late.
     private var catchUpReader: OpaquePointer? // TNDemuxer
     private let catchUpQueue = DispatchQueue(label: "app.tunnel.subtitle-catch-up", qos: .utility)
+    private var caughtUpAt = -Double.infinity
     /// The newest catch-up: an older one still reading stops (guarded by `seekLock`).
     private var catchUpRun = 0
     /// How far back a line still on screen can have begun: longer than nearly every line lasts.
@@ -551,6 +796,7 @@ final class Session: @unchecked Sendable {
     /// Runs on `queue`, once reading has moved to `target`.
     private func catchUpSubtitles(at target: Double) {
         seekLock.lock(); catchUpRun += 1; let mine = catchUpRun; seekLock.unlock()
+        caughtUpAt = target
         guard let info = subtitle, subtitles != nil, target > 0 else { return }
         let path = currentPath, picture = video, sound = audio, asked = CACurrentMediaTime()
         let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Double) ?? .infinity
@@ -638,7 +884,7 @@ final class Session: @unchecked Sendable {
     func nextSample(video isVideo: Bool, run wanted: Int) async -> NextSample {
         await withCheckedContinuation { continuation in
             queue.async { [self] in
-                guard wanted == run else { return continuation.resume(returning: .finished) }
+                guard wanted == (isVideo ? videoRun : run) else { return continuation.resume(returning: .finished) }
                 if let sample = nextSample(video: isVideo) {
                     continuation.resume(returning: .sample(sample))
                 } else if isVideo ? videoIsOver : endOfFile && pendingAudio.isEmpty {
@@ -667,8 +913,8 @@ final class Session: @unchecked Sendable {
     private func lostDrive(ejected: Bool) {
         guard away == nil, let handle = demuxer else { return }
         let time = currentTime
-        away = (time, synchronizer.rate != 0)
-        synchronizer.rate = 0
+        away = (time, isPlaying)
+        runClock(false)
         tn_demuxer_close(handle)
         demuxer = nil
         closeCatchUpReader()
@@ -726,7 +972,10 @@ final class Session: @unchecked Sendable {
             log("drive '\(name)' is back\(name == drive.name ? "" : " (it was '\(drive.name)')"); carrying on from \(clockText(away.time))")
             onNotice?(nil)
             reposition(to: away.time)
-            if away.playing { synchronizer.setRate(1, time: synchronizer.currentTime()) }
+            if away.playing {
+                runClock(true, at: synchronizer.currentTime())
+                pausedAt = nil
+            }
         }
     }
 
@@ -767,9 +1016,19 @@ final class Session: @unchecked Sendable {
         endOfFile && pendingVideo.isEmpty && (demuxer == nil || pictures?.isOver ?? true)
     }
 
-    /// The next sample for one renderer, reading as far as it takes; what's read for the other
-    /// one waits its turn. Nil when there's none for now.
+    /// The next sample for one renderer. Nil when there's none for now.
     private func nextSample(video isVideo: Bool) -> CMSampleBuffer? {
+        guard let sample = readSample(video: isVideo) else { return nil }
+        if isVideo, pictures != nil || burnIn != nil {
+            handedOver.append(sample)
+            if handedOver.count > 8 { handedOver.removeFirst() }
+        }
+        return sample
+    }
+
+    /// Reads as far as it takes for one renderer's next sample; what's read for the other one
+    /// waits its turn.
+    private func readSample(video isVideo: Bool) -> CMSampleBuffer? {
         // After a jump the engine may have many frames to pass over: it does that a little at a
         // time, so the sound and the next jump get theirs in between.
         let deadline = CACurrentMediaTime() + 0.03
@@ -835,6 +1094,7 @@ final class Session: @unchecked Sendable {
     /// A frame the engine decoded, for Apple's renderer. Runs on `queue`.
     private func makeSample(_ frame: PictureDecoder.Frame) -> CMSampleBuffer? {
         if firstVideoTime == nil, frame.pts.isValid { firstVideoTime = frame.pts }
+        frameTimes.add(frame.pts)
         let sample = burnIn != nil ? burnIn!.finished(frame.image, pts: frame.pts, duration: frame.duration)
             : wrapper.sample(frame.image, pts: frame.pts, duration: frame.duration)
         if sample == nil { reportOnce("video sample from a decoded frame") }
@@ -874,9 +1134,20 @@ final class Session: @unchecked Sendable {
             sampleSizeEntryCount: 1, sampleSizeArray: &size, sampleBufferOut: &sample)
         guard status == noErr, let sample else { reportOnce("video sample: \(status)"); return nil }
         if firstVideoTime == nil, pts.isValid { firstVideoTime = pts }
+        frameTimes.add(pts)
+        if firstSinceJump {
+            // A flush leaves the pictures decoded last in the decoder, and in films whose full
+            // pictures don't clear it themselves (many broadcasts and discs) the new ones could be
+            // built on those: half of one picture and half of another.
+            firstSinceJump = false
+            CMSetAttachment(sample, key: kCMSampleBufferAttachmentKey_ResetDecoderBeforeDecoding, value: kCFBooleanTrue,
+                            attachmentMode: kCMAttachmentMode_ShouldNotPropagate)
+        }
 
-        // Frames decoded only to reach a seek target are never shown.
-        let hide = seekTarget.map { pts.isValid && pts < $0 } ?? false
+        // Frames decoded only to reach a seek target are never shown. The one on screen as the
+        // jump lands is, however long it lasts.
+        let end = timing.duration.isValid ? pts + timing.duration : pts
+        let hide = seekTarget.map { pts.isValid && pts < $0 && end <= $0 } ?? false
         if !packet.keyframe || hide,
            let attachments = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: true),
            CFArrayGetCount(attachments) > 0 {

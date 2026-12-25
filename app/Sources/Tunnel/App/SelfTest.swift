@@ -52,6 +52,10 @@ enum SelfTest {
     static var enabled: Bool { mode != nil }
     static let trace = SoundTrace()
     private static var failures = 0
+    /// This test's window goes in a corner of the screen (`takeCorner`), over whatever is there. Only
+    /// an app without a Dock icon may put one over another app's full screen, and it doesn't take the
+    /// focus from whoever is using the Mac.
+    static var inCorner: Bool { enabled && ProcessInfo.processInfo.environment["TUNNEL_SLOT"] != nil }
 
     /// Before the player starts: watch every piece of sound as it's made.
     static func prepare(_ player: PlayerWindowController) {
@@ -63,6 +67,7 @@ enum SelfTest {
         } else {
             player.model.setMuted(true)
         }
+        if inCorner { takeCorner(player) }
         let trace = self.trace
         player.model.session.traceAudio = { trace.add($0, $1) }
         // The matching probe starts with no fingerprints kept (the tests' own folder, never the viewer's).
@@ -324,6 +329,89 @@ enum SelfTest {
         }
     }
 
+    /// TUNNEL_PROBE=steps, on a film from testdata/formats whose numbers count its pictures: 100 jumps
+    /// and steps at random while paused, and whether each lands on the very picture it should.
+    private static func probeSteps(_ player: PlayerWindowController) {
+        let model = player.model, context = CIContext()
+        func shown() -> Int? {
+            model.session.videoRenderer.displayedPixelBuffer().flatMap { buffer in
+                let image = CIImage(cvPixelBuffer: buffer)
+                return context.createCGImage(image, from: image.extent)
+            }.flatMap(pictureNumber)
+        }
+        var random = SystemRandomNumberGenerator(), wrong: [String] = [], flashes: [String] = [], offset: Int?
+        let count = 100
+        model.session.setPlaying(false)
+        func one(_ i: Int) {
+            guard i < count else {
+                check(wrong.isEmpty, "\(count) jumps and steps landed on the right picture\(wrong.isEmpty ? "" : ", but for \(wrong.count): \(wrong.joined(separator: "; "))")")
+                check(flashes.count <= 4, "no other picture flashes by on the way, or hardly ever (\(flashes.count) of \(count)\(flashes.isEmpty ? "" : ": \(flashes.prefix(12).joined(separator: "; "))"))")
+                return finish()
+            }
+            let kind = i % 10 == 0 ? "jump" : Bool.random(using: &random) ? "on" : "back"
+            let before = shown()
+            var passing: [Int] = [] // every picture on screen on the way
+            for look in 0..<28 { after(Double(look) * 0.01) { if let number = shown(), number != passing.last { passing.append(number) } } }
+            switch kind {
+            case "jump": model.seek(to: Double.random(in: 1.5...(model.duration - 2.5), using: &random))
+            default: model.stepFrame(forward: kind == "on")
+            }
+            after(0.3) {
+                let clock = model.session.currentTime * 24, number = shown()
+                // (A film's own clock may start part of a picture late. A jump may land on a full
+                // picture up to three later.)
+                let gap = number.map { Double($0) - clock } ?? -99
+                if offset == nil, kind != "jump", number != nil { offset = Int((gap * 100).rounded()) }
+                let right = kind == "jump" ? gap > -1.6 && gap < 3.2 : abs(gap - Double(offset ?? 0) / 100) < 0.3
+                if !right { wrong.append(String(format: "%@ to %.2f shows %@", kind, clock, number.map(String.init) ?? "none")) }
+                let strays = passing.filter { $0 != before && $0 != number }
+                // (A long jump may show the pictures that were next for a moment: nobody could tell.)
+                if !strays.isEmpty, kind != "jump" { flashes.append("\(kind) \(before ?? -1) to \(number ?? -1): \(strays.map(String.init).joined(separator: " "))") }
+                one(i + 1)
+            }
+        }
+        after(0.5) { one(0) }
+    }
+
+    /// TUNNEL_PROBE=speeds, on any film: twice as fast, half as fast, and through a pause, a jump and
+    /// a change of subtitles.
+    private static func probeSpeeds(_ player: PlayerWindowController) {
+        let model = player.model
+        model.seek(to: min(10, model.duration / 6))
+        /// How fast the clock really runs.
+        func measure(_ what: String, _ then: @escaping @MainActor () -> Void) {
+            after(0.7) {
+                let from = (model.session.currentTime, CACurrentMediaTime())
+                after(1) {
+                    let rate = (model.session.currentTime - from.0) / (CACurrentMediaTime() - from.1)
+                    check(model.isPlaying && abs(rate - model.speed) < 0.05, String(format: "%@ the film runs at %.2f× (asked for %.2f×)", what, rate, model.speed))
+                    then()
+                }
+            }
+        }
+        model.setSpeed(2)
+        measure("sped up,") {
+            model.togglePlay()
+            after(0.7) {
+                check(!model.isPlaying, "it pauses")
+                model.togglePlay()
+                measure("playing again,") {
+                    model.changeSpeed(faster: false)
+                    model.skip(-5) // (back: the shortest test films would end)
+                    measure("one step slower and after a skip,") {
+                        if model.subtitleTracks.contains(where: { $0.enabled }) { model.toggleSubtitles() }
+                        model.setSpeed(0.5)
+                        measure("at half speed with other subtitles,") {
+                            check(endsAtText(remaining: 60 / model.speed) == endsAtText(remaining: 120), "a minute at half speed ends two minutes from now")
+                            model.setSpeed(1)
+                            measure("back to normal,") { finish() }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /// TUNNEL_PROBE=menu, on testdata/tracks/Many Tracks.mkv (scripts/make-track-clips.sh: 24 subtitle
     /// files beside it): the Audio and Subtitles panel stays within the screen, its lists scrolling; the
     /// arrow keys move through it (not the film's place or volume), Return chooses, Escape closes. Keys
@@ -337,6 +425,40 @@ enum SelfTest {
                                                windowNumber: target.windowNumber, context: nil, characters: text,
                                                charactersIgnoringModifiers: text, isARepeat: false, keyCode: code) else { return }
             target.sendEvent(event)
+        }
+        /// The speed panel by keyboard, then the keys that need no panel.
+        func speedsByKeyboard() {
+            model.speedOpen = true
+            after(0.8) {
+                let panel = NSApp.windows.first { $0.isVisible && String(describing: type(of: $0)).contains("Popover") }
+                let time = model.time
+                check(panel != nil, "the speeds open")
+                for _ in 0..<2 { press(124, NSRightArrowFunctionKey, panel: panel) }
+                after(0.4) {
+                    check(model.speed == 1.5 && abs(model.time - time) < 1, "→ twice goes to 1.5×, not on in the film (\(speedText(model.speed)))")
+                    press(53, 27, panel: panel) // escape
+                    after(0.5) {
+                        check(!model.speedOpen, "Escape closes the speeds")
+                        press(47, Int(UnicodeScalar(">").value), panel: player.window)
+                        press(47, Int(UnicodeScalar(">").value), panel: player.window) // already the fastest
+                        after(0.3) {
+                            check(model.speed == 2, "> goes one faster, and no further than 2× (\(speedText(model.speed)))")
+                            for _ in 0..<3 { press(43, Int(UnicodeScalar("<").value), panel: player.window) }
+                            let from = model.time
+                            press(47, Int(UnicodeScalar(".").value), panel: player.window)
+                            after(0.5) {
+                                let on = model.time
+                                check(model.speed == 1 && on > from && on - from < 0.1, String(format: "< goes back to normal, and . is one picture on (%+.3f s)", on - from))
+                                press(43, Int(UnicodeScalar(",").value), panel: player.window)
+                                after(0.5) {
+                                    check(model.time < on && on - model.time < 0.1, String(format: ", is one picture back (%+.3f s)", model.time - on))
+                                    finish()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
         after(2) {
             check(model.subtitleTracks.count >= 20, "the film has \(model.subtitleTracks.count) subtitle tracks")
@@ -369,7 +491,7 @@ enum SelfTest {
                                 press(53, 27, panel: panel) // escape
                                 after(0.5) {
                                     check(!model.menuOpen, "Escape closes the panel")
-                                    finish()
+                                    speedsByKeyboard()
                                 }
                             }
                         }
@@ -417,6 +539,8 @@ enum SelfTest {
         if environment["TUNNEL_PROBE"] == "credits" { return probeCredits(player) }
         if environment["TUNNEL_PROBE"] == "credits-look" { return probeCreditsLook(player) }
         if environment["TUNNEL_PROBE"] == "menu" { return probeMenu(player) }
+        if environment["TUNNEL_PROBE"] == "steps" { return after(1.5) { probeSteps(player) } }
+        if environment["TUNNEL_PROBE"] == "speeds" { return after(1.5) { probeSpeeds(player) } }
         if environment["TUNNEL_PROBE"] == "matching" { return probeMatching(player) }
         if environment["TUNNEL_PROBE"] == "subtitles" { return probeSubtitles(player) }
         if environment["TUNNEL_PROBE"] == "subtitle-seek" { return probeSubtitleSeek(player) }
@@ -505,6 +629,15 @@ enum SelfTest {
             if !ok { failures += 1 }
             print("qa: \(ok ? "ok  " : "FAIL") \(what)")
         }
+        /// For checks that a person's own pointer or click upsets: one that fails while somebody is
+        /// using the Mac is passed over, and says so. (A test's own events don't count: they never
+        /// leave the app.)
+        func reportAlone(_ ok: Bool, _ what: String) {
+            let kinds: [CGEventType] = [.mouseMoved, .leftMouseDown, .leftMouseDragged, .scrollWheel, .keyDown]
+            let quiet = kinds.map { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }.min() ?? .infinity
+            if !ok, quiet < 6 { return print("qa: skip \(what): somebody is using the Mac") }
+            report(ok, what)
+        }
         /// A pointer event put on the app's own queue, so it takes the same path as one from a real mouse or trackpad.
         func post(_ type: NSEvent.EventType, _ point: NSPoint) {
             NSApp.postEvent(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
@@ -544,7 +677,8 @@ enum SelfTest {
             // Where things are, from the layout: the bar is 70 pt tall, 26 pt up, at most 1040 pt wide, with
             // 10 pt inside each end and 4 pt between items; play 58 pt, the skips 52, the rest 50.
             let barWidth = min(size.width - 56, 1040), x0 = (size.width - barWidth) / 2, cy = 26.0 + 35
-            enum Expect { case carriesOn, jumps(Double), opensMenu }
+            enum Expect { case carriesOn, jumps(Double), opensMenu, opensSpeed }
+            let hasSpeed = barWidth >= 820 // a smaller window's bar leaves the speed out
             var steps: [(String, NSPoint, Expect)] = [
                 ("the bar's left end", NSPoint(x: x0 + 8, y: cy), .carriesOn),
                 ("the bar's right end", NSPoint(x: x0 + barWidth - 8, y: cy), .carriesOn),
@@ -556,7 +690,7 @@ enum SelfTest {
                 ("Back 10 seconds", x0 + 10 + 58 + 4 + 26, 26, .jumps(-10)),
                 ("Forward 10 seconds", x0 + 10 + 58 + 4 + 52 + 4 + 26, 26, .jumps(10)),
                 ("Audio and subtitles", x0 + barWidth - 10 - 50 - 4 - 50 - 4 - 25, 25, .opensMenu),
-            ]
+            ] + (hasSpeed ? [("Speed", x0 + barWidth - 10 - 3 * 50 - 3 * 4 - 25, 25, .opensSpeed)] : [])
             for (name, x, r, expect) in buttons {
                 steps.append(("\(name), its bottom edge", NSPoint(x: x, y: cy - r + 2), expect))
                 steps.append(("\(name), its bottom-left corner", NSPoint(x: x - r + 3, y: cy - r + 3), expect))
@@ -595,6 +729,10 @@ enum SelfTest {
                             ok = ok && model.menuOpen
                             note += model.menuOpen ? ", menu opened" : ", NO MENU"
                             model.menuOpen = false
+                        case .opensSpeed:
+                            ok = ok && model.speedOpen
+                            note += model.speedOpen ? ", speeds opened" : ", NO SPEEDS"
+                            model.speedOpen = false
                         }
                         report(ok, "a click on \(label) (\(Int(point.x)),\(Int(point.y))): \(note)")
                         if model.isPlaying != before.playing { model.togglePlay() }
@@ -610,7 +748,7 @@ enum SelfTest {
                                                context: nil, eventNumber: testEventNumber, clickCount: 0, pressure: 0)!
                 NSApp.postEvent(event, atStart: false) // through the app's queue, like a real pointer move
             }
-            let speaker = NSPoint(x: x0 + barWidth - 10 - 3 * 50 - 3 * 4 - 25, y: cy)
+            let speaker = NSPoint(x: x0 + barWidth - 10 - (hasSpeed ? 4 : 3) * 54 - 25, y: cy)
             // Waits until `condition` holds or `within` seconds pass, then says which: a busy Mac can
             // take a while to deliver the pointer's moves, so no fixed wait decides a check.
             @MainActor func waitFor(_ condition: @escaping @MainActor () -> Bool, within: Double,
@@ -630,7 +768,7 @@ enum SelfTest {
                 move(NSPoint(x: size.width / 2, y: size.height / 2))
                 after(0.3) { move(speaker) }
                 waitFor({ !hovers || model.volumeOpen }, within: 3) { opened in
-                if hovers { report(opened, "resting on the speaker opens the volume level") }
+                if hovers { reportAlone(opened, "resting on the speaker opens the volume level") }
                 // Up into the level (it sits 72 pt above the speaker's bottom, 150 pt tall), 6 pt at a time.
                 let steps = Array(stride(from: cy, through: 26 + 9 + 72 + 75, by: 6))
                 for (i, y) in steps.enumerated() {
@@ -638,10 +776,10 @@ enum SelfTest {
                 }
                 after(Double(steps.count) * 0.03 + 0.4) {
                 waitFor({ !hovers || model.volumeOpen }, within: 1.5) { stayed in
-                if hovers { report(stayed, "moving up into the level keeps it open") }
+                if hovers { reportAlone(stayed, "moving up into the level keeps it open") }
                 move(NSPoint(x: size.width / 2, y: size.height / 2))
                 waitFor({ !model.volumeOpen }, within: 3) { closed in
-                    if hovers { report(closed, "leaving the level closes it") }
+                    if hovers { reportAlone(closed, "leaving the level closes it") }
                     let picture = NSPoint(x: size.width / 2, y: size.height / 2)
                     guard NSApp.isActive else {
                         // Someone else's app is in front, so macOS won't bring a window forward for a test's
@@ -672,17 +810,17 @@ enum SelfTest {
                     other.isReleasedWhenClosed = false
                     other.makeKeyAndOrderFront(nil)
                     after(0.5) {
-                        report(!window.isKeyWindow, "another window took the focus")
+                        reportAlone(!window.isKeyWindow, "another window took the focus")
                         let before = model.isPlaying
                         click(picture)
                         after(1.0) {
-                            report(model.isPlaying == before && window.isKeyWindow,
+                            reportAlone(model.isPlaying == before && window.isKeyWindow,
                                    "a first click on the picture of a window that isn't in front brings it forward and leaves the film playing")
                             if model.isPlaying != before { model.togglePlay() }
                             let now = model.isPlaying
                             click(picture)
                             after(1.0) {
-                                report(model.isPlaying != now, "then a click on the picture \(now ? "pauses" : "plays") the film")
+                                reportAlone(model.isPlaying != now, "then a click on the picture \(now ? "pauses" : "plays") the film")
                                 if model.isPlaying != now { model.togglePlay() }
                                 other.close()
                                 print("qa: clicks and hover: \(failures == 0 ? "all passed" : "\(failures) failed")")
@@ -1565,13 +1703,19 @@ enum SelfTest {
         let model = player.model
         let name = model.url.deletingPathExtension().lastPathComponent
         var looks: [(what: String, clock: Double, number: Int?)] = []
-        takeCorner(player)
+        var hidden = 0
         func look(_ what: String, _ next: @escaping @MainActor () -> Void) {
-            // Behind a full-screen app macOS doesn't draw this window at all: that's not the film's fault.
+            // Where macOS can't show this window it doesn't draw it at all: that's not the film's fault.
             if let window = player.window, !window.occlusionState.contains(.visible) {
-                print("self-test: this window can't be seen")
-                return finish()
+                hidden += 1
+                guard hidden < 15 else {
+                    print("self-test: this window can't be seen (\(window.frame), on the space showing: \(window.isOnActiveSpace), alpha \(window.alphaValue))")
+                    return finish()
+                }
+                window.orderFrontRegardless()
+                return after(0.2) { look(what, next) }
             }
+            hidden = 0
             model.session.setPlaying(false) // Apple hands over the picture on screen only while paused
             after(0.4) {
                 let shown = model.session.videoRenderer.displayedPixelBuffer().flatMap { buffer in
@@ -1591,6 +1735,72 @@ enum SelfTest {
                 model.session.setPlaying(true)
                 next()
             }
+        }
+        let context = CIContext()
+        func numberShown() -> Int? {
+            model.session.videoRenderer.displayedPixelBuffer().flatMap { buffer in
+                let image = CIImage(cvPixelBuffer: buffer)
+                return context.createCGImage(image, from: image.extent)
+            }.flatMap(pictureNumber)
+        }
+        /// Frame by frame: on and back, one at a time over a full picture, then as fast as a held key.
+        func frameByFrame(_ next: @escaping @MainActor () -> Void) {
+            let each = name.contains("interlaced") ? 2 : 1 // pictures that hold two numbers
+            let uneven = name.contains("two fields") // 25 pictures a second, numbered 24 a second: one number comes twice
+            let ways = [true, true, false, false, false, false, false, false]
+            var seen: [Int?] = [], slowest = 0.0
+            /// Waits for another picture than `old` (a second at most), and how long that took.
+            func wait(past old: Int?, _ then: @escaping @MainActor (Int?) -> Void) {
+                let asked = CACurrentMediaTime()
+                func look() {
+                    let number = numberShown()
+                    guard number == old, CACurrentMediaTime() - asked < 1 else {
+                        slowest = max(slowest, CACurrentMediaTime() - asked)
+                        return after(0.1) { then(numberShown()) }
+                    }
+                    after(0.02) { look() }
+                }
+                look()
+            }
+            func one(_ i: Int) {
+                seen.append(numberShown())
+                guard i < ways.count else { return held() }
+                model.stepFrame(forward: ways[i])
+                wait(past: seen.last!) { _ in one(i + 1) }
+            }
+            func held() {
+                let numbers = seen.compactMap { $0 }
+                let moves = zip(numbers, numbers.dropFirst()).map { $1 - $0 }
+                let off = zip(moves, ways).filter { $0 != ($1 ? each : -each) }
+                check(numbers.count == seen.count && (uneven ? off.count <= 1 && off.allSatisfy { $0.0 == 0 } : off.isEmpty),
+                      "“\(name)”: frame by frame, two on and six back: \(numbers.map(String.init).joined(separator: " ")) (\(Int(slowest * 1000)) ms at most)")
+                let from = numberShown()
+                var on: Int?
+                let started = model.session.currentTime
+                for i in 0..<16 { after(Double(i) * 0.05) { model.stepFrame(forward: true, held: true) } }
+                after(1.2) {
+                    on = numberShown()
+                    for i in 0..<5 { after(Double(i) * 0.15) { model.stepFrame(forward: false, held: true) } }
+                    after(1.4) {
+                        let back = numberShown()
+                        // (A press that comes too soon after the last is passed over, as it is for a viewer.)
+                        let ahead = from.flatMap { f in on.map { ($0 - f) / each } } ?? 0, behind = on.flatMap { o in back.map { (o - $0) / each } } ?? 0
+                        check((10...16).contains(ahead) && (3...5).contains(behind),
+                              "and with the key held, on by \(ahead) of sixteen and back by \(behind) of five")
+                        if let from, let back {
+                            // (By how much they moved: a film's own clock may start a little after 0.)
+                            let gap = model.session.currentTime - started - Double(back - from) / 24
+                            check(abs(gap) < 0.045, String(format: "the clock moved with the picture (%+.3f s)", gap))
+                        }
+                        check(!model.isPlaying && !model.showPauseScreen, "the film stays paused, the picture clear")
+                        model.session.setPlaying(true)
+                        next()
+                    }
+                }
+            }
+            model.session.setPlaying(false)
+            model.seek(to: 98.5 / 24)
+            after(0.8) { one(0) }
         }
         func saysSo() {
             let title = model.notice?.title ?? "nothing"
@@ -1672,10 +1882,10 @@ enum SelfTest {
                         model.session.setPlaying(false)
                         after(0.2) {
                             model.seek(to: model.duration * 0.45)
-                            after(0.6) { look("after a jump while paused") { burnedIn {
+                            after(0.6) { look("after a jump while paused") { frameByFrame { burnedIn {
                                 model.seek(to: model.duration - 2.5)
                                 after(0.8) { look("near the end", theEnd) }
-                            } } }
+                            } } } }
                         }
                     } }
                 } } } }
@@ -1684,14 +1894,19 @@ enum SelfTest {
     }
 
     /// macOS stops drawing a window it can't see, so several tests at once each take their own
-    /// corner of the screen, above everything else (TUNNEL_SLOT, 0 to 3).
+    /// corner of the screen, above everything else (TUNNEL_SLOT, 0 to 3), another app's full-screen
+    /// window too. They're all but see-through and let every click by, so they're in nobody's way.
     private static func takeCorner(_ player: PlayerWindowController) {
         guard let window = player.window, let slot = Int(ProcessInfo.processInfo.environment["TUNNEL_SLOT"] ?? ""),
               let screen = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame else { return }
         let size = NSSize(width: 480, height: 270)
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         window.level = .floating
+        window.alphaValue = 0.02
+        window.ignoresMouseEvents = true
         window.setFrame(NSRect(x: slot % 2 == 0 ? screen.minX : screen.maxX - size.width,
                                y: slot / 2 == 0 ? screen.minY : screen.maxY - size.height, width: size.width, height: size.height), display: true)
+        window.orderFrontRegardless()
     }
 
     /// How many pictures Apple has really put on screen since the film opened.
@@ -1857,7 +2072,6 @@ enum SelfTest {
     static func probeDiscSubtitles(_ player: PlayerWindowController) {
         let model = player.model, folder = ProcessInfo.processInfo.environment["TUNNEL_PICTURES_DIR"]
         let name = model.url.deletingPathExtension().lastPathComponent
-        takeCorner(player)
         func shownPicture() -> CGImage? {
             model.session.videoRenderer.displayedPixelBuffer().flatMap { buffer in
                 let image = CIImage(cvPixelBuffer: buffer)
@@ -2321,6 +2535,20 @@ enum SelfTest {
                         .background(RoundedRectangle(cornerRadius: 18).fill(Color(white: 0.13)))
                         .environment(\.colorScheme, .dark),
                       to: folder.appendingPathComponent("menu.png"))
+                model.setSpeed(1.5)
+                write(scene(OverlayPreview(pulse: Pulse(kind: .speed(1.5)))), to: folder.appendingPathComponent("player-14-speed.png"))
+                write(scene(OverlayPreview(pulse: Pulse(kind: .frame(2465.208, forward: true)), controlsHidden: true)),
+                      to: folder.appendingPathComponent("player-15-frame.png"))
+                for (width, name) in [(860.0, "16-medium"), (700.0, "17-small"), (640.0, "18-smallest")] {
+                    model.setSpeed(width == 640 ? 1.5 : 1)
+                    write(PlayerOverlay(model: model).frame(width: width, height: width * 9 / 16).background(Color(white: 0.25))
+                            .environment(\.glassRendering, .drawn).environment(\.overlayPreview, OverlayPreview()),
+                          to: folder.appendingPathComponent("player-\(name).png"))
+                }
+                write(SpeedMenu(model: model)
+                        .background(RoundedRectangle(cornerRadius: 18).fill(Color(white: 0.13)))
+                        .environment(\.colorScheme, .dark),
+                      to: folder.appendingPathComponent("speeds.png"))
             }
         }
     }

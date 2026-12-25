@@ -22,7 +22,8 @@ final class NowPlaying {
             MPMediaItemPropertyTitle: model.title,
             MPMediaItemPropertyPlaybackDuration: model.duration,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: model.seekTarget ?? model.time,
-            MPNowPlayingInfoPropertyPlaybackRate: model.isPlaying ? 1.0 : 0.0,
+            MPNowPlayingInfoPropertyPlaybackRate: model.isPlaying ? model.speed : 0.0,
+            MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.video.rawValue,
         ]
         if let detail = model.detail { info[MPMediaItemPropertyArtist] = detail }
@@ -80,6 +81,11 @@ final class NowPlaying {
         // The keyboard's ⏮ and ⏭ keys: a skip for now; the next episode once Up Next exists.
         on(commands.nextTrackCommand) { model, _ in model.skip(model.skipSeconds) }
         on(commands.previousTrackCommand) { model, _ in model.skip(-model.skipSeconds) }
+        commands.changePlaybackRateCommand.supportedPlaybackRates = PlayerModel.speeds.map { NSNumber(value: $0) }
+        on(commands.changePlaybackRateCommand) { model, event in
+            guard let rate = (event as? MPChangePlaybackRateCommandEvent)?.playbackRate, rate > 0 else { return }
+            model.setSpeed(PlayerModel.speeds.min { abs($0 - Double(rate)) < abs($1 - Double(rate)) } ?? 1)
+        }
         on(commands.changePlaybackPositionCommand) { model, event in
             if let event = event as? MPChangePlaybackPositionCommandEvent { model.seek(to: event.positionTime) }
         }

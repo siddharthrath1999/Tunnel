@@ -19,7 +19,7 @@ enum NextSample {
 final class Receivers {
     private let video: AVSampleBufferVideoRenderer.Receiver?
     private let audio: AVSampleBufferAudioRenderer.Receiver?
-    private var feeders: [Task<Void, Never>] = []
+    private var feeders: (video: Task<Void, Never>?, audio: Task<Void, Never>?)
     private var watchers: [Task<Void, Never>] = []
     private let lock = NSLock()
     private var state = (video: "waiting", audio: "waiting")
@@ -34,28 +34,36 @@ final class Receivers {
     }
 
     deinit {
-        (feeders + watchers).forEach { $0.cancel() }
+        feeders.video?.cancel()
+        feeders.audio?.cancel()
+        watchers.forEach { $0.cancel() }
     }
 
     /// Starts one task per receiver for the session's current run.
-    func start(session: Session, run: Int) {
+    func start(session: Session, run: Int, videoRun: Int) {
         lock.lock()
-        feeders.forEach { $0.cancel() }
-        feeders = []
-        lock.unlock()
-        var tasks: [Task<Void, Never>] = []
-        if let video { tasks.append(feed(video, session: session, run: run)) }
-        if let audio { tasks.append(feed(audio, session: session, run: run)) }
+        defer { lock.unlock() }
+        feeders.video?.cancel()
+        feeders.audio?.cancel()
+        feeders = (video.map { feed($0, session: session, run: videoRun) }, audio.map { feed($0, session: session, run: run) })
+    }
+
+    /// Drops the pictures enqueued and starts on them again; the sound isn't touched.
+    func restartVideo(session: Session, run: Int) {
+        guard let video else { return }
         lock.lock()
-        feeders = tasks
-        lock.unlock()
+        defer { lock.unlock() }
+        feeders.video?.cancel()
+        video.flush()
+        feeders.video = feed(video, session: session, run: run)
     }
 
     /// Drops everything enqueued, for a seek; the session then starts a new run.
     func flush() {
         lock.lock()
-        feeders.forEach { $0.cancel() }
-        feeders = []
+        feeders.video?.cancel()
+        feeders.audio?.cancel()
+        feeders = (nil, nil)
         lock.unlock()
         video?.flush()
         audio?.flush()

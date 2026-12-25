@@ -2,7 +2,7 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
-## 1.2 · being built
+## 1.2 · 26 December 2026
 
 - Play from half speed to twice as fast, voices at their own pitch: the gauge in the bar, < and > on the keyboard, or Playback > Speed. The next episode keeps the speed, and "Ends at" counts with it.
 - Go through a film picture by picture, on and back: . and , on the keyboard (hold them to run), or the Playback menu.

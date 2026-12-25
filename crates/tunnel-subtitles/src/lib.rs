@@ -18,7 +18,7 @@ mod srt;
 
 pub use file::{Event, Parsed, parse};
 pub use lines::{Line, Lines, plain_from_ass, plain_from_srt};
-pub use srt::{SRT_HEADER, srt_to_ass_text};
+pub use srt::{SRT_HEADER, srt_to_ass_text, timed_text};
 
 /// The subtitle formats this crate renders.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

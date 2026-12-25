@@ -129,10 +129,14 @@ final class BurnIn {
               let target = makeBuffer(like: image)
         else { return image }
         let base = CIImage(cvPixelBuffer: image)
-        // Core Image counts from the bottom left; libass from the top left.
-        let placed = CIImage(cgImage: overlay).transformed(by: CGAffineTransform(
-            translationX: CGFloat(caption.x),
-            y: base.extent.height - CGFloat(caption.y) - CGFloat(caption.height)))
+        // Core Image counts from the bottom left; the engine from the top left. A disc's subtitles
+        // are drawn at another size than they were made in.
+        let placed = CIImage(cgImage: overlay)
+            .transformed(by: CGAffineTransform(scaleX: CGFloat(caption.width) / CGFloat(overlay.width),
+                                               y: CGFloat(caption.height) / CGFloat(overlay.height)))
+            .transformed(by: CGAffineTransform(
+                translationX: CGFloat(caption.x),
+                y: base.extent.height - CGFloat(caption.y) - CGFloat(caption.height)))
         CVBufferPropagateAttachments(image, target)
         context.render(placed.composited(over: base), to: target, bounds: base.extent, colorSpace: colorSpace)
         framesWithCaptions += 1

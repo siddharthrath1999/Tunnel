@@ -28,7 +28,8 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
 - [x] 1.1 built: the formats still missing, and Skip Credits for films (25 Dec, D56)
 - [x] 1.1 checked on screen: all 33 test films, the player and the library (25 Dec)
 - [x] 1.1 out (25 Dec, D57)
-- [ ] Next: 1.2, from the [Roadmap](Roadmap.md)
+- [x] 1.2, first piece: subtitles from Blu-rays, DVDs and TV, and subtitle files that really show (25 Dec, D58)
+- [ ] The rest of 1.2: speed and frame step, chapters on the timeline, cleaner TV recordings, fixing a wrong match
 
 ## The notes
 

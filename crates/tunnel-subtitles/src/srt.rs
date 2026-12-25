@@ -35,11 +35,53 @@ pub fn srt_to_ass_text(text: &str) -> String {
         match c {
             '\r' => {}
             '\n' => out.push_str("\\N"),
+            '&' if let Some((written, plain)) = entity(rest) => {
+                out.push_str(plain);
+                rest = &rest[written.len()..];
+                continue;
+            }
             _ => out.push(c),
         }
         rest = &rest[c.len_utf8()..];
     }
     out
+}
+
+/// A character WebVTT has to write out, at the start of `text`.
+fn entity(text: &str) -> Option<(&'static str, &'static str)> {
+    [
+        ("&amp;", "&"),
+        ("&lt;", "<"),
+        ("&gt;", ">"),
+        ("&nbsp;", "\u{a0}"),
+        ("&lrm;", "\u{200e}"),
+        ("&rlm;", "\u{200f}"),
+    ]
+    .into_iter()
+    .find(|(written, _)| text.starts_with(written))
+}
+
+/// The words in one of an MP4 film's subtitles: their length in two bytes, the text, then its
+/// styling, which is left out. `None` for the empty ones that fill the gaps.
+pub fn timed_text(packet: &[u8]) -> Option<String> {
+    let size = usize::from(u16::from_be_bytes([*packet.first()?, *packet.get(1)?]));
+    let text = &packet[2..packet.len().min(2 + size)];
+    let wide = |of: fn([u8; 2]) -> u16| {
+        let units: Vec<u16> = text[2..]
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|b| of(*b))
+            .collect();
+        String::from_utf16_lossy(&units)
+    };
+    let text = match text {
+        [0xFE, 0xFF, ..] => wide(u16::from_be_bytes),
+        [0xFF, 0xFE, ..] => wide(u16::from_le_bytes),
+        _ => String::from_utf8_lossy(text).into_owned(),
+    };
+    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    (!text.trim().is_empty()).then_some(text)
 }
 
 fn tag_to_ass(tag: &str) -> String {
@@ -79,7 +121,43 @@ fn font_colour(tag: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::srt_to_ass_text;
+    use super::*;
+
+    #[test]
+    fn characters_written_out_become_themselves() {
+        assert_eq!(
+            srt_to_ass_text("Salt &amp; pepper &lt;3&gt;"),
+            "Salt & pepper <3>"
+        );
+        assert_eq!(srt_to_ass_text("AT&T & co"), "AT&T & co");
+        assert_eq!(
+            srt_to_ass_text("<v Mara>Hello <c.yellow>there</c>"),
+            "Hello there"
+        );
+    }
+
+    #[test]
+    fn mp4_text_loses_its_length_and_styling() {
+        let packet = [
+            &[0, 11][..],
+            b"Hello\rthere",
+            &[0, 0, 0, 8, b's', b't', b'y', b'l'],
+        ]
+        .concat();
+        assert_eq!(timed_text(&packet).as_deref(), Some("Hello\nthere"));
+        assert_eq!(
+            timed_text(&[0, 6, 0xFE, 0xFF, 0x51, 0xFA, 0x53, 0xE3]).as_deref(),
+            Some("出口")
+        );
+        assert_eq!(
+            timed_text(&[0, 9, b'H', b'i']).as_deref(),
+            Some("Hi"),
+            "cut short"
+        );
+        for empty in [&[0, 0][..], &[0], &[], &[0, 1, b' ']] {
+            assert_eq!(timed_text(empty), None);
+        }
+    }
 
     #[test]
     fn tags_and_line_breaks() {

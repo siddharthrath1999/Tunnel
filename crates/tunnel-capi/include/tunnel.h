@@ -111,21 +111,27 @@ int32_t tn_demuxer_seek(TNDemuxer *demuxer, double seconds);
    second reader of one subtitle track. */
 int32_t tn_demuxer_read_only(TNDemuxer *demuxer, int32_t stream_index);
 
-/* Subtitles (prototype 3): one track rendered by libass into a premultiplied
- * BGRA image (blue, green, red, alpha in memory) for an overlay above the
- * video. Safe to use from several threads. */
+/* Subtitles (prototype 3): one track, drawn by libass or kept as pictures on
+ * the disc (Blu-ray, DVD, TV, DivX), as a premultiplied BGRA image (blue,
+ * green, red, alpha in memory) for an overlay above the video. Safe to use
+ * from several threads. */
 typedef struct TNSubtitles TNSubtitles;
 typedef struct TNSubtitleImage {
-    int32_t x, y;                 /* top left, in frame pixels */
-    int32_t width, height, stride;
+    int32_t x, y, width, height;  /* where it goes, in frame pixels */
+    int32_t pixel_width, pixel_height, stride; /* the picture's own size: a disc's is scaled to fit */
     bool changed;                 /* differs from the previous render */
     const uint8_t *pixels;        /* valid until the next render or size change */
 } TNSubtitleImage;
-/* Opens a text subtitle stream (ASS or SRT) with the file's fonts; 0 or a negative error. */
+/* Opens a subtitle stream: text (ASS or SRT) with the file's fonts, or pictures; 0 or a negative error. */
 int32_t tn_subtitles_open(const TNDemuxer *demuxer, int32_t stream_index, TNSubtitles **out);
 void tn_subtitles_close(TNSubtitles *subtitles);
 /* A subtitle file the viewer has (SRT, WebVTT, ASS or SSA), as UTF-8 text ending in a zero byte. */
 int32_t tn_subtitles_open_text(const char *text, TNSubtitles **out);
+/* A file of picture subtitles beside a film (.sup, or .idx with its .sub): language `stream` of
+   it, read whole. The film's picture is `width` x `height` pixels, each `pixel_shape` wide for
+   its height. */
+int32_t tn_subtitles_open_pictures(const char *path, int32_t stream, int32_t width, int32_t height,
+                                   double pixel_shape, TNSubtitles **out);
 /* How many lines the track holds, and their start and end times (seconds, the file's own time). */
 int32_t tn_subtitles_cue_count(const TNSubtitles *subtitles);
 size_t tn_subtitles_cue_times(const TNSubtitles *subtitles, double *out, size_t capacity);
@@ -138,6 +144,10 @@ void tn_subtitles_set_text_scale(TNSubtitles *subtitles, double scale);
 void tn_subtitles_set_size(TNSubtitles *subtitles, int32_t frame_width, int32_t frame_height,
                            int32_t video_width, int32_t video_height);
 void tn_subtitles_add_packet(TNSubtitles *subtitles, const TNPacket *packet);
+/* The same for a packet a second reader fetched from just before a jump's target. */
+void tn_subtitles_add_earlier_packet(TNSubtitles *subtitles, const TNPacket *packet);
+/* Reading goes on somewhere else in the film. */
+void tn_subtitles_jumped(TNSubtitles *subtitles);
 /* 1 with `out` filled when subtitles are on screen at `time_ms`, 0 when none are. */
 int32_t tn_subtitles_render(TNSubtitles *subtitles, int64_t time_ms, TNSubtitleImage *out);
 

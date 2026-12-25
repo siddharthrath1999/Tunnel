@@ -7,6 +7,8 @@ import SwiftUI
 final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
     private(set) var model: PlayerModel
     private let videoView = VideoView()
+    /// The subtitles on screen (for the self-test).
+    var shownSubtitle: (image: CGImage, place: CGRect)? { videoView.shownSubtitle }
     private var pointerMonitor: Any?
     private var clickMonitor: Any?
 

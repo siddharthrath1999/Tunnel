@@ -39,7 +39,7 @@ enum ViewerMemory {
 
     /// A film is known by its name and size, so a renamed or moved drive keeps its place.
     static func key(for url: URL) -> String {
-        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        let size = FilmSizes.of(url.path) ?? (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         return key(name: url.lastPathComponent, size: Int64(size))
     }
 

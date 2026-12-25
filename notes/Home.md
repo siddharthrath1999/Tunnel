@@ -1,6 +1,6 @@
 # Tunnel
 
-A free, open-source video player for Apple silicon Macs: a great player plus your own library, built from folders on your Mac and external drives.
+A free, open-source video player for Apple silicon Macs: a great player plus your own library, built from folders on your Mac, external drives and network drives.
 
 **Latest: 1.2 · 26 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.2.0), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
 
@@ -36,7 +36,7 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] New films join the library by themselves (D66)
   - [x] Sound and subtitle choices remembered for each film and show (D67)
   - [x] What did they say? (D68)
-  - [ ] Films on network drives
+  - [x] Films on network drives (D69), tested with a pretend one: a real NAS is still to try
   - [ ] Speed and power measured against VLC
 
 ## The notes

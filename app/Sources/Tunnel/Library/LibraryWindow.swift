@@ -95,7 +95,7 @@ private struct LibrarySidebar: View {
                         Label {
                             Text(drive.name).lineLimit(1).truncationMode(.middle)
                         } icon: {
-                            Image(systemName: drive.connected ? "externaldrive.fill" : "externaldrive.badge.xmark")
+                            Image(systemName: !drive.connected ? "externaldrive.badge.xmark" : drive.isNetwork ? "externaldrive.connected.to.line.below.fill" : "externaldrive.fill")
                         }
                         .foregroundStyle(drive.connected ? .primary : .secondary)
                         .help(drive.connected ? drive.free.map { "\(drive.name): \(sizeText($0)) free" } ?? drive.name : "\(drive.name): not connected")
@@ -1031,7 +1031,7 @@ private struct FirstRunView: View {
                     Choice(title: "Add a folder", detail: "A folder on this Mac, such as Movies.", symbol: "folder") {
                         model.chooseFolders(startingAt: FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask).first)
                     }
-                    Choice(title: "Add a drive", detail: "An external drive. Tunnel remembers it, even when it’s unplugged.", symbol: "externaldrive") {
+                    Choice(title: "Add a drive", detail: "An external or network drive. Tunnel remembers it, even when it’s away.", symbol: "externaldrive") {
                         model.chooseFolders(startingAt: URL(fileURLWithPath: "/Volumes"))
                     }
                 }
@@ -1041,7 +1041,7 @@ private struct FirstRunView: View {
                         Text("Drives connected now").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
                         ForEach(drives, id: \.uuid) { drive in
                             HStack {
-                                Image(systemName: "externaldrive")
+                                Image(systemName: drive.network != nil ? "externaldrive.connected.to.line.below" : "externaldrive")
                                 Text(drive.name)
                                 Spacer()
                                 Button("Add") { model.addFolders([drive.url]) }.buttonStyle(PillButtonStyle(small: true))
@@ -1093,11 +1093,23 @@ private struct AwayView: View {
             }
             Text("Your place, artwork and history stay here while the drive is away.")
                 .font(.system(size: 14)).foregroundStyle(.secondary)
+            if let problem = model.connectProblem {
+                Label(problem, systemImage: "exclamationmark.triangle").font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
+            }
             HStack {
+                if model.connecting {
+                    ProgressView().controlSize(.small)
+                    Text("Connecting…").font(.system(size: 13)).foregroundStyle(.secondary)
+                }
                 Spacer()
                 Button("Not now") { model.away = nil }.keyboardShortcut(.cancelAction)
-                Button("Play when it’s connected") { model.playWhenConnected(item.entry) }
-                    .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).tint(Color.lamp)
+                if item.network != nil {
+                    Button("Connect") { model.connect(item) }.disabled(model.connecting)
+                        .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).tint(Color.lamp)
+                } else {
+                    Button("Play when it’s connected") { model.playWhenConnected(item.entry) }
+                        .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).tint(Color.lamp)
+                }
             }
             .padding(.top, 6)
         }

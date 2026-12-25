@@ -431,3 +431,35 @@ fn listed_subtitles_are_the_ones_reading_on_finds() {
         }
     }
 }
+
+/// Read ahead by a thread of its own, as from a network drive, a film gives the same packets as
+/// read straight from the file: from the start, and after jumps on and back.
+#[test]
+fn reading_ahead_changes_nothing() {
+    let names = FILMS.iter().map(|f| f.0).chain(DECODED.iter().map(|f| f.0));
+    for path in names.filter_map(film) {
+        let mut plain = Demuxer::open(&path).unwrap();
+        let mut ahead = Demuxer::open_ahead(&path, 4 << 20).unwrap();
+        for jump in [None, Some(7.0), Some(3.0), Some(0.0)] {
+            if let Some(to) = jump {
+                assert_eq!(plain.seek(to).is_ok(), ahead.seek(to).is_ok());
+            }
+            for _ in 0..400 {
+                let [one, other] = [&mut plain, &mut ahead].map(|film| {
+                    let packet = film.read().unwrap()?;
+                    Some((
+                        packet.stream_index,
+                        packet.pts,
+                        packet.dts,
+                        packet.data.to_vec(),
+                    ))
+                });
+                assert!(one == other, "{path:?} after {jump:?}");
+                if one.is_none() {
+                    break;
+                }
+            }
+        }
+        assert!(!ahead.buffered().unwrap().gave_up);
+    }
+}

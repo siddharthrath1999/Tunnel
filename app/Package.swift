@@ -44,6 +44,7 @@ let package = Package(
                 .linkedFramework("CoreVideo"),
                 .linkedFramework("VideoToolbox"),
                 .linkedFramework("DiskArbitration"),
+                .linkedFramework("NetFS"),
                 .linkedFramework("MediaPlayer"),
             ]
         ),

@@ -215,7 +215,8 @@ final class Session: @unchecked Sendable {
 
     /// `audio` picks an audio stream by index, and `audioPick` from those there are (default: one in
     /// `audioLanguage` when the film has it, else the file's default, else the first).
-    init(path: String, dolbyVision mode: DolbyVisionMode = .auto, audio audioChoice: Int32? = nil,
+    /// `opened`: the file, opened already (a film on a network drive).
+    init(path: String, opened: OpenedFilm? = nil, dolbyVision mode: DolbyVisionMode = .auto, audio audioChoice: Int32? = nil,
          audioPick: (([TNStreamInfo]) -> Int32?)? = nil, audioLanguage: String? = nil, subtitles choice: SubtitleChoice = .auto, legacyFeeding: Bool = false) throws {
         dolbyVisionMode = mode
         let environment = ProcessInfo.processInfo.environment // a self-test can ask for macOS 26's way
@@ -226,15 +227,17 @@ final class Session: @unchecked Sendable {
         }
         // Only a file (or a link to one): a pipe named like a film would never answer, and
         // Tunnel would wait for it forever.
-        guard Library.isFile(URL(fileURLWithPath: path)) else { throw PlayerError.open(-0x4144_4E49) } // AVERROR_INVALIDDATA
-        var handle: OpaquePointer?
-        let rc = tn_demuxer_open(path, &handle)
+        guard opened != nil || Library.isFile(URL(fileURLWithPath: path)) else { throw PlayerError.open(-0x4144_4E49) } // AVERROR_INVALIDDATA
+        let drive = Drive(path: path)
+        var handle = opened?.take()
+        let rc = handle != nil ? 0 : Self.open(path, on: drive, &handle)
         guard rc == 0, let handle else { throw PlayerError.open(rc) }
         demuxer = handle
         self.path = path
         currentPath = path
-        drive = Drive(path: path)
+        self.drive = drive
         duration = tn_demuxer_duration(handle)
+        bytesPerSecond = Self.readFurtherAhead(handle, duration: duration)
         chapters = (0..<tn_demuxer_chapter_count(handle)).compactMap { index in
             var chapter = TNChapter()
             guard tn_demuxer_chapter(handle, index, &chapter) == 0 else { return nil }
@@ -501,6 +504,8 @@ final class Session: @unchecked Sendable {
         for track in finishedWith { tn_subtitles_close(track) }
         if let audioDecoder { tn_audio_decoder_close(audioDecoder) }
         if let demuxer { tn_demuxer_close(demuxer) }
+        driveTimer?.cancel()
+        NetworkReading.film(self, open: false, behind: false)
     }
 
     var currentTime: Double { synchronizer.currentTime().seconds }
@@ -514,9 +519,9 @@ final class Session: @unchecked Sendable {
     private func runClock(_ runs: Bool, at time: CMTime? = nil) {
         seekLock.lock(); clockRuns = runs; seekLock.unlock()
         if let time {
-            synchronizer.setRate(runs ? speed : 0, time: time)
+            synchronizer.setRate(runs && !holding ? speed : 0, time: time)
         } else {
-            synchronizer.rate = runs ? speed : 0
+            synchronizer.rate = runs && !holding ? speed : 0
         }
     }
     /// The first video frame's time: where the timeline starts.
@@ -555,7 +560,7 @@ final class Session: @unchecked Sendable {
     func setSpeed(_ value: Double) {
         queue.async { [self] in
             speed = Float(value)
-            if isPlaying { synchronizer.rate = speed }
+            if isPlaying, !holding { synchronizer.rate = speed }
         }
     }
 
@@ -565,6 +570,7 @@ final class Session: @unchecked Sendable {
     /// session replaces the old one to switch tracks), playing or paused.
     func start(at seconds: Double? = nil, playing: Bool = true) {
         queue.async { [self] in
+            if drive?.isNetwork == true { watchNetworkDrive() }
             if #available(macOS 27, *), usesReceivers {
                 synchronizer.delaysRateChangeUntilHasSufficientMediaData = true
                 let r = Receivers(synchronizer: synchronizer,
@@ -604,6 +610,19 @@ final class Session: @unchecked Sendable {
         }
     }
 
+    /// The film's window is closing, or another session takes over. A renderer that waits for the
+    /// clock would keep a paused film, and all that's been read of it, for good.
+    func close() {
+        queue.async { [self] in
+            runClock(false)
+            run += 1
+            videoRun += 1
+            if #available(macOS 27, *), let r = receivers as? Receivers { r.flush() }
+            driveTimer?.cancel()
+            NetworkReading.film(self, open: false, behind: false)
+        }
+    }
+
     /// Seeks to `seconds`, then calls `completion` on the session's queue. Quick
     /// presses queue up: only the newest seek still waiting actually runs.
     func seek(to seconds: Double, completion: (() -> Void)? = nil) {
@@ -630,6 +649,7 @@ final class Session: @unchecked Sendable {
     private func reposition(to target: CMTime, lead: Double = 0, earlier: [EarlierLine]? = nil) {
         let playing = isPlaying
         synchronizer.rate = 0
+        hold(false) // (what the last place waited for no longer matters)
         run += 1
         videoRun += 1
         handedOver.removeAll()
@@ -652,7 +672,11 @@ final class Session: @unchecked Sendable {
         if let demuxer {
             let rc = tn_demuxer_seek(demuxer, max(0, target.seconds - lead))
             if rc < 0 { log("seek failed: \(engineErrorText(rc))") }
+            readAgain = rc < 0 && buffered()?.gave_up == true
         }
+        handedOverTo = (target.seconds, target.seconds)
+        (jumpedTo, starved) = (target.seconds, (false, false))
+        if readAgain { waitForDrive() } // (the clock waits from the start)
         endOfFile = demuxer == nil
         seekTarget = target
         keepFrom = lead > 0 && decoded != nil ? target - Self.kept : nil
@@ -668,13 +692,16 @@ final class Session: @unchecked Sendable {
             catchUpSubtitles(at: target.seconds)
         }
         if #available(macOS 27, *), let r = receivers as? Receivers {
+            // (On a network drive the first packets say whether the place is read ahead: if not, the
+            // clock mustn't start.)
+            if buffered() != nil, !endOfFile, pendingVideo.isEmpty, pendingAudio.isEmpty { readPacket() }
             r.start(session: self, run: run, videoRun: videoRun)
         } else {
             requestData()
             if video != nil { feed(video: true) }
             if audio != nil { feed(video: false) }
         }
-        synchronizer.setRate(playing ? speed : 0, time: target)
+        synchronizer.setRate(playing && !holding ? speed : 0, time: target)
     }
 
     // MARK: Frame by frame
@@ -796,7 +823,7 @@ final class Session: @unchecked Sendable {
     private func readAhead(of now: CMTime, pictures wanted: Int) {
         let deadline = CACurrentMediaTime() + 1
         guard decoded != nil else {
-            while !endOfFile, frameTimes.count(after: now) < wanted + Self.reorder, videoWaiting < maxPending { readPacket() }
+            while !endOfFile, !readAgain, frameTimes.count(after: now) < wanted + Self.reorder, videoWaiting < maxPending { readPacket() }
             return
         }
         while frameTimes.count(after: now) < wanted, CACurrentMediaTime() < deadline, let decoded {
@@ -804,7 +831,7 @@ final class Session: @unchecked Sendable {
             case .frame(let frame): if let sample = makeSample(frame), !isEarly(sample) { pendingVideo.append(sample) }
             case .later: return
             case .wantsPackets:
-                guard !endOfFile else { return }
+                guard !endOfFile, !readAgain else { return }
                 readPacket()
             }
         }
@@ -924,7 +951,8 @@ final class Session: @unchecked Sendable {
         caughtUpAt = target
         guard let info = subtitle, subtitles != nil, target > 0 else { return }
         let path = currentPath, clocks = [video, audio].compactMap { $0 }, asked = CACurrentMediaTime()
-        let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Double) ?? .infinity
+        let onNetwork = drive?.isNetwork == true // (its size is known, and asking could take a while)
+        let size = onNetwork ? bytesPerSecond * duration : (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Double) ?? .infinity
         let light = duration > 0 && size / duration * Self.catchUpWindow < Self.lightCatchUp
         let begin = max(0, target - Self.catchUpWindow)
         catchUpQueue.async(qos: .userInitiated, flags: .enforceQoS) { [weak self] in
@@ -982,10 +1010,12 @@ final class Session: @unchecked Sendable {
     /// Lets go of the file (its drive is going away). Runs on `queue`.
     private func closeCatchUpReader() {
         seekLock.lock(); catchUpRun += 1; seekLock.unlock()
-        catchUpQueue.sync {
+        let close = { [self] in
             if let catchUpReader { tn_demuxer_close(catchUpReader) }
             catchUpReader = nil
         }
+        // (On a network drive it may be waiting for an answer that never comes.)
+        if drive?.isNetwork == true { catchUpQueue.async(execute: close) } else { catchUpQueue.sync(execute: close) }
     }
 
     // MARK: Picture in picture
@@ -1072,7 +1102,7 @@ final class Session: @unchecked Sendable {
     /// Runs on `queue`.
     private func lostDrive(ejected: Bool) {
         guard away == nil, let handle = demuxer else { return }
-        let time = currentTime
+        let time = place
         away = (time, isPlaying)
         runClock(false)
         tn_demuxer_close(handle)
@@ -1084,21 +1114,46 @@ final class Session: @unchecked Sendable {
         decoded?.flush()
         batch.removeAll(keepingCapacity: true)
         batchFrames = 0
+        hold(false)
+        NetworkReading.film(self, open: false, behind: false)
         let name = drive?.name ?? "the drive"
         log("drive '\(name)' was \(ejected ? "ejected" : "disconnected") at \(clockText(time)); connect '\(name)' to keep watching")
+        let link = drive?.network?.link
+        let next = drive?.isNetwork != true ? "Plug the drive back in and it carries on from there."
+            : link != nil && !ejected ? "Tunnel keeps trying to connect to it, and carries on from there."
+            : "Connect to it again and it carries on from there."
         onNotice?(PlaybackNotice(
             title: "“\(name)” was \(ejected ? "ejected" : "disconnected")",
-            message: "Stopped at \(clockText(time)). Plug the drive back in and it carries on from there.",
+            message: "Stopped at \(clockText(time)). \(next)",
             detail: ejected ? "Ejected it on purpose? Nothing is lost: your place is saved." : nil))
+        if let link, !ejected { reconnect(to: link, name: name, after: 2) }
+    }
+
+    /// Connects to the film's network drive again, quietly, every ten seconds until it's back.
+    private func reconnect(to link: String, name: String, after seconds: Double) {
+        queue.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            guard let self, away != nil else { return }
+            NetworkConnection.connect(to: link, name: name, quietly: true) { [weak self] problem in
+                guard let self else { return }
+                queue.async { [self] in
+                    // (macOS says when it's connected; but not if it had been all along.)
+                    if problem == nil, let back = NetworkDrive.all().first(where: { $0.address == self.drive?.uuid }) { self.driveMounted(back.url) }
+                    self.reconnect(to: link, name: name, after: 10)
+                }
+            }
+        }
     }
 
     /// Disk Arbitration is about to unmount the drive at `volume`: if it holds
     /// this file, let go of it now so the eject goes through.
     func driveUnmounting(_ volume: URL) {
-        queue.sync {
+        let work = DispatchWorkItem { [self] in
             guard let drive, drive.isSameDrive(as: volume) else { return }
             lostDrive(ejected: true)
         }
+        queue.async(execute: work)
+        // (A network drive that has gone quiet can hold the queue up: the eject won't wait for it.)
+        if NetworkDrive.holding(volume.path) != nil { _ = work.wait(timeout: .now() + 1) } else { work.wait() }
     }
 
     /// A drive was mounted (or renamed): if it's this file's drive coming back,
@@ -1118,12 +1173,13 @@ final class Session: @unchecked Sendable {
                 return
             }
             var handle: OpaquePointer?
-            let rc = tn_demuxer_open(newPath, &handle)
+            let rc = Self.open(newPath, on: drive, &handle)
             guard rc == 0, let handle else {
                 log("drive '\(drive.name)' is back, but the file won't open: \(engineErrorText(rc))")
                 return
             }
             demuxer = handle
+            Self.readFurtherAhead(handle, duration: duration)
             refreshVideoFormat() // reading starts with the file's first setup again
             self.drive = Drive(path: newPath) ?? drive
             currentPath = newPath
@@ -1136,6 +1192,130 @@ final class Session: @unchecked Sendable {
                 runClock(true, at: synchronizer.currentTime())
                 pausedAt = nil
             }
+        }
+    }
+
+    // MARK: Films on a network drive (D69)
+
+    /// Opens a film's file. On a network drive the engine reads it well ahead, on a thread of its
+    /// own, so that a pause in the Wi-Fi isn't a pause in the film.
+    private static func open(_ path: String, on drive: Drive?, _ handle: inout OpaquePointer?) -> Int32 {
+        drive?.isNetwork == true ? tn_demuxer_open_ahead(path, OpenedFilm.firstAhead, &handle) : tn_demuxer_open(path, &handle)
+    }
+
+    /// Once the film's length is known: reads about 40 seconds of it ahead, in 64 to 256 MB. Gives
+    /// how much of the file a second of the film takes (0 for one that isn't read ahead).
+    @discardableResult private static func readFurtherAhead(_ demuxer: OpaquePointer, duration: Double) -> Double {
+        var there = TNBuffered()
+        guard tn_demuxer_buffered(demuxer, &there) == 0 else { return 0 }
+        let rate = duration > 0 ? Double(there.file_size) / duration : 2_000_000
+        tn_demuxer_set_ahead(demuxer, Int64(min(max(rate * 40, 64_000_000), 256_000_000)))
+        return rate
+    }
+
+    private var bytesPerSecond = 0.0
+    private var driveTimer: DispatchSourceTimer?
+    /// The clock waits while the drive catches up; to the viewer the film is still playing. Set on
+    /// `queue`, read anywhere (guarded by `seekLock`).
+    private var holding = false
+    var isWaitingForDrive: Bool { seekLock.withLock { holding } }
+    /// The last reads gave up: reading starts again where the film is, once the drive answers.
+    private var readAgain = false
+    /// A renderer asked for more, and its next samples aren't read ahead yet.
+    private var starved = (video: false, audio: false)
+    /// How far the renderers have been given the film, in seconds.
+    private var handedOverTo = (video: 0.0, audio: 0.0)
+    /// Where the film jumped to, until something from there has been handed over.
+    private var jumpedTo: Double?
+    /// Where the film is, or is going: the clock may still be on its way there.
+    private var place: Double { jumpedTo ?? currentTime }
+    /// When the film has run dry lately: the oftener, the more is read before it goes on.
+    private var ranDry: [CFTimeInterval] = []
+    /// While waiting: since when, and how much was there then.
+    private var waiting: (since: CFTimeInterval, from: Int64) = (0, 0)
+    /// How much is there, and since when it hasn't grown.
+    private var arrived: (bytes: Int64, at: CFTimeInterval) = (0, 0)
+    private var toldNotAnswering = false
+
+    private func buffered() -> TNBuffered? {
+        guard let demuxer, drive?.isNetwork == true else { return nil }
+        var there = TNBuffered()
+        return tn_demuxer_buffered(demuxer, &there) == 0 ? there : nil
+    }
+
+    /// Whether the next packets are here, so that reading them doesn't wait for the drive.
+    private var isReadAhead: Bool {
+        guard !readAgain else { return false }
+        // (After a jump the engine is still at the old place until something is read.)
+        guard jumpedTo == nil, let there = buffered() else { return true }
+        return there.to_the_end || there.bytes >= 1_000_000
+    }
+
+    private func hold(_ on: Bool) { seekLock.withLock { holding = on } }
+
+    /// The clock stops where the film is until enough of it is there (`checkNetworkDrive`).
+    private func waitForDrive() {
+        guard !holding else { return }
+        let now = CACurrentMediaTime()
+        hold(true)
+        synchronizer.setRate(0, time: CMTime(seconds: place, preferredTimescale: 90_000))
+        // (A jump to where nothing is read ahead yet doesn't mean the network is too slow.)
+        if jumpedTo == nil { ranDry = ranDry.filter { now - $0 < 120 } + [now] }
+        let there = buffered()?.bytes ?? 0
+        (arrived, waiting) = ((there, now), (now, there))
+        Trace.note("network drive: \(jumpedTo == nil ? "ran dry" : "waits") at \(clockText(place)), \(there / 1000) KB there")
+    }
+
+    private func watchNetworkDrive() {
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now(), repeating: 0.1, leeway: .milliseconds(20))
+        timer.setEventHandler { [weak self] in self?.checkNetworkDrive() }
+        timer.resume()
+        driveTimer = timer
+    }
+
+    /// Ten times a second: holds the clock when the film has run dry, and lets it go on by itself
+    /// when enough of it is there again.
+    private func checkNetworkDrive() {
+        guard let there = buffered() else { return }
+        let now = CACurrentMediaTime(), time = place
+        NetworkReading.film(self, open: true, behind: !there.to_the_end && there.bytes < Int64(bytesPerSecond * 15))
+        guard holding else {
+            // (A track that has been silent for a while isn't waited for.)
+            func isDry(_ starved: Bool, _ until: Double) -> Bool { starved && time > until - 0.15 && time < until + 5 }
+            if readAgain || isDry(starved.video, handedOverTo.video) || isDry(starved.audio, handedOverTo.audio) {
+                waitForDrive()
+            } else if toldNotAnswering { // the viewer went to a place that is there
+                toldNotAnswering = false
+                onNotice?(nil)
+            }
+            return
+        }
+        if there.failing, let drive, !drive.isConnected { return lostDrive(ejected: false) }
+        if there.bytes != arrived.bytes {
+            arrived = (there.bytes, now)
+            if toldNotAnswering { toldNotAnswering = false; onNotice?(nil) }
+        }
+        // After a jump a moment's film is enough, if it comes in quicker than it plays; if not, also
+        // what leads up to the place from the last full picture.
+        let quick = Double(there.bytes - waiting.from) > (now - waiting.since) * bytesPerSecond * 2
+        let seconds = jumpedTo != nil ? (quick ? 1.5 : 5) : min(20, 3 * pow(2, Double(ranDry.count - 1)))
+        guard there.to_the_end || there.bytes >= 1_000_000 + Int64(min(bytesPerSecond * seconds, 47_000_000)) else {
+            if !toldNotAnswering, now - arrived.at > 10 {
+                toldNotAnswering = true
+                onNotice?(PlaybackNotice(title: "“\(drive?.name ?? "The drive")” isn’t answering",
+                                         message: "The film carries on by itself when it does. Check that the drive is switched on, and the network it’s on.",
+                                         detail: nil, symbol: "externaldrive.badge.exclamationmark"))
+            }
+            return
+        }
+        hold(false)
+        Trace.note("network drive: going on at \(clockText(time)) after \(String(format: "%.1f", now - waiting.since)) s")
+        if readAgain {
+            reposition(to: time)
+        } else {
+            if isPlaying { synchronizer.rate = speed }
+            if !usesReceivers { requestData(); feed(video: true); feed(video: false) }
         }
     }
 
@@ -1182,6 +1362,13 @@ final class Session: @unchecked Sendable {
         if isVideo, decoded != nil {
             keep(sample)
         }
+        if drive?.isNetwork == true {
+            let until = (sample.presentationTimeStamp + (sample.duration.isValid ? sample.duration : .zero)).seconds
+            if until.isFinite, isVideo { handedOverTo.video = max(handedOverTo.video, until) }
+            if until.isFinite, !isVideo { handedOverTo.audio = max(handedOverTo.audio, until) }
+            if isVideo { starved.video = false } else { starved.audio = false }
+            jumpedTo = nil
+        }
         return sample
     }
 
@@ -1210,6 +1397,10 @@ final class Session: @unchecked Sendable {
                 return pendingAudio.removeFirst()
             }
             guard !endOfFile, videoWaiting < maxPending, pendingAudio.count < maxPending else { return nil }
+            guard isReadAhead else {
+                if isVideo { starved.video = true } else { starved.audio = true }
+                return nil
+            }
             readPacket()
         }
     }
@@ -1220,7 +1411,10 @@ final class Session: @unchecked Sendable {
         var packet = TNPacket()
         let rc = tn_demuxer_read(demuxer, &packet)
         if rc < 0, let drive, !drive.isConnected { return lostDrive(ejected: false) }
-        if rc != 0 {
+        if rc != 0, buffered()?.gave_up == true {
+            readAgain = true // not the end of the film: the drive didn't answer
+            waitForDrive()
+        } else if rc != 0 {
             endOfFile = true
             if rc < 0 { log("read error: \(engineErrorText(rc))") }
             if let last = flushBatch() { pendingAudio.append(last) }

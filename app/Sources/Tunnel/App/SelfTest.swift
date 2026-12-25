@@ -611,6 +611,8 @@ enum SelfTest {
         if environment["TUNNEL_PROBE"] == "credits-look" { return probeCreditsLook(player) }
         if environment["TUNNEL_PROBE"] == "menu" { return probeMenu(player) }
         if environment["TUNNEL_PROBE"] == "said" { return after(1) { Task { await probeSaid(player) } } }
+        if environment["TUNNEL_PROBE"] == "closes" { return probeCloses(player) }
+        if environment["TUNNEL_PROBE"] == "network" { return after(1) { Task { await NetworkTest.play(player) } } }
         if environment["TUNNEL_PROBE"] == "choices" { return after(1) { probeChoices(player) } }
         if environment["TUNNEL_PROBE"] == "chapters" { return after(1.5) { probeChapters(player) } }
         if environment["TUNNEL_PROBE"] == "halves" {
@@ -1169,6 +1171,7 @@ enum SelfTest {
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "tmdb" { return libraryTMDB(controller) }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "match" { return MatchTest.run(controller) }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "new-files" { return NewFilesTest.run(controller) }
+        if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "network-library" { return NetworkTest.library(controller) }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "smooth" { return librarySmooth(controller) }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "odd-files" { return libraryOddFiles(controller) }
         let model = controller.model
@@ -2195,6 +2198,29 @@ enum SelfTest {
     /// TUNNEL_PROBE=said: "What did they say?" goes back ten seconds with subtitles, which go again once
     /// the film is past where it was asked. On testdata/choices' Foreign Lines (its own foreign line
     /// comes back as before), or a film with no subtitles (testdata/subs/Short Talk: this Mac listens).
+    /// A film whose window closes, playing or paused, is let go of: its file, and all that was read of it.
+    static func probeCloses(_ player: PlayerWindowController) {
+        weak let session = player.model.session, model = player.model, window = player.window
+        let environment = ProcessInfo.processInfo.environment, paused = environment["TUNNEL_PAUSED"] != nil
+        after(3) { if paused { model?.togglePlay() } }
+        after(5) {
+            check(session != nil && model?.isPlaying == !paused, paused ? "the film is open, paused" : "the film is open and plays")
+            window?.close()
+        }
+        after(10) {
+            check(model == nil, "5 s after its window closed, its player is gone")
+            check(session == nil, "and so is its session")
+            if let folder = environment["TUNNEL_STUCK"], model != nil || session != nil { // who holds it (needs a copy signed for macOS's leaks)
+                let who = Process()
+                who.executableURL = URL(filePath: "/bin/bash")
+                who.arguments = ["-c", "leaks \(getpid()) > '\(folder)/leaks.txt' 2>&1"]
+                try? who.run()
+                who.waitUntilExit()
+            }
+            finish()
+        }
+    }
+
     static func probeSaid(_ player: PlayerWindowController) async {
         let model = player.model, own = model.selectedSubtitle
         PlayerModel.viewerLanguageForTests = "en"

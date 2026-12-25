@@ -1,0 +1,250 @@
+// Network drives (D69): a NAS, or a folder another computer shares. macOS gives most of them no
+// ID, so Tunnel knows one by its address. A drive that's asleep, or has gone quiet, answers
+// nothing for minutes, and everything that asks it for a file waits; so nothing here asks a
+// drive, and films on one are opened away from the main thread.
+import AppKit
+import CTunnel
+import NetFS
+import SwiftUI
+
+/// A network drive mounted now, as macOS keeps it in memory.
+struct NetworkDrive: Equatable, Sendable {
+    /// "/Volumes/Films".
+    let path: String
+    /// "smb://nas/films": the same whichever name the viewer signs in with, and however the server was found.
+    let address: String
+    /// What to connect to it with again: with the viewer's name on the server, never a password.
+    let link: String?
+    let name: String
+    /// "SMB".
+    let kind: String
+    let capacity, free: Int64
+
+    static func all() -> [NetworkDrive] {
+        var mounts = Array(repeating: statfs(), count: Int(max(0, getfsstat(nil, 0, MNT_NOWAIT))) + 4)
+        let count = getfsstat(&mounts, Int32(mounts.count * MemoryLayout<statfs>.stride), MNT_NOWAIT)
+        return mounts.prefix(Int(max(0, count))).compactMap(NetworkDrive.init(mount:))
+    }
+
+    /// The network drive a path leads into, going by its words alone.
+    static func holding(_ path: String) -> NetworkDrive? {
+        let path = plain(path)
+        return all().filter { path == $0.path || path.hasPrefix($0.path + "/") }.max { $0.path.count < $1.path.count }
+    }
+
+    /// (Also mounted elsewhere, it's another connection to it.)
+    var isConnected: Bool { Self.all().contains { $0.address == address && $0.path == path } }
+    /// (`URL(fileURLWithPath:)` looks at the disk to see whether it's a folder.)
+    var url: URL { URL(filePath: path, directoryHint: .isDirectory) }
+
+    private init?(mount: statfs) {
+        let kind = text(mount.f_fstypename), from = text(mount.f_mntfromname)
+        guard mount.f_flags & UInt32(MNT_LOCAL) == 0, kind != "autofs", !from.isEmpty else { return nil }
+        path = Self.plain(text(mount.f_mntonname))
+        let known = Self.read(from, kind: kind)
+        (address, link) = (known.address, known.link)
+        let share = (known.address as NSString).lastPathComponent
+        // (The address is in small letters; the drive's own name is the last part of what it was mounted from.)
+        let last = (from as NSString).lastPathComponent
+        name = share.isEmpty || last.contains(":") ? (path as NSString).lastPathComponent : last.removingPercentEncoding ?? last
+        self.kind = ["smbfs": "SMB", "nfs": "NFS", "afpfs": "AFP", "webdav": "WebDAV"][kind] ?? kind
+        capacity = Int64(clamping: mount.f_blocks) * Int64(mount.f_bsize)
+        free = Int64(clamping: mount.f_bavail) * Int64(mount.f_bsize)
+    }
+
+    /// "//anna@NAS._smb._tcp.local/Films" is "smb://nas/films"; "nas:/Films" is "nfs://nas/Films".
+    static func read(_ from: String, kind: String) -> (address: String, link: String?) {
+        let link: String
+        switch kind {
+        case "smbfs": link = "smb:" + from
+        case "afpfs": link = "afp:" + from
+        case "nfs":
+            guard let colon = from.range(of: ":/") else { return ("nfs://" + from.lowercased(), nil) }
+            link = "nfs://" + from[..<colon.lowerBound] + from[colon.lowerBound...].dropFirst()
+        case "webdav": link = from
+        default: return (kind + "://" + from.split(separator: "@").last.map(String.init)!, nil)
+        }
+        guard let start = link.range(of: "://") else { return (link, nil) }
+        let rest = link[start.upperBound...], slash = rest.firstIndex(of: "/") ?? rest.endIndex
+        var host = rest[..<slash].split(separator: "@").last.map { $0.lowercased() } ?? ""
+        for ending in ["._smb._tcp.local", "._afpovertcp._tcp.local", ".local"] where host.hasSuffix(ending) {
+            host.removeLast(ending.count)
+            break
+        }
+        var place = String(rest[slash...])
+        while place.count > 1, place.hasSuffix("/") { place.removeLast() }
+        if kind == "smbfs" || kind == "afpfs" { place = place.lowercased() } // a server takes either for the same
+        return (link[..<start.upperBound].lowercased() + host + place, link)
+    }
+
+    /// "/tmp" for "/private/tmp", as the rest of Tunnel writes it.
+    static func plain(_ path: String) -> String {
+        for folder in ["/tmp", "/var", "/etc"] where path == "/private" + folder || path.hasPrefix("/private" + folder + "/") {
+            return String(path.dropFirst("/private".count))
+        }
+        return path
+    }
+}
+
+/// The words in one of C's fixed arrays of characters.
+private func text<T>(_ characters: T) -> String {
+    withUnsafeBytes(of: characters) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+}
+
+/// Whether the film playing needs the network drive to itself just now: what listens to other
+/// films, or looks through folders on one, waits.
+enum NetworkReading {
+    private static let lock = NSLock()
+    private nonisolated(unsafe) static var behind = Set<ObjectIdentifier>()
+    private nonisolated(unsafe) static var open = Set<ObjectIdentifier>()
+
+    /// A film on a network drive is open; `behind`: not much of it is read ahead.
+    static func film(_ session: AnyObject, open isOpen: Bool, behind isBehind: Bool) {
+        let id = ObjectIdentifier(session)
+        lock.withLock {
+            if isOpen { open.insert(id) } else { open.remove(id) }
+            if isOpen, isBehind { behind.insert(id) } else { behind.remove(id) }
+        }
+    }
+
+    static var isPlaying: Bool { lock.withLock { !open.isEmpty } }
+
+    /// Called between two reads of a file on a network drive: returns once the film has enough.
+    static func giveWay(until stop: () -> Bool = { false }) {
+        while lock.withLock({ !behind.isEmpty }), !stop() { Thread.sleep(forTimeInterval: 0.2) }
+    }
+}
+
+/// How big the films opened from network drives are, by path. The viewer's place in a film goes by
+/// its size too, and looking that up again and again would ask the drive each time.
+enum FilmSizes {
+    private static let lock = NSLock()
+    private nonisolated(unsafe) static var known: [String: Int] = [:]
+
+    static func remember(_ size: Int, of path: String) { lock.withLock { known[path] = size } }
+    static func of(_ path: String) -> Int? { lock.withLock { known[path] } }
+}
+
+/// A film's file, opened and its headers read.
+final class OpenedFilm: @unchecked Sendable {
+    private var handle: OpaquePointer?
+
+    /// Reads on a network drive are far apart, so a good start is read at once.
+    static let firstAhead: Int64 = 48 << 20
+
+    init(path: String) throws {
+        // (A pipe named like a film would never answer.)
+        guard Library.isFile(URL(filePath: path, directoryHint: .notDirectory)) else {
+            throw PlayerError.open(access(path, F_OK) == 0 ? -0x4144_4E49 : -ENOENT) // AVERROR_INVALIDDATA
+        }
+        let rc = tn_demuxer_open_ahead(path, Self.firstAhead, &handle)
+        guard rc == 0, handle != nil else {
+            if rc == -ETIMEDOUT { throw PlayerError.notAnswering(NetworkDrive.holding(path)?.name ?? "The drive") }
+            throw PlayerError.open(rc)
+        }
+        var there = TNBuffered()
+        if tn_demuxer_buffered(handle, &there) == 0 { FilmSizes.remember(Int(there.file_size), of: path) }
+        // The player reads the subtitles beside it, and looks for the next episode: macOS keeps
+        // what has been read, so it needn't wait for the drive then.
+        let folder = (path as NSString).deletingLastPathComponent
+        let base = ((path as NSString).lastPathComponent as NSString).deletingPathExtension.lowercased()
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
+        where name.lowercased().hasPrefix(base + ".") && SubtitleFiles.extensions.contains((name as NSString).pathExtension.lowercased()) {
+            _ = FileManager.default.contents(atPath: (folder as NSString).appendingPathComponent(name))
+        }
+    }
+
+    deinit { if let handle { tn_demuxer_close(handle) } }
+
+    /// The film, for the one who plays it (and closes it).
+    func take() -> OpaquePointer? {
+        defer { handle = nil }
+        return handle
+    }
+}
+
+/// Opens films on network drives while the app carries on.
+@MainActor
+enum NetworkOpening {
+    /// A drive that was asleep takes ten seconds or so to answer.
+    private static let patience = 25.0
+    private static var waiting: [URL: NSPanel] = [:]
+    private static var under: Set<URL> = []
+
+    static var isBusy: Bool { !under.isEmpty }
+    static func isNeeded(_ url: URL) -> Bool { NetworkDrive.holding(url.path) != nil }
+
+    /// Calls back once: with the film, or why it can't be opened. After a second a small window
+    /// says what Tunnel is waiting for; closed, nothing more happens.
+    static func open(_ url: URL, quietly: Bool = false, then done: @escaping @MainActor (Result<OpenedFilm, any Error>) -> Void) {
+        guard under.insert(url).inserted else { return } // asked again while it's opening
+        let path = url.path, name = NetworkDrive.holding(path)?.name ?? "The drive"
+        let finish: @MainActor (Result<OpenedFilm, any Error>?) -> Void = { result in
+            guard under.remove(url) != nil else { return } // too late, or called off
+            waiting.removeValue(forKey: url)?.close()
+            if let result { done(result) }
+        }
+        Thread.detachNewThread {
+            let result = Result<OpenedFilm, any Error> { try OpenedFilm(path: path) }
+            DispatchQueue.main.async { finish(result) }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + patience) { finish(.failure(PlayerError.notAnswering(name))) }
+        guard !quietly else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            guard under.contains(url) else { return }
+            waiting[url] = panel(for: name) { finish(nil) }
+        }
+    }
+
+    private static func panel(for name: String, cancel: @escaping @MainActor () -> Void) -> NSPanel {
+        let panel = NSPanel(contentRect: .zero, styleMask: [.titled, .fullSizeContentView, .utilityWindow], backing: .buffered, defer: false)
+        panel.titleVisibility = .hidden
+        panel.titlebarAppearsTransparent = true
+        panel.isReleasedWhenClosed = false
+        let content = NSHostingView(rootView: HStack(spacing: 14) {
+            ProgressView().controlSize(.small)
+            Text("Waiting for “\(name)” to answer…").font(.system(size: 14))
+            Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
+        }.padding(.horizontal, 22).padding(.vertical, 20).fixedSize())
+        content.safeAreaRegions = [] // (no room kept for a title bar that doesn't show)
+        panel.contentView = content
+        panel.setContentSize(content.fittingSize)
+        panel.center()
+        panel.orderFront(nil)
+        return panel
+    }
+}
+
+/// Connecting to a network drive again, the way Finder does: macOS asks for the name and password
+/// if it needs them, in its own window, and Tunnel never sees them.
+enum NetworkConnection {
+    /// For self-tests, instead of macOS: mounts the drive and says how that went.
+    nonisolated(unsafe) static var standIn: (@Sendable (String) -> Int32)?
+
+    /// Calls back with nil once it's connected (or the viewer pressed Cancel), or why it isn't.
+    /// `quietly`: without a window, with what the viewer's keychain has.
+    static func connect(to link: String, name: String, quietly: Bool = false, then done: @escaping @Sendable @MainActor (String?) -> Void) {
+        let report: @Sendable (Int32) -> Void = { status in
+            Trace.note("connecting to a network drive: \(status)")
+            DispatchQueue.main.async { MainActor.assumeIsolated { done(words(for: status, name: name)) } }
+        }
+        if let standIn {
+            DispatchQueue.global().async { report(standIn(link)) }
+            return
+        }
+        guard let url = URL(string: link) else { return report(EINVAL) }
+        let how = NSMutableDictionary(dictionary: [kNAUIOptionKey: quietly ? kNAUIOptionNoUI : kNAUIOptionAllowUI])
+        var request: AsyncRequestID?
+        let status = NetFSMountURLAsync(url as CFURL, nil, nil, nil, how, nil, &request, .global()) { status, _, _ in report(status) }
+        if status != 0 { report(status) }
+    }
+
+    private static func words(for status: Int32, name: String) -> String? {
+        switch status {
+        case 0, EEXIST, ECANCELED, -128: nil // connected, connected already, or Cancel
+        case EAUTH, EACCES, EPERM: "“\(name)” didn’t take the name or password. Connect to it in Finder once, and let macOS remember them."
+        case ENOENT, ENODEV: "The server is there, but it doesn’t share “\(name)” any more."
+        default: "“\(name)” didn’t answer. Check that it’s switched on, and that this Mac is on the same network."
+        }
+    }
+}

@@ -207,7 +207,7 @@ final class PlayerModel {
     @ObservationIgnored private(set) var lookedForCredits: String?
     /// TMDB says there's a scene during or after this film's credits (from the library).
     @ObservationIgnored var sceneAfterCredits = false
-    @ObservationIgnored private var pictureInPicture: PictureInPicture?
+    @ObservationIgnored private var pictureInPicture: PictureInPicture? { didSet { oldValue?.close() } }
     @ObservationIgnored private var driveWatcher: DriveWatcher?
     @ObservationIgnored private let box = SessionBox()
     /// Intros and recaps already skipped by themselves (by where they end): one the viewer goes
@@ -215,9 +215,10 @@ final class PlayerModel {
     @ObservationIgnored private var autoSkipped = Set<Double>()
     @ObservationIgnored private var preferencesObserver: NSObjectProtocol?
 
-    init(url: URL) throws {
+    /// `opened`: a film on a network drive, opened already (`NetworkOpening`).
+    init(url: URL, opened: OpenedFilm? = nil) throws {
         self.url = url
-        let session = try Session(path: url.path, audioPick: { PlayerModel.keptSound(for: url, in: $0) }, audioLanguage: Preferences.shared.audioLanguage)
+        let session = try Session(path: url.path, opened: opened, audioPick: { PlayerModel.keptSound(for: url, in: $0) }, audioLanguage: Preferences.shared.audioLanguage)
         let files = SubtitleFiles.find(for: url)
         subtitleFiles = files
         switch PlayerModel.startingSubtitles(for: url, tracks: session.subtitleTracks, files: files, audio: session.audio) {
@@ -261,8 +262,10 @@ final class PlayerModel {
             driveWatcher = DriveWatcher(
                 mounted: { volume in box.session?.driveMounted(volume) },
                 unmounting: { volume in
-                    box.thumbnails?.letGo()
-                    box.creditsFinder?.stop(now: true)
+                    // (A network drive that has gone quiet could keep the eject waiting for them.)
+                    let waits = NetworkDrive.holding(volume.path) == nil
+                    box.thumbnails?.letGo(now: waits)
+                    box.creditsFinder?.stop(now: waits)
                     box.session?.driveUnmounting(volume)
                 })
         }
@@ -296,7 +299,7 @@ final class PlayerModel {
         rememberPlace()
         timer?.invalidate()
         timer = nil
-        session.setPlaying(false)
+        session.close()
         NowPlaying.shared.clear(self)
         creditsFinder?.stop()
         box.session = nil
@@ -681,11 +684,19 @@ final class PlayerModel {
     /// Switching tracks opens the file again at the same moment: simple and
     /// robust; a later version can switch inside one session.
     private func replaceSession(audio: Int32?, subtitle: Int32?) {
+        guard session.drive?.isNetwork == true else { return replaceSession(audio: audio, subtitle: subtitle, opened: nil) }
+        NetworkOpening.open(url, quietly: true) { [weak self] result in
+            guard let self, box.session != nil else { return } // closed meanwhile
+            replaceSession(audio: audio, subtitle: subtitle, opened: result)
+        }
+    }
+
+    private func replaceSession(audio: Int32?, subtitle: Int32?, opened: Result<OpenedFilm, any Error>?) {
         let at = scrubbing ?? seekTarget ?? session.currentTime
         let playing = session.isPlaying
         do {
-            let next = try Session(path: url.path, audio: audio, audioLanguage: Preferences.shared.audioLanguage, subtitles: subtitleChoice(subtitle))
-            session.setPlaying(false)
+            let next = try Session(path: url.path, opened: opened?.get(), audio: audio, audioLanguage: Preferences.shared.audioLanguage, subtitles: subtitleChoice(subtitle))
+            session.close()
             endSaidAgain("another session")
             session = next
             adopt(next)
@@ -693,7 +704,7 @@ final class PlayerModel {
             next.start(at: at, playing: playing)
             if notice?.clearsItself == true { notice = pictureNotice }
         } catch {
-            notice = PlaybackNotice(title: "That track can’t be played", message: "\(error)", detail: nil,
+            notice = PlaybackNotice(title: "That track can’t be played", message: (error as? PlayerError)?.forViewer ?? "\(error)", detail: nil,
                                     symbol: "exclamationmark.triangle", clearsItself: true)
         }
         touch()
@@ -785,7 +796,8 @@ final class PlayerModel {
         }
         if resumedFrom != nil, Date() > resumeOfferUntil { resumedFrom = nil } // the offer has passed
         if pulse != nil, Date().timeIntervalSince(pulseShownAt) > 0.9 { pulse = nil }
-        let waiting = !ended && notice == nil && !pictureInPictureActive && (seekTarget != nil || !session.isShowingPicture)
+        let waiting = !ended && notice == nil && !pictureInPictureActive
+            && (seekTarget != nil || !session.isShowingPicture || (isPlaying && session.isWaitingForDrive))
         if !waiting { waitingSince = nil } else if waitingSince == nil { waitingSince = Date() }
         let showLoading = waitingSince.map { Date().timeIntervalSince($0) > 0.5 } ?? false
         if showLoading != loading {

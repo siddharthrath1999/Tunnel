@@ -1,7 +1,9 @@
 // New films noticed by themselves. macOS says which of the library's folders changed; Tunnel
 // looks at just those, compares what's there with what the library knows, and has the library
 // read only the folders that differ. A film still being copied waits until it's whole. When
-// Tunnel opens, everything is compared once, for what changed while it was closed.
+// Tunnel opens, everything is compared once, for what changed while it was closed. macOS says
+// nothing of what others put on a network drive, so there everything is compared when Tunnel
+// comes to the front, and every ten minutes, but never while a film plays from one (D69).
 import AppKit
 import CoreServices
 
@@ -126,14 +128,37 @@ final class NewFiles {
     private var looking = false
     private var on = false
     private var observer: NSObjectProtocol?
+    /// Looks after the folders on network drives, or all the others: a drive that doesn't answer
+    /// holds up only its own kind.
+    let network: Bool
+    private var lastLook = Date.distantPast
+    private var frontObserver: NSObjectProtocol?
+    private var clock: Timer?
+    /// Coming to the front looks through network drives again after this long, in seconds.
+    private static let rest = SelfTest.enabled ? 3.0 : 60
 
     /// `found` runs after the library read something again.
-    init(box: LibraryBox, found: @escaping @MainActor () -> Void) {
+    init(box: LibraryBox, network: Bool, found: @escaping @MainActor () -> Void) {
         self.box = box
+        self.network = network
         self.found = found
+        if network {
+            frontObserver = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.lookAround(after: Self.rest) }
+            }
+            clock = Timer.scheduledTimer(withTimeInterval: 600, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.lookAround(after: 300) }
+            }
+        }
         observer = NotificationCenter.default.addObserver(forName: Preferences.changed, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self.map { $0.follow($0.wanted) } }
         }
+    }
+
+    private func lookAround(after seconds: Double) {
+        guard on, !looking, !NetworkReading.isPlaying, Date().timeIntervalSince(lastLook) > seconds else { return }
+        all = true
+        look(after: 0)
     }
 
     private var wanted: [String] = []
@@ -144,7 +169,7 @@ final class NewFiles {
         let paths = Preferences.shared.lookWhenConnected ? Set(paths).sorted() : []
         guard paths != folders else { return }
         folders = paths
-        watcher = paths.isEmpty ? nil : FolderWatcher(paths: paths) { [weak self] in self?.heard($0) }
+        watcher = paths.isEmpty || network ? nil : FolderWatcher(paths: paths) { [weak self] in self?.heard($0) }
         // Tunnel has just opened, or the viewer switched this on: what came meanwhile?
         if !on, !paths.isEmpty { all = true; look(after: 2) }
         on = !paths.isEmpty
@@ -169,13 +194,14 @@ final class NewFiles {
     private func look() {
         guard on, !looking else { return }
         looking = true
-        let places = all ? nil : Array(changed), before = waiting, started = Date()
+        lastLook = Date()
+        let places = all ? nil : Array(changed), before = waiting, started = Date(), network = self.network
         (all, changed) = (false, [])
         box.run({ library in try library.knownFolders() }) { [weak self] known in
             guard let self, let known else { self?.looking = false; return }
             // Away from the library's own queue: a big folder on a slow drive never holds the library up.
             DispatchQueue.global(qos: .utility).async {
-                let looks = known.map { folder in
+                let looks = known.filter { (NetworkDrive.holding($0.drive) != nil) == network }.map { folder in
                     (folder.id, FolderLook.at(places.map { $0 + (before[folder.id] ?? [:]).keys.map { folder.place(($0 as NSString).deletingLastPathComponent) } },
                                               in: folder, before: before[folder.id] ?? [:]))
                 }

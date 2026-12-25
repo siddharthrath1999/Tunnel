@@ -258,6 +258,91 @@ pub unsafe extern "C" fn tn_demuxer_open(path: *const c_char, out: *mut *mut TND
     })
 }
 
+/// `tn_demuxer_open` for a file on a network drive: `bytes` of it are kept read ahead.
+///
+/// # Safety
+/// As `tn_demuxer_open`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_demuxer_open_ahead(
+    path: *const c_char,
+    bytes: i64,
+    out: *mut *mut TNDemuxer,
+) -> i32 {
+    guarded(ERR_ENGINE_FAULT, || {
+        if path.is_null() || out.is_null() || bytes < 0 {
+            return ERR_INVALID_ARGUMENT;
+        }
+        // SAFETY: checked non-null; the caller guarantees NUL termination.
+        let path = unsafe { CStr::from_ptr(path) };
+        let path = Path::new(OsStr::from_bytes(path.to_bytes()));
+        match Demuxer::open_ahead(path, bytes as u64) {
+            Ok(inner) => {
+                // SAFETY: `out` is a valid pointer (checked above).
+                unsafe { *out = Box::into_raw(Box::new(TNDemuxer { inner })) };
+                0
+            }
+            Err(error) => code_of(&error),
+        }
+    })
+}
+
+/// Changes how much is kept read ahead.
+///
+/// # Safety
+/// `demuxer` must come from `tn_demuxer_open_ahead`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_demuxer_set_ahead(demuxer: *const TNDemuxer, bytes: i64) {
+    guarded((), || {
+        // SAFETY: the caller passes a live demuxer or null.
+        if let Some(d) = unsafe { demuxer.as_ref() } {
+            d.inner.set_ahead(bytes.max(0) as u64);
+        }
+    })
+}
+
+/// What's read ahead of the player.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default)]
+pub struct TNBuffered {
+    /// In memory from where the player reads next.
+    pub bytes: i64,
+    /// All of the rest of the file is there.
+    pub to_the_end: bool,
+    /// The last read failed: the drive isn't giving anything at the moment.
+    pub failing: bool,
+    /// What the film needed couldn't be read: seek, and read on.
+    pub gave_up: bool,
+    pub file_size: i64,
+}
+
+/// Returns 0, or an error code for a file that isn't read ahead.
+///
+/// # Safety
+/// `demuxer` must come from `tn_demuxer_open` or `tn_demuxer_open_ahead`; `out` must be valid.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_demuxer_buffered(
+    demuxer: *const TNDemuxer,
+    out: *mut TNBuffered,
+) -> i32 {
+    guarded(ERR_ENGINE_FAULT, || {
+        // SAFETY: the caller passes a live demuxer or null, and a valid `out` or null.
+        let (Some(d), Some(out)) = (unsafe { demuxer.as_ref() }, unsafe { out.as_mut() }) else {
+            return ERR_INVALID_ARGUMENT;
+        };
+        let Some(there) = d.inner.buffered() else {
+            return ERR_INVALID_ARGUMENT;
+        };
+        *out = TNBuffered {
+            bytes: there.bytes as i64,
+            to_the_end: there.to_the_end,
+            failing: there.failing,
+            gave_up: there.gave_up,
+            file_size: there.file_size as i64,
+        };
+        0
+    })
+}
+
 /// # Safety
 /// `demuxer` must come from `tn_demuxer_open` and not be used afterwards.
 #[unsafe(no_mangle)]

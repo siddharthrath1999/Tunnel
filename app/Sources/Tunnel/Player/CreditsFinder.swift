@@ -133,6 +133,7 @@ final class CreditsFinder: @unchecked Sendable {
     // MARK: One picture
 
     private func look(at time: Double) -> (look: Look, time: Double)? {
+        NetworkReading.giveWay { self.isStopped }
         guard !isStopped, let seen = reader.look(at: time) else { return nil }
         return autoreleasepool { (Self.look(at: seen.picture), seen.time) }
     }

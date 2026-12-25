@@ -10,34 +10,52 @@ import Foundation
 
 /// A mounted drive.
 struct Volume {
+    /// Its ID, or a network drive's address.
     let uuid: String
     let name: String
     let format: String
     let capacity: Int64
     let url: URL
+    /// Set for a network drive.
+    let network: NetworkDrive?
+}
 
+extension Volume {
     private static let keys: [URLResourceKey] = [.volumeUUIDStringKey, .volumeNameKey, .volumeLocalizedFormatDescriptionKey, .volumeTotalCapacityKey]
 
-    init?(url: URL) {
-        guard let v = try? url.resourceValues(forKeys: Set(Volume.keys)), let uuid = v.volumeUUIDString else { return nil }
-        self.uuid = uuid
-        name = v.volumeName ?? url.lastPathComponent
-        format = v.volumeLocalizedFormatDescription ?? "unknown format"
-        capacity = Int64(v.volumeTotalCapacity ?? 0)
-        self.url = url.standardizedFileURL
+    init(network: NetworkDrive) {
+        self.init(uuid: network.address, name: network.name, format: "network drive (\(network.kind))", capacity: network.capacity,
+                  url: network.url, network: network)
     }
 
+    init?(url: URL) {
+        if let drive = NetworkDrive.holding(url.path) {
+            guard drive.path == NetworkDrive.plain(url.path) else { return nil }
+            self.init(network: drive)
+            return
+        }
+        guard let v = try? url.resourceValues(forKeys: Set(Volume.keys)), let uuid = v.volumeUUIDString else { return nil }
+        self.init(uuid: uuid, name: v.volumeName ?? url.lastPathComponent, format: v.volumeLocalizedFormatDescription ?? "unknown format",
+                  capacity: Int64(v.volumeTotalCapacity ?? 0), url: url.standardizedFileURL, network: nil)
+    }
+
+    /// Every drive connected now. (Network drives are never asked: one may not answer.)
     static func all() -> [Volume] {
-        (FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: []) ?? []).compactMap(Volume.init(url:))
+        // (Foundation's own list can be a moment behind: a drive just connected may not be on it.)
+        let network = NetworkDrive.all(), paths = Set(network.map(\.path))
+        let local = (FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: []) ?? [])
+            .filter { !paths.contains(NetworkDrive.plain($0.path)) }
+        return local.compactMap(Volume.init(url:)) + network.map(Volume.init(network:))
     }
 
     /// The drive holding `url`.
     static func containing(_ url: URL) -> Volume? {
+        if let drive = NetworkDrive.holding(url.path) { return Volume(network: drive) }
         guard let volume = try? url.resourceValues(forKeys: [.volumeURLKey]).volume else { return nil }
         return Volume(url: volume)
     }
 
-    var isConnected: Bool { Volume.all().contains { $0.uuid == uuid } }
+    var isConnected: Bool { network?.isConnected ?? Volume.all().contains { $0.uuid == uuid } }
 }
 
 /// Where an item can be played from, or what to tell the viewer.
@@ -113,6 +131,10 @@ final class Library {
                 id INTEGER PRIMARY KEY, folder_id INTEGER, started REAL, finished REAL, outcome TEXT);
             CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, at REAL, text TEXT);
             """)
+        // (1.3) How to connect to a network drive again.
+        if !(try store.rows("PRAGMA table_info(drives)").contains { $0[1] as? String == "link" }) {
+            try store.exec("ALTER TABLE drives ADD COLUMN link TEXT")
+        }
         // Films an earlier Tunnel followed into the Trash (put back, they're found again).
         for row in try store.rows("SELECT id, path FROM items WHERE missing_since IS NULL AND path LIKE '%.Trash%'") where Library.isInTrash(row[1] as! String) {
             try store.run("UPDATE items SET missing_since = ? WHERE id = ?", now, row[0] as! Int64)
@@ -147,6 +169,7 @@ final class Library {
     /// Records a mounted drive by its ID, noticing a new name. Returns its row id.
     @discardableResult
     func remember(_ volume: Volume) throws -> Int64 {
+        defer { if let link = volume.network?.link { _ = try? store.run("UPDATE drives SET link = ? WHERE uuid = ?", link, volume.uuid) } }
         if let row = try store.rows("SELECT id, name FROM drives WHERE uuid = ?", volume.uuid).first {
             let id = row[0] as! Int64, old = row[1] as! String
             if old != volume.name {
@@ -172,8 +195,17 @@ final class Library {
 
     /// Notices new names of connected drives the library knows.
     func refreshDrives() throws {
-        let known = Set(try store.rows("SELECT uuid FROM drives").compactMap { $0[0] as? String })
-        for volume in Volume.all() where known.contains(volume.uuid) { try remember(volume) }
+        var known = Set(try store.rows("SELECT uuid FROM drives").compactMap { $0[0] as? String })
+        for volume in Volume.all() {
+            // A few servers give their folders an ID, and an earlier Tunnel knew them by it.
+            if volume.network != nil, !known.contains(volume.uuid),
+               try store.rows("SELECT id FROM drives WHERE name = ? AND uuid NOT LIKE '%://%'", volume.name).first != nil,
+               let id = (try? volume.url.resourceValues(forKeys: [.volumeUUIDStringKey]))?.volumeUUIDString, known.contains(id) {
+                try store.run("UPDATE drives SET uuid = ? WHERE uuid = ?", volume.uuid, id)
+                known.insert(volume.uuid)
+            }
+            if known.contains(volume.uuid) { try remember(volume) }
+        }
     }
 
     // MARK: Folders and scanning
@@ -337,6 +369,7 @@ final class Library {
             guard Library.mediaExtensions.contains(url.pathExtension.lowercased()), Library.isFile(url) else { continue }
             if unfinished.contains(relativePath(url, in: volume)) { continue }
             if pausePerFile > 0 { Thread.sleep(forTimeInterval: pausePerFile) }
+            if volume.network != nil { NetworkReading.giveWay() } // the film playing comes first
             guard pausePerFile > 0 ? volume.isConnected : stillConnected() else { problem = "the drive was disconnected"; break }
             do {
                 let (id, change) = try file(url, on: volume, driveID: driveID)
@@ -573,7 +606,8 @@ final class Library {
     }
 
     private func bookmark(_ url: URL) -> Data? {
-        try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
+        // (On a network drive a bookmark remembers nothing more than the path.)
+        NetworkDrive.holding(url.path) != nil ? nil : try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
     }
 
     /// Size plus the first and last 64 KB: tells a moved file from a different one.
@@ -662,6 +696,7 @@ struct DriveSummary: Identifiable, Equatable, Sendable {
     let free: Int64?
     let capacity: Int64
     let isThisMac: Bool
+    let isNetwork: Bool
     /// Where it's mounted, while it's connected.
     let url: URL?
     /// The folders added from it.
@@ -699,10 +734,11 @@ extension Library {
             let path = r[1] as! String
             let volume = mounted[r[6] as! String]
             let base = volume?.url.path ?? (r[7] as? String ?? "/Volumes/\(r[5] as! String)")
+            // (`URL(fileURLWithPath:)` would ask the drive about each one, and a network drive may not answer.)
             func file(_ value: Any?) -> URL? {
-                (value as? String).map { URL(fileURLWithPath: (base as NSString).appendingPathComponent($0)) }
+                (value as? String).map { URL(filePath: (base as NSString).appendingPathComponent($0), directoryHint: .notDirectory) }
             }
-            let url = URL(fileURLWithPath: (base as NSString).appendingPathComponent(path))
+            let url = URL(filePath: (base as NSString).appendingPathComponent(path), directoryHint: .notDirectory)
             // The file's name and folders (a film in its own "Title (Year)" folder takes the folder's).
             let name = MediaName.parse(url)
             let episode = name.episode.map { EpisodeNumber(show: name.title.lowercased(), season: name.season ?? 1, episode: $0) }
@@ -778,6 +814,13 @@ extension Library {
         guard let row = try store.rows("SELECT d.last_seen, d.capacity, i.path FROM items i JOIN drives d ON d.id = i.drive_id WHERE i.id = ?", id).first
         else { return nil }
         return (row[0] as? Double ?? 0, row[1] as? Int64 ?? 0, row[2] as! String)
+    }
+
+    /// How to connect to an item's drive again, and its name: nil for one that isn't a network drive.
+    func link(for id: Int64) throws -> (link: String, drive: String)? {
+        guard let row = try store.rows("SELECT d.link, d.name FROM items i JOIN drives d ON d.id = i.drive_id WHERE i.id = ?", id).first,
+              let link = row[0] as? String else { return nil }
+        return (link, row[1] as! String)
     }
 
     // MARK: TMDB (D30)
@@ -862,10 +905,10 @@ extension Library {
 
     func drives() throws -> [DriveSummary] {
         let mounted = Dictionary(Volume.all().map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
-        return try store.rows("SELECT id, uuid, name, capacity FROM drives ORDER BY name").map { r in
+        return try store.rows("SELECT id, uuid, name, capacity, link FROM drives ORDER BY name").map { r in
             let id = r[0] as! Int64, name = r[2] as! String
             let volume = mounted[r[1] as! String]
-            let free = volume.flatMap { try? $0.url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage }
+            let free = volume?.network?.free ?? volume.flatMap { try? $0.url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage }
             let folders = try store.rows("SELECT id, path FROM folders WHERE drive_id = ? ORDER BY path", id).map { row in
                 let folderID = row[0] as! Int64, path = row[1] as! String
                 let count = try store.rows("""
@@ -873,10 +916,10 @@ extension Library {
                     """, id, path, path, path)[0][0] as! Int64
                 return FolderSummary(id: folderID, driveID: id, path: path,
                                      name: path.isEmpty ? name : (path as NSString).lastPathComponent,
-                                     url: volume.map { path.isEmpty ? $0.url : $0.url.appendingPathComponent(path) }, count: Int(count))
+                                     url: volume.map { path.isEmpty ? $0.url : $0.url.appending(path: path, directoryHint: .isDirectory) }, count: Int(count))
             }
             return DriveSummary(id: id, name: name, connected: volume != nil, free: free, capacity: r[3] as? Int64 ?? 0,
-                                isThisMac: volume?.url.path == "/", url: volume?.url, folders: folders)
+                                isThisMac: volume?.url.path == "/", isNetwork: r[4] != nil || (r[1] as! String).contains("://"), url: volume?.url, folders: folders)
         }
     }
 }

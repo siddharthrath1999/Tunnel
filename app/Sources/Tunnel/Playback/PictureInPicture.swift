@@ -54,7 +54,7 @@ final class PictureInPicture: NSObject, AVPictureInPictureControllerDelegate,
     }
 
     func pictureInPictureControllerIsPlaybackPaused(_ c: AVPictureInPictureController) -> Bool {
-        session.synchronizer.rate == 0
+        !session.isPlaying
     }
 
     func pictureInPictureController(_ c: AVPictureInPictureController,

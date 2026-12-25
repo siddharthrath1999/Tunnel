@@ -1,7 +1,8 @@
 #!/bin/bash
 # Plays every film in testdata/formats (scripts/make-format-clips.sh) in a test copy of
-# build/Tunnel.app, four at a time, and checks the picture on screen: TUNNEL_PROBE=picture in
-# app/Sources/Tunnel/App/SelfTest.swift. About a minute. The screen has to be unlocked.
+# build/Tunnel.app, four at a time, and checks the picture on screen, after jumps and frame by
+# frame: TUNNEL_PROBE=picture in app/Sources/Tunnel/App/SelfTest.swift. About two minutes. The
+# screen has to be unlocked; the test windows are all but invisible, and don't take the focus.
 #   scripts/check-formats.sh            all of them
 #   scripts/check-formats.sh TS AVI     those with TS or AVI in their name
 #   TUNNEL_FEED=callbacks ...           through macOS 26's way of feeding Apple's renderers

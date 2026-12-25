@@ -102,7 +102,9 @@ final class BurnIn {
         decoded.removeAll()
         lock.unlock()
         return ready.compactMap { frame in
-            if let from, frame.pts.isValid, frame.pts < from { return nil }
+            // (One that's still on screen as a jump lands is shown.)
+            let end = frame.duration.isValid ? frame.pts + frame.duration : frame.pts
+            if let from, frame.pts.isValid, frame.pts < from, end <= from { return nil }
             return finished(frame.image, pts: frame.pts, duration: frame.duration)
         }
     }

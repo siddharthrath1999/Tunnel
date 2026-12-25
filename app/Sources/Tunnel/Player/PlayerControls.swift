@@ -102,6 +102,9 @@ private struct Shade: View {
 private struct GlassBarControls: View {
     @Bindable var model: PlayerModel
     let active: Bool
+    /// The bar's width. In a small window the timeline comes first: the speed button goes, then
+    /// picture in picture's (the menu bar and the keys still have both).
+    @State private var width: CGFloat = 1040
 
     var body: some View {
         VStack(spacing: 0) {
@@ -110,7 +113,7 @@ private struct GlassBarControls: View {
                 ResumeOffer(model: model, active: active)
                 HStack(alignment: .lastTextBaseline, spacing: 16) {
                     TitleBlock(model: model)
-                    EndsAtLabel(model: model)
+                    EndsAtLabel(model: model, showsSpeed: width < WindowButtons.speedNeeds)
                 }
                 HStack(spacing: 4) {
                     PlaybackButtons(model: model)
@@ -119,10 +122,11 @@ private struct GlassBarControls: View {
                         .padding(.horizontal, 10)
                     RemainingLabel(model: model)
                     VolumeControl(model: model, active: active)
-                    WindowButtons(model: model)
+                    WindowButtons(model: model, barWidth: width)
                 }
                 .padding(.horizontal, 10)
                 .frame(height: 70)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
                 .tunnelGlass(.regular, in: Capsule())
             }
             // The whole zone is solid: a click that lands on no button stops here.
@@ -159,12 +163,14 @@ private struct TitleBlock: View {
 /// "Ends at 10:42 pm" over the bar's right end: when the film ends if it plays on from here.
 private struct EndsAtLabel: View {
     @Bindable var model: PlayerModel
+    /// The bar has no room for the speed, so it's said here.
+    let showsSpeed: Bool
 
     var body: some View {
         if model.duration > 0 {
             // A paused film's end moves on with the clock, so it's worked out again every few seconds.
             TimelineView(.periodic(from: .now, by: 5)) { _ in
-                Text(endsAtText(remaining: model.duration - (model.scrubbing ?? model.seekTarget ?? model.time)))
+                Text((showsSpeed && model.speed != 1 ? speedText(model.speed) + "  ·  " : "") + endsAtText(remaining: (model.duration - (model.scrubbing ?? model.seekTarget ?? model.time)) / model.speed))
                     .font(.system(size: 15, weight: .medium).monospacedDigit())
                     .foregroundStyle(.white.opacity(0.8))
                     .lineLimit(1)
@@ -214,12 +220,22 @@ private struct PlaybackButtons: View {
 
 private struct WindowButtons: View {
     @Bindable var model: PlayerModel
+    let barWidth: CGFloat
+    /// The narrowest bar with room for a speed other than normal; the button alone needs more.
+    static let speedNeeds: CGFloat = 640
 
     var body: some View {
+        if barWidth >= 820 || model.speed != 1 && barWidth >= Self.speedNeeds || model.speedOpen {
+            ControlButton(symbol: "gauge.with.dots.needle.67percent", label: "Speed",
+                          words: model.speed == 1 ? nil : speedText(model.speed)) { model.speedOpen.toggle() }
+                .popover(isPresented: $model.speedOpen, arrowEdge: .top) { SpeedMenu(model: model) }
+        }
         ControlButton(symbol: "captions.bubble.fill", label: "Audio and subtitles") { model.menuOpen.toggle() }
             .popover(isPresented: $model.menuOpen, arrowEdge: .top) { TrackMenu(model: model) }
-        ControlButton(symbol: model.pictureInPictureActive ? "pip.exit" : "pip.enter", label: "Picture in picture") {
-            model.togglePictureInPicture()
+        if barWidth >= 700 || model.pictureInPictureActive {
+            ControlButton(symbol: model.pictureInPictureActive ? "pip.exit" : "pip.enter", label: "Picture in picture") {
+                model.togglePictureInPicture()
+            }
         }
         ControlButton(symbol: model.isFullScreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
                       label: model.isFullScreen ? "Exit full screen" : "Full screen") { model.toggleFullScreen() }
@@ -273,7 +289,7 @@ private struct PauseScreen: View {
                     Text(detail).font(.system(size: 19, weight: .medium)).foregroundStyle(.white.opacity(0.85))
                 }
                 TimelineView(.periodic(from: .now, by: 5)) { _ in
-                    Text("\(timeText(model.time)) of \(timeText(model.duration)) · \(endsAtText(remaining: model.duration - model.time))")
+                    Text("\(timeText(model.time)) of \(timeText(model.duration)) · \(endsAtText(remaining: (model.duration - model.time) / model.speed))")
                 }
                     .font(.system(size: 15, weight: .medium).monospacedDigit())
                     .foregroundStyle(.white.opacity(0.62))
@@ -412,6 +428,7 @@ private struct PulseView: View {
                     .padding(.horizontal, proxy.size.width * 0.12)
                     // Centred as always, unless the window is short enough for it to meet the corner's
                     // buttons: then just enough room below keeps its middle 110 pt above their base.
+                    .padding(.top, atTheTop(pulse) ? 48 : 0) // clear of the window's buttons
                     .padding(.bottom, raised ? max(0, 2 * (PlayerModel.cornerBottom + 110) - proxy.size.height) : 0)
                     .transition(.moving(.scale(scale: 0.8).combined(with: .opacity), reduced: reduceMotion))
             }
@@ -437,6 +454,20 @@ private struct PulseView: View {
                 Text(words).font(.system(size: 21, weight: .bold))
             }
             .foregroundStyle(.white)
+        case .speed(let speed):
+            HStack(spacing: 10) {
+                Image(systemName: "gauge.with.dots.needle.67percent").font(.system(size: 24, weight: .semibold))
+                Text(speed == 1 ? "Normal speed" : speedText(speed))
+                    .font(.system(size: 21, weight: .bold).monospacedDigit())
+                    .contentTransition(.numericText(value: speed))
+            }
+            .foregroundStyle(.white)
+        case .frame(let time, let forward):
+            HStack(spacing: 10) {
+                Image(systemName: forward ? "forward.frame.fill" : "backward.frame.fill").font(.system(size: 20, weight: .semibold))
+                Text(frameTimeText(time)).font(.system(size: 19, weight: .bold).monospacedDigit())
+            }
+            .foregroundStyle(.white)
         case .volume(let level, let muted):
             HStack(spacing: 12) {
                 Image(systemName: muted ? "speaker.slash.fill" : "speaker.wave.3.fill", variableValue: muted ? nil : Double(level))
@@ -452,10 +483,13 @@ private struct PulseView: View {
         }
     }
 
+    private func atTheTop(_ pulse: Pulse) -> Bool { alignment(pulse) == .topTrailing }
+
     private func alignment(_ pulse: Pulse) -> Alignment {
         switch pulse.kind {
         case .skip(let seconds): seconds < 0 ? .leading : .trailing
-        case .skipped, .volume: .trailing
+        case .frame: .topTrailing // out of the way of the picture being looked at
+        case .skipped, .volume, .speed: .trailing
         }
     }
 }

@@ -33,6 +33,17 @@ enum MainMenu {
         item(playback, skipTitle(back: false), #selector(PlayerWindowController.skipForward(_:)), arrow(NSRightArrowFunctionKey), [])
         item(playback, "Start Over", #selector(PlayerWindowController.startOver(_:)), "0", [])
         playback.addItem(.separator())
+        let speed = submenu(in: playback, title: "Speed")
+        for value in PlayerModel.speeds {
+            item(speed, value == 1 ? "Normal" : speedText(value), #selector(PlayerWindowController.chooseSpeed(_:)), "", [])
+            speed.items.last?.tag = Int(value * 100)
+        }
+        speed.addItem(.separator())
+        item(speed, "Slower", #selector(PlayerWindowController.slower(_:)), "<", [])
+        item(speed, "Faster", #selector(PlayerWindowController.faster(_:)), ">", [])
+        item(playback, "Next Frame", #selector(PlayerWindowController.nextFrame(_:)), ".", [])
+        item(playback, "Previous Frame", #selector(PlayerWindowController.previousFrame(_:)), ",", [])
+        playback.addItem(.separator())
         item(playback, "Volume Up", #selector(PlayerWindowController.volumeUp(_:)), arrow(NSUpArrowFunctionKey), [])
         item(playback, "Volume Down", #selector(PlayerWindowController.volumeDown(_:)), arrow(NSDownArrowFunctionKey), [])
         item(playback, "Mute", #selector(PlayerWindowController.toggleMute(_:)), "m", [])

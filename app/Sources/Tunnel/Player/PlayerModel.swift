@@ -22,6 +22,9 @@ struct Pulse: Equatable {
         case volume(Float, muted: Bool)
         /// An intro or recap skipped by itself ("Intro skipped").
         case skipped(String)
+        case speed(Double)
+        /// One picture on or back, and its time.
+        case frame(Double, forward: Bool)
     }
     let kind: Kind
 }
@@ -73,6 +76,17 @@ final class PlayerModel {
             touch()
         }
     }
+    /// The speed panel is open.
+    var speedOpen = false { didSet { touch() } }
+    /// One of the bar's panels is open: the controls stay, whatever the pointer does.
+    private var panelOpen: Bool { menuOpen || speedOpen }
+    /// How fast the film plays: 1 is as it was made. Every film starts at that; the next episode
+    /// keeps the last one's.
+    private(set) var speed: Double = 1
+    static let speeds: [Double] = [0.5, 0.75, 1, 1.25, 1.5, 2]
+    /// Going frame by frame: the picture stays clear until the film plays again.
+    @ObservationIgnored private var stepping = false
+    @ObservationIgnored private var lastStep = Date.distantPast
     /// Where the keyboard is in the Audio and Subtitles panel (PlayerModel+Menu.swift); nil while it's closed.
     var menuCursor: MenuSpot?
     /// Where the viewer is dragging the playhead, until they let go.
@@ -362,6 +376,41 @@ final class PlayerModel {
         touch()
     }
 
+    /// Sets the speed; `pulse` shows it for a moment (for keys and the menu bar).
+    func setSpeed(_ value: Double, pulse: Bool = false) {
+        speed = value
+        session.setSpeed(value)
+        if pulse { showPulse(.speed(value)) }
+        NowPlaying.shared.update(self)
+        touch()
+    }
+
+    /// The next speed up or down, as far as they go.
+    func changeSpeed(faster: Bool, pulse: Bool = false) {
+        let next = faster ? Self.speeds.first { $0 > speed } : Self.speeds.last { $0 < speed }
+        setSpeed(next ?? speed, pulse: pulse)
+    }
+
+    /// Pauses, and moves one picture on or back. The controls stay as they are, so they never come
+    /// up over the picture being looked at. `held`: the key repeats, no faster than pictures come.
+    func stepFrame(forward: Bool, held: Bool = false) {
+        guard session.video != nil, pictureNotice == nil, !(ended && forward) else { return }
+        if held, Date().timeIntervalSince(lastStep) < (forward ? 0.04 : 0.12) { return }
+        lastStep = Date()
+        lastActivity = Date()
+        stepping = true
+        ended = false
+        showPauseScreen = false
+        isPlaying = false
+        playIntent = (false, Date().addingTimeInterval(0.6))
+        session.step(forward: forward) { [weak self] time in
+            guard let self, let time else { return }
+            self.time = min(max(0, time), duration)
+            showPulse(.frame(time, forward: forward))
+            NowPlaying.shared.update(self)
+        }
+    }
+
     /// The pointer is over the timeline at `seconds` (nil: it left): fetch the picture there.
     func hoverTimeline(at seconds: Double?) {
         previewTime = seconds
@@ -459,7 +508,7 @@ final class PlayerModel {
         guard nextEpisode == nil, let credits = markers.credits, position >= credits, position < duration - 5,
               !markers.scenes.contains(where: { $0.contains(position) }) else { return nil }
         let began = max(credits, markers.scenes.last { $0.upperBound <= position }?.upperBound ?? 0)
-        guard controlsVisible || position < began + Self.creditsOffer else { return nil }
+        guard controlsVisible || position < began + Self.creditsOffer * speed else { return nil }
         if let scene = markers.scenes.first(where: { $0.lowerBound > position }) {
             guard position < scene.lowerBound - 1.5 else { return nil }
             return Skip(label: "Skip to Scene", end: scene.lowerBound, note: "There’s one more scene to come")
@@ -541,7 +590,7 @@ final class PlayerModel {
             if upNextProgress != 0 { upNextProgress = 0 }
             return
         }
-        let length = min(Self.upNextCountdown, max(1, duration - start))
+        let length = min(Self.upNextCountdown, max(1, (duration - start) / speed))
         upNextProgress = min(1, upNextElapsed / length)
         if upNextElapsed >= length { playNext(from: "the countdown") }
     }
@@ -649,6 +698,7 @@ final class PlayerModel {
         session.subtitleTextScale = Preferences.shared.subtitleSize
         session.audioRenderer.volume = volume
         session.audioRenderer.isMuted = muted
+        session.setSpeed(speed)
         session.onNotice = { [weak self] notice in
             DispatchQueue.main.async { self?.notice = notice ?? self?.pictureNotice }
         }
@@ -689,7 +739,7 @@ final class PlayerModel {
 
     /// The pointer left the window: hide the controls now if the film is playing.
     func pointerLeft() {
-        if isPlaying, !menuOpen, scrubbing == nil { setControls(false, "pointer left the window") }
+        if isPlaying, !panelOpen, scrubbing == nil { setControls(false, "pointer left the window") }
     }
 
     private func setControls(_ visible: Bool, _ reason: String = "pointer moved or a key") {
@@ -719,6 +769,7 @@ final class PlayerModel {
         if ended, nextEpisode != nil, !upNextDismissed, Preferences.shared.playNextEpisode { playNext(from: "the end of the episode"); return }
         updateUpNext()
         autoSkip()
+        if isPlaying { stepping = false }
         if isPlaying != wasPlaying { NowPlaying.shared.update(self) }
         if isPlaying, Date().timeIntervalSince(lastSaved) > 10 { rememberPlace() }
         if let notice, notice.clearsItself, Date().timeIntervalSince(noticeShownAt) > notice.lasts { self.notice = pictureNotice }
@@ -735,14 +786,14 @@ final class PlayerModel {
             Trace.note(showLoading ? "loading light on: waiting for the picture" : "loading light off")
         }
         let idle = Date().timeIntervalSince(lastActivity)
-        let pauseScreen = !isPlaying && !ended && idle > 6 && !menuOpen && scrubbing == nil && notice == nil
+        let pauseScreen = !isPlaying && !stepping && !ended && idle > 6 && !panelOpen && scrubbing == nil && notice == nil
         if pauseScreen != showPauseScreen {
             showPauseScreen = pauseScreen
             if pauseScreen { setControls(false, "pause screen") }
         }
         // Not while macOS asks the viewer for translation languages: hiding the controls
         // (and the pointer) closes its question.
-        if controlsVisible, isPlaying, !hoveringControls, !menuOpen, scrubbing == nil, resumedFrom == nil, languageRequest == nil, idle > 3 {
+        if controlsVisible, isPlaying || stepping, !hoveringControls, !panelOpen, scrubbing == nil, resumedFrom == nil, languageRequest == nil, idle > 3 {
             setControls(false, "3 s without movement")
         }
     }
@@ -897,12 +948,21 @@ final class PlayerModel {
     }
 }
 
-/// "1:02:13" or "41:05".
+/// "1.5×", as numbers are written where the viewer lives.
+func speedText(_ speed: Double) -> String { speed.formatted(.number.precision(.fractionLength(0...2))) + "×" }
+
+/// "41:05.208": the time of one picture.
+func frameTimeText(_ seconds: Double) -> String {
+    let thousandths = Int((max(0, seconds) * 1000).rounded())
+    return timeText(Double(thousandths / 1000)) + String(format: ".%03d", thousandths % 1000)
+}
+
 /// "Ends at 10:42 pm": when a film ends if it plays on from now, in the Mac's own clock style.
 func endsAtText(remaining: Double, now: Date = .now) -> String {
     "Ends at " + now.addingTimeInterval(max(0, remaining)).formatted(date: .omitted, time: .shortened)
 }
 
+/// "1:02:13" or "41:05".
 func timeText(_ seconds: Double) -> String {
     let s = max(0, Int(seconds.rounded())), h = s / 3600, m = s / 60 % 60, r = s % 60
     return h > 0 ? String(format: "%d:%02d:%02d", h, m, r) : String(format: "%d:%02d", m, r)

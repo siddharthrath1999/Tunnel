@@ -26,7 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         DispatchQueue.main.async { [self] in
             if players.isEmpty { showLibrary() }
-            NSApp.activate()
+            if !SelfTest.inCorner { NSApp.activate() }
             if SelfTest.mode == "library", let library { SelfTest.library(library) }
             if SelfTest.mode == "library-demo", let library { SelfTest.libraryDemo(library) }
         }

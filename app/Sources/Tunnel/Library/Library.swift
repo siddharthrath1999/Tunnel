@@ -113,9 +113,29 @@ final class Library {
                 id INTEGER PRIMARY KEY, folder_id INTEGER, started REAL, finished REAL, outcome TEXT);
             CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, at REAL, text TEXT);
             """)
+        // Films an earlier Tunnel followed into the Trash (put back, they're found again).
+        for row in try store.rows("SELECT id, path FROM items WHERE missing_since IS NULL AND path LIKE '%.Trash%'") where Library.isInTrash(row[1] as! String) {
+            try store.run("UPDATE items SET missing_since = ? WHERE id = ?", now, row[0] as! Int64)
+        }
     }
 
     private var now: Double { Date().timeIntervalSince1970 }
+
+    /// What the library knows of each folder whose drive is here, for telling what's new in it.
+    func knownFolders() throws -> [KnownFolder] {
+        let mounted = Dictionary(Volume.all().map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
+        return try store.rows("SELECT f.id, f.path, f.drive_id, d.uuid FROM folders f JOIN drives d ON d.id = f.drive_id ORDER BY f.id").compactMap { row in
+            guard let volume = mounted[row[3] as! String] else { return nil }
+            let path = row[1] as! String
+            var files: [String: KnownFolder.File] = [:]
+            for item in try store.rows("""
+                SELECT path, size, missing_since FROM items WHERE drive_id = ? AND (? = '' OR substr(path, 1, length(?) + 1) = ? || '/')
+                """, row[2] as! Int64, path, path, path) {
+                files[item[0] as! String] = KnownFolder.File(size: item[1] as? Int64 ?? 0, missing: item[2] != nil)
+            }
+            return KnownFolder(id: row[0] as! Int64, drive: volume.url.path, path: path, files: files)
+        }
+    }
 
     private func note(_ text: String) {
         events.append(text)
@@ -262,7 +282,10 @@ final class Library {
 
     /// Walks one folder. Files count as missing only after a complete walk of a
     /// drive that is still connected at the end. Nothing is ever deleted.
-    func scan(folder folderID: Int64, pausePerFile: TimeInterval = 0) throws -> ScanReport {
+    /// `only` looks at just these folders of it, not the ones inside them (paths inside the drive);
+    /// `except` leaves these files as they are: they're still being copied.
+    func scan(folder folderID: Int64, only places: Set<String>? = nil, except unfinished: Set<String> = [],
+              pausePerFile: TimeInterval = 0) throws -> ScanReport {
         let row = try store.rows("SELECT f.drive_id, f.path, d.name FROM folders f JOIN drives d ON d.id = f.drive_id WHERE f.id = ?", folderID)[0]
         let driveID = row[0] as! Int64, folder = row[1] as! String, lastName = row[2] as! String
         var report = ScanReport(drive: lastName, folder: folder.isEmpty ? "whole drive" : folder)
@@ -287,19 +310,38 @@ final class Library {
             lastAsked = Date()
             return volume.isConnected
         }
-        let walker = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey],
-                                                    options: [.skipsHiddenFiles, .skipsPackageDescendants]) { url, error in
-            problem = problem ?? "couldn't read \(url.lastPathComponent): \(error.localizedDescription)"
-            return true
+        let keys: [URLResourceKey] = [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]
+        let nextFile: () -> URL?
+        if let places {
+            var urls: [URL] = []
+            for place in places.sorted() {
+                let url = volume.url.appendingPathComponent(place)
+                guard FileManager.default.fileExists(atPath: url.path) else { continue } // gone, with what was in it
+                do {
+                    urls += try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: keys, options: .skipsHiddenFiles)
+                } catch { problem = problem ?? "couldn't read \(url.lastPathComponent): \(error.localizedDescription)" }
+            }
+            if !FileManager.default.fileExists(atPath: root.path) { problem = "the folder isn't there" }
+            var left = urls.makeIterator()
+            nextFile = { left.next() }
+        } else {
+            let walker = FileManager.default.enumerator(at: root, includingPropertiesForKeys: keys,
+                                                        options: [.skipsHiddenFiles, .skipsPackageDescendants]) { url, error in
+                problem = problem ?? "couldn't read \(url.lastPathComponent): \(error.localizedDescription)"
+                return true
+            }
+            nextFile = { walker?.nextObject() as? URL }
         }
-        while let url = walker?.nextObject() as? URL {
+        let listings = LocalDetails.Listings()
+        while let url = nextFile() {
             guard Library.mediaExtensions.contains(url.pathExtension.lowercased()), Library.isFile(url) else { continue }
+            if unfinished.contains(relativePath(url, in: volume)) { continue }
             if pausePerFile > 0 { Thread.sleep(forTimeInterval: pausePerFile) }
             guard pausePerFile > 0 ? volume.isConnected : stillConnected() else { problem = "the drive was disconnected"; break }
             do {
                 let (id, change) = try file(url, on: volume, driveID: driveID)
                 seen.insert(id)
-                try keep(LocalDetails.read(for: url, isEpisode: EpisodeNumber.parse(url) != nil), for: id, on: volume)
+                try keep(LocalDetails.read(for: url, isEpisode: EpisodeNumber.parse(url) != nil, in: listings), for: id, on: volume)
                 switch change {
                 case .added: report.added += 1
                 case .unchanged: report.unchanged += 1
@@ -321,10 +363,12 @@ final class Library {
                 SELECT id, path, bookmark, missing_since FROM items
                 WHERE drive_id = ? AND (? = '' OR path LIKE ? || '/%')
                 """, driveID, folder, folder) where !seen.contains(row[0] as! Int64) {
-                let id = row[0] as! Int64
+                let id = row[0] as! Int64, path = row[1] as! String
+                if let places, !places.contains((path as NSString).deletingLastPathComponent) { continue }
+                if unfinished.contains(path) { continue }
                 // Moved somewhere outside this folder? Its bookmark knows (APFS and Mac OS Extended).
                 if let bookmark = row[2] as? Data, let moved = resolve(bookmark, on: volume, for: id) {
-                    try relink(id, to: moved, on: volume, from: row[1] as! String)
+                    try relink(id, to: moved, on: volume, from: path)
                     report.relinked += 1
                 } else if row[3] == nil {
                     try store.run("UPDATE items SET missing_since = ? WHERE id = ?", now, id)
@@ -335,7 +379,9 @@ final class Library {
                 note("\(report.nowMissing) file\(report.nowMissing == 1 ? " is" : "s are") no longer on '\(volume.name)'. Kept in the library, marked missing.")
             }
         }
-        try store.run("INSERT INTO scans (folder_id, started, finished, outcome) VALUES (?, ?, ?, ?)", folderID, started, now, report.description)
+        if places == nil {
+            try store.run("INSERT INTO scans (folder_id, started, finished, outcome) VALUES (?, ?, ?, ?)", folderID, started, now, report.description)
+        }
         return report
     }
 
@@ -374,6 +420,7 @@ final class Library {
         // The same file elsewhere on this drive (moved or renamed): keep its history.
         for row in try store.rows("SELECT id, path FROM items WHERE drive_id = ? AND size = ? AND quick_hash = ?", driveID, size, hash) {
             let id = row[0] as! Int64, oldPath = row[1] as! String
+            if oldPath == inside { return (id, .unchanged) } // the same name, its accents stored another way
             if !FileManager.default.fileExists(atPath: volume.url.appendingPathComponent(oldPath).path) {
                 try relink(id, to: url, on: volume, from: oldPath)
                 return (id, .relinked)
@@ -394,11 +441,16 @@ final class Library {
         note("Found '\(fileTitle(oldPath))' at its new place on '\(volume.name)': \(inside).")
     }
 
+    /// A film in the Trash is gone from its folder, though its bookmark still finds it.
+    static func isInTrash(_ path: String) -> Bool {
+        path.split(separator: "/").contains { $0 == ".Trash" || $0 == ".Trashes" }
+    }
+
     /// Where a bookmark points now, if that's a file on `volume` no other item holds.
     private func resolve(_ bookmark: Data, on volume: Volume, for id: Int64) -> URL? {
         var stale = false
         guard let url = try? URL(resolvingBookmarkData: bookmark, options: [.withoutUI, .withoutMounting], relativeTo: nil, bookmarkDataIsStale: &stale),
-              url.path.hasPrefix(volume.url.path + "/"), FileManager.default.fileExists(atPath: url.path) else { return nil }
+              url.path.hasPrefix(volume.url.path == "/" ? "/" : volume.url.path + "/"), !Library.isInTrash(url.path), FileManager.default.fileExists(atPath: url.path) else { return nil }
         let inside = relativePath(url, in: volume)
         let holder = try? store.rows("SELECT id FROM items WHERE path = ? AND id != ?", inside, id).first
         return holder == nil ? url : nil

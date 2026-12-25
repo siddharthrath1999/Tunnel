@@ -204,9 +204,9 @@ private struct LibrarySettings: View {
                 }
             }
             Section {
-                Toggle("Look for new films when a drive is plugged in", isOn: $prefs.lookWhenConnected)
+                Toggle("Add new films automatically", isOn: $prefs.lookWhenConnected)
             } footer: {
-                Note("Removing a folder or drive takes its films out of Tunnel, never off your disk. Tunnel never moves, changes or deletes a file.")
+                Note("A film copied into one of these folders, or on a drive you plug in, joins your library on its own. Removing a folder or drive takes its films out of Tunnel, never off your disk. Tunnel never moves, changes or deletes a file.")
             }
             Section {
                 LabeledContent {

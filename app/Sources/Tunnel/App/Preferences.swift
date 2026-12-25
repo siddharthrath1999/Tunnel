@@ -42,7 +42,8 @@ final class Preferences {
 
     // MARK: Library
 
-    /// A drive of the library's that's plugged in is looked through for new films.
+    /// New films in the library's folders appear by themselves: while Tunnel is open, when it opens,
+    /// and when one of the library's drives is plugged in.
     var lookWhenConnected = true { didSet { save("lookWhenConnected", lookWhenConnected) } }
 
     /// Every key kept here, for resetting the self-test's store.

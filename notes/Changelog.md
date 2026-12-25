@@ -2,6 +2,10 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
+## 1.3 · being built
+
+- New films join the library by themselves: copy one into a folder of yours, and it's there a few seconds after the copy finishes. Films you move, delete or put back are noticed too.
+
 ## 1.2 · 26 December 2026
 
 - Play from half speed to twice as fast, voices at their own pitch: the gauge in the bar, < and > on the keyboard, or Playback > Speed. The next episode keeps the speed, and "Ends at" counts with it.

@@ -61,6 +61,7 @@ windows() {
   run 0 library 300 library ""
   run 0 odd-files 120 library odd-files
   run 0 match 60 library match
+  run 0 new-files 150 library new-files
   run 0 clicks 200 qa clicks "$episode"
   run 0 loading 120 qa loading "$episode"
   run 0 episodes 240 qa episodes "$episode"

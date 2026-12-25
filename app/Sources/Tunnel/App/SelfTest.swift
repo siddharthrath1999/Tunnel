@@ -400,36 +400,45 @@ enum SelfTest {
                 return context.createCGImage(image, from: image.extent).flatMap(pictureNumber)
             }
         }
-        var random = SystemRandomNumberGenerator(), wrong: [String] = [], flashes: [String] = [], offset: Int?
+        var random = SystemRandomNumberGenerator(), wrong: [String] = [], flashes: [String] = [], waits: [Double] = [], offset: Int?
         let count = 100
         model.session.setPlaying(false)
         func one(_ i: Int) {
             guard i < count else {
                 check(wrong.isEmpty, "\(count) jumps and steps landed on the right picture\(wrong.isEmpty ? "" : ", but for \(wrong.count): \(wrong.joined(separator: "; "))")")
+                let slowest = waits.sorted().dropLast(waits.count / 10).last ?? 9
+                // (scripts/check-tv.sh plays three full HD recordings at once, decoded without the video chip.)
+                check(slowest < 0.6, String(format: "nine of ten came within %.2f s (%.2f s on average, %.2f s at worst)", slowest, waits.reduce(0, +) / Double(max(1, waits.count)), waits.max() ?? 0))
                 check(flashes.count <= 4, "no other picture flashes by on the way, or hardly ever (\(flashes.count) of \(count)\(flashes.isEmpty ? "" : ": \(flashes.prefix(12).joined(separator: "; "))"))")
                 return finish()
             }
-            let kind = i % 10 == 0 ? "jump" : Bool.random(using: &random) ? "on" : "back"
+            // (The first step, given time, says how the film's clock and the pictures' numbers line up.)
+            let kind = i % 10 == 0 ? "jump" : i > 1 && Bool.random(using: &random) ? "on" : "back"
             let before = shown()
             var passing: [Int] = [] // every picture on screen on the way
-            for look in 0..<28 { after(Double(look) * 0.01) { if let number = shown(), number != passing.last { passing.append(number) } } }
             switch kind {
             case "jump": model.seek(to: Double.random(in: 1.5...(model.duration - 2.5), using: &random))
             default: model.stepFrame(forward: kind == "on")
             }
-            after(0.3) {
-                let clock = model.session.currentTime * rate, number = shown()
+            let asked = CACurrentMediaTime()
+            var came: Double? // when the right picture did, and stayed
+            func look() {
+                let clock = model.session.currentTime * rate, number = shown(), passed = CACurrentMediaTime() - asked
+                if let number, number != passing.last { passing.append(number) }
                 // (A film's own clock may start part of a picture late. A jump may land on a full
                 // picture up to three later.)
                 let gap = number.map { Double($0) - clock } ?? -99
-                if offset == nil, kind != "jump", number != nil { offset = Int((gap * 100).rounded()) }
-                let right = kind == "jump" ? gap > -1.6 && gap < 3.2 : abs(gap - Double(offset ?? 0) / 100) < 0.3
-                if !right { wrong.append(String(format: "%@ to %.2f shows %@", kind, clock, number.map(String.init) ?? "none")) }
+                if offset == nil, i == 1, passed > 0.8 { offset = Int((gap * 100).rounded()) }
+                let right = kind == "jump" ? gap > -1.6 && gap < 3.2 : offset.map { abs(gap - Double($0) / 100) < 0.3 } ?? false
+                came = right ? came ?? passed : nil
+                if passed < 0.3 || (!right && passed < 1.5) { return after(0.01) { look() } }
+                if let came { if i != 1 { waits.append(came) } } else { wrong.append(String(format: "%@ to %.2f shows %@", kind, clock, number.map(String.init) ?? "none")) }
                 let strays = passing.filter { $0 != before && $0 != number }
                 // (A long jump may show the pictures that were next for a moment: nobody could tell.)
                 if !strays.isEmpty, kind != "jump" { flashes.append("\(kind) \(before ?? -1) to \(number ?? -1): \(strays.map(String.init).joined(separator: " "))") }
                 one(i + 1)
             }
+            after(0.01) { look() }
         }
         after(0.5) { one(0) }
     }

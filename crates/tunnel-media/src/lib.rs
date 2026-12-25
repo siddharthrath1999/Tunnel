@@ -1077,12 +1077,15 @@ impl Demuxer {
         })
     }
 
-    /// Reads on until a full picture of stream `video`, keeping what it reads for later.
-    /// False when the first one comes after `target` (in microseconds).
+    /// Reads on to `target` (in microseconds) and keeps what it reads for later, but for the
+    /// pictures before the last full one: every picture between that and the target has to be
+    /// decoded before anything shows. False when there's no full picture before the target.
     fn find_keyframe(&mut self, video: usize, target: i64) -> Result<bool, Error> {
         let (num, den) = self.streams[video].time_base;
         let target = (i128::from(target) * i128::from(den)
             / (i128::from(num.max(1)) * AV_TIME_BASE as i128)) as i64;
+        let mut last_full = None;
+        let mut last_picture = None; // where it is, and whether it's full
         while self.replay.len() < MOST_READ_AHEAD && self.fetch()? {
             // SAFETY: `packet` holds what `fetch` just read.
             let p = unsafe { &*self.packet };
@@ -1095,14 +1098,32 @@ impl Demuxer {
             if !self.keep() {
                 return Err(Error::other("out of memory"));
             }
-            if is_video && full {
-                return Ok(!late);
+            if !is_video {
+                continue;
             }
-            if is_video && past {
-                return Ok(false);
+            let place = self.replay.len() - 1;
+            if full && !late {
+                // Two full ones in a row can be the halves of one picture: start at the first.
+                last_full = match last_picture {
+                    Some((before, true)) => Some(before),
+                    _ => Some(place),
+                };
+            } else if full || past {
+                break;
             }
+            last_picture = Some((place, full));
         }
-        Ok(false)
+        let Some(last_full) = last_full else {
+            return Ok(false);
+        };
+        let mut place = 0;
+        self.replay.retain(|kept| {
+            // SAFETY: a kept packet is valid until it's dropped.
+            let is_video = unsafe { (*kept.0).stream_index } as usize == video;
+            place += 1;
+            !is_video || place > last_full
+        });
+        Ok(true)
     }
 
     /// Moves reading to `target` microseconds into the film: an index's keyframe at or before

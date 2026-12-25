@@ -20,6 +20,10 @@ final class Receivers {
     private let video: AVSampleBufferVideoRenderer.Receiver?
     private let audio: AVSampleBufferAudioRenderer.Receiver?
     private var feeders: (video: Task<Void, Never>?, audio: Task<Void, Never>?)
+    /// Those a flush has called off. One may still hold a sample and hand it over right after the
+    /// flush, and Apple's renderer then passes over the new ones that come before it: a jump or a
+    /// step would show a wrong picture. So new feeders wait for them to end, and flush once more.
+    private var calledOff: (video: Task<Void, Never>?, audio: Task<Void, Never>?)
     private var watchers: [Task<Void, Never>] = []
     private let lock = NSLock()
     private var state = (video: "waiting", audio: "waiting")
@@ -43,27 +47,32 @@ final class Receivers {
     func start(session: Session, run: Int, videoRun: Int) {
         lock.lock()
         defer { lock.unlock() }
-        feeders.video?.cancel()
-        feeders.audio?.cancel()
-        feeders = (video.map { feed($0, session: session, run: videoRun) }, audio.map { feed($0, session: session, run: run) })
+        callOff()
+        feeders = (video.map { feed($0, session: session, run: videoRun, after: calledOff.video) },
+                   audio.map { feed($0, session: session, run: run, after: calledOff.audio) })
     }
 
-    /// Drops the pictures enqueued and starts on them again; the sound isn't touched.
-    func restartVideo(session: Session, run: Int) {
+    /// Drops the pictures enqueued, moves the (paused) clock to `time` and starts on them again;
+    /// the sound isn't touched.
+    func restartVideo(session: Session, run: Int, at time: CMTime) {
         guard let video else { return }
         lock.lock()
         defer { lock.unlock() }
-        feeders.video?.cancel()
+        callOff(audio: false)
         video.flush()
-        feeders.video = feed(video, session: session, run: run)
+        feeders.video = feed(video, session: session, run: run, after: calledOff.video, at: time)
+    }
+
+    /// (With `lock` held.)
+    private func callOff(audio: Bool = true) {
+        if let feeder = feeders.video { feeder.cancel(); calledOff.video = feeder; feeders.video = nil }
+        if audio, let feeder = feeders.audio { feeder.cancel(); calledOff.audio = feeder; feeders.audio = nil }
     }
 
     /// Drops everything enqueued, for a seek; the session then starts a new run.
     func flush() {
         lock.lock()
-        feeders.video?.cancel()
-        feeders.audio?.cancel()
-        feeders = (nil, nil)
+        callOff()
         lock.unlock()
         video?.flush()
         audio?.flush()
@@ -84,8 +93,17 @@ final class Receivers {
         if let problem { log((isVideo ? "video: " : "audio: ") + problem) }
     }
 
-    private func feed(_ receiver: AVSampleBufferVideoRenderer.Receiver, session: Session, run: Int) -> Task<Void, Never> {
+    private func feed(_ receiver: AVSampleBufferVideoRenderer.Receiver, session: Session, run: Int, after old: Task<Void, Never>?,
+                      at time: CMTime? = nil) -> Task<Void, Never> {
         Task.detached { [weak self, weak session] in
+            if let old {
+                await old.value
+                if Task.isCancelled { return }
+                // (The plain flush isn't always over when it returns: it could take the first
+                // picture handed over after it with it.)
+                await receiver.flush(removingDisplayedImage: false)
+            }
+            if let time, await session?.stepClock(to: time, run: run) != true { return }
             while !Task.isCancelled {
                 guard let session else { return }
                 switch await session.nextSample(video: true, run: run) {
@@ -121,8 +139,13 @@ final class Receivers {
         }
     }
 
-    private func feed(_ receiver: AVSampleBufferAudioRenderer.Receiver, session: Session, run: Int) -> Task<Void, Never> {
+    private func feed(_ receiver: AVSampleBufferAudioRenderer.Receiver, session: Session, run: Int, after old: Task<Void, Never>?) -> Task<Void, Never> {
         Task.detached { [weak self, weak session] in
+            if let old {
+                await old.value
+                if Task.isCancelled { return }
+                receiver.flush()
+            }
             while !Task.isCancelled {
                 guard let session else { return }
                 switch await session.nextSample(video: false, run: run) {

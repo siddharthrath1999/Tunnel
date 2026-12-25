@@ -468,6 +468,12 @@ private struct PulseView: View {
                 Text(name).font(.system(size: 21, weight: .bold)).lineLimit(1).frame(maxWidth: 340).fixedSize()
             }
             .foregroundStyle(.white)
+        case .sayAgain(let words):
+            HStack(spacing: 10) {
+                Image(systemName: "quote.bubble.fill").font(.system(size: 22, weight: .semibold))
+                Text(words).font(.system(size: 21, weight: .bold))
+            }
+            .foregroundStyle(.white)
         case .frame(let time, let forward):
             HStack(spacing: 10) {
                 Image(systemName: forward ? "forward.frame.fill" : "backward.frame.fill").font(.system(size: 20, weight: .semibold))
@@ -495,6 +501,7 @@ private struct PulseView: View {
         switch pulse.kind {
         case .skip(let seconds): seconds < 0 ? .leading : .trailing
         case .chapter(_, let forward): forward ? .trailing : .leading
+        case .sayAgain: .leading
         case .frame: .topTrailing // out of the way of the picture being looked at
         case .skipped, .volume, .speed: .trailing
         }

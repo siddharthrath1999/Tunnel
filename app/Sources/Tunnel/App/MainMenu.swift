@@ -52,6 +52,7 @@ enum MainMenu {
         item(playback, "Volume Down", #selector(PlayerWindowController.volumeDown(_:)), arrow(NSDownArrowFunctionKey), [])
         item(playback, "Mute", #selector(PlayerWindowController.toggleMute(_:)), "m", [])
         playback.addItem(.separator())
+        item(playback, "What Did They Say?", #selector(PlayerWindowController.whatDidTheySay(_:)), "w", [])
         item(playback, "Subtitles On", #selector(PlayerWindowController.toggleSubtitles(_:)), "c", [])
         item(playback, "Audio and Subtitles…", #selector(PlayerWindowController.showAudioAndSubtitles(_:)), "", [])
         item(playback, "Add a Subtitle File…", #selector(PlayerWindowController.addSubtitleFile(_:)), "", [])

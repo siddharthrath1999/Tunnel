@@ -341,6 +341,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
             case "f": window?.toggleFullScreen(nil)
             case "m": model.setMuted(!model.muted, pulse: true)
             case "c": model.toggleSubtitles()
+            case "w": if !event.isARepeat { model.whatDidTheySay() }
             case "p": model.togglePictureInPicture()
             case "0": model.startOver()
             case "<": model.changeSpeed(faster: false, pulse: true)
@@ -357,6 +358,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
 
     @objc func togglePlayback(_ sender: Any?) { model.togglePlay(from: "the Playback menu") }
     @objc func skipBackward(_ sender: Any?) { model.skip(-model.skipSeconds) }
+    @objc func whatDidTheySay(_ sender: Any?) { model.whatDidTheySay() }
     @objc func skipForward(_ sender: Any?) { model.skip(model.skipSeconds) }
     @objc func volumeUp(_ sender: Any?) { model.setVolume(model.volume + 0.1, pulse: true) }
     @objc func volumeDown(_ sender: Any?) { model.setVolume(model.volume - 0.1, pulse: true) }

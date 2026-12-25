@@ -6,6 +6,8 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 
 - New films join the library by themselves: copy one into a folder of yours, and it's there a few seconds after the copy finishes. Films you move, delete or put back are noticed too.
 - Each film keeps the sound and subtitles you picked for it, and each show keeps them for every episode. Subtitles you turn on for a show no longer turn on in every film.
+- What did they say? Press W to hear the last ten seconds again with subtitles, which go away by themselves. In a film without any, your Mac listens and writes them.
+- Fixed: Make Subtitles listens to the sound track you chose, not always the first.
 
 ## 1.2 · 26 December 2026
 

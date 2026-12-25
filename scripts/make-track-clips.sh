@@ -21,17 +21,17 @@ FFMPEG="${FFMPEG:-/opt/homebrew/bin/ffmpeg}"
 rm -rf "$OUT" && mkdir -p "$OUT"
 cd "$OUT"
 printf '1\n00:00:01,000 --> 00:00:09,000\nA line.\n' > lines.srt
-make() { # name, then its tracks: a|language|title, or s|language|title|default
-  local name=$1 input=1 sounds=0 subs=0 kind lang title mark
-  local inputs=(-f lavfi -i "testsrc2=size=320x180:rate=24:duration=10") maps=(-map 0:v); shift
+make() { # name, then its tracks: a|language|title, or s|language|title|default|lines' file
+  local name=$1 input=1 sounds=0 subs=0 kind lang title mark lines
+  local inputs=(-f lavfi -i "testsrc2=size=320x180:rate=24:duration=${LENGTH:-10}") maps=(-map 0:v); shift
   for track in "$@"; do
-    IFS='|' read -r kind lang title mark <<< "$track"
+    IFS='|' read -r kind lang title mark lines <<< "$track"
     if [ "$kind" = a ]; then
-      inputs+=(-f lavfi -i "sine=frequency=$((300 + 50 * input)):duration=10")
+      inputs+=(-f lavfi -i "sine=frequency=$((300 + 50 * input)):duration=${LENGTH:-10}")
       maps+=(-map "$input:a" "-metadata:s:a:$sounds" "language=$lang" "-metadata:s:a:$sounds" "title=$title" "-disposition:a:$sounds" "$([ $sounds = 0 ] && echo default || echo 0)")
       sounds=$((sounds + 1))
     else
-      inputs+=(-i lines.srt)
+      inputs+=(-i "${lines:-lines.srt}")
       maps+=(-map "$input:s" "-metadata:s:s:$subs" "language=$lang" "-metadata:s:s:$subs" "title=$title" "-disposition:s:$subs" "${mark:-0}")
       subs=$((subs + 1))
     fi
@@ -45,5 +45,10 @@ make "Kitsune S01E03" "a|eng|" "a|jpn|" "s|fre|"
 cp lines.srt "Kitsune S01E03.en.srt"
 make "Kitsune S01E04" "a|eng|" "s|eng|SDH"
 for film in "Two Tongues (2020)" "Another Film (2021)"; do make "$film" "a|eng|" "a|fre|" "a|eng|Director's Commentary" "s|eng|" "s|fre|"; done
+# For "What did they say?": only the foreign line shows (at 27 s) until the viewer asks; the full subtitles say something every 3 s.
+printf '1\n00:00:27,000 --> 00:00:29,000\nThe foreign line.\n' > foreign.srt
+for i in $(seq 1 13); do printf '%d\n00:00:%02d,000 --> 00:00:%02d,000\nLine %d.\n\n' "$i" $((i * 3)) $((i * 3 + 2)) "$i"; done > full.srt
+LENGTH=60 make "Foreign Lines (2022)" "a|eng|" "s|eng|Foreign lines|forced|foreign.srt" "s|eng||0|full.srt"
+rm foreign.srt full.srt
 mkdir -p Downloads && mv lines.srt "Downloads/From Elsewhere.fr.srt"
-echo "made $OUT: a show of four episodes and two films"
+echo "made $OUT: a show of four episodes and three films"

@@ -27,6 +27,9 @@ struct KeptTrack: Codable, Equatable {
     /// Only the signs and songs, as anime often has beside the full subtitles.
     private var isSigns: Bool { ["sign", "song"].contains { title.localizedCaseInsensitiveContains($0) } }
 
+    /// The film's own words, all of them.
+    var isFull: Bool { !isExtra && !isSigns }
+
     /// This track among another file's: the very same, else one in its language of the same kind.
     /// nil when there's none: better the film's own choice than, say, its commentary.
     func same(in tracks: [KeptTrack]) -> KeptTrack? {

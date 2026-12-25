@@ -238,7 +238,7 @@ extension PlayerModel {
             case .ready: break
             }
         }
-        let heardFile = try await SubtitleMaker.make(for: film, into: folder, locale: Locale(identifier: heard)) { [weak self] title, progress in
+        let heardFile = try await SubtitleMaker.make(for: film, stream: session.audio?.index, into: folder, locale: Locale(identifier: heard)) { [weak self] title, progress in
             DispatchQueue.main.async {
                 if self?.subtitleCancel === cancel { self?.subtitleWork = SubtitleWork(title: title, progress: progress) }
             }

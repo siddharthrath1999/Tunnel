@@ -46,14 +46,15 @@ Tunnel 1.2 is out (26 December 2026): what it does, and what's coming. Bugs and 
 2. **1.1**: the pictures still missing (VP9 and VP8 in WebM, AV1 on every Mac, MPEG-2, Xvid and DivX, ProRes, Windows Media), Blu-ray's uncompressed sound (LPCM), .mpg, .wmv and .flv files, and Skip Credits for films (D56). Out.
 3. **1.1.1**: subtitles from Blu-rays, DVDs, TV recordings and DivX, and subtitle files that show in the player window (D58, D59). Out.
 4. **1.2**: speed and picture by picture, chapters on the timeline, TV recordings and DVDs without the comb, and fixing a wrong match (D60 to D64). Out.
+5. **1.3**: new films noticed by themselves, sound and subtitle choices remembered for each film and show, "What did they say?", films on network drives, and speed and power measured against VLC (D65). Being built.
 
 ## Later in 1.x
 
-Cast on film pages, and search by people · New files noticed while Tunnel is open · Each film's own sound and subtitle choices · Homebrew · Screenshots · What did they say? (one key back with captions) · Per-show language memory · A measured speed and battery comparison with VLC · Default player for video files · Stats for nerds · Buy us a coffee · Quick Look and Finder thumbnails · Shortcuts and Spotlight · AI upscaling for old files · Optional smoother motion · Dialogue Boost · Night Mode · Smart crop and fill · Ambient glow · Dolby Atmos and spatial audio on AirPods (started)
+Cast on film pages, and search by people · Homebrew · Screenshots · Default player for video files · Stats for nerds · Buy us a coffee · Quick Look and Finder thumbnails · Shortcuts and Spotlight · AI upscaling for old files · Optional smoother motion · Dialogue Boost · Night Mode · Smart crop and fill · Ambient glow · Dolby Atmos and spatial audio on AirPods (started)
 
 ## Later
 
-iPad, iPhone, Apple TV and Vision Pro · Network shares (NAS) · Plex, Jellyfin and Emby · Blu-ray and DVD folders · Sync progress across devices · Web links and streams
+iPad, iPhone, Apple TV and Vision Pro · Plex, Jellyfin and Emby · Blu-ray and DVD folders · Sync progress across devices · Web links and streams
 
 ## Dropped
 

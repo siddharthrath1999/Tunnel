@@ -118,6 +118,8 @@ final class LibraryModel {
     @ObservationIgnored var onPlay: ((URL, PlayStart) -> Void)?
     @ObservationIgnored private let box: LibraryBox
     @ObservationIgnored private var watcher: DriveWatcher?
+    /// Films copied into the library's folders, noticed by themselves.
+    @ObservationIgnored private var newFiles: NewFiles?
 
     static var databaseURL: URL {
         if ProcessInfo.processInfo.environment["TUNNEL_SELFTEST"] != nil {
@@ -142,6 +144,7 @@ final class LibraryModel {
         }, unmounting: { [weak self] _ in
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MainActor.assumeIsolated { self?.reload() } }
         })
+        newFiles = NewFiles(box: box) { [weak self] in self?.reload() }
         // Where the viewer stopped changes as they watch: Continue Watching follows, a moment later.
         placesObserver = NotificationCenter.default.addObserver(forName: ViewerMemory.placesChanged, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.placesChanged() }
@@ -214,6 +217,7 @@ final class LibraryModel {
             }
             if !loaded { loaded = true }
             leaveSectionIfGone()
+            newFiles?.follow(drives.flatMap(\.folders).compactMap(\.url?.path))
             // "Play when it's connected": its drive is back.
             if let id = playWhenBack {
                 if let entry = entries.first(where: { $0.id == id }) {

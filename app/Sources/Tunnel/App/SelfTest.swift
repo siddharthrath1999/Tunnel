@@ -1165,6 +1165,7 @@ enum SelfTest {
     static func library(_ controller: LibraryWindowController) {
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "tmdb" { return libraryTMDB(controller) }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "match" { return MatchTest.run(controller) }
+        if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "new-files" { return NewFilesTest.run(controller) }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "smooth" { return librarySmooth(controller) }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "odd-files" { return libraryOddFiles(controller) }
         let model = controller.model

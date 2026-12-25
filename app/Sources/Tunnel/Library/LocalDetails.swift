@@ -22,21 +22,48 @@ struct LocalDetails: Equatable, Sendable {
 
     private static let pictureTypes = ["jpg", "jpeg", "png", "webp"]
 
+    /// What's in each folder, read once and kept while a scan runs: asking the drive about every
+    /// name a poster could have, for every film, is slow on a big folder and slower over a network.
+    final class Listings {
+        private var folders: [String: [String: String]] = [:]
+
+        /// A folder's names, by their lowercase selves (drives don't mind capitals).
+        func names(in folder: URL) -> [String: String] {
+            if let known = folders[folder.path] { return known }
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+            let listing = Dictionary(names.map { ($0.lowercased().precomposedStringWithCanonicalMapping, $0) }, uniquingKeysWith: { first, _ in first })
+            folders[folder.path] = listing
+            return listing
+        }
+
+        /// The file with this name, if the folder has it.
+        func file(_ name: String, in folder: URL) -> URL? {
+            names(in: folder)[name.lowercased().precomposedStringWithCanonicalMapping].map { folder.appendingPathComponent($0) }
+        }
+    }
+
     /// What's beside a film or an episode (and, for an episode, in its show's folder).
-    static func read(for file: URL, isEpisode: Bool) -> LocalDetails {
+    static func read(for file: URL, isEpisode: Bool, in listings: Listings = Listings()) -> LocalDetails {
+        func nfoFile(_ name: String, in folder: URL) -> NFO? { listings.file(name, in: folder).flatMap(NFO.read) }
+        func picture(in folder: URL, named names: [String]) -> URL? {
+            for name in names {
+                for type in pictureTypes { if let found = listings.file(name + "." + type, in: folder) { return found } }
+            }
+            return nil
+        }
         let folder = file.deletingLastPathComponent()
         let base = file.deletingPathExtension().lastPathComponent
         var details = LocalDetails()
         // Folder-wide names (poster.jpg, movie.nfo) belong to a film only when it has the folder to itself.
-        let alone = !isEpisode && videos(in: folder) == 1
+        let alone = !isEpisode && videos(among: listings.names(in: folder)) == 1
         if isEpisode {
-            if let nfo = NFO.read(folder.appendingPathComponent(base + ".nfo")) {
+            if let nfo = nfoFile(base + ".nfo", in: folder) {
                 details.episodeTitle = nfo.title
                 details.plot = nfo.plot
             }
             details.thumb = picture(in: folder, named: [base + "-thumb", base])
             let show = showFolder(of: folder)
-            if let nfo = NFO.read(show.appendingPathComponent("tvshow.nfo")) {
+            if let nfo = nfoFile("tvshow.nfo", in: show) {
                 details.showTitle = nfo.title
                 details.showPlot = nfo.plot
                 details.year = nfo.year
@@ -46,7 +73,7 @@ struct LocalDetails: Equatable, Sendable {
             details.showPoster = picture(in: show, named: ["poster", "folder", "cover"])
             details.showBackdrop = picture(in: show, named: ["fanart", "backdrop", "background", "landscape"])
         } else {
-            let nfo = NFO.read(folder.appendingPathComponent(base + ".nfo")) ?? (alone ? NFO.read(folder.appendingPathComponent("movie.nfo")) : nil)
+            let nfo = nfoFile(base + ".nfo", in: folder) ?? (alone ? nfoFile("movie.nfo", in: folder) : nil)
             if let nfo {
                 details.title = nfo.title
                 details.year = nfo.year
@@ -61,27 +88,15 @@ struct LocalDetails: Equatable, Sendable {
         return details
     }
 
-    /// The first picture with one of these names, in any of the usual types.
-    private static func picture(in folder: URL, named names: [String]) -> URL? {
-        for name in names {
-            for type in pictureTypes {
-                let candidate = folder.appendingPathComponent(name).appendingPathExtension(type)
-                if FileManager.default.fileExists(atPath: candidate.path) { return candidate }
-            }
-        }
-        return nil
-    }
-
     /// A show's folder: the one above "Season 1" or "Specials", else the episode's own.
-    private static func showFolder(of folder: URL) -> URL {
+    static func showFolder(of folder: URL) -> URL {
         let name = folder.lastPathComponent.lowercased()
         let isSeason = name.hasPrefix("season") || name == "specials" || name.range(of: #"^s\d{1,2}$"#, options: .regularExpression) != nil
         return isSeason ? folder.deletingLastPathComponent() : folder
     }
 
-    private static func videos(in folder: URL) -> Int {
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-        return names.filter { !$0.hasPrefix(".") && Episodes.videoExtensions.contains(($0 as NSString).pathExtension.lowercased()) }.count
+    private static func videos(among names: [String: String]) -> Int {
+        names.values.filter { !$0.hasPrefix(".") && Episodes.videoExtensions.contains(($0 as NSString).pathExtension.lowercased()) }.count
     }
 }
 

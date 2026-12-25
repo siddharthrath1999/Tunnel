@@ -584,6 +584,8 @@ final class Session: @unchecked Sendable {
         }
         endOfFile = demuxer == nil
         seekTarget = target
+        keepFrom = lead > 0 && decoded != nil ? target - Self.kept : nil
+        pausedAt = playing ? nil : target
         // (Before the first picture is handed over: by the old clock it could be too late already,
         // and the ones after it would show instead.)
         synchronizer.setRate(0, time: target)
@@ -601,7 +603,6 @@ final class Session: @unchecked Sendable {
             if audio != nil { feed(video: false) }
         }
         synchronizer.setRate(playing ? speed : 0, time: target)
-        pausedAt = playing ? nil : target
     }
 
     // MARK: Frame by frame
@@ -644,10 +645,10 @@ final class Session: @unchecked Sendable {
         }
         guard moved else { return nil }
         pausedAt = now
-        synchronizer.setRate(0, time: now)
         if decoded != nil {
             handOverAgain(from: now)
         } else {
+            synchronizer.setRate(0, time: now)
             clockSteps += steps
             if clockSteps > 1 {
                 reposition(to: now, lead: Self.stepLead)
@@ -667,23 +668,52 @@ final class Session: @unchecked Sendable {
     /// still it decodes only a few ahead (just one in some films), and shows none after them.
     private var clockSteps = 0
 
-    /// The last few pictures handed to Apple's renderer already decoded.
+    /// The pictures handed to Apple's renderer already decoded, from the one on screen on. While
+    /// the film is paused, a few from before it too, so that the next steps back needn't decode
+    /// everything since the last full picture again, one step after the other.
     private var handedOver: [CMSampleBuffer] = []
+    /// After a step: pictures from here on are kept, though only those from `seekTarget` on show.
+    private var keepFrom: CMTime?
+    private static let kept = CMTime(value: 1, timescale: 4)
 
-    /// Pictures that are decoded already, Apple's renderer takes only three ahead of the clock, and
+    /// Notes a picture as handed over (or passed over on the way to the one asked for).
+    private func keep(_ sample: CMSampleBuffer) {
+        handedOver.append(sample)
+        // (By time, not by number: how many the renderer takes ahead of the clock varies.)
+        let now = pausedAt ?? synchronizer.currentTime()
+        let size = sample.imageBuffer.map(CVPixelBufferGetDataSize) ?? 0
+        let earlier = pausedAt == nil ? 0 : min(12, 120_000_000 / max(1, size))
+        let over = handedOver.prefix { Self.isOver($0, at: now) }.count
+        if over > earlier { handedOver.removeFirst(over - earlier) }
+    }
+
+    /// Whether a picture just decoded comes before the one asked for: it's kept, not shown.
+    private func isEarly(_ sample: CMSampleBuffer) -> Bool {
+        guard keepFrom != nil, let seekTarget, Self.isOver(sample, at: seekTarget) else { return false }
+        keep(sample)
+        return true
+    }
+
+    private static func isOver(_ sample: CMSampleBuffer, at time: CMTime) -> Bool {
+        let from = sample.presentationTimeStamp, length = sample.duration
+        return from.isValid && (length.isValid ? from + length <= time : from < time)
+    }
+
+    /// Pictures that are decoded already, Apple's renderer takes only a few ahead of the clock, and
     /// asks for more only while it runs. So for a step, those from `time` on are handed over anew.
+    /// The clock moves to `time` in between: moved before, the screen could show the next picture
+    /// just before the renderer drops it, and the renderer then takes the same one for an old one
+    /// and shows the one after it.
     private func handOverAgain(from time: CMTime) {
-        func isOver(_ sample: CMSampleBuffer) -> Bool {
-            let from = sample.presentationTimeStamp, length = sample.duration
-            return from.isValid && (length.isValid ? from + length <= time : from < time)
-        }
-        pendingVideo = (handedOver + pendingVideo).filter { !isOver($0) }
-        handedOver.removeAll()
+        let all = handedOver + pendingVideo
+        handedOver = all.filter { Self.isOver($0, at: time) }
+        pendingVideo = all.filter { !Self.isOver($0, at: time) }
         videoRun += 1
         if #available(macOS 27, *), let r = receivers as? Receivers {
-            r.restartVideo(session: self, run: videoRun)
+            r.restartVideo(session: self, run: videoRun, at: time)
         } else {
             videoRenderer.flush()
+            synchronizer.setRate(0, time: time)
             requestData()
             feed(video: true)
         }
@@ -698,8 +728,8 @@ final class Session: @unchecked Sendable {
             return
         }
         while frameTimes.count(after: now) < wanted, CACurrentMediaTime() < deadline, let decoded {
-            switch decoded.next(after: seekTarget, until: deadline) {
-            case .frame(let frame): if let sample = makeSample(frame) { pendingVideo.append(sample) }
+            switch decoded.next(after: keepFrom ?? seekTarget, until: deadline) {
+            case .frame(let frame): if let sample = makeSample(frame), !isEarly(sample) { pendingVideo.append(sample) }
             case .later: return
             case .wantsPackets:
                 guard !endOfFile else { return }
@@ -722,7 +752,12 @@ final class Session: @unchecked Sendable {
             return picture
         }
         if let target = earlier() {
-            reposition(to: target, lead: Self.stepLead)
+            if decoded != nil, handedOver.contains(where: { abs(($0.presentationTimeStamp - target).seconds) < 0.0001 }) {
+                pausedAt = target
+                handOverAgain(from: target)
+            } else {
+                reposition(to: target, lead: Self.stepLead)
+            }
             return target.seconds
         }
         let stored = 1 / (video.frame_rate_num > 0 && video.frame_rate_den > 0 ? Double(video.frame_rate_num) / Double(video.frame_rate_den) : 25)
@@ -938,6 +973,17 @@ final class Session: @unchecked Sendable {
         }
     }
 
+    /// For a step on macOS 27: the renderer has dropped its pictures, so the clock can move. False
+    /// when another step or a jump has come since.
+    func stepClock(to time: CMTime, run wanted: Int) async -> Bool {
+        await withCheckedContinuation { continuation in
+            queue.async { [self] in
+                if wanted == videoRun { synchronizer.setRate(0, time: time) }
+                continuation.resume(returning: wanted == videoRun)
+            }
+        }
+    }
+
     func counted(video isVideo: Bool) {
         queue.async { [self] in if isVideo { enqueuedVideo += 1 } else { enqueuedAudio += 1 } }
     }
@@ -1062,8 +1108,7 @@ final class Session: @unchecked Sendable {
     private func nextSample(video isVideo: Bool) -> CMSampleBuffer? {
         guard let sample = readSample(video: isVideo) else { return nil }
         if isVideo, decoded != nil {
-            handedOver.append(sample)
-            if handedOver.count > 8 { handedOver.removeFirst() }
+            keep(sample)
         }
         return sample
     }
@@ -1079,11 +1124,11 @@ final class Session: @unchecked Sendable {
                 if !pendingVideo.isEmpty { return pendingVideo.removeFirst() }
                 if let decoded {
                     let failed = decoded.failures
-                    let next = decoded.next(after: seekTarget, until: deadline)
+                    let next = decoded.next(after: keepFrom ?? seekTarget, until: deadline)
                     for _ in failed..<decoded.failures { pictureFailed() }
                     switch next {
                     case .frame(let frame):
-                        if let sample = makeSample(frame) { return sample }
+                        if let sample = makeSample(frame), !isEarly(sample) { return sample }
                         continue
                     case .later: return nil
                     case .wantsPackets: break

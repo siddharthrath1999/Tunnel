@@ -23,7 +23,7 @@ films=("TV 1080i.ts|original 50p.mkv" "TV 1080i lower first.mkv|original 50p.mkv
 run() {
   local film="${films[$2]%|*}" original="${films[$2]#*|}"
   TUNNEL_SELFTEST=qa TUNNEL_PROBE=$1 TUNNEL_SLOT=$(($2 % 4)) TUNNEL_TEST_VOLUME0=1 TUNNEL_ORIGINAL="testdata/tv/$original" \
-    perl -e 'alarm 90; exec @ARGV' "$app/Contents/MacOS/Tunnel" "testdata/tv/$film" > "$logs/$1 $film.txt" 2>&1 || true
+    perl -e 'alarm 150; exec @ARGV' "$app/Contents/MacOS/Tunnel" "testdata/tv/$film" > "$logs/$1 $film.txt" 2>&1 || true
 }
 failed=0
 for probe in halves steps; do

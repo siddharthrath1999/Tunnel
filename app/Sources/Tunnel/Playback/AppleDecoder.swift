@@ -113,6 +113,7 @@ final class AppleDecoder: FrameSource {
             if CACurrentMediaTime() > deadline { return .later }
             if !compressed.isEmpty, underWay < Self.mostAtOnce {
                 let next = compressed.removeFirst()
+                if let target, Self.isOver(next.sample, before: target), Self.isLeftAlone(next.sample) { continue }
                 decode(next.sample, fields: next.fields)
             } else if isLast {
                 isOver = true
@@ -125,6 +126,34 @@ final class AppleDecoder: FrameSource {
                 lock.unlock()
             }
         }
+    }
+
+    private static func isOver(_ sample: CMSampleBuffer, before target: CMTime) -> Bool {
+        let from = sample.presentationTimeStamp, length = sample.duration
+        return from.isValid && length.isValid && from + length <= target
+    }
+
+    /// Whether no other picture is built on this one, so that it needn't be decoded on the way to a
+    /// later one: often two of three, which makes jumps in TV recordings that much quicker. H.264
+    /// says so in the first byte of every slice; no, when in doubt.
+    private static func isLeftAlone(_ sample: CMSampleBuffer) -> Bool {
+        guard let format = CMSampleBufferGetFormatDescription(sample), format.mediaSubType == .h264, let block = CMSampleBufferGetDataBuffer(sample) else { return false }
+        var prefix: Int32 = 0, length = 0, bytes: UnsafeMutablePointer<CChar>?
+        guard CMVideoFormatDescriptionGetH264ParameterSetAtIndex(format, parameterSetIndex: 0, parameterSetPointerOut: nil, parameterSetSizeOut: nil,
+                                                                 parameterSetCountOut: nil, nalUnitHeaderLengthOut: &prefix) == noErr, prefix > 0,
+              CMBlockBufferGetDataPointer(block, atOffset: 0, lengthAtOffsetOut: &length, totalLengthOut: nil, dataPointerOut: &bytes) == noErr,
+              length == CMBlockBufferGetDataLength(block), let bytes else { return false }
+        var at = 0, slices = 0
+        while at + Int(prefix) < length {
+            let size = (0..<Int(prefix)).reduce(0) { $0 << 8 | Int(UInt8(bitPattern: bytes[at + $1])) }
+            let head = UInt8(bitPattern: bytes[at + Int(prefix)])
+            if (1...5).contains(head & 31) {
+                guard head & 0x60 == 0 else { return false }
+                slices += 1
+            }
+            at += Int(prefix) + size
+        }
+        return slices > 0
     }
 
     /// Picture `number` is back, or was left out. Called wherever Apple's decoder happens to be.

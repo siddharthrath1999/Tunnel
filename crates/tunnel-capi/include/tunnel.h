@@ -117,6 +117,11 @@ int32_t tn_demuxer_seek(TNDemuxer *demuxer, double seconds);
    how far reading has got); other packets are skipped, and seeks stay as quick as before. For a
    second reader of one subtitle track. */
 int32_t tn_demuxer_read_only(TNDemuxer *demuxer, int32_t stream_index);
+/* For such a reader: from now on reads hand out only the packets of its stream that begin after
+   `after` and no later than `to` (seconds), then the end, going straight to them by the file's own
+   index. Returns 0, or a negative error code when the file doesn't list that stream (only Matroska
+   does, and not every one). A plain seek ends it. */
+int32_t tn_demuxer_seek_listed(TNDemuxer *demuxer, int32_t stream_index, double after, double to);
 
 /* Subtitles (prototype 3): one track, drawn by libass or kept as pictures on
  * the disc (Blu-ray, DVD, TV, DivX), as a premultiplied BGRA image (blue,

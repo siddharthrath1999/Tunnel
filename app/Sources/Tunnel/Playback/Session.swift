@@ -774,10 +774,11 @@ final class Session: @unchecked Sendable {
     /// and hands those lines over; lines it hands over twice are kept once. It's opened at the
     /// first seek and kept for the next, and touched only on its own queue.
     ///
-    /// In a heavy film those seconds are a hundred megabytes, and it reads them at low priority:
-    /// on a slow drive the picture would wait for them otherwise. In a lighter one it doesn't,
-    /// because macOS holds low-priority reading back while anything else reads the drive, and the
-    /// line came too late.
+    /// Most MKV files list where their lines are, and then only those places are read. Otherwise
+    /// it reads all of those seconds. In a heavy film they are a hundred megabytes, and it reads
+    /// them at low priority: on a slow drive the picture would wait for them otherwise. In a
+    /// lighter one it doesn't, because macOS holds low-priority reading back while anything else
+    /// reads the drive, and the line came too late.
     private var catchUpReader: OpaquePointer? // TNDemuxer
     private let catchUpQueue = DispatchQueue(label: "app.tunnel.subtitle-catch-up", qos: .utility)
     private var caughtUpAt = -Double.infinity
@@ -815,44 +816,59 @@ final class Session: @unchecked Sendable {
         seekLock.lock(); catchUpRun += 1; let mine = catchUpRun; seekLock.unlock()
         caughtUpAt = target
         guard let info = subtitle, subtitles != nil, target > 0 else { return }
-        let path = currentPath, picture = video, sound = audio, asked = CACurrentMediaTime()
+        let path = currentPath, clocks = [video, audio].compactMap { $0 }, asked = CACurrentMediaTime()
         let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Double) ?? .infinity
         let light = duration > 0 && size / duration * Self.catchUpWindow < Self.lightCatchUp
-        catchUpQueue.async(qos: light ? .userInitiated : .utility, flags: .enforceQoS) { [weak self] in
+        let begin = max(0, target - Self.catchUpWindow)
+        catchUpQueue.async(qos: .userInitiated, flags: .enforceQoS) { [weak self] in
             guard let self else { return }
-            func current() -> Bool { seekLock.lock(); defer { seekLock.unlock() }; return mine == catchUpRun }
             if catchUpReader == nil {
                 var handle: OpaquePointer?
                 guard tn_demuxer_open(path, &handle) == 0, let handle else { return }
                 guard tn_demuxer_read_only(handle, info.index) == 0 else { return tn_demuxer_close(handle) }
                 catchUpReader = handle
             }
-            guard let reader = catchUpReader, current(), tn_demuxer_seek(reader, max(0, target - Self.catchUpWindow)) >= 0 else { return }
-            var lines: [EarlierLine] = []
-            var packet = TNPacket()
-            while current(), lines.count < 400, tn_demuxer_read(reader, &packet) == 0 {
-                if packet.stream_index == info.index {
-                    let start = streamTime(packet.pts, info).seconds
-                    if start.isFinite, start > target { break }
-                    let bytes = packet.data.map { Array(UnsafeBufferPointer(start: $0, count: Int(max(0, packet.size)))) } ?? []
-                    lines.append((bytes, packet))
-                } else if let other = [picture, sound].compactMap({ $0 }).first(where: { $0.index == packet.stream_index }) {
-                    // The picture's keyframes say how far reading has got: past the target, every
-                    // line that began before it has gone by.
-                    let reached = streamTime(packet.pts, other).seconds
-                    if reached.isFinite, reached > target + 2 { break }
-                }
+            guard let reader = catchUpReader, isCatchingUp(mine) else { return }
+            if tn_demuxer_seek_listed(reader, info.index, begin - 0.001, target) == 0 {
+                Trace.note("the film lists its subtitle lines")
+                return readEarlierLines(of: info, clocks: clocks, upTo: target, run: mine, asked: asked)
             }
-            Trace.note(String(format: "earlier subtitle lines: %d read for %.1f s, in %.2f s", lines.count, target, CACurrentMediaTime() - asked))
-            guard !lines.isEmpty, current() else { return }
-            queue.async { [weak self] in
-                guard let self, current(), subtitle?.index == info.index else { return }
-                // In picture in picture the frames made ready so far were drawn without a line
-                // that comes now: make them again.
-                let bare = burnIn != nil && !lineShows(at: currentTime)
-                add(lines)
-                if bare, lineShows(at: currentTime) { reposition(to: currentTime, earlier: lines) }
+            catchUpQueue.async(qos: light ? .userInitiated : .utility, flags: .enforceQoS) { [weak self] in
+                guard let self, let reader = catchUpReader, isCatchingUp(mine), tn_demuxer_seek(reader, begin) >= 0 else { return }
+                readEarlierLines(of: info, clocks: clocks, upTo: target, run: mine, asked: asked)
             }
+        }
+    }
+
+    private func isCatchingUp(_ run: Int) -> Bool { seekLock.lock(); defer { seekLock.unlock() }; return run == catchUpRun }
+
+    /// Reads on from where the reader is, and hands over the lines that began by `target`. Runs on
+    /// `catchUpQueue`.
+    private func readEarlierLines(of info: TNStreamInfo, clocks: [TNStreamInfo], upTo target: Double, run: Int, asked: Double) {
+        var lines: [EarlierLine] = []
+        var packet = TNPacket()
+        while isCatchingUp(run), lines.count < 400, tn_demuxer_read(catchUpReader, &packet) == 0 {
+            if packet.stream_index == info.index {
+                let start = streamTime(packet.pts, info).seconds
+                if start.isFinite, start > target { break }
+                let bytes = packet.data.map { Array(UnsafeBufferPointer(start: $0, count: Int(max(0, packet.size)))) } ?? []
+                lines.append((bytes, packet))
+            } else if let other = clocks.first(where: { $0.index == packet.stream_index }) {
+                // The picture's keyframes say how far reading has got: past the target, every
+                // line that began before it has gone by.
+                let reached = streamTime(packet.pts, other).seconds
+                if reached.isFinite, reached > target + 2 { break }
+            }
+        }
+        Trace.note(String(format: "earlier subtitle lines: %d read for %.1f s, in %.2f s", lines.count, target, CACurrentMediaTime() - asked))
+        guard !lines.isEmpty, isCatchingUp(run) else { return }
+        queue.async { [weak self] in
+            guard let self, isCatchingUp(run), subtitle?.index == info.index else { return }
+            // In picture in picture the frames made ready so far were drawn without a line
+            // that comes now: make them again.
+            let bare = burnIn != nil && !lineShows(at: currentTime)
+            add(lines)
+            if bare, lineShows(at: currentTime) { reposition(to: currentTime, earlier: lines) }
         }
     }
 

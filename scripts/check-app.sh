@@ -4,7 +4,7 @@
 #   scripts/check-app.sh           all of them: windows first, then the rest three at a time
 #   scripts/check-app.sh windows   the player, the library and their controls, one after another:
 #                                  they hover and click in their windows, so nothing may cover them
-#   scripts/check-app.sh others    subtitles, intros and credits, sound formats, damaged films, speeds, frame steps
+#   scripts/check-app.sh others    subtitles, intros and credits, sound formats, damaged films, speeds, frame steps, chapters
 #   scripts/check-app.sh clicks library ...   only those with one of these words in their name
 # The pictures on screen have their own check, scripts/check-formats.sh, and so do the subtitles on
 # screen, scripts/check-disc-subtitles.sh: run them too before a release. The library's checks keep
@@ -72,6 +72,7 @@ others() {
   ( run 1 subtitles 900 qa subtitles "subs/Spoken Word.mkv"
     run 1 subtitles-make 600 qa subtitles-make "subs/Short Talk.mkv"
     TUNNEL_SLOT=0 run 1 speeds 40 qa speeds "episodes/Harbour Lights S01E01.mkv"
+    TUNNEL_SLOT=0 run 1 chapters 40 qa chapters "episodes/Harbour Lights S01E01.mkv"
     TUNNEL_SLOT=0 run 1 steps 60 qa steps "formats/plays - Blu-ray M2TS.m2ts"
     TUNNEL_SLOT=0 run 1 speeds-decoded-here 40 qa speeds "formats/plays - VP9 WebM.webm" ) &
   ( run 2 matching 900 qa matching "season/Lighthouse S01E02.mkv"

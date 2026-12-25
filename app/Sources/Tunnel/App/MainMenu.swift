@@ -33,6 +33,10 @@ enum MainMenu {
         item(playback, skipTitle(back: false), #selector(PlayerWindowController.skipForward(_:)), arrow(NSRightArrowFunctionKey), [])
         item(playback, "Start Over", #selector(PlayerWindowController.startOver(_:)), "0", [])
         playback.addItem(.separator())
+        let chapters = submenu(in: playback, title: "Chapters")
+        item(chapters, "Next Chapter", #selector(PlayerWindowController.nextChapter(_:)), arrow(NSRightArrowFunctionKey), [.shift])
+        item(chapters, "Previous Chapter", #selector(PlayerWindowController.previousChapter(_:)), arrow(NSLeftArrowFunctionKey), [.shift])
+        chapters.delegate = ChaptersMenu.shared // (the film's chapters follow, when the menu opens)
         let speed = submenu(in: playback, title: "Speed")
         for value in PlayerModel.speeds {
             item(speed, value == 1 ? "Normal" : speedText(value), #selector(PlayerWindowController.chooseSpeed(_:)), "", [])

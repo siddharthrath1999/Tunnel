@@ -317,6 +317,10 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
             }
             return true
         }
+        if event.modifierFlags.contains(.shift), !model.chapters.isEmpty, [123, 124].contains(event.keyCode) {
+            model.changeChapter(forward: event.keyCode == 124) // ⇧← and ⇧→
+            return true
+        }
         switch event.keyCode {
         case 49: model.togglePlay(from: "the space key")    // space
         case 123: model.skip(-model.skipSeconds)          // ←
@@ -367,6 +371,11 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     @objc func chooseSpeed(_ sender: NSMenuItem) { model.setSpeed(Double(sender.tag) / 100, pulse: true) }
     @objc func slower(_ sender: Any?) { model.changeSpeed(faster: false, pulse: true) }
     @objc func faster(_ sender: Any?) { model.changeSpeed(faster: true, pulse: true) }
+    @objc func nextChapter(_ sender: Any?) { model.changeChapter(forward: true) }
+    @objc func previousChapter(_ sender: Any?) { model.changeChapter(forward: false) }
+    @objc func chooseChapter(_ sender: NSMenuItem) {
+        if model.chapters.indices.contains(sender.tag - 1) { model.goTo(model.chapters[sender.tag - 1]) }
+    }
     @objc func nextFrame(_ sender: Any?) { model.stepFrame(forward: true, held: NSApp.currentEvent.map { $0.type == .keyDown && $0.isARepeat } ?? false) }
     @objc func previousFrame(_ sender: Any?) { model.stepFrame(forward: false, held: NSApp.currentEvent.map { $0.type == .keyDown && $0.isARepeat } ?? false) }
 
@@ -384,6 +393,8 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         case #selector(chooseSpeed(_:)): item.state = Double(item.tag) / 100 == model.speed ? .on : .off
         case #selector(slower(_:)): return model.speed > PlayerModel.speeds.first!
         case #selector(faster(_:)): return model.speed < PlayerModel.speeds.last!
+        case #selector(nextChapter(_:)): return model.chapters.contains { $0.start > model.time }
+        case #selector(previousChapter(_:)): return !model.chapters.isEmpty
         case #selector(nextFrame(_:)), #selector(previousFrame(_:)): return model.session.video != nil
         case #selector(makeSubtitles(_:)):
             item.title = model.makeSubtitlesTitle

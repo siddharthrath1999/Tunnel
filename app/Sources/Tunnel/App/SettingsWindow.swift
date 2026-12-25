@@ -87,7 +87,7 @@ private struct PlaybackSettings: View {
             } header: {
                 Text("Sound")
             } footer: {
-                Note("For films with their sound in more than one language.")
+                Note("For films with their sound in more than one language. What you pick while watching stays with that film, or with the whole show.")
             }
         }
         .formStyle(.grouped)
@@ -128,7 +128,7 @@ private struct SubtitleSettings: View {
                 }
                 Toggle("Prefer subtitles for the deaf and hard of hearing (SDH)", isOn: $prefs.subtitleSDH)
             } footer: {
-                Note("Automatic shows subtitles when a film asks for them, or when its sound isn’t in your language. Tunnel also remembers what you pick while watching.")
+                Note("Automatic shows subtitles when a film asks for them, or when its sound isn’t in your language. What you pick while watching stays with that film, or with the whole show.")
             }
             Section {
                 Picker("Size", selection: $prefs.subtitleSize) {

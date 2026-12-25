@@ -52,7 +52,7 @@ enum SubtitleFiles {
     static let pictureExtensions: Set<String> = ["sup", "idx"]
 
     /// Files named after the film ("Film.srt", "Film.en.srt", "Film.English.forced.srt"),
-    /// then subtitles made on this Mac for it.
+    /// then subtitles made on this Mac for it, then the file the viewer added for it.
     @MainActor static func find(for film: URL) -> [SubtitleFile] {
         let base = film.deletingPathExtension().lastPathComponent.lowercased()
         let folder = film.deletingLastPathComponent()
@@ -74,6 +74,10 @@ enum SubtitleFiles {
             let url = made.appendingPathComponent(name), kind = madeKind(name)
             from[url] = kind.from
             found.append((url, kind.language, kind.from == nil ? .made : .translated, 0))
+        }
+        if let url = ViewerMemory.addedSubtitles(for: film), !found.contains(where: { $0.url.standardizedFileURL == url.standardizedFileURL }) {
+            let stem = url.deletingPathExtension().lastPathComponent
+            for (stream, language) in languages(in: url, named: String(stem.drop { $0 != "." })) { found.append((url, language, .added, stream)) }
         }
         return found.enumerated().map {
             SubtitleFile(id: firstID + Int32($0.offset), url: $0.element.url, language: $0.element.language, origin: $0.element.origin,

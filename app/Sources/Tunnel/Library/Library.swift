@@ -162,14 +162,14 @@ final class Library {
     }
 
     /// The folder's row, added if it's new (its drive too).
-    private func folderRow(for url: URL) throws -> Int64 {
+    private func folderRow(for chosen: URL) throws -> Int64 {
+        // Chosen through a shortcut (a link in Downloads to a folder elsewhere), it's kept by its real
+        // path, as its files are: that path leads through its own drive, and finds them again when
+        // they've gone or the folder is removed.
+        let url = chosen.resolvingSymlinksInPath()
         guard let volume = Volume.containing(url) else { throw StoreError(description: "\(url.path) isn't on a drive with an ID") }
         let driveID = try remember(volume)
-        // Chosen through a shortcut on another disk (a link in Downloads to a folder on a drive),
-        // the folder's path doesn't lead through its own drive: the real one does.
-        let root = volume.url.path
-        let direct = root == "/" || (url.standardizedFileURL.path + "/").hasPrefix(root + "/")
-        let inside = relativePath(direct ? url : url.resolvingSymlinksInPath(), in: volume)
+        let inside = relativePath(url, in: volume)
         try store.run("INSERT OR IGNORE INTO folders (drive_id, path) VALUES (?, ?)", driveID, inside)
         return try store.rows("SELECT id FROM folders WHERE drive_id = ? AND path = ?", driveID, inside)[0][0] as! Int64
     }

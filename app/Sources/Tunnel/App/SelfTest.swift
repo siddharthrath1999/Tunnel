@@ -1158,7 +1158,8 @@ enum SelfTest {
     /// TUNNEL_SELFTEST=library TUNNEL_PROBE=odd-files: a folder of things named like films that
     /// aren't (an empty file, text, a picture, a folder, a pipe that never answers, links that loop)
     /// beside real films with a very long name, an emoji and right-to-left name, and a link to a
-    /// film. Adding it finishes promptly, takes the three films, and leaves the rest out.
+    /// film. Adding it finishes promptly, takes the three films, and leaves the rest out. Then a
+    /// folder added through a shortcut on the same disk: in with its film, and out again without a trace.
     static func libraryOddFiles(_ controller: LibraryWindowController) {
         let model = controller.model
         let testdata = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("testdata")
@@ -1200,8 +1201,25 @@ enum SelfTest {
                 check(Set(byName.keys) == films.union(waiting) && films.allSatisfy { (byName[$0]?.duration ?? 0) > 0 }
                       && waiting.allSatisfy { byName[$0]?.streams?.hasPrefix("can't be read yet") == true },
                       "the long, the emoji and right-to-left, and the linked film play; the empty file, text and picture wait as “can't be read yet”; the folder, pipe, loops and hidden file are left out (\(byName.count) in)")
-                try? files.removeItem(at: folder)
-                finish()
+                // The same disk again, by a shortcut to another folder: its film comes in, and goes
+                // when the folder is removed, while the first folder's stay.
+                let place = folder.deletingLastPathComponent().appendingPathComponent("tunnel-real-folder", isDirectory: true)
+                let shortcut = folder.deletingLastPathComponent().appendingPathComponent("tunnel-shortcut")
+                for url in [place, shortcut] { try? files.removeItem(at: url) }
+                try? files.createDirectory(at: place, withIntermediateDirectories: true)
+                try? files.copyItem(at: film, to: place.appendingPathComponent("Shortcut (2020).mkv"))
+                try? files.createSymbolicLink(atPath: shortcut.path, withDestinationPath: place.path)
+                model.addFolders([shortcut]) {
+                    let names = Set(model.entries.map { $0.url.lastPathComponent })
+                    check(names == Set(byName.keys).union(["Shortcut (2020).mkv"]), "a folder added through a shortcut brings its film in")
+                    let added = model.drives.flatMap(\.folders).first { $0.name == place.lastPathComponent }
+                    model.removeFolder(added?.id ?? -1) {
+                        check(added != nil && Set(model.entries.map { $0.url.lastPathComponent }) == Set(byName.keys),
+                              "removing it takes its film out again, and only that one")
+                        for url in [folder, place, shortcut] { try? files.removeItem(at: url) }
+                        finish()
+                    }
+                }
             }
         }
     }

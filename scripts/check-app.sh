@@ -66,6 +66,7 @@ windows() {
   run 0 titles 60 library titles
   TUNNEL_DEMO="$PWD/testdata/demo" TUNNEL_NEWS=new run 0 whatsnew 60 library-demo whatsnew
   TUNNEL_DEMO="$PWD/testdata/demo" run 0 keys 60 library-demo keys
+  TUNNEL_DEMO="$PWD/testdata/demo" TUNNEL_NEWS=new run 0 mouse 100 library-demo mouse
   run 0 new-files 150 library new-files
   run 0 clicks 200 qa clicks "$episode"
   run 0 loading 120 qa loading "$episode"

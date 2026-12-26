@@ -425,7 +425,8 @@ enum SelfTest {
                 check(flashes.count <= 4, "no other picture flashes by on the way, or hardly ever (\(flashes.count) of \(count)\(flashes.isEmpty ? "" : ": \(flashes.prefix(12).joined(separator: "; "))"))")
                 return finish()
             }
-            // (The first step, given time, says how the film's clock and the pictures' numbers line up.)
+            // (The first step, given plenty of time, says how the film's clock and the pictures' numbers line up:
+            // read a moment too soon, every step after it looks one picture out.)
             let kind = i % 10 == 0 ? "jump" : i > 1 && Bool.random(using: &random) ? "on" : "back"
             let before = shown()
             var passing: [Int] = [] // every picture on screen on the way
@@ -441,10 +442,10 @@ enum SelfTest {
                 // (A film's own clock may start part of a picture late. A jump may land on a full
                 // picture up to three later.)
                 let gap = number.map { Double($0) - clock } ?? -99
-                if offset == nil, i == 1, passed > 0.8 { offset = Int((gap * 100).rounded()) }
+                if offset == nil, i == 1, passed > 2.2 { offset = Int((gap * 100).rounded()) }
                 let right = kind == "jump" ? gap > -1.6 && gap < 3.2 : offset.map { abs(gap - Double($0) / 100) < 0.3 } ?? false
                 came = right ? came ?? passed : nil
-                if passed < 0.3 || (!right && passed < 1.5) { return after(0.01) { look() } }
+                if passed < 0.3 || (!right && passed < (i == 1 ? 2.5 : 1.5)) { return after(0.01) { look() } }
                 if let came { if i != 1 { waits.append(came) } } else { wrong.append(String(format: "%@ to %.2f shows %@", kind, clock, number.map(String.init) ?? "none")) }
                 let strays = passing.filter { $0 != before && $0 != number }
                 // (A long jump may show the pictures that were next for a moment: nobody could tell.)
@@ -1833,8 +1834,10 @@ enum SelfTest {
         let model = player.model
         let started = Date()
         func describe(_ range: ClosedRange<Double>?) -> String { range.map { String(format: "%.1f–%.1f s", $0.lowerBound, $0.upperBound) } ?? "none" }
+        // (Usually 10 to 25 s. Its reads give way to everyone's, so a drive that another app keeps busy makes it
+        // take minutes: late, but it should still get there.)
         func waitForListening() {
-            if model.listening, Date().timeIntervalSince(started) < 120 { return after(0.5, waitForListening) }
+            if model.listening, Date().timeIntervalSince(started) < 420 { return after(0.5, waitForListening) }
             let took = Date().timeIntervalSince(started)
             let intro = model.markers?.intro, credits = model.markers?.credits
             check(intro.map { abs($0.lowerBound - 95) < 1.5 && abs($0.upperBound - 155) < 1.5 } == true,
@@ -2286,7 +2289,15 @@ enum SelfTest {
     /// the film is past where it was asked. On testdata/choices' Foreign Lines (its own foreign line
     /// comes back as before), or a film with no subtitles (testdata/subs/Short Talk: this Mac listens).
     /// A film whose window closes, playing or paused, is let go of: its file, and all that was read of it.
+    /// First, 400 watchers of drives let go within moments of starting, as when a film is closed right after
+    /// it opened: macOS's first message to each (it counts /home as a network drive) may still be on its way.
     static func probeCloses(_ player: PlayerWindowController) {
+        for i in 0..<400 {
+            let watcher = DriveWatcher(mounted: { _ in }, unmounting: { _ in })
+            usleep(UInt32(i % 40) * 50)
+            withExtendedLifetime(watcher) {}
+        }
+        after(1) { check(true, "400 watchers of drives came and went") }
         weak let session = player.model.session, model = player.model, window = player.window
         let environment = ProcessInfo.processInfo.environment, paused = environment["TUNNEL_PAUSED"] != nil
         after(3) { if paused { model?.togglePlay() } }

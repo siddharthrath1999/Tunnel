@@ -17,6 +17,7 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 - Choosing Films or Shows in the sidebar always goes there, also out of a search or from a film's page.
 - Specials come after a show's last season, not before its first episode.
 - Fixed: Cut, Copy and Paste work in Tunnel's text fields, such as the search and a key you paste in.
+- Fixed: closing a film the moment it opened could crash Tunnel (new in 1.3, with network drives).
 - "There's one more scene to come" and "Next" are easy to read over rolling credits.
 - Fixed: at the smallest window size the foot of the sidebar was cut off.
 

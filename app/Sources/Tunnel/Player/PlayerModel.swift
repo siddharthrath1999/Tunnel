@@ -68,7 +68,11 @@ final class PlayerModel {
     let detail: String?
     private(set) var session: Session
     let duration: Double
-    private(set) var time: Double = 0
+    /// Where the film is. Views read `shownTime` instead, or they'd be drawn again at every tick.
+    @ObservationIgnored private(set) var time: Double = 0 { didSet { showTime() } }
+    /// The same for the views, but it stands still while the film plays with the controls hidden:
+    /// drawing hidden controls ten times a second took half of Tunnel's processor time (D70).
+    private(set) var shownTime: Double = 0
     /// The film's chapters, each with a name; none when it has fewer than two.
     var chapters: [Chapter] = []
     private(set) var isPlaying = false
@@ -543,7 +547,9 @@ final class PlayerModel {
     private static let creditsOffer = 12.0
 
     /// Skip Intro, Skip Credits or Up Next is showing in its corner.
-    var cornerShowing: Bool { upNextProgress != nil || skippable != nil }
+    var cornerShowing: Bool { upNextProgress != nil || shownSkip != nil }
+    /// `skippable`, as the corner shows it: it changes only when the button does.
+    private(set) var shownSkip: Skip?
 
     /// "S1 · E2  Low Tide" for the next episode.
     var nextEpisodeName: String? {
@@ -745,7 +751,10 @@ final class PlayerModel {
 
     /// The self-test's moving pictures for the website draw a film frame by frame, faster or
     /// slower than it plays: the time on screen goes with each frame instead of the clock.
-    func showTimeForPictures(_ seconds: Double) { time = min(max(0, seconds), duration) }
+    func showTimeForPictures(_ seconds: Double) {
+        time = min(max(0, seconds), duration)
+        shownTime = time
+    }
 
     /// The pointer moved, or the viewer did something: show the controls.
     func touch() {
@@ -762,7 +771,16 @@ final class PlayerModel {
     private func setControls(_ visible: Bool, _ reason: String = "pointer moved or a key") {
         if visible != controlsVisible { Trace.note("controls \(visible ? "shown" : "hidden"): \(reason)") }
         controlsVisible = visible
+        showTime()
         onControlsChange?(visible)
+    }
+
+    /// Brings what the views show up to date with the clock, where somebody can see (or hear) it.
+    private func showTime() {
+        let skip = skippable
+        if skip != shownSkip { shownSkip = skip }
+        guard controlsVisible || !isPlaying || ended || NSWorkspace.shared.isVoiceOverEnabled else { return }
+        if shownTime != time { shownTime = time }
     }
 
     private func tick() {
@@ -770,10 +788,10 @@ final class PlayerModel {
         if scrubbing == nil, seekTarget == nil { time = min(max(0, now), duration) }
         let wasPlaying = isPlaying
         if let intent = playIntent, Date() < intent.until {
-            isPlaying = intent.playing
+            if isPlaying != intent.playing { isPlaying = intent.playing }
         } else {
             playIntent = nil
-            isPlaying = session.isPlaying
+            if isPlaying != session.isPlaying { isPlaying = session.isPlaying }
         }
         if isPlaying, duration > 0, now >= duration - 0.2 {
             session.setPlaying(false)

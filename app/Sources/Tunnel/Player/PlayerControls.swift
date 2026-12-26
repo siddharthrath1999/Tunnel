@@ -170,7 +170,7 @@ private struct EndsAtLabel: View {
         if model.duration > 0 {
             // A paused film's end moves on with the clock, so it's worked out again every few seconds.
             TimelineView(.periodic(from: .now, by: 5)) { _ in
-                Text((showsSpeed && model.speed != 1 ? speedText(model.speed) + "  ·  " : "") + endsAtText(remaining: (model.duration - (model.scrubbing ?? model.seekTarget ?? model.time)) / model.speed))
+                Text((showsSpeed && model.speed != 1 ? speedText(model.speed) + "  ·  " : "") + endsAtText(remaining: (model.duration - (model.scrubbing ?? model.seekTarget ?? model.shownTime)) / model.speed))
                     .font(.system(size: 15, weight: .medium).monospacedDigit())
                     .foregroundStyle(.white.opacity(0.8))
                     .lineLimit(1)
@@ -187,8 +187,9 @@ private struct ElapsedLabel: View {
     @Bindable var model: PlayerModel
 
     var body: some View {
-        TimeLabel(seconds: model.scrubbing ?? model.seekTarget ?? model.time, rollsWith: model.seekTarget)
+        TimeLabel(seconds: model.scrubbing ?? model.seekTarget ?? model.shownTime, rollsWith: model.seekTarget)
             .frame(minWidth: 62, alignment: .trailing)
+            .animation(nil, value: model.controlsVisible) // (the time caught up as they came: no movement)
     }
 }
 
@@ -197,8 +198,9 @@ private struct RemainingLabel: View {
     @Bindable var model: PlayerModel
 
     var body: some View {
-        TimeLabel(seconds: model.duration - (model.scrubbing ?? model.seekTarget ?? model.time), prefix: "−", rollsWith: model.seekTarget)
+        TimeLabel(seconds: model.duration - (model.scrubbing ?? model.seekTarget ?? model.shownTime), prefix: "−", rollsWith: model.seekTarget)
             .frame(minWidth: 68, alignment: .leading)
+            .animation(nil, value: model.controlsVisible)
     }
 }
 
@@ -289,7 +291,7 @@ private struct PauseScreen: View {
                     Text(detail).font(.system(size: 19, weight: .medium)).foregroundStyle(.white.opacity(0.85))
                 }
                 TimelineView(.periodic(from: .now, by: 5)) { _ in
-                    Text("\(timeText(model.time)) of \(timeText(model.duration)) · \(endsAtText(remaining: (model.duration - model.time) / model.speed))")
+                    Text("\(timeText(model.shownTime)) of \(timeText(model.duration)) · \(endsAtText(remaining: (model.duration - model.shownTime) / model.speed))")
                 }
                     .font(.system(size: 15, weight: .medium).monospacedDigit())
                     .foregroundStyle(.white.opacity(0.62))
@@ -312,7 +314,7 @@ private struct CornerCard: View {
 
     var body: some View {
         let upNext = preview.upNext ?? model.upNextProgress
-        let skip = preview.skip ?? model.skippable
+        let skip = preview.skip ?? model.shownSkip
         VStack(alignment: .trailing, spacing: 0) {
             Spacer(minLength: 0)
             if let upNext {

@@ -15,6 +15,9 @@ final class VideoView: NSView {
     private var lastSubtitleFrame = Int64.min
     private var lastSubtitleChanges = 0
     private var link: CADisplayLink?
+    /// With no subtitles the link only looks now and then whether some came.
+    private var resting = false
+    private static let rest = CAFrameRateRange(minimum: 2, maximum: 10, preferred: 5)
 
     var onClick: (() -> Void)?
     var onDoubleClick: (() -> Void)?
@@ -109,8 +112,10 @@ final class VideoView: NSView {
         guard subtitlesEnabled, let session else { return }
         guard session.hasSubtitles else { // none, or none any more
             if !subtitleLayer.isHidden { showSubtitle(nil, rect: .zero) }
+            if !resting { (link.preferredFrameRateRange, resting) = (Self.rest, true) }
             return
         }
+        if resting { (link.preferredFrameRateRange, resting) = (.default, false) }
         let time = session.synchronizer.currentTime()
         let frame = Int64((time.seconds * frameRate).rounded(.down))
         let changes = session.subtitleChanges

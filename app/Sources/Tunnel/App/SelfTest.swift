@@ -312,6 +312,12 @@ enum SelfTest {
                 let strip = container.hitTest(controlPoint)
                 check(strip is VideoView, "with the controls hidden, a click where they were reaches the picture")
             }
+            if model.isPlaying { // (D70)
+                let shown = model.shownTime, behind = model.time - shown
+                model.touch()
+                check(behind > 0.15 && abs(model.shownTime - model.time) < 0.05,
+                      String(format: "hidden, their time stands still (%.1f s behind); as they come back it's right", behind))
+            }
             // Opening the film again carries on where this one is.
             model.seek(to: min(model.duration / 2, 600))
             after(1.0) {
@@ -603,6 +609,8 @@ enum SelfTest {
             DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { MainActor.assumeIsolated { step() } }
         }
         let environment = ProcessInfo.processInfo.environment
+        // Only plays, as it does for a viewer, for scripts/compare-vlc.py.
+        if environment["TUNNEL_PROBE"] == "watch" { ownsPointer = false; return }
         if environment["TUNNEL_PROBE"] == "clicks" { return probeClicks(player) }
         if environment["TUNNEL_PROBE"] == "titlebar" { return probeTitlebar(player) }
         if environment["TUNNEL_PROBE"] == "loading" { return probeLoading(player) }
@@ -844,9 +852,18 @@ enum SelfTest {
             // arrive): the hover checks can't run then, and say so instead of failing. To run them,
             // open the copy with `open`, without -g, on a Mac nobody is using.
             let locked = (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true
-            let hovers = !locked && NSApp.isActive
-            if !hovers { print("qa: skip the volume level's hover checks: \(locked ? "the screen is locked" : "another app is in front")") }
+            // Nor with the Mac's real pointer resting on the Dock. On a Mac nobody is using, it waits
+            // over the picture during these checks, and then goes back to where it was.
+            let rested = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .mouseMoved) > 20
+            let inside = window.frame.contains(NSEvent.mouseLocation)
+            let hovers = !locked && NSApp.isActive && (inside || rested)
+            if !hovers {
+                print("qa: skip the volume level's hover checks: \(locked ? "the screen is locked" : NSApp.isActive ? "somebody's pointer is elsewhere" : "another app is in front")")
+            }
+            let pointer = CGEvent(source: nil)?.location
+            let middle = CGPoint(x: window.frame.midX, y: (NSScreen.screens.first?.frame.maxY ?? 0) - window.frame.midY)
             after(at + 0.3) {
+                if hovers && !inside { CGWarpMouseCursorPosition(middle) }
                 model.touch()
                 move(NSPoint(x: size.width / 2, y: size.height / 2))
                 after(0.3) { move(speaker) }
@@ -863,6 +880,9 @@ enum SelfTest {
                 move(NSPoint(x: size.width / 2, y: size.height / 2))
                 waitFor({ !model.volumeOpen }, within: 3) { closed in
                     if hovers { reportAlone(closed, "leaving the level closes it") }
+                    if hovers, !inside, let pointer, let now = CGEvent(source: nil)?.location, hypot(now.x - middle.x, now.y - middle.y) < 2 {
+                        CGWarpMouseCursorPosition(pointer) // (unless somebody took it meanwhile)
+                    }
                     let picture = NSPoint(x: size.width / 2, y: size.height / 2)
                     guard NSApp.isActive else {
                         // Someone else's app is in front, so macOS won't bring a window forward for a test's

@@ -35,9 +35,13 @@ url="${SITE_URL:-https://tunnellabs.online}"
 same() { # one file: the page's own address for a page, as a visitor would ask for it
   path="${1#site/}"; path="${path%index.html}"
   # Asked for as Safari would: Cloudflare adds its tracking script only for real browsers.
-  curl -sf --retry 3 -m 60 -H "Accept: text/html,*/*" \
+  # Into a file, so that a try cut short by a slow connection leaves nothing behind for the next.
+  live=$(mktemp)
+  if ! curl -sf --retry 3 --retry-all-errors --speed-limit 1000 --speed-time 30 -o "$live" -H "Accept: text/html,*/*" \
     -A "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15" \
-    "$2/$path?check=$RANDOM" | cmp -s - "$1" || { echo "  differs: $path"; exit 1; }
+    "$2/$path?check=$RANDOM"; then echo "  couldn't be fetched: $path"; rm -f "$live"; exit 1; fi
+  if ! cmp -s "$live" "$1"; then echo "  differs: $path"; rm -f "$live"; exit 1; fi
+  rm -f "$live"
 }
 export -f same
 cd "$out"

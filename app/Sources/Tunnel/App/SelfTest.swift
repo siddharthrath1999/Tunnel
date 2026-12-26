@@ -52,7 +52,7 @@ enum SelfTest {
     static var mode: String? { ProcessInfo.processInfo.environment["TUNNEL_SELFTEST"] }
     static var enabled: Bool { mode != nil }
     static let trace = SoundTrace()
-    private static var failures = 0
+    private(set) static var failures = 0
     /// This test's window goes in a corner of the screen (`takeCorner`), over whatever is there. Only
     /// an app without a Dock icon may put one over another app's full screen, and it doesn't take the
     /// focus from whoever is using the Mac.
@@ -108,6 +108,12 @@ enum SelfTest {
 
     /// The rules that need no film: titles, languages, where to carry on.
     private static func rules() {
+        // Asking to keep Tunnel up to date (D73): what they said about looking, opened before, asked before, downloads already on.
+        for (looks, before, asked, on, wanted) in [(true, false, false, false, true), (nil, false, false, false, false), (nil, true, false, false, true),
+                                                   (false, true, false, false, false), (true, true, true, false, false), (true, true, false, true, false)] as [(Bool?, Bool, Bool, Bool, Bool)] {
+            check(Updates.shouldAsk(looks: looks, openedBefore: before, asked: asked, downloads: on) == wanted,
+                  "looks: \(looks.map { "\($0)" } ?? "never asked"), opened before: \(before), asked: \(asked), downloads: \(on): \(wanted ? "asks" : "doesn't ask") about updates")
+        }
         let names: [(String, String, String?)] = [
             ("The Odyssey (2026).mkv", "The Odyssey", "2026"),
             ("The.Odyssey.2026.1080p.WEB-DL.DDP5.1.Atmos.H.265-GRP.mkv", "The Odyssey", "2026"),
@@ -1654,6 +1660,7 @@ enum SelfTest {
         ViewerMemory.remember(1130, duration: 3000, for: episode)
         model.addFolders([demo.appendingPathComponent("Films"), demo.appendingPathComponent("Shows")]) {
             print("demo: \(model.films.count) films, \(model.shows.count) shows, \(model.continueWatching.count) to carry on")
+            if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "updates" { return UpdatesTest.run(controller) }
             guard let image = ProcessInfo.processInfo.environment["TUNNEL_DEMO_AWAY"] else { return }
             let attached = hdiutil(["attach", "-nobrowse", "-readonly", image])
             guard let mount = mountPoint(attached),

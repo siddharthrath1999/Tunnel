@@ -4,7 +4,7 @@ import AppKit
 import UniformTypeIdentifiers
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var players: [PlayerWindowController] = []
     private var library: LibraryWindowController?
     private var settings: SettingsWindowController?
@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         if SelfTest.enabled { ViewerMemory.resetForTests() }
         NSApp.mainMenu = MainMenu.make()
+        Updates.shared.closeFilms = { [weak self] in self?.closeFilms() ?? true }
         Updates.shared.start() // in-app updates (D46): nothing goes out until the viewer agrees, or asks
         // The skip length in Settings names the Playback menu's items and the media keys' buttons.
         NotificationCenter.default.addObserver(forName: Preferences.changed, object: nil, queue: .main) { _ in
@@ -115,8 +116,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.orderFrontStandardAboutPanel(options: options)
     }
 
-    // Links that open in the viewer's browser: the only way Tunnel checks for updates.
+    /// Before relaunching to update: an open film closes and keeps its place, if the viewer agrees.
+    private func closeFilms() -> Bool {
+        guard !players.isEmpty else { return true }
+        let alert = NSAlert()
+        alert.messageText = "Relaunch Tunnel now?"
+        alert.informativeText = "The film you have open will close. It keeps its place, so you can carry on where you stopped."
+        alert.addButton(withTitle: "Relaunch")
+        alert.addButton(withTitle: "Later")
+        guard alert.runModal() == .alertFirstButtonReturn else { return false }
+        players.forEach { $0.window?.close() }
+        return true
+    }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(checkForUpdates(_:)) {
+            item.title = Updates.shared.news.ready == nil ? "Check for Updates…" : "Relaunch to Update"
+        }
+        return true
+    }
+
     @objc func checkForUpdates(_ sender: Any?) { Updates.shared.checkForUpdates() }
+    // Links that open in the viewer's browser.
     @objc func openWebsite(_ sender: Any?) { browse(Links.website) }
     @objc func openInstallGuide(_ sender: Any?) { browse(Links.install) }
     @objc func reportProblem(_ sender: Any?) { browse(Links.issues) }

@@ -285,19 +285,26 @@ private extension String {
 
 // MARK: - Privacy
 
-/// Updates (D46): whether Tunnel looks for a new version by itself, and a way to look now.
+/// Updates (D46, D73): whether Tunnel looks for a new version by itself and gets it ready, and a way to look now.
 private struct UpdateSettings: View {
-    @State private var automatic = Updates.shared.checksAutomatically
+    @State private var looks = Updates.shared.checksAutomatically
+    @State private var downloads = Updates.shared.downloadsAutomatically
+    private let news = Updates.shared.news
 
     var body: some View {
         Section {
-            Toggle("Check for updates automatically", isOn: $automatic)
-                .onChange(of: automatic) { _, on in Updates.shared.checksAutomatically = on }
-            Note("About once a day Tunnel reads the short list of versions on its website, and it asks before installing anything. Nothing about you or what you watch is sent. Each update carries Tunnel's own signature, so only genuine ones install.")
-            Button("Check for Updates Now") { Updates.shared.checkForUpdates() }
+            Toggle("Check for updates automatically", isOn: $looks)
+                .onChange(of: looks) { _, on in Updates.shared.checksAutomatically = on }
+            Toggle("Download new versions automatically", isOn: $downloads)
+                .disabled(!looks)
+                .onChange(of: downloads) { _, on in Updates.shared.downloadsAutomatically = on }
+            Note("About once a day Tunnel reads the short list of versions on its website. A new one downloads quietly and goes in when you relaunch or quit; Tunnel never interrupts a film for it. Nothing about you or what you watch is sent. Each update carries Tunnel's own signature, so only genuine ones install.")
+            Button(news.ready == nil ? "Check for Updates Now" : "Relaunch to Update") { Updates.shared.checkForUpdates() }
         } header: {
             Text("Updates")
         }
+        // The sidebar's question may have been answered since this tab was last on screen.
+        .onAppear { looks = Updates.shared.checksAutomatically; downloads = Updates.shared.downloadsAutomatically }
     }
 }
 

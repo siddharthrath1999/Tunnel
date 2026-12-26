@@ -119,6 +119,13 @@ enum MouseTest {
             // A film's page: Play, the tick, its people, their films.
             if let one = model.films.first(where: { !$0.info.cast.isEmpty }) ?? model.films.first {
                 await check("its poster", card(one.title)) { model.pages == [.film(one.id)] }
+                if model.tmdbAvailable {
+                    await check("Fix the Match opens", { $0.label.hasPrefix("Fix the Match") }) { window.attachedSheet != nil }
+                    model.fixing = nil
+                    await wait(0.8)
+                    bringToMiddle(window.frame.height * 3) // back up to the top
+                    await wait(0.4)
+                }
                 let before = played.count, watched = model.isWatched(one)
                 await check("Play on its page plays it", play) { played.count == before + 1 && played.last == one.url }
                 await check("its tick", tick) { model.isWatched(one) != watched }

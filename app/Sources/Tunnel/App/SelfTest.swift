@@ -1655,6 +1655,7 @@ enum SelfTest {
         guard let folder = ProcessInfo.processInfo.environment["TUNNEL_DEMO"] else { return print("demo: set TUNNEL_DEMO") }
         let model = controller.model, demo = URL(fileURLWithPath: folder)
         ViewerMemory.resetForTests()
+        if ProcessInfo.processInfo.environment["TUNNEL_DEMO_KEYS"] != nil { PageKeys.restingAt = NSEvent.mouseLocation } // for a picture
         let ferry = demo.appendingPathComponent("Films/Midnight Ferry (2026)/Midnight Ferry (2026).mkv")
         let episode = demo.appendingPathComponent("Shows/The Cartographers/Season 1/The Cartographers S01E02.mkv")
         let pilot = demo.appendingPathComponent("Shows/The Cartographers/Season 1/The Cartographers S01E01.mkv")

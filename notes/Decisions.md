@@ -2,6 +2,15 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D77 · Tunnel 1.4
+26 Dec 2026 · Release. On the owner's word ("Publish 1.4"). Version 1.4.0, build 15.
+
+- **What it brings:** Home and film pages with scores, story and cast (D75), the library by keyboard and one amber (D76), updates that download themselves (D73), and What's New in moving pictures (D74). The player and the engine stay as they were in 1.3.
+- **It fixes a crash that came with 1.3:** a film closed the moment it opened. The full check found it; its own self-test now opens and lets go 400 drive watchers.
+- **Checked:** every self-test once, and again those that failed or that the fix touched; the engine's tests; the disk image against the tested build.
+- **Not tested:** MDBList with a real key, a real NAS or Wi-Fi, a real broadcast or shop-bought disc, and Reduce Motion.
+- **Known:** Skip Intro comes late the first time on a drive another app keeps busy (#15).
+
 ### D76 · The library by keyboard, and one amber
 26 Dec 2026 · Design. The polish pass over every screen of the app.
 

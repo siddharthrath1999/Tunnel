@@ -2,10 +2,21 @@
 // through the responder chain; plain keys like Space work there too.
 import AppKit
 
+/// The menu bar's plain keys (Space, the arrows, M, W, C and more) are for a film. A menu keeps such a key
+/// for itself even while its item is greyed out, so in the library, Settings or a text field they'd be lost:
+/// there the menu bar leaves them to the window.
+final class MenuBar: NSMenu {
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let plain = event.modifierFlags.isDisjoint(with: [.command, .control, .option])
+        if plain, !(NSApp.keyWindow?.windowController is PlayerWindowController) { return false }
+        return super.performKeyEquivalent(with: event)
+    }
+}
+
 @MainActor
 enum MainMenu {
     static func make() -> NSMenu {
-        let main = NSMenu()
+        let main = MenuBar()
 
         let app = submenu(in: main, title: "Tunnel")
         app.addItem(withTitle: "About Tunnel", action: #selector(AppDelegate.showAbout(_:)), keyEquivalent: "")
@@ -26,6 +37,26 @@ enum MainMenu {
         add.keyEquivalentModifierMask = [.command, .shift]
         file.addItem(.separator())
         file.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+
+        // (Cut, Copy and Paste reach a text field only through the menu bar.)
+        let edit = submenu(in: main, title: "Edit")
+        item(edit, "Undo", Selector(("undo:")), "z", [.command])
+        item(edit, "Redo", Selector(("redo:")), "z", [.command, .shift])
+        edit.addItem(.separator())
+        item(edit, "Cut", #selector(NSText.cut(_:)), "x", [.command])
+        item(edit, "Copy", #selector(NSText.copy(_:)), "c", [.command])
+        item(edit, "Paste", #selector(NSText.paste(_:)), "v", [.command])
+        item(edit, "Select All", #selector(NSText.selectAll(_:)), "a", [.command])
+        edit.addItem(.separator())
+        item(edit, "Find in Library", #selector(AppDelegate.findInLibrary(_:)), "f", [.command])
+
+        // The library, from anywhere: its window opens if it was closed.
+        let go = submenu(in: main, title: "Go")
+        item(go, "Back", #selector(AppDelegate.goBack(_:)), "[", [.command])
+        go.addItem(.separator())
+        item(go, "Home", #selector(AppDelegate.goHome(_:)), "1", [.command])
+        item(go, "Films", #selector(AppDelegate.goToFilms(_:)), "2", [.command])
+        item(go, "Shows", #selector(AppDelegate.goToShows(_:)), "3", [.command])
 
         let playback = submenu(in: main, title: "Playback")
         item(playback, "Play", #selector(PlayerWindowController.togglePlayback(_:)), " ", [])

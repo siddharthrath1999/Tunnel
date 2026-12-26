@@ -21,7 +21,7 @@ struct MediaName: Equatable, Sendable {
     /// What the player's title shows: ("Show Name", "S1 · E2  Low Tide") or ("Film", "2026").
     var titles: (String, String?) {
         guard let episode else { return (title, year.map(String.init)) }
-        var detail = "S\(season ?? 1) · E\(episode)"
+        var detail = EpisodeNumber.code(season ?? 1, episode)
         if let episodeTitle, !episodeTitle.isEmpty { detail += "  \(episodeTitle)" }
         return (title, detail)
     }

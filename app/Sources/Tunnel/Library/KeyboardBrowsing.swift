@@ -1,0 +1,223 @@
+// Going through the library with the keyboard (decision D76), the way a remote goes through a television
+// app: arrow keys move an amber ring from card to card, Return opens or plays, Escape goes back a page, and
+// left from the first card goes to the sidebar. The pointer never needs the ring, so it shows only once an
+// arrow key has been pressed.
+import SwiftUI
+
+/// Something the arrow keys can reach on a page, and what Return does there.
+struct Stop {
+    let id: String
+    let act: () -> Void
+}
+
+extension EnvironmentValues {
+    /// The stop the ring is on.
+    @Entry var pickedStop: String?
+}
+
+extension View {
+    /// Makes a page go by the keyboard: its stops, row by row, asked for only when a key is pressed. `page` is
+    /// the one it shows, or none for a sidebar section's own.
+    func keyboardPage(_ model: LibraryModel, _ page: LibraryModel.Page? = nil, rows: @escaping () -> [[Stop]]) -> some View {
+        modifier(KeyboardPage(model: model, page: page, rows: rows))
+    }
+
+    /// The amber ring, while the arrow keys are on this stop.
+    func ring(_ id: String, in shape: some Shape, gap: CGFloat = 4) -> some View { modifier(Ring(id: id, shape: shape, gap: gap)) }
+}
+
+private struct Ring<Outline: Shape>: ViewModifier {
+    let id: String
+    let shape: Outline
+    let gap: CGFloat
+    @Environment(\.pickedStop) private var picked
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if picked == id { shape.stroke(Color.lamp, lineWidth: 3).padding(-gap).transition(.opacity) }
+        }
+        .animation(.easeOut(duration: 0.12), value: picked == id)
+    }
+}
+
+/// Where the ring is on each open page. One keeper for the whole window: the pages come and go.
+@MainActor @Observable
+final class PageKeys {
+    /// The pages have the keyboard, not the sidebar or the search field.
+    var focused = false
+    /// The ring shows from the first arrow key until the pointer clicks somewhere.
+    var showing = false
+    fileprivate(set) var picked: [LibraryModel.Page?: String] = [:]
+    /// The next page to open was opened with Return.
+    @ObservationIgnored fileprivate var openedByKeys = false
+    @ObservationIgnored fileprivate var rows: [LibraryModel.Page?: () -> [[Stop]]] = [:]
+    @ObservationIgnored fileprivate var scroll: [LibraryModel.Page?: ScrollViewProxy] = [:]
+
+    fileprivate func offer(_ page: LibraryModel.Page?, _ rows: @escaping () -> [[Stop]], _ proxy: ScrollViewProxy) {
+        self.rows[page] = rows
+        scroll[page] = proxy
+    }
+
+    func stops(on page: LibraryModel.Page?) -> [[Stop]] { (rows[page]?() ?? []).filter { !$0.isEmpty } }
+    func ring(on page: LibraryModel.Page?) -> String? { focused && showing ? picked[page] : nil }
+
+    /// A section or a search begins without a ring, and a closed page is forgotten.
+    func forget(but open: [LibraryModel.Page]) {
+        picked = picked.filter { $0.key.map(open.contains) ?? true }
+        rows = rows.filter { $0.key.map(open.contains) ?? true }
+        scroll = scroll.filter { $0.key.map(open.contains) ?? true }
+    }
+    func startOver() { picked[nil] = nil }
+}
+
+private struct KeyboardPage: ViewModifier {
+    let model: LibraryModel
+    let page: LibraryModel.Page?
+    let rows: () -> [[Stop]]
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            let _ = model.keys.offer(page, rows, proxy) // (kept fresh, and not watched: nothing redraws for it)
+            content
+                .environment(\.pickedStop, model.keys.ring(on: page))
+                .onAppear {
+                    guard model.keys.openedByKeys, model.pages.last == page else { return }
+                    model.keys.openedByKeys = false
+                    model.keys.picked[page] = model.keys.stops(on: page).first?.first?.id
+                }
+        }
+    }
+}
+
+/// The library window's plain keys, taken before SwiftUI sees them: its own focus gets lost whenever a page
+/// opens or closes. Everything with ⌘, ⌥ or ⌃ goes past (menus, VoiceOver), and so does typing.
+extension LibraryWindowController {
+    private enum Keys { static let enter: UInt16 = 36, tab: UInt16 = 48, space: UInt16 = 49, escape: UInt16 = 53, left: UInt16 = 123, right: UInt16 = 124, down: UInt16 = 125, up: UInt16 = 126 }
+
+    /// True when the key was for the pages, and nobody else should have it.
+    func pressed(_ event: NSEvent) -> Bool {
+        guard let window, event.window === window, window.isKeyWindow, window.attachedSheet == nil, !model.isEmpty,
+              event.modifierFlags.isDisjoint(with: [.command, .option, .control]) else { return false }
+        if window.firstResponder is NSText, !model.keys.focused { // typing a search: Return or ↓ goes to what it found
+            guard !model.searchText.isEmpty, event.keyCode == Keys.enter || event.keyCode == Keys.down else { return false }
+            takePage()
+            return true
+        }
+        let inSidebar = !model.keys.focused && window.firstResponder is NSOutlineView
+        switch event.keyCode {
+        case Keys.right where inSidebar: takePage()
+        case Keys.escape: return model.back()
+        case _ where inSidebar: return false
+        case Keys.left, Keys.right, Keys.up, Keys.down: move(event.keyCode)
+        case Keys.enter, Keys.space: return open()
+        case Keys.tab: // on to macOS's own way of going round a window
+            model.keys.focused = false
+            return false
+        default: return false
+        }
+        return true
+    }
+
+    /// The pages get the keyboard: the ring shows where it was, or on the first stop.
+    func takePage() {
+        window?.makeFirstResponder(nil)
+        let page = model.pages.last, stops = model.keys.stops(on: page)
+        if place(in: stops) == nil { model.keys.picked[page] = stops.first?.first?.id }
+        model.keys.focused = true
+        model.keys.showing = true
+    }
+
+    /// The sidebar gets it, with its arrow keys as on every Mac.
+    func takeSidebar() {
+        model.keys.focused = false
+        func outline(_ view: NSView) -> NSView? { view is NSOutlineView ? view : view.subviews.lazy.compactMap(outline).first }
+        if let outline = window?.contentView?.superview.flatMap(outline) { window?.makeFirstResponder(outline) }
+    }
+
+    /// A click: the pointer takes over, and the ring goes away until the next arrow key.
+    func clicked() {
+        guard model.keys.focused || model.keys.showing else { return }
+        model.keys.focused = false
+        model.keys.showing = false
+    }
+
+    private func place(in rows: [[Stop]]) -> (row: Int, column: Int)? {
+        guard let picked = model.keys.picked[model.pages.last] else { return nil }
+        for (row, stops) in rows.enumerated() { if let column = stops.firstIndex(where: { $0.id == picked }) { return (row, column) } }
+        return nil
+    }
+
+    private func move(_ key: UInt16) {
+        let page = model.pages.last, rows = model.keys.stops(on: page)
+        guard model.keys.focused, model.keys.showing, var (row, column) = place(in: rows) else {
+            // The first arrow key only shows where the ring is.
+            return rows.isEmpty ? takeSidebar() : takePage()
+        }
+        switch key {
+        case Keys.left:
+            guard column > 0 else { return takeSidebar() }
+            column -= 1
+        case Keys.right: column += 1
+        case Keys.up: row = max(row - 1, 0)
+        default: row = min(row + 1, rows.count - 1)
+        }
+        column = min(column, rows[row].count - 1)
+        let stop = rows[row][column].id
+        model.keys.picked[page] = stop
+        withAnimation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .easeOut(duration: 0.25)) {
+            let proxy = model.keys.scroll[page]
+            if row == 0 { proxy?.scrollTo(pageTop, anchor: .top) }
+            proxy?.scrollTo(stop, anchor: row == 0 ? nil : .center)
+        }
+    }
+
+    private func open() -> Bool {
+        let rows = model.keys.stops(on: model.pages.last), before = model.pages.count
+        guard model.keys.focused, model.keys.showing, let place = place(in: rows) else { return false }
+        rows[place.row][place.column].act()
+        model.keys.openedByKeys = model.pages.count > before // (that page starts with a ring too)
+        return true
+    }
+}
+
+/// The id a page's top carries.
+let pageTop = "top of the page"
+
+// MARK: - What each part of a page offers
+
+extension LibraryModel {
+    func open(_ page: Page) { pages.append(page) }
+
+    /// The buttons over a picture, as `PlayButtons` shows them.
+    func buttonStops(_ entry: LibraryEntry, withTick: Bool = false, page: Page? = nil) -> [Stop] {
+        var stops: [Stop] = []
+        if progress(entry) != nil {
+            stops.append(Stop(id: "button-play") { self.play(entry, start: .resume) })
+            stops.append(Stop(id: "button-over") { self.play(entry, start: .beginning) })
+        } else {
+            stops.append(Stop(id: "button-play") { self.play(entry) })
+        }
+        if let page { stops.append(Stop(id: "button-info") { self.open(page) }) }
+        if withTick { stops.append(Stop(id: "button-tick") { self.setWatched([entry], !self.isWatched(entry)) }) }
+        return stops
+    }
+
+    func posterStops(_ entries: [LibraryEntry]) -> [Stop] {
+        entries.map { entry in Stop(id: "poster-\(entry.id)") { self.open(entry.episode == nil ? .film(entry.id) : .show(entry.title)) } }
+    }
+
+    func personStops(_ people: [Credit], _ part: String) -> [Stop] {
+        people.map { person in Stop(id: "\(part)-\(person.id)") { self.open(.person(person.id)) } }
+    }
+}
+
+/// How the pages of posters are laid out: as many columns as fit.
+enum PosterGrid {
+    static let columns = [GridItem(.adaptive(minimum: 160, maximum: 230), spacing: 22)]
+
+    /// A page's stops, row by row, for its width.
+    static func rows(_ stops: [Stop], width: CGFloat) -> [[Stop]] {
+        let count = max(1, Int((width - ShelfSize.margin * 2 + 22) / (160 + 22)))
+        return stride(from: 0, to: stops.count, by: count).map { Array(stops[$0..<min($0 + count, stops.count)]) }
+    }
+}

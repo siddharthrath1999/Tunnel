@@ -791,7 +791,7 @@ extension Library {
             let year = r[10] as? Int64
             if let episode {
                 if let show = r[18] as? String { title = show }
-                if let name = r[17] as? String { detail = "S\(episode.season) · E\(episode.episode)  \(name)" }
+                if let name = r[17] as? String { detail = "\(episode.code)  \(name)" }
             } else {
                 if let own = r[9] as? String { title = own }
                 if let year { detail = String(year) }
@@ -850,7 +850,7 @@ extension Library {
             if entry.plot == nil { entry.plot = tmdb.stories?["\(episode.season)x\(episode.episode)"] }
             let named = entry.detail.map { $0.contains("  ") } ?? false
             if !named, let name = tmdb.episodes?["\(episode.season)x\(episode.episode)"] {
-                entry.detail = "S\(episode.season) · E\(episode.episode)  \(name)"
+                entry.detail = "\(episode.code)  \(name)"
             }
         } else {
             if entry.plot == nil { entry.plot = tmdb.overview }

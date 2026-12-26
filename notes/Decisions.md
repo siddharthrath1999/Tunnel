@@ -2,6 +2,16 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D76 · The library by keyboard, and one amber
+26 Dec 2026 · Design. The polish pass over every screen of the app.
+
+- **Arrow keys go through the library** the way a remote goes through a television app: an amber ring moves from card to card, Return opens or plays, Escape or ⌘[ goes back, left from the first card goes to the sidebar. ⌘F searches, ⌘1, ⌘2 and ⌘3 are Home, Films and Shows. The ring shows only once an arrow key is pressed, and a click puts it away.
+- **Tunnel takes these keys at the window** (`KeyboardBrowsing.swift`): SwiftUI's own focus gets lost whenever a page opens or closes.
+- **The menu bar's plain keys belong to a film.** Space, the arrows, M, W, C and others were kept by the Playback menu even with no film open, so the library never got the arrow keys. They now go to the window in front. There's an Edit menu too, without which ⌘V did nothing in a text field.
+- **One colour.** Tunnel's amber is the app's accent colour (selections, switches, focus rings), unless the viewer picked one for the whole Mac. The sidebar's chosen row is only a little lighter, so Play stays the one solid amber thing on a page. Links stay blue.
+- **The banner's colour under the sidebar** fades out with the picture instead of ending in a line.
+- **Specials** (season 0) come after the last season, by that name, and are never what's up next unless the viewer is watching them.
+
 ### D75 · Home and film pages that tell you about the film
 26 Dec 2026 · Design. Home's banner, the film and show pages and a new page for each person, after the owner's pictures of Netflix, in Tunnel's own way: no autoplay, nothing suggested, only what's in the viewer's library.
 

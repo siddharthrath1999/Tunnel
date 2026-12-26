@@ -132,8 +132,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        if item.action == #selector(checkForUpdates(_:)) {
-            item.title = Updates.shared.news.ready == nil ? "Check for Updates…" : "Relaunch to Update"
+        switch item.action {
+        case #selector(checkForUpdates(_:)): item.title = Updates.shared.news.ready == nil ? "Check for Updates…" : "Relaunch to Update"
+        // Back is for the library, while there's a page or a search to go back from.
+        case #selector(goBack(_:)): return library?.window?.isKeyWindow == true && library?.model.canGoBack == true
+        case #selector(goHome(_:)), #selector(goToFilms(_:)), #selector(goToShows(_:)), #selector(findInLibrary(_:)): return library?.model.isEmpty != true
+        default: break
         }
         return true
     }
@@ -156,6 +160,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         guard let model = library?.model else { return }
         if settings == nil { settings = SettingsWindowController(library: model) }
         settings?.showWindow(nil)
+    }
+
+    @objc func goHome(_ sender: Any?) { go(to: .home) }
+    @objc func goToFilms(_ sender: Any?) { go(to: .films) }
+    @objc func goToShows(_ sender: Any?) { go(to: .shows) }
+    @objc func goBack(_ sender: Any?) { library?.model.back() }
+
+    private func go(to section: LibraryModel.Section) {
+        showLibrary()
+        library?.model.choose(section)
+    }
+
+    @objc func findInLibrary(_ sender: Any?) {
+        showLibrary()
+        library?.model.keys.focused = false
+        library?.model.keysToSearch += 1
     }
 
     @objc func addFolderToLibrary(_ sender: Any?) {

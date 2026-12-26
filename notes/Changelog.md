@@ -12,6 +12,11 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 - Scores come from TMDB with the posters. With a free MDBList key of your own (Settings > Privacy), IMDb, Rotten Tomatoes, Metacritic and Letterboxd join them.
 - Your own NFO files, photos and title artwork still come first, for all of this.
 - A title that a file's name can't hold is written as it should be: "Dune - Part Two" shows as "Dune: Part Two".
+- The library by keyboard: arrow keys move from film to film, Return opens or plays, Escape goes back. ⌘F searches, ⌘1, ⌘2 and ⌘3 go to Home, Films and Shows.
+- Tunnel's own amber everywhere: the sidebar, switches and buttons were macOS's blue.
+- Choosing Films or Shows in the sidebar always goes there, also out of a search or from a film's page.
+- Specials come after a show's last season, not before its first episode.
+- Fixed: Cut, Copy and Paste work in Tunnel's text fields, such as the search and a key you paste in.
 - "There's one more scene to come" and "Next" are easy to read over rolling credits.
 - Fixed: at the smallest window size the foot of the sidebar was cut off.
 

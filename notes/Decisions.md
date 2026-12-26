@@ -9,6 +9,7 @@ Settled choices, newest first. Each has a number so it can be referred to; to ch
 - **Checked:** every self-test once. One failed, the library on a sleeping network drive: the check counted on macOS having forgotten a film it had just read. It's mended, and passed three times. Then one line changed for a display that's unplugged, and the player, the clicks, Skip Intro and Up Next, full screen and the smoothness check ran again on the very build that went out.
 - **Not tested:** AV1 on an M3 or later, full screen on a second display, battery use since films are decoded in the app (one film's processor use was 8.5% beside 7.4% before), and what 1.4 left open: a real NAS or Wi-Fi, a real broadcast or shop-bought disc, Reduce Motion.
 - **Known:** Dolby Vision profile 5 plays as it did in 1.4.1, and may lose pictures.
+- **Confirmed by the owner** the same day: the update went in, and *How To Be Single* plays smoothly.
 
 ### D80 · Every picture on screen
 27 Dec 2026 · Bug. The owner's *How To Be Single* lagged and froze. Ten of their fourteen films lost pictures: 14 to 23 a second reached the screen where 24 should.

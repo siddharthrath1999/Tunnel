@@ -68,6 +68,11 @@ enum TitleTest {
         SelfTest.check([Score(site: .imdb, hundredths: 83), Score(site: .tomatoes, hundredths: 94), Score(site: .metacritic, hundredths: 79), Score(site: .letterboxd, hundredths: 82)].map(\.text) == ["8.3", "94%", "79", "4.1"],
                        "each site's score in its own way")
 
+        // Specials come after every season, by their own name.
+        let numbers = ["Show S02E01.mkv", "Show S00E02.mkv", "Show S01E03.mkv", "Show S00E01.mkv"].compactMap { EpisodeNumber.parse(URL(fileURLWithPath: "/tv/" + $0)) }
+        let order = numbers.sorted { $0.place < $1.place }.map(\.code)
+        SelfTest.check(order == ["S1 · E3", "S2 · E1", "Special 1", "Special 2"], "specials come last: \(order.joined(separator: ", "))")
+
         // 5. A library as Tunnel 1.3 left it opens, and learns what its files hold.
         let films = folder.appendingPathComponent("Old"), database = folder.appendingPathComponent("Library.sqlite").path
         try? FileManager.default.createDirectory(at: films, withIntermediateDirectories: true)

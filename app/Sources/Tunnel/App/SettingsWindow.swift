@@ -226,7 +226,7 @@ private struct LibrarySettings: View {
         }
         .formStyle(.grouped)
         // As tall as its folders need, up to a point: then the list scrolls.
-        .frame(width: 600, height: min(640, 340 + 52 * CGFloat(max(1, folders.count))))
+        .frame(width: 600, height: min(660, 372 + 52 * CGFloat(max(1, folders.count))))
     }
 }
 

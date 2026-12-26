@@ -58,7 +58,8 @@ struct LibraryShow: Identifiable, Equatable {
     let name: String
     let episodes: [LibraryEntry]
     var id: String { name }
-    var seasons: [Int] { Array(Set(episodes.compactMap { $0.episode?.season })).sorted() }
+    /// In order, with the specials (season 0) last.
+    var seasons: [Int] { Set(episodes.compactMap { $0.episode?.season }).sorted { ($0 == 0 ? .max : $0) < ($1 == 0 ? .max : $1) } }
 }
 
 @MainActor @Observable
@@ -75,15 +76,53 @@ final class LibraryModel {
     /// What's being added right now, in a few words.
     private(set) var activity: String?
     /// The sidebar's choice; choosing anything goes back to the top of it.
-    var section: Section? = .home { didSet { if section != oldValue { pages = [] } } }
+    var section: Section? = .home {
+        didSet {
+            guard section != oldValue else { return }
+            pages = []
+            keys.startOver()
+        }
+    }
     /// The pages opened on top of the section (a film, a show).
-    var pages: [Page] = []
+    var pages: [Page] = [] { didSet { if pages.count < oldValue.count { keys.forget(but: pages) } } }
     var message: LibraryMessage?
     var away: AwayItem?
+
+    /// The arrow keys' ring on the pages.
+    let keys = PageKeys()
+    /// Counted up to put the cursor in the search field.
+    var keysToSearch = 0
+
+    /// A click or an arrow key in the sidebar: that section from its top, whatever page or search was on.
+    func choose(_ section: Section) {
+        if !searchText.isEmpty { searchText = "" }
+        if self.section == section { pages = [] } else { self.section = section }
+    }
+
+    var canGoBack: Bool { !pages.isEmpty || !searchText.isEmpty }
+
+    /// Back a page, or out of a search: false when there's nowhere to go back to.
+    @discardableResult
+    func back() -> Bool {
+        if !pages.isEmpty {
+            pages.removeLast()
+        } else if !searchText.isEmpty {
+            searchText = ""
+        } else {
+            return false
+        }
+        return true
+    }
     /// The film, or a show's episode, whose match the viewer is putting right.
     var fixing: LibraryEntry?
     /// What the search field at the top of the sidebar holds.
-    var searchText = "" { didSet { if searchText.isEmpty != oldValue.isEmpty { pages = [] } } }
+    var searchText = "" {
+        didSet {
+            guard searchText != oldValue else { return }
+            if searchText.isEmpty != oldValue.isEmpty { pages = [] }
+            keys.startOver()
+        }
+    }
 
     // Worked out once each time the library changes, not each time the window draws.
     /// Films, by title.
@@ -291,7 +330,7 @@ final class LibraryModel {
         let newFilms = entries.filter { $0.episode == nil }.sorted(by: byTitle)
         let newShows = Dictionary(grouping: entries.filter { $0.episode != nil }) { $0.title }
             .map { name, episodes in
-                LibraryShow(name: name, episodes: episodes.sorted { ($0.episode!.season, $0.episode!.episode) < ($1.episode!.season, $1.episode!.episode) })
+                LibraryShow(name: name, episodes: episodes.sorted { $0.episode!.place < $1.episode!.place })
             }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         showsByName = Dictionary(newShows.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
@@ -338,7 +377,9 @@ final class LibraryModel {
             }
             let latest = episodes.indices.filter { finished[episodes[$0].id] != nil }
                 .max { finished[episodes[$0].id] ?? 0 < finished[episodes[$1].id] ?? 0 }
-            if let latest, let next = episodes[(latest + 1)...].first(where: { finished[$0.id] == nil }) {
+            // (The specials aren't what comes after the last season, unless the viewer is watching them.)
+            let inSpecials = latest.map { episodes[$0].episode?.season == 0 } ?? false
+            if let latest, let next = episodes[(latest + 1)...].first(where: { finished[$0.id] == nil && ($0.episode?.season != 0 || inSpecials) }) {
                 nextUp[show.name] = next.id
                 let when = finished[episodes[latest].id] ?? 0
                 if when > setAside[show.name] ?? 0 {
@@ -441,7 +482,7 @@ final class LibraryModel {
         let shows = items.filter { $0.episode != nil }
             .sorted { a, b in
                 if a.title != b.title { return a.title.localizedStandardCompare(b.title) == .orderedAscending }
-                return (a.episode!.season, a.episode!.episode) < (b.episode!.season, b.episode!.episode)
+                return a.episode!.place < b.episode!.place
             }
             .filter { seen.insert($0.title).inserted }
         return films + shows
@@ -478,7 +519,7 @@ final class LibraryModel {
             case .ready(let url):
                 onPlay?(url, start)
             case .driveAway(let drive):
-                let title = entry.episode.map { "\(entry.title), S\($0.season) · E\($0.episode)" } ?? entry.title
+                let title = entry.episode.map { "\(entry.title), \($0.code)" } ?? entry.title
                 box.run({ library in (try library.driveFacts(for: entry.id), try library.link(for: entry.id)) }) { [weak self] found in
                     guard let self else { return }
                     connectProblem = nil

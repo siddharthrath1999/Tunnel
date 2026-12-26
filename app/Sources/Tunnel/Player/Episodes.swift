@@ -89,6 +89,12 @@ struct EpisodeNumber: Equatable {
     let season: Int
     let episode: Int
 
+    /// "S1 · E2", or "Special 2" for a season 0, as TMDB and others number them.
+    static func code(_ season: Int, _ episode: Int) -> String { season == 0 ? "Special \(episode)" : "S\(season) · E\(episode)" }
+    var code: String { Self.code(season, episode) }
+    /// Where it stands among a show's episodes: specials come after every season.
+    var place: (Int, Int) { (season == 0 ? .max : season, episode) }
+
     static func parse(_ url: URL) -> EpisodeNumber? {
         let name = MediaName.parse(url)
         guard let episode = name.episode else { return nil }

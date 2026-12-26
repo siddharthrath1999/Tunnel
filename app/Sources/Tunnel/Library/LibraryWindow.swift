@@ -33,6 +33,13 @@ final class LibraryWindowController: NSWindowController {
             window.setFrameAutosaveName("LibraryWindow") // where the viewer last left it, once they've moved it
         }
         super.init(window: window)
+        // (See KeyboardBrowsing.swift. The library's window lasts as long as Tunnel does.)
+        NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { [weak self] event in
+            guard let self else { return event }
+            if event.type == .keyDown { return self.pressed(event) ? nil : event }
+            if event.window === self.window { self.clicked() }
+            return event
+        }
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -40,6 +47,7 @@ final class LibraryWindowController: NSWindowController {
 
 struct LibraryView: View {
     @Bindable var model: LibraryModel
+    @FocusState private var searching: Bool
 
     var body: some View {
         Group {
@@ -51,7 +59,10 @@ struct LibraryView: View {
                 } detail: {
                     LibraryDetail(model: model)
                 }
-                .searchable(text: $model.searchText, placement: .sidebar, prompt: "Films and shows")
+                .searchable(text: $model.searchText, placement: .sidebar, prompt: "Films, shows and people")
+                .searchFocused($searching)
+                .onChange(of: model.keysToSearch) { searching = true }
+                .onChange(of: model.keys.focused) { if model.keys.focused { searching = false } }
             }
         }
         // (The window keeps the smallest size: a minimum here would leave out the title bar's height, and
@@ -87,22 +98,20 @@ private struct LibrarySidebar: View {
     var body: some View {
         // One line per row, as on every Mac sidebar: rows never wrap or get cut, whatever the width
         // (a drive's free space is in its tooltip; a drive that's away is dimmed, with its own icon).
-        List(selection: $model.section) {
+        let searching = !model.searchText.isEmpty, chosen = searching ? nil : model.section
+        // (With a page or a search open nothing counts as selected, so a click on the section it came from goes back to it.)
+        List(selection: Binding(get: { searching || !model.pages.isEmpty ? nil : model.section }, set: { if let section = $0 { model.choose(section) } })) {
             Section("Library") {
-                Label("Home", systemImage: "house").tag(LibraryModel.Section.home)
-                Label("Films", systemImage: "film").badge(model.films.count).tag(LibraryModel.Section.films)
-                Label("Shows", systemImage: "tv").badge(model.shows.count).tag(LibraryModel.Section.shows)
+                SidebarRow(name: "Home", symbol: "house", chosen: chosen == .home).tag(LibraryModel.Section.home)
+                SidebarRow(name: "Films", symbol: "film", count: model.films.count, chosen: chosen == .films).tag(LibraryModel.Section.films)
+                SidebarRow(name: "Shows", symbol: "tv", count: model.shows.count, chosen: chosen == .shows).tag(LibraryModel.Section.shows)
             }
             let external = model.drives.filter { !$0.isThisMac && !$0.folders.isEmpty }
             if !external.isEmpty {
                 Section("Drives") {
                     ForEach(external) { drive in
-                        Label {
-                            Text(drive.name).lineLimit(1).truncationMode(.middle)
-                        } icon: {
-                            Image(systemName: !drive.connected ? "externaldrive.badge.xmark" : drive.isNetwork ? "externaldrive.connected.to.line.below.fill" : "externaldrive.fill")
-                        }
-                        .foregroundStyle(drive.connected ? .primary : .secondary)
+                        SidebarRow(name: drive.name, symbol: !drive.connected ? "externaldrive.badge.xmark" : drive.isNetwork ? "externaldrive.connected.to.line.below" : "externaldrive",
+                                   dimmed: !drive.connected, chosen: chosen == .drive(drive.id))
                         .help(drive.connected ? drive.free.map { "\(drive.name): \(sizeText($0)) free" } ?? drive.name : "\(drive.name): not connected")
                         .tag(LibraryModel.Section.drive(drive.id))
                         .contextMenu { DriveMenu(model: model, drive: drive) }
@@ -112,7 +121,7 @@ private struct LibrarySidebar: View {
             if let mac = model.drives.first(where: { $0.isThisMac && !$0.folders.isEmpty }) {
                 Section("On this Mac") {
                     ForEach(mac.folders) { folder in
-                        Label { Text(folder.name).lineLimit(1).truncationMode(.middle) } icon: { Image(systemName: "folder") }
+                        SidebarRow(name: folder.name, symbol: "folder", chosen: chosen == .folder(folder.id))
                             .help(folder.url?.path ?? folder.name)
                             .tag(LibraryModel.Section.folder(folder.id))
                             .contextMenu { FolderMenu(model: model, folder: folder) }
@@ -139,6 +148,53 @@ private struct LibrarySidebar: View {
         }
         .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 320)
     }
+}
+
+/// One line of the sidebar. The chosen one is quiet, a little lighter than the rest: the Play button
+/// stays the one solid amber thing on the page.
+private struct SidebarRow: View {
+    let name: String
+    let symbol: String
+    var count: Int?
+    var dimmed = false
+    var chosen = false
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Label {
+                Text(name).lineLimit(1).truncationMode(.middle).foregroundStyle(dimmed ? .secondary : .primary)
+            } icon: {
+                Image(systemName: symbol).foregroundStyle(dimmed ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.lamp))
+            }
+            .fontWeight(chosen ? .semibold : .regular)
+            if let count, count > 0 {
+                Spacer(minLength: 4)
+                Text("\(count)").font(.callout).monospacedDigit().foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .background(QuietSelection())
+        .listRowBackground(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(chosen ? 0.13 : 0)).padding(.horizontal, 10))
+    }
+}
+
+/// Leaves out the filled highlight macOS draws behind a sidebar's chosen row (a row draws its own).
+private struct QuietSelection: NSViewRepresentable {
+    final class Finder: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            quieten()
+        }
+
+        func quieten() {
+            var view = superview
+            while let here = view, !(here is NSTableView) { view = here.superview }
+            if let table = view as? NSTableView, table.selectionHighlightStyle != .none { table.selectionHighlightStyle = .none }
+        }
+    }
+
+    func makeNSView(context: Context) -> Finder { Finder() }
+    func updateNSView(_ view: Finder, context: Context) { view.quieten() }
 }
 
 /// A drive's right-click menu in the sidebar.
@@ -208,7 +264,7 @@ private struct ShowMenu: View {
     var body: some View {
         if let next = model.nextUp(in: show) {
             let started = model.progress(next) != nil
-            Button(next.episode.map { "\(started ? "Resume" : "Play") S\($0.season) · E\($0.episode)" } ?? "Play") {
+            Button(next.episode.map { "\(started ? "Resume" : "Play") \($0.code)" } ?? "Play") {
                 model.play(next, start: started ? .resume : .usual)
             }
             if started { Button("Start Over") { model.play(next, start: .beginning) } }
@@ -262,6 +318,8 @@ private struct HomeView: View {
     @Bindable var model: LibraryModel
 
     var body: some View {
+        // (The banner is the first of Continue Watching already.)
+        let others = model.continueWatching.filter { $0.id != featured?.entry.id }
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 // Something that can play now: what the viewer was watching, else the newest arrival.
@@ -276,15 +334,14 @@ private struct HomeView: View {
                         if let plot = entry.episode == nil ? entry.plot : entry.showPlot {
                             Text(plot).font(.body).foregroundStyle(.white.opacity(0.78)).lineLimit(3).frame(maxWidth: 560, alignment: .leading)
                         }
-                        PlayButtons(model: model, entry: entry, page: entry.episode == nil ? .film(entry.id) : .show(entry.title))
+                        PlayButtons(model: model, entry: entry, page: page(of: entry))
                     }
+                    .id(pageTop)
                     .contextMenu { EntryMenu(model: model, entry: entry, inContinueWatching: model.continueWatching.contains(entry)) }
                 } else {
                     Color.clear.frame(height: 60) // room under the toolbar
                 }
                 VStack(alignment: .leading, spacing: 30) {
-                    // (The banner is the first of them already.)
-                    let others = model.continueWatching.filter { $0.id != featured?.entry.id }
                     if !others.isEmpty { Shelf(model: model, title: "Continue Watching", entries: others) }
                     PosterShelf(model: model, title: "Recently Added", entries: model.recentlyAdded)
                 }
@@ -295,7 +352,14 @@ private struct HomeView: View {
         .ignoresSafeArea(.container, edges: .top)
         .scrollEdgeEffectStyle(.soft, for: .top)
         .background(Color.night) // a page opened from a card has no background of its own
+        .keyboardPage(model) {
+            [featured.map { model.buttonStops($0.entry, page: page(of: $0.entry)) } ?? [],
+             others.map { entry in Stop(id: "card-\(entry.id)") { model.play(entry, start: .resume) } },
+             model.posterStops(model.recentlyAdded)]
+        }
     }
+
+    private func page(of entry: LibraryEntry) -> LibraryModel.Page { entry.episode == nil ? .film(entry.id) : .show(entry.title) }
 
     private var featured: (entry: LibraryEntry, label: String)? {
         if let carryOn = model.continueWatching.first(where: \.connected) {
@@ -350,13 +414,16 @@ struct HeroHeader<Words: View>: View {
                     .visualEffect { content, proxy in content.offset(y: still ? 0 : HeroDepth.drift(proxy)) }
                     .scaleEffect(shown || still ? 1 : 1.04)
                 }
+                // Shades: the page's own night at the foot, a little on the left for the words, a little at the top
+                // for the toolbar. They go under the sidebar with the picture, so its colour fades away there too.
+                .overlay {
+                    LinearGradient(stops: [.init(color: .night, location: 0), .init(color: .night.opacity(0.72), location: 0.2), .init(color: .clear, location: 0.62)],
+                                   startPoint: .bottom, endPoint: .top)
+                }
+                .overlay { LinearGradient(colors: [.night.opacity(0.68), .night.opacity(0.4), .clear], startPoint: .leading, endPoint: UnitPoint(x: 0.8, y: 0.5)) }
+                .overlay { LinearGradient(colors: [.black.opacity(0.35), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.24)) }
                 .clipped()
                 .backgroundExtensionEffect()
-            // Shades: the page's own night at the foot, a little on the left for the words, a little at the top for the toolbar.
-            LinearGradient(stops: [.init(color: .night, location: 0), .init(color: .night.opacity(0.72), location: 0.2), .init(color: .clear, location: 0.62)],
-                           startPoint: .bottom, endPoint: .top)
-            LinearGradient(colors: [.night.opacity(0.68), .night.opacity(0.4), .clear], startPoint: .leading, endPoint: UnitPoint(x: 0.8, y: 0.5))
-            LinearGradient(colors: [.black.opacity(0.35), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.24))
             HStack(alignment: .bottom, spacing: 24) {
                 if let posterArt {
                     Image(nsImage: posterArt).resizable().aspectRatio(2 / 3, contentMode: .fill)
@@ -413,7 +480,7 @@ private struct Shelf: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: ShelfSize.spacing) {
                     ForEach(entries) { entry in
-                        EntryCard(model: model, entry: entry).frame(width: size.card)
+                        EntryCard(model: model, entry: entry).frame(width: size.card).id("card-\(entry.id)")
                             .contextMenu { EntryMenu(model: model, entry: entry, inContinueWatching: true) }
                     }
                 }
@@ -446,42 +513,54 @@ private struct EntryGrid: View {
     let entries: [LibraryEntry]
     /// Searching: people whose name was typed.
     var people: [PersonInLibrary] = []
+    @State private var width: CGFloat = 900
 
     var body: some View {
+        let people = people.prefix(12).map(\.credit)
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text(title).font(.pageTitle)
+                Text(title).font(.pageTitle).id(pageTop)
                 if !people.isEmpty {
-                    PeopleShelf(model: model, title: nil, people: people.prefix(12).map(\.credit)).padding(.horizontal, -ShelfSize.margin)
+                    PeopleShelf(model: model, title: nil, people: people).padding(.horizontal, -ShelfSize.margin)
                 } else if entries.isEmpty, title.hasPrefix("“") {
                     Text("Nothing in your library matches. Try part of a title, a genre or someone’s name.").font(.title3).foregroundStyle(.secondary)
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 160, maximum: 230), spacing: 22)], alignment: .leading, spacing: 26) {
+                LazyVGrid(columns: PosterGrid.columns, alignment: .leading, spacing: 26) {
                     ForEach(entries) { entry in
                         PosterCard(model: model, entry: entry, subtitle: entry.episode == nil ? nil : model.show(named: entry.title).map(episodeCount))
+                            .id("poster-\(entry.id)")
                     }
                 }
             }
-            .padding(ShelfSize.margin)
+            .padding([.horizontal, .bottom], ShelfSize.margin)
+            .padding(.top, 14)
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .keyboardPage(model) { [model.personStops(people, "cast")] + PosterGrid.rows(model.posterStops(entries), width: width) }
     }
 }
 
 private struct ShowsGrid: View {
     @Bindable var model: LibraryModel
+    @State private var width: CGFloat = 900
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Shows").font(.pageTitle)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 160, maximum: 230), spacing: 22)], alignment: .leading, spacing: 26) {
-                    ForEach(model.shows) { show in PosterCard(model: model, entry: show.episodes[0], subtitle: episodeCount(show)) }
+                Text("Shows").font(.pageTitle).id(pageTop)
+                LazyVGrid(columns: PosterGrid.columns, alignment: .leading, spacing: 26) {
+                    ForEach(model.shows) { show in
+                        PosterCard(model: model, entry: show.episodes[0], subtitle: episodeCount(show)).id("poster-\(show.episodes[0].id)")
+                    }
                 }
             }
-            .padding(ShelfSize.margin)
+            .padding([.horizontal, .bottom], ShelfSize.margin)
+            .padding(.top, 14)
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .keyboardPage(model) { PosterGrid.rows(model.posterStops(model.shows.map { $0.episodes[0] }), width: width) }
     }
 }
 
@@ -498,6 +577,7 @@ private struct EntryCard: View {
                     .aspectRatio(16 / 9, contentMode: .fit)
                     .overlay(alignment: .bottom) { ProgressLine(value: model.progress(entry)) }
                     .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .ring("card-\(entry.id)", in: RoundedRectangle(cornerRadius: 16))
                     .lift(hovering)
                 Text(entry.title).font(.cardTitle).lineLimit(1)
                 Text(line).font(.body).foregroundStyle(.secondary).lineLimit(1)
@@ -530,7 +610,7 @@ struct PosterShelf: View {
             Text(title).font(.shelfTitle).padding(.horizontal, ShelfSize.margin)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: ShelfSize.spacing) {
-                    ForEach(entries) { entry in PosterCard(model: model, entry: entry).frame(width: size.card) }
+                    ForEach(entries) { entry in PosterCard(model: model, entry: entry).frame(width: size.card).id("poster-\(entry.id)") }
                 }
                 .scrollTargetLayout()
                 .padding(.vertical, 14) // room for a card's lift and shadow
@@ -612,6 +692,7 @@ struct PosterCard: View {
                 .overlay(alignment: .topTrailing) { if ticked(isShow: isShow) { WatchedTick() } }
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .opacity(entry.connected && !entry.missing ? 1 : 0.5)
+                .ring("poster-\(entry.id)", in: RoundedRectangle(cornerRadius: 16))
                 .lift(hovering)
                 .task(id: wanted.id) {
                     guard artFor != wanted.id || art == nil else { return }
@@ -707,7 +788,7 @@ struct Backdrop: View {
 
 /// "2 seasons · 14 episodes", or "4 episodes".
 func episodeCount(_ show: LibraryShow) -> String {
-    let seasons = show.seasons.count, episodes = show.episodes.count
+    let seasons = show.seasons.filter { $0 != 0 }.count, episodes = show.episodes.count
     return (seasons > 1 ? "\(seasons) seasons · " : "") + "\(episodes) episode\(episodes == 1 ? "" : "s")"
 }
 
@@ -797,7 +878,7 @@ func facts(_ entry: LibraryEntry, short: Bool = false, progress: Double? = nil) 
 
 /// What VoiceOver says for a film or an episode: its name, how far the viewer got, and whether it can play.
 @MainActor func spoken(_ entry: LibraryEntry, _ model: LibraryModel) -> String {
-    var parts = [entry.episode.map { "\(entry.title), season \($0.season), episode \($0.episode)" } ?? entry.title]
+    var parts = [entry.episode.map { $0.season == 0 ? "\(entry.title), special \($0.episode)" : "\(entry.title), season \($0.season), episode \($0.episode)" } ?? entry.title]
     if let progress = model.progress(entry), let duration = entry.duration, duration > 0 {
         parts.append(left(duration * (1 - progress)))
     } else if model.isUpNext(entry) {
@@ -829,23 +910,26 @@ struct PlayButtons: View {
     }
 
     private func buttons(short: Bool, withTimeLeft: Bool = true) -> some View {
-        let episode = entry.episode.map { " S\($0.season) · E\($0.episode)" } ?? "", progress = model.progress(entry)
+        let episode = entry.episode.map { " \($0.code)" } ?? "", progress = model.progress(entry)
         return HStack(spacing: 12) {
             if progress != nil {
                 Button { model.play(entry, start: .resume) } label: { Label("Resume" + episode, systemImage: "play.fill") }
-                    .buttonStyle(PillButtonStyle(prominent: true))
+                    .buttonStyle(PillButtonStyle(prominent: true)).ring("button-play", in: Capsule())
                 Button { model.play(entry, start: .beginning) } label: {
                     if short { Image(systemName: "arrow.counterclockwise").frame(height: 20) } else { Label("Start Over", systemImage: "arrow.counterclockwise") }
                 }
-                .buttonStyle(PillButtonStyle())
+                .buttonStyle(PillButtonStyle()).ring("button-over", in: Capsule())
                 .accessibilityLabel("Start Over")
                 .help("Play\(episode) from the beginning")
             } else {
                 Button { model.play(entry) } label: { Label("Play" + episode, systemImage: "play.fill") }
-                    .buttonStyle(PillButtonStyle(prominent: true))
+                    .buttonStyle(PillButtonStyle(prominent: true)).ring("button-play", in: Capsule())
             }
-            if let page { NavigationLink(value: page) { Label("More Info", systemImage: "info.circle") }.buttonStyle(PillButtonStyle()) }
-            if withTick { WatchedButton(model: model, entry: entry) }
+            if let page {
+                NavigationLink(value: page) { Label("More Info", systemImage: "info.circle") }
+                    .buttonStyle(PillButtonStyle()).ring("button-info", in: Capsule())
+            }
+            if withTick { WatchedButton(model: model, entry: entry).ring("button-tick", in: Circle()) }
             if withTimeLeft, let progress, let duration = entry.duration, duration > 0 {
                 Text(left(duration * (1 - progress))).font(.body).foregroundStyle(.white.opacity(0.7)).padding(.leading, 4)
             }

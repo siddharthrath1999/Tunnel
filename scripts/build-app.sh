@@ -15,8 +15,9 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp app/.build/release/Tunnel "$app/Contents/MacOS/Tunnel"
 cp app/Info.plist "$app/Contents/Info.plist"
 # The app icon: an Icon Composer document, compiled the way Xcode does (layered
-# Liquid Glass icon in Assets.car, plus a flat AppIcon.icns for older viewers).
-xcrun actool app/Resources/AppIcon.icon --compile "$app/Contents/Resources" --platform macosx \
+# Liquid Glass icon in Assets.car, plus a flat AppIcon.icns for older viewers), and Tunnel's
+# amber as the app's accent colour (NSAccentColorName): selections, switches and focus rings.
+xcrun actool app/Resources/AppIcon.icon app/Resources/Colours.xcassets --accent-color AccentColor --compile "$app/Contents/Resources" --platform macosx \
   --minimum-deployment-target 26.0 --app-icon AppIcon --output-partial-info-plist build/icon-partial.plist \
   --output-format human-readable-text --errors > /dev/null
 printf 'APPL????' > "$app/Contents/PkgInfo"

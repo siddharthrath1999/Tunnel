@@ -1675,6 +1675,7 @@ enum SelfTest {
             demoPage(model)
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "updates" { return UpdatesTest.run(controller) }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "whatsnew" { WhatsNewTest.run() }
+            if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "keys" { KeysTest.run(controller) }
             guard let image = ProcessInfo.processInfo.environment["TUNNEL_DEMO_AWAY"] else { return }
             let attached = hdiutil(["attach", "-nobrowse", "-readonly", image])
             guard let mount = mountPoint(attached),
@@ -1700,7 +1701,7 @@ enum SelfTest {
     }
 
     /// For pictures of one page: TUNNEL_DEMO_PAGE="film:Northbound", "show:The Cartographers", "person:Ada Quill",
-    /// "search:north", "settings:Privacy", "movies" or "shows"; TUNNEL_DEMO_PARTLY=<title> is one watched part of the way. With
+    /// "search:north", "settings:Privacy", "fix:Northbound", "away:Northbound", "movies" or "shows"; TUNNEL_DEMO_PARTLY=<title> is one watched part of the way. With
     /// details from the internet, the page opens once they're in.
     private static func demoPage(_ model: LibraryModel) {
         let environment = ProcessInfo.processInfo.environment
@@ -1719,6 +1720,10 @@ enum SelfTest {
             case "search": model.searchText = parts[1]
             case "film": if let film = model.films.first(where: { $0.title == parts[1] }) { model.section = .films; model.pages = [.film(film.id)] }
             case "show": model.section = .shows; model.pages = [.show(parts[1])]
+            case "fix": model.fixing = model.entries.first { $0.title == parts[1] }
+            case "away": model.away = model.entries.first { $0.title == parts[1] }.map {
+                AwayItem(entry: $0, headline: "Connect “Films 2026” to play “\($0.title)”.", facts: "Last connected on 12 December · 2 TB drive · Movies/\($0.title)")
+            }
             case "settings":
                 (NSApp.delegate as? AppDelegate)?.showSettings(nil)
                 after(0.5) { NSApp.windows.compactMap { $0.windowController as? SettingsWindowController }.first?.show(tab: parts[1]) }
@@ -1726,6 +1731,9 @@ enum SelfTest {
             default: break
             }
             print("demo: showing \(wanted)")
+            if let keys = environment["TUNNEL_DEMO_KEYS"] {
+                after(2) { NSApp.windows.compactMap { $0.windowController as? LibraryWindowController }.first.map { KeysTest.press(keys, $0) } }
+            }
             guard let down = environment["TUNNEL_DEMO_SCROLL"].flatMap(Double.init) else { return }
             after(3) { // the page itself is the tallest thing that scrolls
                 func scrolls(_ view: NSView) -> [NSScrollView] { ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(scrolls) }

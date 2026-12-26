@@ -127,7 +127,8 @@ struct FilmView: View {
     let entry: LibraryEntry
 
     var body: some View {
-        TitlePage {
+        let series = model.series(of: entry)
+        TitlePage(hasStory: entry.plot != nil || entry.info.scores.count > 1) {
             HeroHeader(model: model, entry: entry, key: "\(entry.id)", source: entry.backdrop, poster: entry.poster) {
                 TitleArt(model: model, entry: entry)
                 TitleFacts(entry: entry, in4K: entry.facts?.resolution == "4K")
@@ -143,13 +144,16 @@ struct FilmView: View {
             if let subtitles = entry.facts?.subtitleText { Fact("Subtitles", subtitles) }
         } shelves: {
             PeopleShelf(model: model, title: "Cast", people: entry.info.cast)
-            let series = model.series(of: entry)
             if !series.isEmpty, let name = entry.info.series { PosterShelf(model: model, title: "More from \(name)", entries: series) }
         } foot: {
             Text("On “\(entry.drive)” · \(entry.path)\(entry.size > 0 ? " · \(sizeText(entry.size))" : "")")
                 .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
             if !entry.connected { NotConnected(drive: entry.drive) }
             FixMatchButton(model: model, entry: entry).padding(.top, 6)
+        }
+        .keyboardPage(model, .film(entry.id)) {
+            [model.buttonStops(entry, withTick: true), model.personStops(Array(entry.info.directors.prefix(3)), "maker"),
+             model.personStops(entry.info.cast, "cast"), model.posterStops(series)]
         }
         .onAppear { model.lookAtFacts(entry) }
     }
@@ -166,7 +170,8 @@ struct ShowView: View {
         let next = model.nextUp(in: show)
         let current = season ?? next?.episode?.season ?? show.seasons.first ?? 1
         let first = show.episodes[0]
-        TitlePage {
+        let episodes = show.episodes.filter { $0.episode?.season == current }
+        TitlePage(hasStory: first.showPlot != nil || first.info.scores.count > 1) {
             HeroHeader(model: model, entry: first, key: "show-\(show.name)", source: first.showBackdrop, poster: first.showPoster) {
                 TitleArt(model: model, entry: first)
                 TitleFacts(entry: first, count: episodeCount(show))
@@ -182,14 +187,12 @@ struct ShowView: View {
             if let subtitles = (next ?? first).facts?.subtitleText { Fact("Subtitles", subtitles) }
         } shelves: {
             VStack(alignment: .leading, spacing: 14) {
-                Text(show.seasons.count > 1 ? "Episodes" : "Season \(current)").font(.shelfTitle)
+                Text(show.seasons.count > 1 ? "Episodes" : current == 0 ? "Specials" : "Season \(current)").font(.shelfTitle)
                 if show.seasons.count > 1 {
                     SeasonPicker(seasons: show.seasons, season: Binding(get: { current }, set: { season = $0 }))
                 }
                 VStack(spacing: 6) {
-                    ForEach(show.episodes.filter { $0.episode?.season == current }) { episode in
-                        EpisodeRow(model: model, entry: episode)
-                    }
+                    ForEach(episodes) { episode in EpisodeRow(model: model, entry: episode).id("episode-\(episode.id)") }
                 }
                 .padding(.horizontal, -8) // the rows' own room, so their pictures line up with the words above
                 .animation(.easeOut(duration: 0.2), value: current)
@@ -200,6 +203,12 @@ struct ShowView: View {
             Text(whereItIs).font(.callout).foregroundStyle(.secondary)
             FixMatchButton(model: model, entry: first).padding(.top, 6)
         }
+        .keyboardPage(model, .show(show.name)) {
+            var rows = [next.map { model.buttonStops($0) } ?? [], model.personStops(Array(first.info.directors.prefix(3)), "maker")]
+            if show.seasons.count > 1 { rows.append(show.seasons.map { number in Stop(id: "season-\(number)") { season = number } }) }
+            rows += episodes.map { episode in [Stop(id: "episode-\(episode.id)") { model.play(episode) }] }
+            return rows + [model.personStops(first.info.cast, "cast")]
+        }
         .onAppear { model.lookAtFacts(next ?? first) }
     }
 
@@ -209,17 +218,34 @@ struct ShowView: View {
     }
 }
 
-/// A few seasons side by side; more than that in a menu, which any number fits in.
+/// The seasons side by side, scrolling when they don't fit.
 private struct SeasonPicker: View {
     let seasons: [Int]
     @Binding var season: Int
 
     var body: some View {
-        let picker = Picker("Season", selection: $season) {
-            ForEach(seasons, id: \.self) { Text($0 == 0 ? "Specials" : "Season \($0)").tag($0) }
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(seasons, id: \.self) { number in
+                    let chosen = number == season
+                    Button { season = number } label: {
+                        Text(number == 0 ? "Specials" : "Season \(number)").font(.body.weight(chosen ? .semibold : .regular))
+                            .foregroundStyle(chosen ? .white : .white.opacity(0.66))
+                            .padding(.horizontal, 14).padding(.vertical, 7)
+                            .background(Capsule().fill(.white.opacity(chosen ? 0.16 : 0)))
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .ring("season-\(number)", in: Capsule(), gap: 2)
+                    .id("season-\(number)")
+                    .accessibilityAddTraits(chosen ? .isSelected : [])
+                }
+            }
+            .padding(.vertical, 4)
         }
-        .labelsHidden()
-        if seasons.count <= 5 { picker.pickerStyle(.segmented).fixedSize() } else { picker.pickerStyle(.menu).fixedSize().controlSize(.large) }
+        .contentMargins(.horizontal, ShelfSize.margin - 14, for: .scrollContent) // (the words line up, not their pill)
+        .padding(.horizontal, -ShelfSize.margin)
+        .animation(.easeOut(duration: 0.15), value: season)
     }
 }
 
@@ -250,6 +276,7 @@ private struct EpisodeRow: View {
             }
             .padding(8)
             .background(RoundedRectangle(cornerRadius: 14).fill(.white.opacity(hovering ? 0.07 : 0)))
+            .ring("episode-\(entry.id)", in: RoundedRectangle(cornerRadius: 14), gap: 0)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -267,6 +294,7 @@ private struct EpisodeRow: View {
 struct PersonView: View {
     @Bindable var model: LibraryModel
     let person: PersonInLibrary
+    @State private var width: CGFloat = 900
 
     var body: some View {
         ScrollView {
@@ -278,17 +306,22 @@ struct PersonView: View {
                         Text(count).font(.title3).foregroundStyle(.secondary)
                     }
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 160, maximum: 230), spacing: 22)], alignment: .leading, spacing: 26) {
+                .id(pageTop)
+                LazyVGrid(columns: PosterGrid.columns, alignment: .leading, spacing: 26) {
                     ForEach(person.titles, id: \.entry.id) { title in
                         PosterCard(model: model, entry: title.entry, subtitle: title.role ?? title.entry.year.map(String.init))
+                            .id("poster-\(title.entry.id)")
                     }
                 }
             }
-            .padding(ShelfSize.margin)
+            .padding([.horizontal, .bottom], ShelfSize.margin)
+            .padding(.top, 20)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
         .background(Color.night)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .keyboardPage(model, .person(person.credit.id)) { PosterGrid.rows(model.posterStops(person.titles.map(\.entry)), width: width) }
     }
 
     private var count: String {
@@ -310,7 +343,7 @@ struct PeopleShelf: View {
                 if let title { Text(title).font(.shelfTitle).padding(.horizontal, ShelfSize.margin) }
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: 20) {
-                        ForEach(people) { PersonCard(model: model, credit: $0) }
+                        ForEach(people) { PersonCard(model: model, credit: $0).id("cast-\($0.id)") }
                     }
                     .scrollTargetLayout()
                     .padding(.vertical, 8)
@@ -332,6 +365,7 @@ private struct PersonCard: View {
             VStack(spacing: 4) {
                 PersonPicture(model: model, credit: credit).frame(width: 96, height: 96)
                     .overlay { Circle().strokeBorder(.white.opacity(hovering ? 0.5 : 0), lineWidth: 1.5) }
+                    .ring("cast-\(credit.id)", in: Circle())
                     .padding(.bottom, 6)
                 Text(credit.name).font(.body.weight(.medium)).lineLimit(2).minimumScaleFactor(0.85)
                 if let role = credit.role { Text(role).font(.callout).foregroundStyle(.secondary).lineLimit(2) }
@@ -387,6 +421,8 @@ private struct PersonPicture: View {
 /// A title's page: the picture and the words over it, the story with the details beside it (or under it
 /// in a narrow window), shelves, and where it is.
 private struct TitlePage<Hero: View, Words: View, Details: View, Shelves: View, Foot: View>: View {
+    /// Without one, the details move up to where it would be.
+    let hasStory: Bool
     @ViewBuilder let hero: Hero
     @ViewBuilder let story: Words
     @ViewBuilder let details: Details
@@ -397,14 +433,14 @@ private struct TitlePage<Hero: View, Words: View, Details: View, Shelves: View, 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                hero
+                hero.id(pageTop)
                 VStack(alignment: .leading, spacing: 34) {
                     let beside = width > 820
                     let layout = beside ? AnyLayout(HStackLayout(alignment: .top, spacing: 56)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 22))
                     layout {
-                        VStack(alignment: .leading, spacing: 22) { story }.frame(maxWidth: 640, alignment: .leading)
+                        if hasStory { VStack(alignment: .leading, spacing: 22) { story }.frame(maxWidth: 640, alignment: .leading) }
                         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 9) { details }
-                            .frame(maxWidth: beside ? 340 : 640, alignment: .leading)
+                            .frame(maxWidth: beside && hasStory ? 340 : 640, alignment: .leading)
                     }
                     .padding(.horizontal, ShelfSize.margin)
                     shelves
@@ -476,6 +512,8 @@ private struct Makers: View {
                     ForEach(people.prefix(3)) { person in
                         NavigationLink(value: LibraryModel.Page.person(person.id)) { Text(person.name).underlined() }
                             .buttonStyle(.plain)
+                            .ring("maker-\(person.id)", in: RoundedRectangle(cornerRadius: 6), gap: 5)
+                            .id("maker-\(person.id)")
                             .accessibilityHint("Shows their films and shows in your library")
                     }
                 }

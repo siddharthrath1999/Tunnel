@@ -35,6 +35,12 @@ struct LibraryMessage: Identifiable {
     let detail: String
 }
 
+/// Someone in the library's credits, with their films and shows, newest first.
+struct PersonInLibrary {
+    var credit: Credit
+    var titles: [(entry: LibraryEntry, role: String?)] = []
+}
+
 /// A film or episode whose drive is away: the page that says which drive to connect (design round 1).
 struct AwayItem: Identifiable {
     let entry: LibraryEntry
@@ -58,8 +64,8 @@ struct LibraryShow: Identifiable, Equatable {
 @MainActor @Observable
 final class LibraryModel {
     enum Section: Hashable { case home, films, shows, drive(Int64), folder(Int64) }
-    /// A page opened from a card: a film's, or a show's.
-    enum Page: Hashable { case film(Int64), show(String) }
+    /// A page opened from a card: a film's, a show's, or a person's.
+    enum Page: Hashable { case film(Int64), show(String), person(String) }
 
     private(set) var entries: [LibraryEntry] = [] { didSet { organise() } }
     private(set) var drives: [DriveSummary] = []
@@ -99,6 +105,8 @@ final class LibraryModel {
     private(set) var upNextIDs: Set<Int64> = []
     @ObservationIgnored private var showsByName: [String: LibraryShow] = [:]
     @ObservationIgnored private var entriesByID: [Int64: LibraryEntry] = [:]
+    /// Everyone in the library's credits, by `Credit.id`, with their films and shows: made when first asked for.
+    @ObservationIgnored private var peopleByID: [String: PersonInLibrary]?
     @ObservationIgnored private var playWhenBack: Int64?
     let pictures = CardPictures()
 
@@ -136,8 +144,9 @@ final class LibraryModel {
     init() {
         box = LibraryBox(path: Self.databaseURL.path)
         PlayerModel.chosenTitle = { [weak self] url in
-            guard let entry = self?.entries.first(where: { $0.url == url }), case .chosen = entry.match, entry.tmdbID != nil else { return nil }
-            return entry.title
+            guard let entry = self?.entries.first(where: { $0.url == url }), entry.tmdbID != nil else { return nil }
+            if case .chosen = entry.match { return entry.title }
+            return entry.episode == nil ? entry.title : nil
         }
         // A drive coming or going changes what can play; a drive of the library's coming back is
         // looked through again (only that drive: other disks, such as disk images, change nothing).
@@ -244,7 +253,36 @@ final class LibraryModel {
 
     /// Every folder looked through again (drives that are away are left as they are).
     func refresh(then done: (@MainActor () -> Void)? = nil) {
-        box.run({ library in try library.refresh().count }) { [weak self] _ in self?.reload(then: done) }
+        box.run({ library in try library.refresh().count }) { [weak self] _ in
+            self?.reload(then: done)
+            self?.lookAtOldFiles()
+        }
+    }
+
+    @ObservationIgnored private var oldFilesTask: Task<Void, Never>?
+
+    /// A library from before 1.4 learns what each file holds: one file at a time, with a rest between
+    /// them, so nothing waits. Files on a network drive are left until their page opens.
+    private func lookAtOldFiles() {
+        guard oldFilesTask == nil else { return }
+        box.run({ library in try library.withoutFacts() }) { [weak self] ids in
+            guard let self, let ids, !ids.isEmpty, oldFilesTask == nil else { return }
+            let network = Set(drives.filter(\.isNetwork).map(\.id))
+            let todo = entries.filter { ids.contains($0.id) && $0.connected && !network.contains($0.driveID) }.map(\.id)
+            guard !todo.isEmpty else { return }
+            oldFilesTask = Task { [weak self] in
+                for id in todo {
+                    guard let box = self?.box, !Task.isCancelled else { return }
+                    await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+                        box.run({ library in try library.lookAtFacts(id) }) { _ in done.resume() }
+                    }
+                    try? await Task.sleep(for: .milliseconds(200))
+                }
+                Trace.note("library: \(todo.count) files looked at for their picture and sound")
+                self?.oldFilesTask = nil
+                self?.reload()
+            }
+        }
     }
 
     /// Films, shows and Recently Added, worked out again when the library changes.
@@ -258,6 +296,7 @@ final class LibraryModel {
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         showsByName = Dictionary(newShows.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
         entriesByID = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        peopleByID = nil
         var seenShows = Set<String>()
         var recent: [LibraryEntry] = []
         for entry in entries where recent.count < 18 {
@@ -340,6 +379,50 @@ final class LibraryModel {
     /// The episode a show's page and menu offer to play.
     func nextUp(in show: LibraryShow) -> LibraryEntry? {
         nextUpByShow[show.name].flatMap { id in show.episodes.first { $0.id == id } } ?? show.episodes.first
+    }
+
+    /// The other films the viewer has of a film's series, in the order they came out.
+    func series(of film: LibraryEntry) -> [LibraryEntry] {
+        guard let series = film.info.series.map(TMDB.normalized) else { return [] }
+        return films.filter { $0.id != film.id && $0.lookup.key != film.lookup.key && $0.info.series.map(TMDB.normalized) == series }
+            .sorted { ($0.year ?? .max, $0.title) < ($1.year ?? .max, $1.title) }
+    }
+
+    /// Someone in the credits, and their films and shows here.
+    func person(_ id: String) -> PersonInLibrary? { people[id] }
+
+    /// People whose name holds these words, those in most titles first.
+    func people(named text: String) -> [PersonInLibrary] {
+        people.values.filter { $0.credit.name.localizedStandardContains(text) }
+            .sorted { ($0.titles.count, $1.credit.name) > ($1.titles.count, $0.credit.name) }
+    }
+
+    private var people: [String: PersonInLibrary] {
+        if let peopleByID { return peopleByID }
+        var found: [String: PersonInLibrary] = [:]
+        for title in films + shows.map({ $0.episodes[0] }) {
+            func note(_ credit: Credit, _ role: String?) {
+                var person = found[credit.id] ?? PersonInLibrary(credit: credit)
+                if person.credit.picture == nil, credit.picture != nil { person.credit = credit }
+                if let i = person.titles.firstIndex(where: { $0.entry.id == title.id }) {
+                    if let role { person.titles[i].role = [person.titles[i].role, role].compactMap { $0 }.joined(separator: ", ") }
+                } else {
+                    person.titles.append((title, role))
+                }
+                found[credit.id] = person
+            }
+            for credit in title.info.directors { note(credit, title.episode == nil ? "Director" : "Creator") }
+            for credit in title.info.cast { note(credit, credit.role) }
+        }
+        for id in found.keys { found[id]!.titles.sort { ($0.entry.year ?? 0, $1.entry.title) > ($1.entry.year ?? 0, $0.entry.title) } }
+        peopleByID = found
+        return found
+    }
+
+    /// A page is open: its file's picture and sound are read now, if they never were.
+    func lookAtFacts(_ entry: LibraryEntry) {
+        guard entry.facts == nil, entry.connected, !entry.missing else { return }
+        box.run({ library in try library.lookAtFacts(entry.id) }) { [weak self] new in if new == true { self?.reload() } }
     }
 
     func entries(on drive: Int64) -> [LibraryEntry] {
@@ -455,8 +538,10 @@ final class LibraryModel {
             entry.title.localizedStandardContains(text) || (entry.plot ?? "").localizedStandardContains(text)
                 || (entry.showPlot ?? "").localizedStandardContains(text)
                 || entry.genres.contains { $0.localizedStandardContains(text) }
+                || (entry.info.directors + entry.info.cast).contains { $0.name.localizedStandardContains(text) }
         }
-        return films.filter(matches) + shows.map { $0.episodes[0] }.filter(matches)
+        let found = films.filter(matches) + shows.map { $0.episodes[0] }.filter(matches)
+        return found.filter { $0.title.localizedStandardContains(text) } + found.filter { !$0.title.localizedStandardContains(text) }
     }
 
     func addFolders(_ urls: [URL], then done: (@MainActor () -> Void)? = nil) {
@@ -658,31 +743,32 @@ final class LibraryModel {
     func fetchFromTMDB() {
         guard tmdbOn, tmdbAvailable, tmdbTask == nil, Date() >= askNoSooner else { return }
         var wanted: [String: (kind: TMDB.Kind, title: String, year: Int?, seasons: [Int], anime: Bool)] = [:]
-        var again = Set<String>() // found before Tunnel asked about scenes after the credits (1.1): once more
+        var again: [String: Int] = [:] // found by an older Tunnel, which asked for less (TMDB.asks): once more
         var chosen: [String: Int] = [:]
         for entry in entries where !entry.missing && entry.match != .none {
             var needs = entry.episode == nil ? entry.poster == nil || entry.plot == nil : entry.showPoster == nil || entry.showPlot == nil
+            if entry.info.cast.isEmpty || entry.info.scores.isEmpty { needs = true }
             let lookup = entry.lookup, key = lookup.key
             if case .chosen(let id) = entry.match {
                 chosen[key] = id
                 if entry.tmdbID != id { needs = true }
             }
-            guard needs || entry.asksAboutCredits else { continue }
-            if entry.asksAboutCredits { again.insert(key) }
+            guard needs || entry.asksForMore else { continue }
+            if entry.asksForMore { again[key] = entry.tmdbID }
             var item = wanted[key] ?? (lookup.kind, lookup.title, lookup.year, [], MediaName.parse(entry.url).looksLikeAnime)
             if let season = entry.episode?.season, !item.seasons.contains(season) { item.seasons.append(season) }
             wanted[key] = item
         }
-        guard !wanted.isEmpty else { return countMisses() }
-        let againNow = again, chosenNow = chosen
+        guard !wanted.isEmpty else { fetchScores(); return countMisses() }
+        let againNow = again, known = again.merging(chosen) { _, chosen in chosen }
         box.run({ library in try library.tmdbAsked() }) { [weak self] asked in
             guard let self, tmdbOn, tmdbTask == nil, let asked else { return }
             let now = Date().timeIntervalSince1970
             let todo = wanted.filter { key, _ in
-                guard let before = asked[key], !againNow.contains(key) else { return true }
+                guard let before = asked[key], againNow[key] == nil else { return true }
                 return now - before.fetched > (before.found ? TMDB.keepFor : TMDB.askAgainAfter)
             }
-            guard !todo.isEmpty else { return countMisses() }
+            guard !todo.isEmpty else { fetchScores(); return countMisses() }
             tmdbRun += 1
             let run = tmdbRun
             tmdbActivity = "Looking up posters and details…"
@@ -690,10 +776,12 @@ final class LibraryModel {
                 var done = 0
                 /// Something couldn't be reached: it's asked again in a while.
                 var later = false
+                /// What's found shows as it comes, not only once a long list is through.
+                var shown = Date()
                 for (key, item) in todo {
                     if Task.isCancelled { break }
                     do {
-                        let answer: Online.Answer = if let id = chosenNow[key] {
+                        let answer: Online.Answer = if let id = known[key] {
                             .found(try await TMDB.details(item.kind, id: id, title: item.title, seasons: item.seasons))
                         } else {
                             try await Online.find(item.kind, title: item.title, year: item.year, seasons: item.seasons, anime: item.anime)
@@ -720,6 +808,10 @@ final class LibraryModel {
                     done += 1
                     guard let self, run == tmdbRun else { return }
                     tmdbActivity = "Looking up posters and details: \(done) of \(todo.count)"
+                    if Date().timeIntervalSince(shown) > 10 {
+                        reload()
+                        shown = Date()
+                    }
                 }
                 guard let self, run == tmdbRun else { return }
                 tmdbTask = nil
@@ -727,6 +819,76 @@ final class LibraryModel {
                 if later { askLater() }
                 reload()
                 countMisses()
+                if !later { fetchScores() }
+            }
+        }
+    }
+
+    // MARK: Other sites' scores (MDBList.swift)
+
+    /// The viewer's own MDBList key, if they gave one.
+    private(set) var scoresKey = MDBList.savedKey()
+    /// Why no scores come: MDBList doesn't accept the key any more.
+    private(set) var scoresProblem: String?
+    @ObservationIgnored private var scoresTask: Task<Void, Never>?
+    @ObservationIgnored private var scoresNoSooner = Date.distantPast
+
+    /// Tries a key and keeps it if MDBList knows it. Nil when it's kept, else why not.
+    func useScoresKey(_ key: String) async -> String? {
+        do { try await MDBList.check(key) } catch MDBList.Problem.wrongKey { return "MDBList doesn’t know this key. Copy it again from its preferences page." }
+        catch MDBList.Problem.busy { return "MDBList says this key’s questions for today are used up. Try again tomorrow." }
+        catch { return "MDBList couldn’t be reached. Try again in a while." }
+        MDBList.save(key)
+        (scoresKey, scoresProblem, scoresNoSooner) = (key, nil, .distantPast)
+        fetchScores()
+        return nil
+    }
+
+    func removeScoresKey() {
+        MDBList.save(nil)
+        (scoresKey, scoresProblem) = (nil, nil)
+        scoresTask?.cancel()
+        scoresTask = nil
+        box.run({ library in try library.forgetScores() }) { [weak self] _ in self?.reload() }
+    }
+
+    /// Asks MDBList about the titles whose scores are missing or a week old, 200 at a time.
+    private func fetchScores() {
+        guard tmdbOn, let key = scoresKey, scoresProblem == nil, scoresTask == nil, Date() >= scoresNoSooner else { return }
+        var ids: [TMDB.Kind: Set<Int>] = [:]
+        for entry in entries where !entry.missing { if let id = entry.tmdbID { ids[entry.lookup.kind, default: []].insert(id) } }
+        guard !ids.isEmpty else { return }
+        box.run({ library in Set(try library.scoresKept().keys) }) { [weak self] kept in
+            guard let self, let kept, scoresTask == nil, scoresKey == key else { return }
+            var todo: [(kind: TMDB.Kind, ids: [Int])] = []
+            for (kind, all) in ids {
+                let missing = all.filter { !kept.contains("\(kind.rawValue)|\($0)") }.sorted()
+                for start in stride(from: 0, to: missing.count, by: MDBList.batch) { todo.append((kind, Array(missing[start..<min(start + MDBList.batch, missing.count)]))) }
+            }
+            guard !todo.isEmpty else { return }
+            scoresTask = Task { [weak self] in
+                var found = 0
+                for part in todo {
+                    do {
+                        let scores = try await MDBList.scores(part.kind, part.ids, key: key)
+                        guard let self, !Task.isCancelled else { return }
+                        found += scores.values.filter { !$0.isEmpty }.count
+                        let named = Dictionary(uniqueKeysWithValues: scores.map { ("\(part.kind.rawValue)|\($0)", $1) })
+                        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+                            self.box.run({ library in try library.keepScores(named) }) { _ in done.resume() }
+                        }
+                    } catch {
+                        guard let self, !Task.isCancelled else { return }
+                        if case MDBList.Problem.wrongKey = error { scoresProblem = "MDBList doesn’t accept this key any more." }
+                        let wait = if case MDBList.Problem.busy(let seconds) = error { max(seconds, 60) } else { Self.askAgainIn }
+                        scoresNoSooner = Date() + wait
+                        break
+                    }
+                }
+                guard let self, !Task.isCancelled else { return }
+                Trace.note("scores: \(found) titles")
+                scoresTask = nil
+                reload()
             }
         }
     }
@@ -825,6 +987,31 @@ final class LibraryModel {
             }
             try? data?.write(to: file, options: .atomic)
         }
+        let logo = TMDB.picture(details, "logo")
+        if !FileManager.default.fileExists(atPath: logo.path) {
+            for path in details.logoPaths ?? [] {
+                guard let data = try? await TMDB.image(path, width: "w500") else { break }
+                guard LogoArt.isReadable(data) else { continue }
+                try? data.write(to: logo, options: .atomic)
+                break
+            }
+        }
+        // Photos of its people, four at a time: with the rest, so opening a page asks nothing.
+        var left = details.photographed.makeIterator()
+        await withTaskGroup(of: Void.self) { group in
+            func fetchNext() {
+                while let person = left.next() {
+                    guard let id = person.id, let path = person.photo else { continue }
+                    let file = TMDB.pictures.appendingPathComponent(TMDB.photoName(id))
+                    let made = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+                    if let made, Date().timeIntervalSince(made) < 24 * 3600 { continue }
+                    group.addTask { try? (try? await TMDB.image(path, width: "w185"))?.write(to: file, options: .atomic) }
+                    return
+                }
+            }
+            for _ in 0..<4 { fetchNext() }
+            while await group.next() != nil { fetchNext() }
+        }
     }
 
     /// Forgets what TMDB sent more than six months ago, with its pictures, then shows the library.
@@ -846,7 +1033,9 @@ final class LibraryModel {
         tmdbTask = nil
         tmdbActivity = nil
         onlineMisses = 0
-        box.run({ library in try library.forgetTMDB(before: nil) }) { [weak self] _ in
+        scoresTask?.cancel()
+        scoresTask = nil
+        box.run({ library in try library.forgetTMDB(before: nil); try library.forgetScores() }) { [weak self] _ in
             try? FileManager.default.removeItem(at: TMDB.pictures)
             self?.pictures.forgetArt()
             self?.reload(then: done)
@@ -858,9 +1047,9 @@ final class LibraryModel {
         box.run({ library in try library.store.run("UPDATE tmdb SET fetched = fetched - ?", seconds) }) { _ in done() }
     }
 
-    /// For the self-test: makes films found so far look as if a Tunnel before 1.1 had asked.
+    /// For the self-test: makes titles found so far look as if a Tunnel before 1.1 had asked.
     func forgetCreditsForTests(then done: @escaping @MainActor () -> Void) {
-        box.run({ library in try library.store.run("UPDATE tmdb SET json = json_remove(json, '$.sceneAfterCredits')") }) { _ in done() }
+        box.run({ library in try library.store.run("UPDATE tmdb SET json = json_remove(json, '$.sceneAfterCredits', '$.asked')") }) { _ in done() }
     }
 
     /// For the self-test: (found, not found).
@@ -938,7 +1127,7 @@ final class CardPictures {
         let folder = Self.folder
         DispatchQueue.global(qos: .utility).async {
             for id in gone {
-                for name in ["\(id).jpg", "\(id)-poster.jpg", "\(id)-backdrop.jpg"] {
+                for name in ["\(id).jpg", "\(id)-poster.jpg", "\(id)-backdrop.jpg", "\(id)-logo.png"] {
                     try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
                 }
             }
@@ -946,6 +1135,18 @@ final class CardPictures {
     }
 
     func forgetArt() { arts.removeAllObjects() }
+
+    /// A title's own artwork, cut to its letters and ready for a dark page (LogoArt).
+    func logo(_ key: String, from source: URL?) async -> NSImage? {
+        let cacheKey = Self.artKey(key + "-logo", source)
+        if let image = arts.object(forKey: cacheKey) { return image }
+        let kept = source?.path.hasPrefix(TMDB.pictures.path) == false ? Self.folder.appendingPathComponent(key.replacingOccurrences(of: "/", with: "-") + "-logo.png") : nil
+        guard let source, let image = await LogoArt.read(source, kept: kept) else { return nil }
+        arts.setObject(image, forKey: cacheKey, cost: Self.cost(image))
+        return image
+    }
+
+    func cachedLogo(_ key: String, from source: URL?) -> NSImage? { arts.object(forKey: Self.artKey(key + "-logo", source)) }
 
     /// The art already in memory, so a card shows it at once.
     func cachedArt(_ key: String, from source: URL?) -> NSImage? { arts.object(forKey: Self.artKey(key, source)) }

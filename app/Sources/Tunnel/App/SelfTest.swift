@@ -1200,6 +1200,7 @@ enum SelfTest {
     static func library(_ controller: LibraryWindowController) {
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "tmdb" { return libraryTMDB(controller) }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "match" { return MatchTest.run(controller) }
+        if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "titles" { return TitleTest.run() }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "new-files" { return NewFilesTest.run(controller) }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "network-library" { return NetworkTest.library(controller) }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "smooth" { return librarySmooth(controller) }
@@ -1662,8 +1663,16 @@ enum SelfTest {
         ViewerMemory.remember(6720, duration: 6720, for: lighthouse)
         ViewerMemory.remember(2460, duration: 6900, for: ferry)
         ViewerMemory.remember(1130, duration: 3000, for: episode)
-        model.addFolders([demo.appendingPathComponent("Films"), demo.appendingPathComponent("Shows")]) {
+        if ProcessInfo.processInfo.environment["TUNNEL_DEMO_ONLINE"] == "1" { model.tmdbOn = true } // real titles, real answers
+        if ProcessInfo.processInfo.environment["TUNNEL_DEMO_SCORES"] == "1" { // made-up scores, to see how they sit on a page
+            MDBList.standIn = { _, body, _ in
+                (body?["ids"] as? [Int] ?? []).map { ["id": $0, "ids": ["tmdb": $0], "ratings": [["source": "imdb", "score": 81], ["source": "tomatoes", "score": 88], ["source": "metacritic", "score": 77], ["source": "letterboxd", "score": 84]]] as [String: Any] }
+            }
+            Task { _ = await model.useScoresKey("made-up") }
+        }
+        model.addFolders([demo.appendingPathComponent("Films"), demo.appendingPathComponent("Shows")].filter { FileManager.default.fileExists(atPath: $0.path) }) {
             print("demo: \(model.films.count) films, \(model.shows.count) shows, \(model.continueWatching.count) to carry on")
+            demoPage(model)
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "updates" { return UpdatesTest.run(controller) }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "whatsnew" { WhatsNewTest.run() }
             guard let image = ProcessInfo.processInfo.environment["TUNNEL_DEMO_AWAY"] else { return }
@@ -1686,6 +1695,43 @@ enum SelfTest {
                     }
                 }
                 }
+            }
+        }
+    }
+
+    /// For pictures of one page: TUNNEL_DEMO_PAGE="film:Northbound", "show:The Cartographers", "person:Ada Quill",
+    /// "search:north", "settings:Privacy", "movies" or "shows"; TUNNEL_DEMO_PARTLY=<title> is one watched part of the way. With
+    /// details from the internet, the page opens once they're in.
+    private static func demoPage(_ model: LibraryModel) {
+        let environment = ProcessInfo.processInfo.environment
+        if model.tmdbOn, model.tmdbActivity == nil, !model.films.contains(where: { $0.info.scores.first != nil }) { return after(0.5) { demoPage(model) } }
+        if model.tmdbActivity != nil { return after(0.5) { demoPage(model) } }
+        for title in (environment["TUNNEL_DEMO_PARTLY"] ?? "").split(separator: "|") {
+            guard let film = model.entries.first(where: { $0.title == title }), let duration = film.duration else { continue }
+            ViewerMemory.remember(duration * 0.4, duration: duration, for: film.url)
+        }
+        model.reload {
+            guard let wanted = environment["TUNNEL_DEMO_PAGE"] else { return }
+            let parts = wanted.split(separator: ":", maxSplits: 1).map(String.init)
+            switch parts[0] {
+            case "movies": model.section = .films
+            case "shows": model.section = .shows
+            case "search": model.searchText = parts[1]
+            case "film": if let film = model.films.first(where: { $0.title == parts[1] }) { model.section = .films; model.pages = [.film(film.id)] }
+            case "show": model.section = .shows; model.pages = [.show(parts[1])]
+            case "settings":
+                (NSApp.delegate as? AppDelegate)?.showSettings(nil)
+                after(0.5) { NSApp.windows.compactMap { $0.windowController as? SettingsWindowController }.first?.show(tab: parts[1]) }
+            case "person": if let person = model.people(named: parts[1]).first { model.pages = [.person(person.credit.id)] }
+            default: break
+            }
+            print("demo: showing \(wanted)")
+            guard let down = environment["TUNNEL_DEMO_SCROLL"].flatMap(Double.init) else { return }
+            after(3) { // the page itself is the tallest thing that scrolls
+                func scrolls(_ view: NSView) -> [NSScrollView] { ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(scrolls) }
+                let page = NSApp.windows.compactMap(\.contentView).flatMap(scrolls).filter { $0.frame.width > 500 }.max { ($0.documentView?.frame.height ?? 0) < ($1.documentView?.frame.height ?? 0) }
+                page?.contentView.scroll(to: NSPoint(x: 0, y: down))
+                page.map { $0.reflectScrolledClipView($0.contentView) }
             }
         }
     }

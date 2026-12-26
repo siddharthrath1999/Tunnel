@@ -308,6 +308,54 @@ private struct UpdateSettings: View {
     }
 }
 
+/// Other sites' scores (D75), with the viewer's own MDBList key: tried before it's kept.
+private struct ScoresSettings: View {
+    let library: LibraryModel
+    @State private var key = ""
+    @State private var trying = false
+    @State private var problem: String?
+
+    var body: some View {
+        Section {
+            Note("With a free MDBList account, Tunnel can also show what IMDb, Rotten Tomatoes, Metacritic and Letterboxd say. About once a week it sends MDBList your key and TMDB’s numbers for your titles, nothing else. The key is kept in a private file on this Mac.")
+            if library.scoresKey != nil {
+                HStack {
+                    if let problem = library.scoresProblem {
+                        Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.lamp)
+                    } else {
+                        Label("Your key is in use", systemImage: "checkmark.circle.fill").foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Remove Key") { library.removeScoresKey() }
+                }
+            } else {
+                HStack {
+                    SecureField("MDBList key", text: $key, prompt: Text("Paste your key"))
+                        .onSubmit(use)
+                    if trying { ProgressView().controlSize(.small) }
+                    Button("Use Key", action: use).disabled(typed.isEmpty || trying)
+                }
+                if let problem { Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.lamp).fixedSize(horizontal: false, vertical: true) }
+                Link("Get a free key from MDBList", destination: MDBList.preferences)
+            }
+        } header: {
+            Text("More scores")
+        }
+    }
+
+    private var typed: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private func use() {
+        guard !typed.isEmpty, !trying else { return }
+        (trying, problem) = (true, nil)
+        Task {
+            problem = await library.useScoresKey(typed)
+            trying = false
+            if problem == nil { key = "" }
+        }
+    }
+}
+
 private struct PrivacySettings: View {
     @Bindable var library: LibraryModel
 
@@ -316,7 +364,7 @@ private struct PrivacySettings: View {
             Section {
                 Toggle("Fetch posters and details online", isOn: $library.tmdbOn)
                     .disabled(!library.tmdbAvailable)
-                Note("Your own posters and NFO files always come first. TMDB fills in the rest, with TVmaze for shows and AniList for anime when TMDB doesn’t know a title. Tunnel sends only a film’s or show’s title and year, never file names, folders or what you watch. Nothing fetched is kept longer than six months.")
+                Note("Your own posters and NFO files always come first. TMDB fills in the rest (the story, score, cast and artwork), with TVmaze for shows and AniList for anime when TMDB doesn’t know a title. Tunnel sends only a film’s or show’s title and year, never file names, folders or what you watch. Nothing fetched is kept longer than six months.")
                 if !library.tmdbAvailable {
                     Note("This copy of Tunnel was built without a TMDB key.")
                 }
@@ -338,9 +386,9 @@ private struct PrivacySettings: View {
             } header: {
                 Text("Posters and details")
             }
-            UpdateSettings()
+            if library.tmdbOn { ScoresSettings(library: library) }
             Section {
-                Note("Tunnel works without the internet and never tracks you. It goes online only for what you switch on here, and to open the links you click. Subtitles are made and translated on this Mac.")
+                Note("Tunnel works without the internet and never tracks you. It goes online only for what you switch on in these settings, and to open the links you click. Subtitles are made and translated on this Mac.")
             } header: {
                 Text("Private by design")
             }
@@ -360,6 +408,9 @@ private struct AboutSettings: View {
                 LabeledContent("Version", value: [Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
                                                    Bundle.main.object(forInfoDictionaryKey: "TunnelReleaseName") as? String]
                                                    .compactMap { $0 }.joined(separator: " · "))
+            }
+            UpdateSettings()
+            Section {
                 Link("Tunnel on GitHub", destination: Links.github)
                 Link("Website and install guide", destination: Links.website)
                 Link("Report a problem", destination: Links.issues)

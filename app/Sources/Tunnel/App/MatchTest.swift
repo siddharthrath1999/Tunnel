@@ -18,13 +18,16 @@ enum MatchTest {
 
     private nonisolated static func answer(_ path: String, _ query: [String: String]) throws -> [String: Any] {
         func film(_ id: Int, _ title: String, _ date: String, _ votes: Int) -> [String: Any] {
-            ["id": id, "title": title, "release_date": date, "overview": "The story of \(title), \(date.prefix(4)).", "vote_count": votes, "poster_path": "/\(id).jpg"]
+            ["id": id, "title": title, "release_date": date, "overview": "The story of \(title), \(date.prefix(4)).", "vote_count": votes, "poster_path": "/\(id).jpg",
+             "vote_average": 8.2, "belongs_to_collection": ["id": 9, "name": "Quiet Ships Collection"],
+             "credits": ["crew": [["id": 71, "name": "Noor Vance", "job": "Director", "profile_path": "/71.jpg"], ["id": 72, "name": "Someone Else", "job": "Editor"]],
+                         "cast": [["id": 73, "name": "Bea Lunde", "character": "The Pilot", "order": 1], ["id": 71, "name": "Noor Vance", "character": "The Voice", "order": 0]]]]
         }
         func show(_ id: Int, _ name: String, _ date: String, _ votes: Int) -> [String: Any] {
             ["id": id, "name": name, "first_air_date": date, "overview": "The story of \(name), \(date.prefix(4)).", "vote_count": votes, "poster_path": "/\(id).jpg"]
         }
         let films = [film(348, "Alien", "1979-05-25", 9000), film(8077, "Alien³", "1992-05-22", 5000),
-                     film(1640, "Crash", "2005-05-06", 3000), film(884, "Crash", "1996-07-17", 1000)]
+                     film(1640, "Crash", "2005-05-06", 3000), film(884, "Crash", "1996-07-17", 1000), film(55, "Tide: Part Two", "2020-01-02", 5)]
         let shows = [show(2316, "The Office", "2005-03-24", 4000), show(2996, "The Office (UK)", "2001-07-09", 900)]
         let parts = path.split(separator: "/").map(String.init)
         if parts[0] == "search" {
@@ -36,7 +39,7 @@ enum MatchTest {
                     && (year == nil || ((item["release_date"] ?? item["first_air_date"]) as! String).hasPrefix(year!))
             }]
         }
-        if parts.count == 4 { return ["episodes": [["episode_number": 1, "name": "\(parts[1]) one"], ["episode_number": 2, "name": "\(parts[1]) two"]]] }
+        if parts.count == 4 { return ["episodes": [["episode_number": 1, "name": "\(parts[1]) one", "overview": "What happens in \(parts[1]) one."], ["episode_number": 2, "name": "\(parts[1]) two"]]] }
         guard let item = (parts[0] == "movie" ? films : shows).first(where: { $0["id"] as? Int == Int(parts[1]) }) else { throw URLError(.badServerResponse) }
         return item.merging(["genres": [["name": "Drama"]]]) { a, _ in a }
     }
@@ -52,7 +55,7 @@ enum MatchTest {
         TMDB.standInPicture = picture()
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tunnel-match-\(UUID().uuidString)")
         let testdata = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("testdata")
-        for name in ["Alien.mkv", "Crash.mkv", "The Office/The.Office.S01E01.mkv", "The Office/The.Office.S01E02.mkv"] {
+        for name in ["Alien.mkv", "Crash.mkv", "Tide - Part Two.mkv", "The Office/The.Office.S01E01.mkv", "The Office/The.Office.S01E02.mkv"] {
             let file = folder.appendingPathComponent(name)
             try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? FileManager.default.copyItem(at: testdata.appendingPathComponent("tmdb/Qzxv Lumbering Teapot (2031).mkv"), to: file)
@@ -78,12 +81,26 @@ enum MatchTest {
             let asked = log.paths
             SelfTest.check(Set(asked).count == asked.count, "each title is asked about once (\(asked.count) questions)")
 
+            // What the pages say about them (D75).
+            let alien = film("Alien.mkv"), tide = film("Tide - Part Two.mkv")
+            SelfTest.check(alien?.info.scores == [Score(site: .tmdb, hundredths: 82)] && tide?.info.scores == [], "a film gets TMDB's score, but not one that only five people gave")
+            SelfTest.check(alien?.info.directors.map(\.name) == ["Noor Vance"] && alien?.info.cast.map(\.role) == ["The Voice", "The Pilot"], "its director and cast, in TMDB's order")
+            SelfTest.check(alien?.info.directors.first?.picture != nil && alien?.info.cast.last?.picture == nil, "photos are fetched with the rest, for those TMDB has one of")
+            SelfTest.check(tide?.title == "Tide: Part Two", "a title a file's name can't hold is written as it should be (\(tide?.title ?? "none"))")
+            SelfTest.check(alien.map { Set(model.series(of: $0).map(\.title)) } == ["Crash", "Tide: Part Two"] && alien?.info.series == "Quiet Ships", "the others of its series in the library come with it")
+            let noor = model.people(named: "noor").first
+            SelfTest.check(noor?.titles.count == 3 && noor?.titles.first?.role == "Director, The Voice", "a person's page holds everything here they made or played in (\(noor?.titles.first?.role ?? "none"))")
+            model.searchText = "lunde"
+            SelfTest.check(model.searchResults.count == 3, "searching for an actor finds their films")
+            model.searchText = ""
+            SelfTest.check(model.shows.first?.episodes.first?.plot == "What happens in 2316 one.", "an episode gets its own story")
+
             // 1. Asking comes to an end: after an older version's answers, and without the internet.
             await withCheckedContinuation { done in model.forgetCreditsForTests { done.resume() } }
             var before = log.paths.count
             model.reload()
             await pause(3)
-            SelfTest.check(log.paths.count - before == 4, "films matched by a version before 1.1 are asked about once more, not over and over (\(log.paths.count - before) questions in 3 s)")
+            SelfTest.check(log.paths.count - before == 5, "titles found by an older version are asked about once more, not over and over (\(log.paths.count - before) questions in 3 s)")
             log.isAway = true
             before = log.paths.count
             await withCheckedContinuation { done in model.forgetTMDB { done.resume() } }
@@ -155,7 +172,34 @@ enum MatchTest {
             await settle()
             SelfTest.check(film("Crash.mkv")?.year == 2005 && film("Crash.mkv")?.match == .automatic, "“Match Automatically” takes the choice back")
 
-            // 7. Switched off: nothing goes out.
+            // 7. Other sites' scores, with the viewer's own key.
+            let scores = Log()
+            MDBList.standIn = { path, body, key in
+                scores.note(path + " " + ((body?["ids"] as? [Int])?.sorted().map(String.init).joined(separator: ",") ?? ""))
+                guard key == "right" else { throw MDBList.Problem.wrongKey }
+                return (body?["ids"] as? [Int] ?? []).map { id -> [String: Any] in
+                    ["id": id, "ids": ["tmdb": id], "ratings": [["source": "tomatoes", "value": 94, "score": 94], ["source": "imdb", "value": 8.3, "score": 83, "votes": 900],
+                                                                ["source": "letterboxd", "value": 4.1], ["source": "metacritic", "value": NSNull(), "score": NSNull()], ["source": "somewhere", "score": 50]]]
+                }
+            }
+            let refused = await model.useScoresKey("wrong")
+            SelfTest.check(refused != nil && model.scoresKey == nil && MDBList.savedKey() == nil, "a key MDBList doesn't know is refused, and not kept")
+            let accepted = await model.useScoresKey("right")
+            await pause(1.5)
+            SelfTest.check(accepted == nil && film("Crash.mkv")?.info.scores.map(\.text) == ["8.3", "94%", "4.1", "8.2"],
+                           "with a good key IMDb's score comes first, then the others (\(film("Crash.mkv")?.info.scores.map(\.text).joined(separator: ", ") ?? "none"))")
+            SelfTest.check(model.shows.first?.episodes.first?.info.scores.first?.site == .imdb, "shows get theirs too")
+            SelfTest.check(scores.paths == ["user ", "user ", scores.paths.dropFirst(2).first { $0.hasPrefix("tmdb/movie") } ?? "", "tmdb/show 2996"].sorted(by: { a, b in (scores.paths.firstIndex(of: a) ?? 0) < (scores.paths.firstIndex(of: b) ?? 0) }),
+                           "one question for all films and one for all shows (\(scores.paths.dropFirst(2).joined(separator: "; ")))")
+            let askedForScores = scores.paths.count
+            await scan()
+            await pause(1)
+            SelfTest.check(scores.paths.count == askedForScores, "and they aren't asked for again within the week")
+            model.removeScoresKey()
+            await pause(1)
+            SelfTest.check(film("Crash.mkv")?.info.scores.map(\.site) == [.tmdb] && MDBList.savedKey() == nil, "removing the key removes the scores that came with it")
+
+            // 8. Switched off: nothing goes out.
             model.tmdbOn = false
             before = log.paths.count
             await scan()

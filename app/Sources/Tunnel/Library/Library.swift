@@ -125,6 +125,8 @@ final class Library {
                 show_title TEXT, show_plot TEXT, show_poster TEXT, show_backdrop TEXT);
             CREATE TABLE IF NOT EXISTS tmdb (       -- what TMDB said (D30), kept six months at most
                 key TEXT PRIMARY KEY, found INTEGER NOT NULL, json TEXT, fetched REAL NOT NULL);
+            CREATE TABLE IF NOT EXISTS scores (     -- other sites' scores, with the viewer's own MDBList key, a week at most
+                key TEXT PRIMARY KEY, json TEXT, fetched REAL NOT NULL);
             CREATE TABLE IF NOT EXISTS matches (    -- the viewer's own choice ("Fix the Match…"): TMDB's number, or 0 for none
                 key TEXT PRIMARY KEY, id INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS scans (
@@ -134,6 +136,10 @@ final class Library {
         // (1.3) How to connect to a network drive again.
         if !(try store.rows("PRAGMA table_info(drives)").contains { $0[1] as? String == "link" }) {
             try store.exec("ALTER TABLE drives ADD COLUMN link TEXT")
+        }
+        // (1.4) A file's picture, sound and subtitles; and the people, series, score and artwork its NFO file names.
+        if !(try store.rows("PRAGMA table_info(items)").contains { $0[1] as? String == "facts" }) {
+            try store.exec("ALTER TABLE items ADD COLUMN facts TEXT; ALTER TABLE details ADD COLUMN extra TEXT")
         }
         // Films an earlier Tunnel followed into the Trash (put back, they're found again).
         for row in try store.rows("SELECT id, path FROM items WHERE missing_since IS NULL AND path LIKE '%.Trash%'") where Library.isInTrash(row[1] as! String) {
@@ -423,13 +429,22 @@ final class Library {
     /// Keeps what's beside a file (paths inside its drive, so they still make sense when it comes back).
     private func keep(_ details: LocalDetails, for id: Int64, on volume: Volume) throws {
         func inside(_ url: URL?) -> String? { url.map { relativePath($0, in: volume) } }
+        var extra = details.extra
+        extra.logo = inside(details.logo)
+        func inside(_ person: Person) -> Person {
+            var person = person
+            person.photo = person.photo.map { relativePath(URL(filePath: $0, directoryHint: .notDirectory), in: volume) }
+            return person
+        }
+        (extra.directors, extra.cast) = (extra.directors.map(inside), extra.cast.map(inside))
         try store.run("""
             INSERT OR REPLACE INTO details (item_id, source, updated, title, year, plot, genres, certification, poster, backdrop,
-                                            thumb, episode_title, show_title, show_plot, show_poster, show_backdrop)
-            VALUES (?, 'local', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                            thumb, episode_title, show_title, show_plot, show_poster, show_backdrop, extra)
+            VALUES (?, 'local', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, id, now, details.title, details.year, details.plot, details.genres.isEmpty ? nil : details.genres.joined(separator: "\n"),
             details.certification, inside(details.poster), inside(details.backdrop), inside(details.thumb), details.episodeTitle,
-            details.showTitle, details.showPlot, inside(details.showPoster), inside(details.showBackdrop))
+            details.showTitle, details.showPlot, inside(details.showPoster), inside(details.showBackdrop),
+            extra == .init() ? nil : String(decoding: try JSONEncoder().encode(extra), as: UTF8.self))
     }
 
     private func file(_ url: URL, on volume: Volume, driveID: Int64) throws -> (Int64, Change) {
@@ -447,6 +462,7 @@ final class Library {
                 UPDATE items SET size = ?, quick_hash = ?, bookmark = ?, duration = ?, streams = ?, last_seen = ?, missing_since = NULL
                 WHERE id = ?
                 """, size, hash, bookmark(url), probe.duration, probe.streams, now, id)
+            try keepFacts(probe.facts, for: id)
             return (id, .updated)
         }
         let hash = try quickHash(url, size: size)
@@ -464,6 +480,7 @@ final class Library {
             INSERT INTO items (drive_id, path, size, quick_hash, bookmark, duration, streams, added, last_seen)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, driveID, inside, size, hash, bookmark(url), probe.duration, probe.streams, now, now)
+        try keepFacts(probe.facts, for: id)
         return (id, .added)
     }
 
@@ -489,12 +506,30 @@ final class Library {
         return holder == nil ? url : nil
     }
 
-    /// The engine's view of a file: length and streams. A file it can't read is
+    private func keepFacts(_ facts: FileFacts?, for id: Int64) throws {
+        // (An empty answer is kept too, so a file that can't be read isn't opened again at every look.)
+        try store.run("UPDATE items SET facts = ? WHERE id = ?", try facts.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) } ?? "", id)
+    }
+
+    /// Files that joined before Tunnel kept what's in them (1.4).
+    func withoutFacts() throws -> Set<Int64> {
+        Set(try store.rows("SELECT id FROM items WHERE facts IS NULL AND hidden = 0 AND missing_since IS NULL").compactMap { $0[0] as? Int64 })
+    }
+
+    /// Looks at one file's picture and sound now: true when there's something new.
+    func lookAtFacts(_ id: Int64) throws -> Bool {
+        guard let row = try store.rows("SELECT facts FROM items WHERE id = ?", id).first, row[0] == nil,
+              case .ready(let url) = try locate(id) else { return false }
+        try keepFacts(probe(url).facts, for: id)
+        return true
+    }
+
+    /// The engine's view of a file: length, streams, and its picture and sound in words. A file it can't read is
     /// still listed.
-    private func probe(_ url: URL) -> (duration: Double?, streams: String) {
+    private func probe(_ url: URL) -> (duration: Double?, streams: String, facts: FileFacts?) {
         var handle: OpaquePointer?
         let rc = tn_demuxer_open(url.path, &handle)
-        guard rc == 0, let handle else { return (nil, "can't be read yet (\(engineErrorText(rc)))") }
+        guard rc == 0, let handle else { return (nil, "can't be read yet (\(engineErrorText(rc)))", nil) }
         defer { tn_demuxer_close(handle) }
         var kinds: [String] = []
         for index in 0..<tn_demuxer_stream_count(handle) {
@@ -507,7 +542,7 @@ final class Library {
             default: break
             }
         }
-        return (tn_demuxer_duration(handle), kinds.joined(separator: ", "))
+        return (tn_demuxer_duration(handle), kinds.joined(separator: ", "), FileFacts(handle))
     }
 
     // MARK: Playing and showing
@@ -684,8 +719,12 @@ struct LibraryEntry: Identifiable, Equatable, Sendable {
     var tmdbID: Int? = nil
     /// TMDB says a scene comes during or after the film's credits.
     var sceneAfterCredits = false
-    /// The film's details came from TMDB before Tunnel asked it about scenes after the credits.
-    var asksAboutCredits = false
+    /// Its details came from TMDB before Tunnel asked it for all it does now (TMDB.asks).
+    var asksForMore = false
+    /// Who made it, its scores, series and title artwork (an episode's are its show's).
+    var info = TitleInfo()
+    /// The file's picture, sound and subtitles; nil for one that hasn't been looked at since 1.4.
+    var facts: FileFacts?
 }
 
 /// A drive, or the Mac's own disk, as the sidebar shows it.
@@ -723,11 +762,17 @@ struct FolderSummary: Identifiable, Equatable, Sendable {
 extension Library {
     func entries() throws -> [LibraryEntry] {
         let mounted = Dictionary(Volume.all().map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
-        let fromTMDB = try tmdbFound(), chosen = try matches()
+        let fromTMDB = try tmdbFound(), chosen = try matches(), scores = try scoresKept().mapValues(\.scores)
+        // (Listed once: asking for each picture of each title would be thousands of questions.)
+        let pictures = Set((try? FileManager.default.contentsOfDirectory(atPath: TMDB.pictures.path)) ?? [])
+        let decoder = JSONDecoder()
+        func decoded<T: Decodable>(_ type: T.Type, _ value: Any?) -> T? {
+            (value as? String).flatMap { $0.isEmpty ? nil : try? decoder.decode(type, from: Data($0.utf8)) }
+        }
         return try store.rows("""
             SELECT i.id, i.path, i.duration, i.added, i.missing_since, d.name, d.uuid, d.mount, i.streams,
                    t.title, t.year, t.plot, t.genres, t.certification, t.poster, t.backdrop, t.thumb, t.episode_title,
-                   t.show_title, t.show_plot, t.show_poster, t.show_backdrop, i.drive_id, i.size
+                   t.show_title, t.show_plot, t.show_poster, t.show_backdrop, i.drive_id, i.size, i.facts, t.extra
             FROM items i JOIN drives d ON d.id = i.drive_id LEFT JOIN details t ON t.item_id = i.id
             WHERE i.hidden = 0 ORDER BY i.added DESC, i.path
             """).map { r in
@@ -763,14 +808,25 @@ extension Library {
                                     : TMDB.Lookup(kind: .tv, title: title, year: name.year))
             let key = entry.lookup.key
             entry.match = chosen[key] ?? .automatic
-            if let tmdb = fromTMDB[key], entry.match != .none { fill(&entry, from: tmdb) }
+            entry.facts = decoded(FileFacts.self, r[24])
+            let own = decoded(LocalDetails.Extra.self, r[25]) ?? .init()
+            let tmdb = entry.match == .none ? nil : fromTMDB[key]
+            entry.info = Self.info(own, tmdb, pictures: pictures, file: file)
+            if let tmdb {
+                // A file's name can't hold every title ("Dune - Part Two"): the same title as it's really written.
+                if episode == nil, r[9] == nil, TMDB.normalized(tmdb.title) == TMDB.normalized(title) { entry.title = tmdb.title }
+                fill(&entry, from: tmdb, pictures: pictures)
+            }
+            if let id = entry.tmdbID, let others = scores["\(entry.lookup.kind.rawValue)|\(id)"] {
+                entry.info.scores = others.filter { $0.site != .tmdb || entry.info.scores.isEmpty } + entry.info.scores
+            }
             return entry
         }
     }
 
     /// What TMDB adds where the viewer's own files are silent: their own always win. Where the
     /// viewer chose the title themselves its words win, and only their own pictures stay.
-    private func fill(_ entry: inout LibraryEntry, from tmdb: TMDB.Details) {
+    private func fill(_ entry: inout LibraryEntry, from tmdb: TMDB.Details, pictures: Set<String>) {
         if tmdb.source == nil { entry.tmdbID = tmdb.id }
         if case .chosen(tmdb.id) = entry.match {
             entry.title = tmdb.title
@@ -782,10 +838,8 @@ extension Library {
                 entry.showPlot = tmdb.overview
             }
         }
-        func kept(_ kind: String) -> URL? {
-            let file = TMDB.picture(tmdb, kind)
-            return FileManager.default.fileExists(atPath: file.path) ? file : nil
-        }
+        func kept(_ kind: String) -> URL? { pictures.contains(TMDB.pictureName(tmdb, kind)) ? TMDB.picture(tmdb, kind) : nil }
+        entry.asksForMore = tmdb.source == nil && (tmdb.asked ?? 0) < TMDB.asks
         if let episode = entry.episode {
             if entry.showPlot == nil { entry.showPlot = tmdb.overview }
             if entry.showPoster == nil { entry.showPoster = kept("poster") }
@@ -793,6 +847,7 @@ extension Library {
             if entry.year == nil { entry.year = tmdb.year }
             if entry.genres.isEmpty { entry.genres = tmdb.genres }
             if entry.certification == nil { entry.certification = tmdb.certification }
+            if entry.plot == nil { entry.plot = tmdb.stories?["\(episode.season)x\(episode.episode)"] }
             let named = entry.detail.map { $0.contains("  ") } ?? false
             if !named, let name = tmdb.episodes?["\(episode.season)x\(episode.episode)"] {
                 entry.detail = "S\(episode.season) · E\(episode.episode)  \(name)"
@@ -805,8 +860,30 @@ extension Library {
             if entry.genres.isEmpty { entry.genres = tmdb.genres }
             if entry.certification == nil { entry.certification = tmdb.certification }
             entry.sceneAfterCredits = tmdb.sceneAfterCredits ?? false
-            entry.asksAboutCredits = tmdb.source == nil && tmdb.sceneAfterCredits == nil
         }
+    }
+
+    /// Who made it, its series, artwork and TMDB's score: the viewer's own files first, then TMDB. A person
+    /// both name keeps the file's words and takes TMDB's photo.
+    private static func info(_ own: LocalDetails.Extra, _ tmdb: TMDB.Details?, pictures: Set<String>, file: (Any?) -> URL?) -> TitleInfo {
+        var info = TitleInfo()
+        func credits(_ mine: [Person], _ theirs: [Person]?) -> [Credit] {
+            let theirs = theirs ?? []
+            let known = Dictionary(theirs.map { (TMDB.normalized($0.name), $0) }, uniquingKeysWith: { first, _ in first })
+            return (mine.isEmpty ? theirs : mine).map { person in
+                let same = person.id != nil ? person : known[TMDB.normalized(person.name)]
+                var picture = person.id == nil ? file(person.photo) : nil
+                if picture == nil, let id = same?.id, pictures.contains(TMDB.photoName(id)) { picture = TMDB.pictures.appendingPathComponent(TMDB.photoName(id)) }
+                return Credit(name: person.name, role: person.role, picture: picture, id: same?.id.map { "tmdb-\($0)" } ?? TMDB.normalized(person.name))
+            }
+        }
+        info.directors = credits(own.directors, tmdb?.directors)
+        info.cast = credits(own.cast, tmdb?.cast)
+        info.series = (own.series ?? tmdb?.collection).map(TitleInfo.seriesName)
+        info.logo = file(own.logo)
+        if info.logo == nil, let tmdb, tmdb.logoPaths != nil, pictures.contains(TMDB.pictureName(tmdb, "logo")) { info.logo = TMDB.picture(tmdb, "logo") }
+        if let score = tmdb?.trustedScore ?? own.score { info.scores = [Score(site: .tmdb, hundredths: score * 10)] }
+        return info
     }
 
     /// What the drive-away page says: when the drive was last connected, its size, and where the item is on it.
@@ -881,7 +958,7 @@ extension Library {
         let all = try tmdbFound()
         if let old = all[key] {
             let stillUsed = ([new].compactMap { $0 } + all.filter { $0.key != key }.values).contains { $0.id == old.id && $0.source == old.source }
-            if !stillUsed { for kind in ["poster", "backdrop"] { try? FileManager.default.removeItem(at: TMDB.picture(old, kind)) } }
+            if !stillUsed { for kind in TMDB.kinds { try? FileManager.default.removeItem(at: TMDB.picture(old, kind)) } }
         }
         try store.run("DELETE FROM tmdb WHERE key = ?", key)
     }
@@ -892,13 +969,36 @@ extension Library {
         let rows = try store.rows("SELECT json FROM tmdb WHERE found = 1 AND fetched < ?", before ?? Double.greatestFiniteMagnitude)
         for row in rows {
             if let json = (row[0] as? String)?.data(using: .utf8), let details = try? JSONDecoder().decode(TMDB.Details.self, from: json) {
-                try? FileManager.default.removeItem(at: TMDB.picture(details, "poster"))
-                try? FileManager.default.removeItem(at: TMDB.picture(details, "backdrop"))
+                for kind in TMDB.kinds { try? FileManager.default.removeItem(at: TMDB.picture(details, kind)) }
             }
+        }
+        // People's photos belong to no one title: they go by their own age (each new title they're in renews them).
+        for photo in (try? FileManager.default.contentsOfDirectory(at: TMDB.pictures, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        where photo.lastPathComponent.hasPrefix("person-") {
+            let made = (try? photo.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate?.timeIntervalSince1970 ?? 0
+            if made < before ?? .greatestFiniteMagnitude { try? FileManager.default.removeItem(at: photo) }
         }
         try store.run("DELETE FROM tmdb WHERE fetched < ?", before ?? Double.greatestFiniteMagnitude)
         return rows.count
     }
+
+    // MARK: Other sites' scores (MDBList.swift)
+
+    /// The scores kept, by "movie|438631"; none older than MDBList allows.
+    func scoresKept() throws -> [String: (scores: [Score], fetched: Double)] {
+        Dictionary(uniqueKeysWithValues: try store.rows("SELECT key, json, fetched FROM scores WHERE fetched > ?", now - MDBList.keepFor).map { row in
+            (row[0] as! String, ((row[1] as? String).flatMap { try? JSONDecoder().decode([Score].self, from: Data($0.utf8)) } ?? [], row[2] as? Double ?? 0))
+        })
+    }
+
+    func keepScores(_ found: [String: [Score]]) throws {
+        try store.run("DELETE FROM scores WHERE fetched < ?", now - MDBList.keepFor)
+        for (key, scores) in found {
+            try store.run("INSERT OR REPLACE INTO scores (key, json, fetched) VALUES (?, ?, ?)", key, String(decoding: try JSONEncoder().encode(scores), as: UTF8.self), now)
+        }
+    }
+
+    func forgetScores() throws { try store.run("DELETE FROM scores") }
 
     /// Forgets the titles nobody knew, so they're asked about again (Try Again, or better matching).
     func forgetMisses() throws { try store.run("DELETE FROM tmdb WHERE found = 0") }

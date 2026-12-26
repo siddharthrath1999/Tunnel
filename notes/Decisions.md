@@ -2,6 +2,9 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D72 · Tunnel 1.3 is out
+26 Dec 2026 · Release. On the owner's word. New films by themselves (D66), sound and subtitle choices that stay (D67), "What did they say?" (D68), network drives (D69) and hidden controls that rest (D70). **Checked:** every engine test, 33 of 33 films in both ways of feeding Apple's renderers, 600 jumps and steps in made-up TV recordings and DVDs, 10 of 10 subtitle films, the pretend network drive in both ways, sound formats, damaged films, then the player, clicks, menu, episodes, credits, library, new files and fixing a match. The release build itself, which differs only in its number, got the player and library checks and the disk-image checks. **Not tested:** a real NAS, a shared folder from another computer, or Wi-Fi; a real broadcast or shop-bought disc.
+
 ### D71 · Measured against VLC
 26 Dec 2026 · Measurement. Tunnel (as it will be in 1.3) and VLC 3.0.24 side by side on the owner's M1 MacBook Air, full screen, read from outside both apps: speed off the screen, power as what the whole Mac takes. Made-up films, copies of both apps, from the Mac's own disk.
 

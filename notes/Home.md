@@ -2,7 +2,7 @@
 
 A free, open-source video player for Apple silicon Macs: a great player plus your own library, built from folders on your Mac, external drives and network drives.
 
-**Latest: 1.2 · 26 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.2.0), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
+**Latest: 1.3 · 26 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.3.0), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
 
 ## Where we are
 
@@ -39,7 +39,7 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] Films on network drives (D69), tested with a pretend one: a real NAS is still to try
   - [x] Speed and power measured against VLC (D71), and hidden controls that rest (D70)
   - [x] The full check for 1.3 passed (26 Dec)
-  - [ ] 1.3 out: waits for the owner's OK
+  - [x] 1.3 out (26 Dec, D72)
 
 ## The notes
 

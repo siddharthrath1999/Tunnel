@@ -47,7 +47,8 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] Home and film pages with scores, cast and the title's own artwork (26 Dec, D75); the owner said yes to them
   - [x] Every screen of the app polished, at several sizes and by keyboard (26 Dec, D76)
   - [x] What's New's stories and the website's library pictures for 1.4 (26 Dec); they go public with the release
-  - [ ] The full check for 1.4
+  - [x] The full check for 1.4 passed (26 Dec). It found one crash, new in 1.3 and fixed: a film closed the moment it opened. Listening for an intro is slow on a drive another app keeps busy ([#15](https://github.com/siddharthrath1999/Tunnel/issues/15))
+  - [ ] 1.4 out
 
 ## The notes
 

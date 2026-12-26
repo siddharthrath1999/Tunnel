@@ -41,7 +41,8 @@
         "Your own NFO files, photos and artwork still come first.",
         "Tunnel’s own amber in the sidebar, switches and buttons.",
         "Specials come after a show’s last season.",
-        "Fixed: Cut, Copy and Paste work in the search and other text fields.",
+        "Fixed: closing a film the moment it opened could make Tunnel quit.",
+    "Fixed: Cut, Copy and Paste work in the search and other text fields.",
         "Fixed: choosing Films or Shows in the sidebar always goes there, also from a search or a film’s page."
       ]
     },

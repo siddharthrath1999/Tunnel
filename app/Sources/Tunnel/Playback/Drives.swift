@@ -79,53 +79,68 @@ func clockText(_ seconds: Double) -> String {
 /// to close files on it, so a normal eject works while a film is playing.
 /// A network drive only comes and goes: `gone` says one did.
 final class DriveWatcher {
+    /// What Disk Arbitration's messages reach. It outlives the watcher by as long as one may still be on
+    /// its way: the first comes as soon as the watching begins, and a film can be closed that very moment.
+    private final class Listener {
+        let mounted: (URL) -> Void
+        let unmounting: (URL) -> Void
+        let gone: () -> Void
+        /// Network drives connected when the watching began: macOS announces them too.
+        var already = Set(NetworkDrive.all().map(\.path)) // on `queue`
+
+        init(mounted: @escaping (URL) -> Void, unmounting: @escaping (URL) -> Void, gone: @escaping () -> Void) {
+            self.mounted = mounted
+            self.unmounting = unmounting
+            self.gone = gone
+        }
+
+        static func at(_ context: UnsafeMutableRawPointer) -> Listener { Unmanaged.fromOpaque(context).takeUnretainedValue() }
+    }
+
     private let session: DASession
     private let queue = DispatchQueue(label: "app.tunnel.p1.drives")
-    private let mounted: (URL) -> Void
-    private let unmounting: (URL) -> Void
-    private let gone: () -> Void
-    /// Network drives connected when the watching began: macOS announces them too.
-    private var already = Set(NetworkDrive.all().map(\.path)) // on `queue`
+    private let listener: Unmanaged<Listener>
     private var ejecting: NSObjectProtocol?
 
     init?(mounted: @escaping (URL) -> Void, unmounting: @escaping (URL) -> Void, gone: @escaping () -> Void = {}) {
         guard let session = DASessionCreate(kCFAllocatorDefault) else { return nil }
         self.session = session
-        self.mounted = mounted
-        self.unmounting = unmounting
-        self.gone = gone
-        let context = Unmanaged.passUnretained(self).toOpaque()
+        listener = .passRetained(Listener(mounted: mounted, unmounting: unmounting, gone: gone))
+        let context = listener.toOpaque()
         let network = [kDADiskDescriptionVolumeNetworkKey: kCFBooleanTrue] as CFDictionary
         DARegisterDiskAppearedCallback(session, network, { disk, context in
             guard let context, let path = DriveWatcher.volumePath(disk) else { return }
-            let watcher = Unmanaged<DriveWatcher>.fromOpaque(context).takeUnretainedValue()
-            if watcher.already.remove(NetworkDrive.plain(path.path)) == nil { watcher.mounted(path) }
+            let listener = Listener.at(context)
+            if listener.already.remove(NetworkDrive.plain(path.path)) == nil { listener.mounted(path) }
         }, context)
         DARegisterDiskDisappearedCallback(session, network, { _, context in
             guard let context else { return }
-            Unmanaged<DriveWatcher>.fromOpaque(context).takeUnretainedValue().gone()
+            Listener.at(context).gone()
         }, context)
         // (Ejected in Finder: Disk Arbitration doesn't ask about network drives.)
-        ejecting = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willUnmountNotification, object: nil, queue: nil) { [weak self] note in
+        ejecting = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willUnmountNotification, object: nil, queue: nil) { note in
             guard let path = note.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL, NetworkDrive.holding(path.path) != nil else { return }
-            self?.unmounting(path)
+            unmounting(path)
         }
         DARegisterDiskDescriptionChangedCallback(session, nil, [kDADiskDescriptionVolumePathKey] as CFArray, { disk, _, context in
             guard let context, let path = DriveWatcher.volumePath(disk) else { return }
-            Unmanaged<DriveWatcher>.fromOpaque(context).takeUnretainedValue().mounted(path)
+            Listener.at(context).mounted(path)
         }, context)
         DARegisterDiskUnmountApprovalCallback(session, nil, { disk, context in
-            if let context, let path = DriveWatcher.volumePath(disk) {
-                Unmanaged<DriveWatcher>.fromOpaque(context).takeUnretainedValue().unmounting(path)
-            }
+            if let context, let path = DriveWatcher.volumePath(disk) { Listener.at(context).unmounting(path) }
             return nil // never block an eject
         }, context)
         DASessionSetDispatchQueue(session, queue) // after registering, so nothing is missed
     }
 
     deinit {
-        DASessionSetDispatchQueue(session, nil)
         if let ejecting { NSWorkspace.shared.notificationCenter.removeObserver(ejecting) }
+        DASessionSetDispatchQueue(session, nil) // no more messages, but for one already on `queue`: let go after it
+        nonisolated(unsafe) let session = session, listener = listener
+        queue.async {
+            withExtendedLifetime(session) {}
+            listener.release()
+        }
     }
 
     private static func volumePath(_ disk: DADisk) -> URL? {

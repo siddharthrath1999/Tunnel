@@ -13,13 +13,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.4.0/Tunnel-1.4.0.dmg"><b>Download for Mac</b></a> ·
+  <a href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.4.1/Tunnel-1.4.1.dmg"><b>Download for Mac</b></a> ·
   <a href="https://tunnellabs.online/">Website</a> ·
   <a href="https://tunnellabs.online/install/">How to install</a> ·
   <a href="#build-it-yourself">Build it yourself</a>
 </p>
 
-<p align="center"><sub>Version 1.4 · free and open source · Macs with Apple silicon, macOS 26 or later</sub></p>
+<p align="center"><sub>Version 1.4.1 · free and open source · Macs with Apple silicon, macOS 26 or later</sub></p>
 
 <p align="center">
   <img src="site/assets/loops/play.gif" alt="Tunnel playing The Last Lighthouse: the glass controls fade in, a preview glides along the timeline, and they fade away again" width="860">
@@ -66,7 +66,7 @@
 
 ## Install
 
-1. [Download Tunnel](https://github.com/siddharthrath1999/Tunnel/releases/download/v1.4.0/Tunnel-1.4.0.dmg) and open the disk image.
+1. [Download Tunnel](https://github.com/siddharthrath1999/Tunnel/releases/download/v1.4.1/Tunnel-1.4.1.dmg) and open the disk image.
 2. Drag Tunnel into Applications.
 3. Open it. The first time, macOS asks first: go to **System Settings › Privacy & Security** and click **Open Anyway**.
 
@@ -90,6 +90,7 @@ Why the extra step? Tunnel isn't notarized by Apple: that needs a paid Apple Dev
 - [x] 1.2: speed and picture by picture, chapters on the timeline, TV recordings and DVDs without the comb, and fixing a wrong match
 - [x] 1.3: films on network drives, new films that join by themselves, sound and subtitle choices that stick, and "What did they say?"
 - [x] 1.4: Home and film pages with scores, story and cast, the library by keyboard, updates that download themselves, and What's New in moving pictures
+- [x] 1.4.1: films, shows and people open with a click again
 
 Found a problem or have an idea? [Open an issue](https://github.com/siddharthrath1999/Tunnel/issues/new/choose).
 

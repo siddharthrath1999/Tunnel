@@ -2,6 +2,12 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D79 · Tunnel 1.4.1
+26 Dec 2026 · Release. On the owner's word ("Publish 1.4.1"). Version 1.4.1, build 16.
+
+- **What it brings:** the fix of D78, and nothing else.
+- **Checked on the very build that went out:** the click test (33 checks), the library, the keyboard and What's New, updating itself to a pretend new version, and the disk image against the tested build. The player and the engine are 1.4's, so the full suite wasn't run again.
+
 ### D78 · 1.4.1: pages that stay open, and a test that clicks
 26 Dec 2026 · Bug. The owner updated to 1.4 and no film, show or person opened with a click.
 

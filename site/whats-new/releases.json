@@ -2,6 +2,16 @@
   "about": "What each version of Tunnel brought. scripts/make-whats-new.py makes the website's page from this list, and the app shows its own version's stories from it (Help > What's New). In a story's text, [[W]] is a key; clips are in site/assets.",
   "releases": [
     {
+      "version": "1.4.2",
+      "date": "2026-12-27",
+      "summary": "Films play smoothly, with every picture on screen.",
+      "more": [
+        "Tunnel left some of a film’s pictures out, most of all in full screen, so motion looked jerky. That’s fixed for H.264 and HEVC, which nearly every film is stored in.",
+        "After a jump, the film waits for its first picture instead of running on without it, also when the drive is busy.",
+        "Going into full screen and back no longer holds the picture still for a moment."
+      ]
+    },
+    {
       "version": "1.4.1",
       "date": "2026-12-26",
       "summary": "Films open with a click again.",

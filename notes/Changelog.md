@@ -2,6 +2,13 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
+## 1.4.2 · 27 December 2026
+
+- Fixed: films looked jerky, most of all in full screen. Some of the pictures of H.264 and HEVC films, which nearly every film is, never reached the screen.
+- After a jump, the film waits for its first picture instead of running on without it, also when the drive is busy.
+- Going into full screen and back no longer holds the picture still for a moment.
+- A film carries on by itself if macOS takes the video decoder away in the middle of it.
+
 ## 1.4.1 · 26 December 2026
 
 - Fixed: a click on a film, show or person opened its page and closed it again at once (new in 1.4).

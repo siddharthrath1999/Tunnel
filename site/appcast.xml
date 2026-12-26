@@ -8,6 +8,20 @@
     <language>en</language>
     <!-- versions -->
     <item>
+      <title>Tunnel 1.4.2</title>
+      <pubDate>Sat, 26 Dec 2026 20:38:02 +0000</pubDate>
+      <sparkle:version>17</sparkle:version>
+      <sparkle:shortVersionString>1.4.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p><b>Tunnel 1.4.2</b> plays films smoothly, with every picture on screen.</p>
+<ul>
+<li>Fixed: films looked jerky, most of all in full screen. Some of the pictures of H.264 and HEVC films, which nearly every film is, never reached the screen.</li>
+<li>After a jump, the film waits for its first picture instead of running on without it.</li>
+<li>Going into full screen and back no longer holds the picture still for a moment.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.4.2/Tunnel-1.4.2.dmg" length="8699401" type="application/x-apple-diskimage" sparkle:edSignature="NkKGnWYTqs9JmLcOQhNIJRgVaNUqFtCAyoUNyKOBNCttC9qM7TfR2h4FTYaSw87A2IMPro0fMouFh+S8trrqBA=="/>
+    </item>
+    <item>
       <title>Tunnel 1.4.1</title>
       <pubDate>Sat, 26 Dec 2026 16:38:03 +0000</pubDate>
       <sparkle:version>16</sparkle:version>

@@ -1,6 +1,6 @@
 # Roadmap
 
-Tunnel 1.4.1 is out (26 December 2026): what it does, and what's coming. Bugs and requests live in [GitHub Issues](https://github.com/siddharthrath1999/Tunnel/issues).
+Tunnel 1.4.2 is out (27 December 2026): what it does, and what's coming. Bugs and requests live in [GitHub Issues](https://github.com/siddharthrath1999/Tunnel/issues).
 
 ## In Tunnel 1.0
 
@@ -49,7 +49,7 @@ Tunnel 1.4.1 is out (26 December 2026): what it does, and what's coming. Bugs an
 3. **1.1.1**: subtitles from Blu-rays, DVDs, TV recordings and DivX, and subtitle files that show in the player window (D58, D59). Out.
 4. **1.2**: speed and picture by picture, chapters on the timeline, TV recordings and DVDs without the comb, and fixing a wrong match (D60 to D64). Out.
 5. **1.3**: new films noticed by themselves, sound and subtitle choices remembered for each film and show, "What did they say?", films on network drives, and speed and power measured against VLC (D65 to D72). Out.
-6. **1.4**, the polish release: updates that look after themselves, What's New in pictures, Home and film pages with scores and cast, the library by keyboard, and every screen of the app and website polished (D73 to D77). Out, and 1.4.1 after it, which opens films with a click again (D78, D79).
+6. **1.4**, the polish release: updates that look after themselves, What's New in pictures, Home and film pages with scores and cast, the library by keyboard, and every screen of the app and website polished (D73 to D77). Out, and 1.4.1 after it, which opens films with a click again (D78, D79), and 1.4.2, which gets every picture of a film on screen (D80, D81).
 
 ## Later in 1.x
 

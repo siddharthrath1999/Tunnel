@@ -37,7 +37,9 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] Sound and subtitle choices remembered for each film and show (D67)
   - [x] What did they say? (D68)
   - [x] Films on network drives (D69), tested with a pretend one: a real NAS is still to try
-  - [ ] Speed and power measured against VLC
+  - [x] Speed and power measured against VLC (D71), and hidden controls that rest (D70)
+  - [x] The full check for 1.3 passed (26 Dec)
+  - [ ] 1.3 out: waits for the owner's OK
 
 ## The notes
 

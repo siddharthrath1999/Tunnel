@@ -2,6 +2,20 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D71 · Measured against VLC
+26 Dec 2026 · Measurement. Tunnel (as it will be in 1.3) and VLC 3.0.24 side by side on the owner's M1 MacBook Air, full screen, read from outside both apps: speed off the screen, power as what the whole Mac takes. Made-up films, copies of both apps, from the Mac's own disk.
+
+| | Tunnel | VLC |
+| --- | --- | --- |
+| A film opens, the app closed before | 0.46 s | 1.8 s |
+| Ten seconds on or back, 1080p | 0.20 to 0.24 s | 0.17 to 0.18 s |
+| Ten seconds on or back, heavy 4K | 0.7 to 1.1 s | 0.6 to 1.0 s |
+| Power, 1080p | 4.9 to 5.0 W | 5.3 to 6.0 W |
+| Power, 4K HDR | 5.6 W | 5.3 to 5.4 W |
+| Power, a 1080i TV recording | 7.5 to 7.6 W | 6.1 to 6.2 W |
+
+**What it says:** Tunnel opens a film about four times as fast. VLC is a touch quicker at jumps, and both land on the exact picture. In ordinary films the two take about the same power; in TV recordings Tunnel takes about a fifth more (issue #14, for later). **How far to trust it:** one Mac, two rounds of each speed. Only minutes in which the rest of the Mac was quiet count, by the same rule for both: macOS's own jobs and a backup added up to 5 W to either player. That leaves one to three minutes per number, and Tunnel's 4K HDR one is from just before hidden controls rested (D70). Differences of half a watt are not a result.
+
 ### D70 · Hidden controls rest
 26 Dec 2026 · Product. **With the controls hidden, Tunnel draws nothing but the film.** The timeline and the clock used to be drawn ten times a second even when nobody could see them, and the subtitle layer looked for a new line at every picture in films without subtitles. Now both stand still until they're needed. Tunnel's own share of a processor core while a 1080p film plays went from about 9.5% to 4%, and in 4K HDR from 10% to 6% (M1 MacBook Air, full screen). Nothing looks different: the time is right the moment the controls come up, Skip Intro and Up Next still come by themselves, and VoiceOver still hears the time go on. **A check was wrong, not the player:** hovering over the speaker "failed" in 1.2 too whenever the Mac's own pointer rested on the Dock, because macOS then lets nothing else hover. The check now holds the pointer over the player on an idle Mac, and says so when it has to leave that part out.
 

@@ -47,10 +47,11 @@ Tunnel 1.3 is out (26 December 2026): what it does, and what's coming. Bugs and 
 3. **1.1.1**: subtitles from Blu-rays, DVDs, TV recordings and DivX, and subtitle files that show in the player window (D58, D59). Out.
 4. **1.2**: speed and picture by picture, chapters on the timeline, TV recordings and DVDs without the comb, and fixing a wrong match (D60 to D64). Out.
 5. **1.3**: new films noticed by themselves, sound and subtitle choices remembered for each film and show, "What did they say?", films on network drives, and speed and power measured against VLC (D65 to D72). Out.
+6. **1.4**, the polish release: updates that look after themselves, What's New in pictures, Home and film pages with scores and cast, and every screen of the app and website polished (D73). In progress.
 
 ## Later in 1.x
 
-Cast on film pages, and search by people · Homebrew · Screenshots · Default player for video files · Stats for nerds · Buy us a coffee · Quick Look and Finder thumbnails · Shortcuts and Spotlight · AI upscaling for old files · Optional smoother motion · Dialogue Boost · Night Mode · Smart crop and fill · Ambient glow · Dolby Atmos and spatial audio on AirPods (started)
+Homebrew · Screenshots · Default player for video files · Stats for nerds · Buy us a coffee · Quick Look and Finder thumbnails · Shortcuts and Spotlight · AI upscaling for old files · Optional smoother motion · Dialogue Boost · Night Mode · Smart crop and fill · Ambient glow · Dolby Atmos and spatial audio on AirPods (started)
 
 ## Later
 

@@ -2,6 +2,16 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D73 · What goes into 1.4: the polish release
+26 Dec 2026 · Project. The owner's list and their OK to the plan. The library and the website get finished, and people can see what's new; the player and the engine stay as they are.
+
+- **Updates that look after themselves:** Tunnel downloads one quietly and shows a line in the sidebar, "Relaunch to update"; asked once, with a switch in Settings, and never over a film.
+- **What's New in pictures**, one set of stories on the website and inside Tunnel, back to 1.0.
+- **Home and film pages with real information:** age rating, score, genre, a short story, the title's own artwork, director and cast, other films of the same series, and a person's films in the library.
+- **Scores:** TMDB's for everyone. IMDb, Rotten Tomatoes and the rest through MDBList as an optional extra with each viewer's own free key: MDBList doesn't allow one key shared inside an app, and serving everyone costs €20 a month. IMDb's own file stays out (its terms don't clearly allow a public app), and so does OMDb.
+- **A polish pass** over every screen of the app and the website.
+- **The website's formats** are three quiet groups in the site's own lettering, not 17 logo tiles (changes D38: no format logos any more; Apple's logo on Download stays). Live before 1.4.
+
 ### D72 · Tunnel 1.3 is out
 26 Dec 2026 · Release. On the owner's word. New films by themselves (D66), sound and subtitle choices that stay (D67), "What did they say?" (D68), network drives (D69) and hidden controls that rest (D70). **Checked:** every engine test, 33 of 33 films in both ways of feeding Apple's renderers, 600 jumps and steps in made-up TV recordings and DVDs, 10 of 10 subtitle films, the pretend network drive in both ways, sound formats, damaged films, then the player, clicks, menu, episodes, credits, library, new files and fixing a match. The release build itself, which differs only in its number, got the player and library checks and the disk-image checks. **Not tested:** a real NAS, a shared folder from another computer, or Wi-Fi; a real broadcast or shop-bought disc. The same day the owner's own copy updated itself and reopened as 1.3.
 

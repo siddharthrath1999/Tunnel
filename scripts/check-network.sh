@@ -31,8 +31,10 @@ prepare() { # name, number, the drive's name
   ln -s "$PWD/testdata" "$at/testdata"
   /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier app.tunnel.Tunnel.check$2" "$at/a/Tunnel.app/Contents/Info.plist"
   codesign --force --deep --options runtime --entitlements app/Tunnel.entitlements --sign - "$at/a/Tunnel.app" 2> /dev/null
+  # (acregmin=0: macOS asks the drive before every opening. Otherwise it may open a film the library
+  # has just read from memory, and a drive that's asleep isn't noticed.)
   for try in 1 2 3 4 5 6 7 8 9 10; do
-    mount_nfs -o "vers=3,tcp,nolocks,rdonly,soft,intr,port=$port,mountport=$port,acdirmin=1,acdirmax=1" "localhost:/$3" "$at/mount" 2> /dev/null && return
+    mount_nfs -o "vers=3,tcp,nolocks,rdonly,soft,intr,port=$port,mountport=$port,acdirmin=1,acdirmax=1,acregmin=0,acregmax=0" "localhost:/$3" "$at/mount" 2> /dev/null && return
     perl -e 'select(undef,undef,undef,0.3)'
   done
   echo "the pretend drive didn't start"; exit 1
@@ -45,6 +47,7 @@ check() { # name, number, the drive's name, then what the app is started with
   if (( code == 0 && failed == 0 && passed > 0 )); then
     printf 'PASS  %-34s %s checks\n' "$1" "$passed"
   else
+    touch "$work/failed"
     printf 'FAIL  %-34s %s passed, %s failed, ended with %s\n' "$1" "$passed" "$failed" "$code"
     grep -E 'FAIL|Fatal|crash' "$log.txt" | head -8 | cut -c1-240 | sed 's/^/      /' || true
   fi
@@ -64,3 +67,4 @@ if wanted network-library; then
   check network-library 3 Films TUNNEL_SELFTEST=library TUNNEL_PROBE=network-library "$work/network-library/$app" &
 fi
 wait
+[[ ! -e "$work/failed" ]]

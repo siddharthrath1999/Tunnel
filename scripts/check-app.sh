@@ -52,6 +52,7 @@ run() { # copy, name, seconds at most, mode, probe, film
   elif (( code == 0 && failed == 0 )) && [[ "$2" == damaged* ]] && grep -q "self-test: can't play .*: It doesn't look like a film" "$log"; then
     printf 'PASS  %-34s says why it can’t open\n' "$2"
   else
+    touch "$copies/failed"
     printf 'FAIL  %-34s %s passed, %s failed, ended with %s\n' "$2" "$passed" "$failed" "$code"
     grep -E 'FAIL|Fatal|crash' "$log" | head -8 | cut -c1-240 | sed 's/^/      /' || true
   fi
@@ -96,3 +97,4 @@ others() {
   wait
 }
 for group in $groups; do $group; done
+[[ ! -e "$copies/failed" ]]

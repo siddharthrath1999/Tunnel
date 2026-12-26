@@ -40,6 +40,12 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] Speed and power measured against VLC (D71), and hidden controls that rest (D70)
   - [x] The full check for 1.3 passed (26 Dec)
   - [x] 1.3 out (26 Dec, D72)
+- [ ] 1.4, the polish release (D73), piece by piece:
+  - [x] The website's formats, calm and without logos (26 Dec)
+  - [ ] Updates that download themselves, with "Relaunch to update"
+  - [ ] What's New in pictures, on the website and in Tunnel
+  - [ ] Home and film pages with scores, cast and the title's own artwork
+  - [ ] Every screen polished and checked
 
 ## The notes
 

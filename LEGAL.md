@@ -36,9 +36,7 @@ Tunnel prefers Apple's system decoders (VideoToolbox and AudioToolbox), which Ap
 
 Dolby, Dolby Vision, Dolby Atmos, Dolby TrueHD, DTS, HDR10+ and other format names are trademarks of their owners. The app names formats in plain text only, uses no format logos, and does not claim certification.
 
-The website is different, by the owner's choice (decision D38, 15 Dec 2026): its Download buttons show Apple's logo, and its list of formats shows the formats' own logos, including Dolby's and DTS's. Apple licenses its logo to its partners, and Dolby and DTS license theirs to products they certify; Tunnel is neither, so the footer says Tunnel isn't affiliated with, certified or endorsed by any of them, and that the logos only say which formats it plays. If a trademark owner asks, the logo comes down. GitHub's mark appears only as a link to Tunnel's GitHub page, unchanged and smaller than Tunnel's own, as GitHub's logo policy allows.
-
-The format logos come from the owner's pack (`site/assets/formats/`): Dolby Vision, Dolby Atmos, Dolby TrueHD, DTS, HDR10, Ultra HD, H.264 (MPEG-4 AVC), Matroska, FLAC and Opus from Wikimedia Commons; 4K, HEVC and Picture in Picture from Google's Material Symbols (Apache License 2.0); MP4 from Bootstrap Icons (MIT License, © The Bootstrap Authors); WebVTT from File Icons (ISC License); SRT and styled ASS drawn for the pack, since those formats have no logo.
+The website names formats in plain text too, since 1.4 (decision D73; from 15 to 26 Dec 2026 it showed the formats' own logos, D38). Its Download buttons show Apple's logo, by the owner's choice (D38). Apple licenses its logo to its partners, and Tunnel isn't one, so the footer says Tunnel isn't affiliated with, certified or endorsed by any of the companies named. If a trademark owner asks, the logo comes down. GitHub's mark appears only as a link to Tunnel's GitHub page, unchanged and smaller than Tunnel's own, as GitHub's logo policy allows.
 
 ## Data services
 

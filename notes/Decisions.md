@@ -2,6 +2,14 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D78 · 1.4.1: pages that stay open, and a test that clicks
+26 Dec 2026 · Bug. The owner updated to 1.4 and no film, show or person opened with a click.
+
+- **Why:** 1.4's sidebar said nothing was chosen while a page was open, so that a click on the section would go back to it (D76). macOS closes the pages beside a sidebar whenever its choice changes, even to nothing: each page opened and closed in the same moment.
+- **The fix:** the sidebar's choice stays on the section. A click on the section that's already chosen is noticed at the window instead, and still goes back to it.
+- **Why no test saw it:** the library was checked by keyboard, by calling its model, and in pictures. All three open a page without a click. `MouseTest.swift` now clicks every kind of thing in the library with real pointer events, and looks whether what came is still there a moment later. Against 1.4 it fails 19 of its checks.
+- **From now on** no release goes out without it (`docs/releasing.md`).
+
 ### D77 · Tunnel 1.4
 26 Dec 2026 · Release. On the owner's word ("Publish 1.4"). Version 1.4.0, build 15.
 

@@ -168,6 +168,17 @@ extension LibraryWindowController {
         model.keys.showing = false
     }
 
+    /// A click on the section that's chosen already goes back to it, from a page or a search: the sidebar's
+    /// list says nothing about such a click, as nothing was chosen.
+    func clickedSidebar(_ event: NSEvent) {
+        guard model.canGoBack, let section = model.section, !event.modifierFlags.contains(.control) else { return } // (⌃-click opens a menu)
+        var view = window?.contentView?.superview?.hitTest(event.locationInWindow)
+        while let here = view, !(here is NSOutlineView) { view = here.superview }
+        guard let list = view as? NSOutlineView else { return }
+        let row = list.row(at: list.convert(event.locationInWindow, from: nil))
+        if row >= 0, row == list.selectedRow { Task { @MainActor in model.choose(section) } }
+    }
+
     private func place(in rows: [[Stop]]) -> (row: Int, column: Int)? {
         guard let picked = model.keys.picked[model.pages.last] else { return nil }
         for (row, stops) in rows.enumerated() { if let column = stops.firstIndex(where: { $0.id == picked }) { return (row, column) } }

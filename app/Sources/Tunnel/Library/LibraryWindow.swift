@@ -37,7 +37,10 @@ final class LibraryWindowController: NSWindowController {
         NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { [weak self] event in
             guard let self else { return event }
             if event.type == .keyDown { return self.pressed(event) ? nil : event }
-            if event.window === self.window { self.clicked() }
+            if event.window === self.window {
+                self.clicked()
+                self.clickedSidebar(event)
+            }
             return event
         }
     }
@@ -99,8 +102,9 @@ private struct LibrarySidebar: View {
         // One line per row, as on every Mac sidebar: rows never wrap or get cut, whatever the width
         // (a drive's free space is in its tooltip; a drive that's away is dimmed, with its own icon).
         let searching = !model.searchText.isEmpty, chosen = searching ? nil : model.section
-        // (With a page or a search open nothing counts as selected, so a click on the section it came from goes back to it.)
-        List(selection: Binding(get: { searching || !model.pages.isEmpty ? nil : model.section }, set: { if let section = $0 { model.choose(section) } })) {
+        // (The list's selection stays on the section while a page is open: whenever it changes, even to nothing,
+        // macOS closes every page beside it. A click on the section again goes back to it, see `clickedSidebar`.)
+        List(selection: Binding(get: { model.section }, set: { if let section = $0, section != model.section { model.choose(section) } })) {
             Section("Library") {
                 SidebarRow(name: "Home", symbol: "house", chosen: chosen == .home).tag(LibraryModel.Section.home)
                 SidebarRow(name: "Films", symbol: "film", count: model.films.count, chosen: chosen == .films).tag(LibraryModel.Section.films)

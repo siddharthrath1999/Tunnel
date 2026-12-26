@@ -4,8 +4,14 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 
 ## 1.4 · being built
 
-- Tunnel keeps itself up to date: with your yes, a new version downloads quietly and one line in the sidebar says "Relaunch to update". It goes in when you relaunch or quit, never over a film, and Settings > Privacy has the switches.
+- Tunnel keeps itself up to date: with your yes, a new version downloads quietly and one line in the sidebar says "Relaunch to update". It goes in when you relaunch or quit, never over a film, and Settings > About has the switches.
 - What's New in Tunnel, in the Help menu: what the version brought, in moving pictures. After an update, one line in the sidebar points to it. Every version is on the [website](https://tunnellabs.online/whats-new/).
+- Home tells you about the film it shows: its score, year, length, genre and age rating, two lines of its story, the title as its own posters write it, and More Info. It no longer shows the same film twice.
+- Film and show pages have the director and cast with their photos, the picture, sound and subtitles of your file, and the others of the same series you own. Episodes tell what happens in them.
+- Click anyone in the cast, or search for their name, to see their films and shows in your library.
+- Scores come from TMDB with the posters. With a free MDBList key of your own (Settings > Privacy), IMDb, Rotten Tomatoes, Metacritic and Letterboxd join them.
+- Your own NFO files, photos and title artwork still come first, for all of this.
+- A title that a file's name can't hold is written as it should be: "Dune - Part Two" shows as "Dune: Part Two".
 - "There's one more scene to come" and "Next" are easy to read over rolling credits.
 - Fixed: at the smallest window size the foot of the sidebar was cut off.
 

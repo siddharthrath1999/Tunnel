@@ -19,6 +19,19 @@ struct LocalDetails: Equatable, Sendable {
     var showPlot: String?
     var showPoster: URL?
     var showBackdrop: URL?
+    // For the title's page (D75): a film's, or an episode's show's.
+    var extra = Extra()
+    var logo: URL?
+
+    struct Extra: Codable, Equatable, Sendable {
+        var directors: [Person] = []
+        var cast: [Person] = []
+        var series: String?
+        /// Out of ten.
+        var score: Double?
+        /// The title's own artwork, inside its drive.
+        var logo: String?
+    }
 
     private static let pictureTypes = ["jpg", "jpeg", "png", "webp"]
 
@@ -63,7 +76,9 @@ struct LocalDetails: Equatable, Sendable {
             }
             details.thumb = picture(in: folder, named: [base + "-thumb", base])
             let show = showFolder(of: folder)
+            details.logo = picture(in: show, named: ["clearlogo", "logo"])
             if let nfo = nfoFile("tvshow.nfo", in: show) {
+                details.extra = nfo.extra
                 details.showTitle = nfo.title
                 details.showPlot = nfo.plot
                 details.year = nfo.year
@@ -76,14 +91,27 @@ struct LocalDetails: Equatable, Sendable {
             let nfo = nfoFile(base + ".nfo", in: folder) ?? (alone ? nfoFile("movie.nfo", in: folder) : nil)
             if let nfo {
                 details.title = nfo.title
+                details.extra = nfo.extra
                 details.year = nfo.year
                 details.plot = nfo.plot
                 details.genres = nfo.genres
                 details.certification = nfo.certification
             }
+            details.logo = picture(in: folder, named: [base + "-clearlogo", base + "-logo"] + (alone ? ["clearlogo", "logo"] : []))
             details.poster = picture(in: folder, named: [base + "-poster", base] + (alone ? ["poster", "folder", "cover"] : []))
             details.backdrop = picture(in: folder, named: [base + "-fanart", base + "-backdrop", base + "-landscape"]
                                        + (alone ? ["fanart", "backdrop", "background", "landscape"] : []))
+        }
+        // Photos of the cast, as Kodi keeps them: ".actors/Ada_Quill.jpg" beside the film or the show.
+        if !details.extra.cast.isEmpty || !details.extra.directors.isEmpty {
+            let photos = (isEpisode ? showFolder(of: folder) : folder).appendingPathComponent(".actors", isDirectory: true)
+            func withPhoto(_ person: Person) -> Person {
+                var person = person
+                person.photo = picture(in: photos, named: [person.name.replacingOccurrences(of: " ", with: "_")])?.path
+                return person
+            }
+            details.extra.directors = details.extra.directors.map(withPhoto)
+            details.extra.cast = details.extra.cast.map(withPhoto)
         }
         return details
     }
@@ -108,6 +136,7 @@ struct NFO {
     var plot: String?
     var genres: [String] = []
     var certification: String?
+    var extra = LocalDetails.Extra()
 
     static func read(_ url: URL) -> NFO? {
         guard let data = try? Data(contentsOf: url), data.count < 2_000_000 else { return nil }
@@ -123,6 +152,10 @@ struct NFO {
         let year = reader.values["year"]?.first ?? reader.values["premiered"]?.first.map { String($0.prefix(4)) }
             ?? reader.values["aired"]?.first.map { String($0.prefix(4)) }
         nfo.year = year.flatMap { Int($0) }
+        nfo.extra.directors = (reader.values["director"] ?? []).map { Person(name: $0) }
+        nfo.extra.cast = reader.actors.sorted { $0.order < $1.order }.prefix(20).map(\.person)
+        nfo.extra.series = reader.values["set"]?.first
+        nfo.extra.score = reader.score ?? reader.values["rating"]?.first.flatMap(Double.init).flatMap { $0 > 0 && $0 <= 10 ? $0 : nil }
         return nfo.title == nil && nfo.plot == nil && nfo.year == nil && nfo.genres.isEmpty ? nil : nfo
     }
 
@@ -130,21 +163,42 @@ struct NFO {
     private final class Reader: NSObject, XMLParserDelegate {
         var root: String?
         var values: [String: [String]] = [:]
+        /// <actor> with its <name>, <role> and <order>.
+        var actors: [(order: Int, person: Person)] = []
+        /// The main of the <ratings>, out of ten.
+        var score: Double?
         private var depth = 0
         private var current: String?
         private var text = ""
+        private var inner = ""
+        private var fields: [String: String] = [:]
+        private var scale = 10.0, isMain = false
 
         func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?, attributes: [String: String] = [:]) {
             depth += 1
             if depth == 1 { root = name }
-            if depth == 2 { current = name.lowercased(); text = "" }
+            if depth == 2 { current = name.lowercased(); text = ""; fields = [:] }
+            if depth >= 3 { inner = "" }
+            if depth == 3, current == "ratings" {
+                scale = attributes["max"].flatMap(Double.init) ?? 10
+                isMain = attributes["default"] == "true"
+            }
         }
 
         func parser(_ parser: XMLParser, foundCharacters string: String) {
-            if depth == 2 { text += string }
+            if depth == 2 { text += string } else if depth > 2 { inner += string }
         }
 
         func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) {
+            let value = inner.trimmingCharacters(in: .whitespacesAndNewlines)
+            if depth == 3, !value.isEmpty { fields[name.lowercased()] = value }
+            if depth == 4, current == "ratings", name.lowercased() == "value", let number = Double(value), number > 0, scale > 0, isMain || score == nil {
+                score = min(number / scale * 10, 10)
+            }
+            if depth == 2, current == "actor", let person = fields["name"] {
+                actors.append((fields["order"].flatMap(Int.init) ?? actors.count, Person(name: person, role: fields["role"])))
+            }
+            if depth == 2, current == "set", let name = fields["name"] { text = name }
             if depth == 2, let current {
                 let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !value.isEmpty { values[current, default: []].append(value) }

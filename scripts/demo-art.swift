@@ -2,7 +2,9 @@
 // films with art made here, so the website's pictures of Tunnel show no one else's work.
 //
 //   swift scripts/demo-art.swift <folder>    writes "<Title>-poster.jpg" (1000 x 1500)
-//                                            and "<Title>-fanart.jpg" (1920 x 1080) for each
+//                                            and "<Title>-fanart.jpg" (1920 x 1080) for each,
+//                                            "<Title>-clearlogo.png" (its title alone), and
+//                                            "people/<Name>.jpg", the made-up cast's portraits
 import AppKit
 
 // MARK: Drawing helpers (top-left origin, in pixels)
@@ -353,30 +355,137 @@ let items: [Item] = [
     }),
 ]
 
+// MARK: The cast, as flat portraits
+
+enum Hair { case short, long, bun, curls, bald, swept, bob }
+struct Player { let name: String; let skin, hair, top, back: UInt32; let style: Hair; var beard = false; var glasses = false }
+
+let players: [Player] = [
+    Player(name: "Ada Quill", skin: 0xE8B898, hair: 0x5A2E1E, top: 0x24435C, back: 0x9DB9C7, style: .long),
+    Player(name: "Tomas Verrane", skin: 0xC98F6B, hair: 0x1E1A1A, top: 0x3B3F46, back: 0xD9C6A5, style: .short, beard: true),
+    Player(name: "Imani Okoro-Hale", skin: 0x7A4B32, hair: 0x17110F, top: 0xC8743A, back: 0xE7D3B4, style: .curls),
+    Player(name: "Wren Castellane", skin: 0xF0C9AE, hair: 0xC98B3D, top: 0x5B6E4F, back: 0xB9C9B0, style: .bob),
+    Player(name: "Joss Hartigan", skin: 0xE2AE8C, hair: 0x8C8C8C, top: 0x2A3240, back: 0xA7B0BC, style: .swept, beard: true),
+    Player(name: "Mei-Lin Sorensen", skin: 0xEBC29C, hair: 0x14131A, top: 0x8E3B46, back: 0xE6B9A6, style: .bun),
+    Player(name: "Caspian Rowe", skin: 0xF1CDB4, hair: 0x7A3B20, top: 0x3E5A4B, back: 0xD8D2C0, style: .swept),
+    Player(name: "Nadia Bellweather", skin: 0xB97B55, hair: 0x2A1B16, top: 0xE0B04A, back: 0x8FB3B0, style: .long, glasses: true),
+    Player(name: "Otis Penhallow", skin: 0x5E3A28, hair: 0x0F0C0B, top: 0x6C7A89, back: 0xCBB9D0, style: .bald, beard: true),
+    Player(name: "Elspeth Moor", skin: 0xF3D3BF, hair: 0xD9D4CC, top: 0x4A3B57, back: 0xB7A9C4, style: .bun, glasses: true),
+    Player(name: "Rafi Zaman", skin: 0xA66A45, hair: 0x1B1412, top: 0x275A66, back: 0xE3C7A1, style: .curls, beard: true),
+    Player(name: "Linnea Voss", skin: 0xF2CDB2, hair: 0xE0B66C, top: 0x30343F, back: 0x9CC0D6, style: .bob),
+    Player(name: "Henrik Dale", skin: 0xE6B795, hair: 0x4B3A2C, top: 0x7A5C43, back: 0xC4CDB8, style: .short, glasses: true),
+    Player(name: "Sunniva Achterberg", skin: 0xEDC3A6, hair: 0x9C4A2A, top: 0x1F2A38, back: 0xD7B7A0, style: .curls),
+]
+
+func drawPlayer(_ p: Player, _ c: Canvas) {
+    let w = c.w, x = w / 2, y = w * 0.47, face = (w * 0.155, w * 0.2) // half its width and height
+    func oval(_ cx: CGFloat, _ cy: CGFloat, _ rx: CGFloat, _ ry: CGFloat, _ colour: CGColor) {
+        c.cg.setFillColor(colour); c.cg.fillEllipse(in: CGRect(x: cx - rx, y: cy - ry, width: 2 * rx, height: 2 * ry))
+    }
+    c.sky([(p.back, 0), (p.back, 1)])
+    c.glow(w * 0.3, w * 0.25, w * 0.8, 0xFFFFFF, 0.28)
+    let hair = color(p.hair)
+    switch p.style { // what falls behind the head
+    case .long: c.cg.addPath(CGPath(roundedRect: CGRect(x: x - w * 0.215, y: y - w * 0.22, width: w * 0.43, height: w * 0.56), cornerWidth: w * 0.19, cornerHeight: w * 0.2, transform: nil)); c.cg.setFillColor(hair); c.cg.fillPath()
+    case .bob: c.cg.addPath(CGPath(roundedRect: CGRect(x: x - w * 0.225, y: y - w * 0.23, width: w * 0.45, height: w * 0.4), cornerWidth: w * 0.17, cornerHeight: w * 0.17, transform: nil)); c.cg.setFillColor(hair); c.cg.fillPath()
+    case .bun: oval(x, y - w * 0.27, w * 0.085, w * 0.08, hair)
+    case .curls: for i in 0..<11 { let a = CGFloat.pi * (0.95 + 1.1 * CGFloat(i) / 10); oval(x + cos(a) * w * 0.17, y - w * 0.05 + sin(a) * w * 0.19, w * 0.075, w * 0.075, hair) }
+    default: break
+    }
+    // shoulders and neck, then the face with its shaded side
+    c.cg.addPath(CGPath(roundedRect: CGRect(x: x - w * 0.36, y: y + w * 0.31, width: w * 0.72, height: c.h), cornerWidth: w * 0.2, cornerHeight: w * 0.17, transform: nil)); c.cg.setFillColor(color(p.top)); c.cg.fillPath()
+    c.cg.addPath(CGPath(roundedRect: CGRect(x: x - w * 0.075, y: y + w * 0.1, width: w * 0.15, height: w * 0.27), cornerWidth: w * 0.07, cornerHeight: w * 0.07, transform: nil)); c.cg.setFillColor(color(p.skin)); c.cg.fillPath()
+    oval(x, y + w * 0.17, w * 0.1, w * 0.06, color(0x000000, 0.14))
+    oval(x, y, face.0, face.1, color(p.skin))
+    c.cg.saveGState()
+    c.cg.addEllipse(in: CGRect(x: x - face.0, y: y - face.1, width: 2 * face.0, height: 2 * face.1)); c.cg.clip()
+    if p.beard { oval(x, y + face.1 * 1.02, face.0 * 1.15, face.1 * 0.68, hair); oval(x, y + face.1 * 0.36, face.0 * 0.62, face.1 * 0.3, color(p.skin)) }
+    oval(x + face.0 * 1.35, y, face.0 * 0.95, face.1 * 1.2, color(0x000000, 0.1))
+    c.cg.restoreGState()
+    for side in [-1.0, 1.0] as [CGFloat] {
+        oval(x + side * w * 0.057, y + w * 0.012, w * 0.0105, w * 0.013, color(0x1C1512))
+        c.cg.setStrokeColor(p.style == .bald ? color(0x1C1512, 0.8) : color(p.hair)); c.cg.setLineWidth(w * 0.011); c.cg.setLineCap(.round)
+        c.cg.move(to: CGPoint(x: x + side * w * 0.034, y: y - w * 0.034)); c.cg.addLine(to: CGPoint(x: x + side * w * 0.084, y: y - w * 0.03)); c.cg.strokePath()
+        if p.glasses { c.ring(x + side * w * 0.057, y + w * 0.014, w * 0.042, color(0x1C1512, 0.85), width: w * 0.008) }
+    }
+    if p.glasses { c.rect(x - w * 0.016, y + w * 0.008, w * 0.032, w * 0.007, color(0x1C1512, 0.85)) }
+    c.cg.setStrokeColor(color(0x7A3428, 0.75)); c.cg.setLineWidth(w * 0.009)
+    c.cg.addArc(center: CGPoint(x: x, y: y + w * 0.075), radius: w * 0.04, startAngle: 0.5, endAngle: .pi - 0.5, clockwise: false); c.cg.strokePath()
+    // the hair over the forehead
+    c.cg.saveGState()
+    if p.style != .bald {
+        let fringe = CGMutablePath()
+        let parting = p.style == .swept || p.style == .short ? w * 0.09 : p.style == .bob ? -w * 0.06 : 0
+        fringe.move(to: CGPoint(x: x - w * 0.172, y: y + w * 0.02))
+        fringe.addCurve(to: CGPoint(x: x + w * 0.172, y: y + w * 0.02), control1: CGPoint(x: x - w * 0.23, y: y - w * 0.32), control2: CGPoint(x: x + w * 0.23, y: y - w * 0.32))
+        fringe.addCurve(to: CGPoint(x: x + parting, y: y - w * 0.115), control1: CGPoint(x: x + w * 0.16, y: y - w * 0.06), control2: CGPoint(x: x + w * 0.12, y: y - w * 0.1))
+        fringe.addCurve(to: CGPoint(x: x - w * 0.172, y: y + w * 0.02), control1: CGPoint(x: x - w * 0.08, y: y - w * 0.1), control2: CGPoint(x: x - w * 0.15, y: y - w * 0.06))
+        c.cg.addPath(fringe); c.cg.setFillColor(hair); c.cg.fillPath()
+    }
+    c.cg.restoreGState()
+    c.grain(0.05, seed: UInt64(p.name.count * 7))
+}
+
 // MARK: Output
 
-func draw(_ item: Item, width: Int, height: Int, poster: Bool) -> Data {
+/// A title on nothing, its dark letters made light: what "clearlogo.png" is beside a film.
+func drawLogo(_ item: Item) -> Data {
+    let width = 1000, height = 1500
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8, samplesPerPixel: 4,
                                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
     let cg = NSGraphicsContext(bitmapImageRep: rep)!.cgContext
     cg.translateBy(x: 0, y: CGFloat(height)); cg.scaleBy(x: 1, y: -1)
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(cgContext: cg, flipped: true)
-    let canvas = Canvas(cg: cg, w: CGFloat(width), h: CGFloat(height))
-    item.scene(canvas)
-    if poster { item.poster(canvas) }
+    item.poster(Canvas(cg: cg, w: CGFloat(width), h: CGFloat(height)))
+    NSGraphicsContext.restoreGraphicsState()
+    let pixels = rep.bitmapData!, row = rep.bytesPerRow
+    var box = (left: width, right: 0, top: height, bottom: 0)
+    for y in 0..<height {
+        for x in 0..<width {
+            let p = pixels + y * row + x * 4, alpha = Int(p[3])
+            guard alpha > 8 else { continue }
+            box = (min(box.left, x), max(box.right, x), min(box.top, y), max(box.bottom, y))
+            if Int(p[0]) + Int(p[1]) + Int(p[2]) < alpha * 3 / 2 { (p[0], p[1], p[2]) = (UInt8(alpha * 246 / 255), UInt8(alpha * 236 / 255), UInt8(alpha * 220 / 255)) }
+        }
+    }
+    let cut = rep.cgImage!.cropping(to: CGRect(x: box.left, y: box.top, width: box.right - box.left + 1, height: box.bottom - box.top + 1))!
+    return NSBitmapImageRep(cgImage: cut).representation(using: .png, properties: [:])!
+}
+
+func draw(_ item: Item, width: Int, height: Int, poster: Bool) -> Data {
+    draw(width: width, height: height) { canvas in
+        item.scene(canvas)
+        if poster { item.poster(canvas) }
+    }
+}
+
+func draw(width: Int, height: Int, _ paint: (Canvas) -> Void) -> Data {
+    let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8, samplesPerPixel: 4,
+                               hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    let cg = NSGraphicsContext(bitmapImageRep: rep)!.cgContext
+    cg.translateBy(x: 0, y: CGFloat(height)); cg.scaleBy(x: 1, y: -1)
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: cg, flipped: true)
+    paint(Canvas(cg: cg, w: CGFloat(width), h: CGFloat(height)))
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .jpeg, properties: [.compressionFactor: 0.9])!
 }
 
 let folder = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : ".")
-try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+let people = folder.appendingPathComponent("people")
+try FileManager.default.createDirectory(at: people, withIntermediateDirectories: true)
+for player in players {
+    try draw(width: 400, height: 600) { drawPlayer(player, $0) }
+        .write(to: people.appendingPathComponent(player.name.replacingOccurrences(of: " ", with: "_") + ".jpg"))
+}
 for item in items {
     try draw(item, width: 1000, height: 1500, poster: true).write(to: folder.appendingPathComponent("\(item.name)-poster.jpg"))
+    try drawLogo(item).write(to: folder.appendingPathComponent("\(item.name)-clearlogo.png"))
     try draw(item, width: 1920, height: 1080, poster: false).write(to: folder.appendingPathComponent("\(item.name)-fanart.jpg"))
 }
 // The website's hero: the lighthouse without its beam, larger.
 drawBeam = false
 try draw(items[0], width: 2400, height: 1350, poster: false).write(to: folder.appendingPathComponent("\(items[0].name)-plate.jpg"))
 drawBeam = true
-print("drew \(items.count) posters and backdrops in \(folder.path), and the lighthouse plate")
+print("drew \(items.count) posters, titles and backdrops and \(players.count) portraits in \(folder.path), and the lighthouse plate")

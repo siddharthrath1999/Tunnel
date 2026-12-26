@@ -46,7 +46,31 @@ enum TMDB {
         var source: String? = nil
         /// A film with a scene during or after its credits, for Skip Credits' warning. Nil: not asked yet.
         var sceneAfterCredits: Bool? = nil
+        // What the film and show pages say (1.4, D75).
+        /// How much was asked (`asks`): a title found by an older Tunnel is asked about once more.
+        var asked: Int? = nil
+        /// TMDB's score out of ten, and how many people gave one.
+        var score: Double? = nil
+        var votes: Int? = nil
+        /// A film's directors, a show's creators; then the cast, the first named first.
+        var directors: [Person]? = nil
+        var cast: [Person]? = nil
+        /// The series a film belongs to, as TMDB names it ("Dune Collection").
+        var collection: String? = nil
+        /// The title as its posters write it (PNGs with nothing behind them), the most liked first: the first
+        /// that's easy to read over a dark picture is kept.
+        var logoPaths: [String]? = nil
+        /// For a show: what happens in each episode, by "season×episode".
+        var stories: [String: String]? = nil
+
+        /// A score a few people gave says little.
+        var trustedScore: Double? { (votes ?? 0) >= 10 ? score.flatMap { $0 > 0 ? $0 : nil } : nil }
+        /// Whose photos are kept: the directors' and the best-known of the cast.
+        var photographed: [Person] { ((directors ?? []).prefix(3) + (cast ?? []).prefix(12)).filter { $0.id != nil && $0.photo != nil } }
     }
+
+    /// Raised when Tunnel asks TMDB for more than before.
+    static let asks = 2
 
     /// Where fetched posters and backdrops are kept (the tests keep their own).
     static let pictures: URL = {
@@ -56,8 +80,17 @@ enum TMDB {
     }()
 
     static func picture(_ details: Details, _ kind: String) -> URL {
-        pictures.appendingPathComponent("\(details.source.map { "\($0)-" } ?? "")\(details.id)-\(kind).jpg")
+        pictures.appendingPathComponent(pictureName(details, kind))
     }
+
+    static func pictureName(_ details: Details, _ kind: String) -> String {
+        "\(details.source.map { "\($0)-" } ?? "")\(details.id)-\(kind).\(kind == "logo" ? "png" : "jpg")"
+    }
+
+    /// The pictures kept for a title; people's photos are shared between titles.
+    static let kinds = ["poster", "backdrop", "logo"]
+
+    static func photoName(_ person: Int) -> String { "person-\(person).jpg" }
 
     /// What a library entry is looked up as: a film by its title and year, a show by its
     /// name and the year its file names give it ("Doctor.Who.2005.S01E01"), if any. Always as the
@@ -145,9 +178,11 @@ enum TMDB {
 
     /// Everything Tunnel keeps about one of TMDB's titles.
     static func details(_ kind: Kind, id: Int, title: String, seasons: [Int]) async throws -> Details {
-        let extra = kind == .movie ? "release_dates,keywords" : "content_ratings"
+        let extra = kind == .movie ? "release_dates,keywords,credits,images" : "content_ratings,aggregate_credits,images"
+        let own = String(language.prefix(2))
         var info = try await get("\(kind.rawValue)/\(id)", [URLQueryItem(name: "language", value: language),
-                                                             URLQueryItem(name: "append_to_response", value: extra)])
+                                                             URLQueryItem(name: "append_to_response", value: extra),
+                                                             URLQueryItem(name: "include_image_language", value: own == "en" ? "en" : "\(own),en")])
         if ((info["overview"] as? String) ?? "").isEmpty, language != "en-US", // no story in the viewer's language: TMDB's English one
            let english = try? await get("\(kind.rawValue)/\(id)", [URLQueryItem(name: "language", value: "en-US")]) {
             info["overview"] = english["overview"]
@@ -161,19 +196,57 @@ enum TMDB {
                               posterPath: info["poster_path"] as? String,
                               backdropPath: info["backdrop_path"] as? String)
         if kind == .movie { details.sceneAfterCredits = sceneAfterCredits(info) }
+        details.asked = asks
+        (details.score, details.votes) = (info["vote_average"] as? Double, info["vote_count"] as? Int)
+        (details.directors, details.cast) = people(info, kind: kind)
+        details.collection = (info["belongs_to_collection"] as? [String: Any])?["name"] as? String
+        details.logoPaths = logos(info, kind: kind, own: own)
         if kind == .tv, !seasons.isEmpty {
-            var episodes: [String: String] = [:]
+            var episodes: [String: String] = [:], stories: [String: String] = [:]
             for season in seasons.prefix(20) {
                 guard let page = try? await get("tv/\(id)/season/\(season)", [URLQueryItem(name: "language", value: language)]) else { continue }
                 for episode in (page["episodes"] as? [[String: Any]]) ?? [] {
-                    if let number = episode["episode_number"] as? Int, let name = episode["name"] as? String, !name.isEmpty {
-                        episodes["\(season)x\(number)"] = name
-                    }
+                    guard let number = episode["episode_number"] as? Int else { continue }
+                    if let name = episode["name"] as? String, !name.isEmpty { episodes["\(season)x\(number)"] = name }
+                    if let story = episode["overview"] as? String, !story.isEmpty { stories["\(season)x\(number)"] = story }
                 }
             }
             details.episodes = episodes.isEmpty ? nil : episodes
+            details.stories = stories.isEmpty ? nil : stories
         }
         return details
+    }
+
+    /// Who made it: a film's directors or a show's creators, and the first twenty of the cast.
+    static func people(_ info: [String: Any], kind: Kind) -> (directors: [Person], cast: [Person]) {
+        let credits = info[kind == .movie ? "credits" : "aggregate_credits"] as? [String: Any] ?? [:]
+        func person(_ item: [String: Any], role: String?) -> Person? {
+            guard let id = item["id"] as? Int, let name = item["name"] as? String, !name.isEmpty else { return nil }
+            return Person(id: id, name: name, role: role.flatMap { $0.isEmpty ? nil : $0 }, photo: item["profile_path"] as? String)
+        }
+        let makers = kind == .movie ? (credits["crew"] as? [[String: Any]] ?? []).filter { $0["job"] as? String == "Director" } : info["created_by"] as? [[String: Any]] ?? []
+        let cast = (credits["cast"] as? [[String: Any]] ?? []).sorted { ($0["order"] as? Int ?? .max) < ($1["order"] as? Int ?? .max) }
+        return (makers.compactMap { person($0, role: nil) }, cast.prefix(20).compactMap { item in
+            // (A show's cast say how often they played each part: the most often counts.)
+            let roles = (item["roles"] as? [[String: Any]] ?? []).max { ($0["episode_count"] as? Int ?? 0) < ($1["episode_count"] as? Int ?? 0) }
+            return person(item, role: (item["character"] ?? roles?["character"]) as? String)
+        })
+    }
+
+    /// The title's own artwork: in the viewer's language, or in English for a title that's written the
+    /// same in it (artwork in another language would hide which film it is).
+    static func logos(_ info: [String: Any], kind: Kind, own: String) -> [String]? {
+        let logos = ((info["images"] as? [String: Any])?["logos"] as? [[String: Any]] ?? []).filter { logo in
+            (logo["file_path"] as? String)?.lowercased().hasSuffix(".png") == true && (logo["aspect_ratio"] as? Double ?? 0) >= 0.6
+        }
+        func those(in language: String) -> [String]? {
+            let paths = logos.filter { $0["iso_639_1"] as? String == language }.prefix(4).compactMap { $0["file_path"] as? String }
+            return paths.isEmpty ? nil : paths
+        }
+        if let mine = those(in: own) { return mine }
+        let names = kind == .movie ? ("title", "original_title") : ("name", "original_name")
+        let sameInEnglish = info["original_language"] as? String == "en" && info[names.0] as? String == info[names.1] as? String
+        return sameInEnglish ? those(in: "en") : nil
     }
 
     /// Whether a film's TMDB keywords say it has a scene during or after its credits.

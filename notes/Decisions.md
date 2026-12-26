@@ -2,6 +2,17 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D75 · Home and film pages that tell you about the film
+26 Dec 2026 · Design. Home's banner, the film and show pages and a new page for each person, after the owner's pictures of Netflix, in Tunnel's own way: no autoplay, nothing suggested, only what's in the viewer's library.
+
+- **What a page says:** score, year, length, genre and age rating in one line; the story; director and cast with photos; the picture, sound and subtitles of the file itself; the others of its series the viewer owns. A click on a person shows their films and shows here, and searching finds people too.
+- **Where it comes from:** the viewer's own NFO files, photos (`.actors`) and title artwork (`clearlogo.png`) first, then TMDB in the one question per title Tunnel already asked. Titles found by an older version are asked about once more. Photos come with everything else in the background, never when a page opens, so nobody learns what's being looked at.
+- **Title artwork** is cut to its letters; black letters turn white; one that couldn't be read over a dark picture is passed over for the next, or for plain words.
+- **Scores:** TMDB's shows once ten people gave one. With the viewer's own MDBList key, IMDb's leads and the others stand under the story, in plain text. The key is tried before it's kept, in a file only that user can read: the Keychain would ask for the Mac's password after every update of an app that isn't notarized. Scores are kept a week at most, as MDBList asks.
+- **A file's picture and sound** are read when it joins the library. Libraries from before learn theirs in the background, one file at a time; files on network drives when their page opens.
+- **Updates' switches moved** to Settings > About, beside the version: Privacy had grown taller than a small MacBook's screen.
+- **Not tested:** MDBList with a real key (it needs an account; its answers were stood in for).
+
 ### D74 · What's New, in pictures
 26 Dec 2026 · Design. One list (`site/whats-new/releases.json`) holds every version since 1.0: a heading, two plain sentences and a moving picture for what matters, and short lines for the rest. The website's page is made from it, and Tunnel carries it too, with small copies of its own version's pictures, so its window needs no internet.
 

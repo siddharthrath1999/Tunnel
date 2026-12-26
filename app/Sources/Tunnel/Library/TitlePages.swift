@@ -1,0 +1,497 @@
+// A film's, a show's and a person's page (decision D75), and the words at the top of Home: the title as
+// its posters write it, its score and age rating, the story, who made it, the picture and sound of the
+// file, the others of its series in the library, and everyone's films behind their name.
+import SwiftUI
+
+// MARK: - The words over a picture
+
+/// The title: its own artwork where there is some, else in words.
+struct TitleArt: View {
+    let model: LibraryModel
+    let entry: LibraryEntry
+    @State private var art: NSImage?
+    /// Whether the artwork has been looked for: until then its place is kept, so nothing jumps.
+    @State private var looked: Bool
+
+    init(model: LibraryModel, entry: LibraryEntry) {
+        self.model = model
+        self.entry = entry
+        let ready = model.pictures.cachedLogo(Self.key(entry), from: entry.info.logo)
+        _art = State(initialValue: ready)
+        _looked = State(initialValue: entry.info.logo == nil || ready != nil)
+    }
+
+    private static func key(_ entry: LibraryEntry) -> String { entry.episode == nil ? "\(entry.id)" : "show-\(entry.title)" }
+
+    var body: some View {
+        Group {
+            if let art {
+                let size = Self.size(art.size)
+                Image(nsImage: art).resizable().aspectRatio(contentMode: .fit) // (a narrow window makes it smaller)
+                    .frame(maxWidth: size.width, maxHeight: size.height, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .shadow(color: .black.opacity(0.45), radius: 10, y: 3)
+                    .padding(.bottom, 10)
+                    .transition(.opacity)
+            } else if looked {
+                Text(entry.title).font(.heroTitle).lineLimit(3)
+            } else {
+                Color.clear.frame(width: 300, height: 96)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(entry.title)
+        .accessibilityAddTraits(.isHeader)
+        .task(id: entry.info.logo) {
+            let found = await model.pictures.logo(Self.key(entry), from: entry.info.logo)
+            withAnimation(.easeOut(duration: 0.25)) {
+                art = found
+                looked = true
+            }
+        }
+    }
+
+    /// Long and tall artwork take the same room on the page, within reason.
+    private static func size(_ art: CGSize) -> CGSize {
+        guard art.height > 0, art.width > 0 else { return .zero }
+        let shape = art.width / art.height
+        let width = min((27_000 * shape).squareRoot(), 400, 140 * shape)
+        return CGSize(width: width, height: width / shape)
+    }
+}
+
+/// "★ 8.2 · 2024 · 2 h 46 min · Science Fiction, Adventure" and the age rating in its box.
+struct TitleFacts: View {
+    let entry: LibraryEntry
+    /// A show's page says how many seasons and episodes there are.
+    var count: String?
+    /// A film's page adds "4K" to one that is.
+    var in4K = false
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            line(genres: 2)
+            line(genres: 1)
+            line(genres: 0)
+        }
+        .font(.title3)
+        .foregroundStyle(.white.opacity(0.85))
+    }
+
+    private func line(genres: Int) -> some View {
+        var parts: [String] = []
+        if let year = entry.year { parts.append(String(year)) }
+        if let count { parts.append(count) } else if entry.episode == nil, let duration = entry.duration, duration > 0 { parts.append(length(duration)) }
+        if genres > 0, !entry.genres.isEmpty { parts.append(entry.genres.prefix(genres).joined(separator: ", ")) }
+        return HStack(spacing: 12) {
+            if let score = entry.info.scores.first { ScoreText(score: score) }
+            if !parts.isEmpty { Text(parts.joined(separator: " · ")) }
+            if let certification = entry.certification { Boxed(text: certification).accessibilityLabel("Rated \(certification)") }
+            if in4K { Boxed(text: "4K") }
+        }
+        .lineLimit(1)
+        .fixedSize()
+    }
+}
+
+/// A star and the score, with whose it is in the tooltip and for VoiceOver.
+private struct ScoreText: View {
+    let score: Score
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "star.fill").font(.system(size: 13)).foregroundStyle(Color.lamp)
+            Text(score.text).fontWeight(.semibold).foregroundStyle(.white)
+        }
+        .help("\(score.text) on \(score.site.name)")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(score.spoken)
+    }
+}
+
+/// An age rating or "4K", in a thin box.
+private struct Boxed: View {
+    let text: String
+
+    var body: some View {
+        Text(text).font(.callout.weight(.semibold))
+            .padding(.horizontal, 7).padding(.vertical, 2)
+            .overlay(RoundedRectangle(cornerRadius: 5).stroke(.white.opacity(0.5)))
+    }
+}
+
+// MARK: - A film
+
+struct FilmView: View {
+    @Bindable var model: LibraryModel
+    let entry: LibraryEntry
+
+    var body: some View {
+        TitlePage {
+            HeroHeader(model: model, entry: entry, key: "\(entry.id)", source: entry.backdrop, poster: entry.poster) {
+                TitleArt(model: model, entry: entry)
+                TitleFacts(entry: entry, in4K: entry.facts?.resolution == "4K")
+                PlayButtons(model: model, entry: entry, withTick: true)
+            }
+        } story: {
+            Story(entry: entry, plot: entry.plot)
+        } details: {
+            Makers(title: entry.info.directors.count > 1 ? "Directors" : "Director", people: entry.info.directors)
+            if entry.genres.count > 2 { Fact("Genres", entry.genres.prefix(4).joined(separator: ", ")) }
+            if let picture = entry.facts?.picture { Fact("Picture", picture) }
+            if let sound = entry.facts?.soundText { Fact("Sound", sound) }
+            if let subtitles = entry.facts?.subtitleText { Fact("Subtitles", subtitles) }
+        } shelves: {
+            PeopleShelf(model: model, title: "Cast", people: entry.info.cast)
+            let series = model.series(of: entry)
+            if !series.isEmpty, let name = entry.info.series { PosterShelf(model: model, title: "More from \(name)", entries: series) }
+        } foot: {
+            Text("On “\(entry.drive)” · \(entry.path)\(entry.size > 0 ? " · \(sizeText(entry.size))" : "")")
+                .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+            if !entry.connected { NotConnected(drive: entry.drive) }
+            FixMatchButton(model: model, entry: entry).padding(.top, 6)
+        }
+        .onAppear { model.lookAtFacts(entry) }
+    }
+}
+
+// MARK: - A show
+
+struct ShowView: View {
+    @Bindable var model: LibraryModel
+    let show: LibraryShow
+    @State private var season: Int?
+
+    var body: some View {
+        let next = model.nextUp(in: show)
+        let current = season ?? next?.episode?.season ?? show.seasons.first ?? 1
+        let first = show.episodes[0]
+        TitlePage {
+            HeroHeader(model: model, entry: first, key: "show-\(show.name)", source: first.showBackdrop, poster: first.showPoster) {
+                TitleArt(model: model, entry: first)
+                TitleFacts(entry: first, count: episodeCount(show))
+                if let next { PlayButtons(model: model, entry: next) }
+            }
+        } story: {
+            Story(entry: first, plot: first.showPlot)
+        } details: {
+            Makers(title: "Created by", people: first.info.directors)
+            if first.genres.count > 2 { Fact("Genres", first.genres.prefix(4).joined(separator: ", ")) }
+            if let picture = (next ?? first).facts?.picture { Fact("Picture", picture) }
+            if let sound = (next ?? first).facts?.soundText { Fact("Sound", sound) }
+            if let subtitles = (next ?? first).facts?.subtitleText { Fact("Subtitles", subtitles) }
+        } shelves: {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(show.seasons.count > 1 ? "Episodes" : "Season \(current)").font(.shelfTitle)
+                if show.seasons.count > 1 {
+                    SeasonPicker(seasons: show.seasons, season: Binding(get: { current }, set: { season = $0 }))
+                }
+                VStack(spacing: 6) {
+                    ForEach(show.episodes.filter { $0.episode?.season == current }) { episode in
+                        EpisodeRow(model: model, entry: episode)
+                    }
+                }
+                .padding(.horizontal, -8) // the rows' own room, so their pictures line up with the words above
+                .animation(.easeOut(duration: 0.2), value: current)
+            }
+            .padding(.horizontal, ShelfSize.margin)
+            PeopleShelf(model: model, title: "Cast", people: first.info.cast)
+        } foot: {
+            Text(whereItIs).font(.callout).foregroundStyle(.secondary)
+            FixMatchButton(model: model, entry: first).padding(.top, 6)
+        }
+        .onAppear { model.lookAtFacts(next ?? first) }
+    }
+
+    private var whereItIs: String {
+        let drives = Array(Set(show.episodes.map(\.drive))).sorted()
+        return "On " + drives.map { "“\($0)”" }.joined(separator: " and ")
+    }
+}
+
+/// A few seasons side by side; more than that in a menu, which any number fits in.
+private struct SeasonPicker: View {
+    let seasons: [Int]
+    @Binding var season: Int
+
+    var body: some View {
+        let picker = Picker("Season", selection: $season) {
+            ForEach(seasons, id: \.self) { Text($0 == 0 ? "Specials" : "Season \($0)").tag($0) }
+        }
+        .labelsHidden()
+        if seasons.count <= 5 { picker.pickerStyle(.segmented).fixedSize() } else { picker.pickerStyle(.menu).fixedSize().controlSize(.large) }
+    }
+}
+
+private struct EpisodeRow: View {
+    let model: LibraryModel
+    let entry: LibraryEntry
+    @State private var hovering = false
+
+    var body: some View {
+        Button { model.play(entry) } label: {
+            HStack(spacing: 18) {
+                CardPicture(model: model, entry: entry)
+                    .frame(width: 192, height: 108)
+                    .overlay(alignment: .bottom) { ProgressLine(value: model.progress(entry)) }
+                    .overlay(alignment: .topTrailing) { if model.isWatched(entry), model.progress(entry) == nil { WatchedTick() } }
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(entry.detail ?? entry.title).font(.cardTitle).lineLimit(1)
+                    Text(facts(entry, short: true, progress: model.progress(entry)) ?? "").font(.callout).foregroundStyle(.secondary)
+                    if let plot = entry.plot {
+                        Text(plot).font(.body).foregroundStyle(.white.opacity(0.72)).lineLimit(2).padding(.top, 2)
+                            .frame(maxWidth: 640, alignment: .leading)
+                            .help(plot)
+                    }
+                    if !entry.connected { NotConnected(drive: entry.drive) }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(8)
+            .background(RoundedRectangle(cornerRadius: 14).fill(.white.opacity(hovering ? 0.07 : 0)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.15), value: hovering)
+        .contextMenu { EntryMenu(model: model, entry: entry) }
+        .accessibilityLabel(spoken(entry, model))
+        .accessibilityHint(entry.plot ?? "")
+    }
+}
+
+// MARK: - A person
+
+/// Someone from the credits: their films and shows in this library.
+struct PersonView: View {
+    @Bindable var model: LibraryModel
+    let person: PersonInLibrary
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 30) {
+                HStack(spacing: 24) {
+                    PersonPicture(model: model, credit: person.credit).frame(width: 132, height: 132)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(person.credit.name).font(.pageTitle).accessibilityAddTraits(.isHeader)
+                        Text(count).font(.title3).foregroundStyle(.secondary)
+                    }
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 160, maximum: 230), spacing: 22)], alignment: .leading, spacing: 26) {
+                    ForEach(person.titles, id: \.entry.id) { title in
+                        PosterCard(model: model, entry: title.entry, subtitle: title.role ?? title.entry.year.map(String.init))
+                    }
+                }
+            }
+            .padding(ShelfSize.margin)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .scrollEdgeEffectStyle(.soft, for: .top)
+        .background(Color.night)
+    }
+
+    private var count: String {
+        let films = person.titles.filter { $0.entry.episode == nil }.count, shows = person.titles.count - films
+        let parts = [films > 0 ? "\(films) film\(films == 1 ? "" : "s")" : nil, shows > 0 ? "\(shows) show\(shows == 1 ? "" : "s")" : nil]
+        return parts.compactMap { $0 }.joined(separator: " and ") + " in your library"
+    }
+}
+
+/// A row of people: each opens their page.
+struct PeopleShelf: View {
+    let model: LibraryModel
+    let title: String?
+    let people: [Credit]
+
+    var body: some View {
+        if !people.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                if let title { Text(title).font(.shelfTitle).padding(.horizontal, ShelfSize.margin) }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 20) {
+                        ForEach(people) { PersonCard(model: model, credit: $0) }
+                    }
+                    .scrollTargetLayout()
+                    .padding(.vertical, 8)
+                }
+                .contentMargins(.horizontal, ShelfSize.margin - 10, for: .scrollContent) // (a card is wider than its photo)
+                .scrollTargetBehavior(.viewAligned)
+            }
+        }
+    }
+}
+
+private struct PersonCard: View {
+    let model: LibraryModel
+    let credit: Credit
+    @State private var hovering = false
+
+    var body: some View {
+        NavigationLink(value: LibraryModel.Page.person(credit.id)) {
+            VStack(spacing: 4) {
+                PersonPicture(model: model, credit: credit).frame(width: 96, height: 96)
+                    .overlay { Circle().strokeBorder(.white.opacity(hovering ? 0.5 : 0), lineWidth: 1.5) }
+                    .padding(.bottom, 6)
+                Text(credit.name).font(.body.weight(.medium)).lineLimit(2).minimumScaleFactor(0.85)
+                if let role = credit.role { Text(role).font(.callout).foregroundStyle(.secondary).lineLimit(2) }
+            }
+            .multilineTextAlignment(.center)
+            .frame(width: 116)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.15), value: hovering)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([credit.name, credit.role.map { "as \($0)" }].compactMap { $0 }.joined(separator: " "))
+        .accessibilityHint("Shows their films and shows in your library")
+        .accessibilityAddTraits(.isLink)
+    }
+}
+
+/// Their photo in a circle, or their initials.
+private struct PersonPicture: View {
+    let model: LibraryModel
+    let credit: Credit
+    @State private var photo: NSImage?
+
+    var body: some View {
+        Circle().fill(LinearGradient(colors: [Color(white: 0.2), Color(white: 0.12)], startPoint: .top, endPoint: .bottom))
+            .overlay {
+                if let photo {
+                    // (Faces sit in the upper part of a portrait.)
+                    Color.clear.overlay(alignment: .top) { Image(nsImage: photo).resizable().aspectRatio(contentMode: .fill) }.transition(.opacity)
+                } else {
+                    GeometryReader { box in
+                        Text(initials).font(.system(size: box.size.width * 0.32, weight: .medium)).foregroundStyle(.white.opacity(0.45))
+                            .frame(width: box.size.width, height: box.size.height)
+                    }
+                }
+            }
+            .clipShape(Circle())
+            .task(id: credit.picture) {
+                let found = await model.pictures.art("person-" + credit.id, from: credit.picture, longestSide: 280)
+                withAnimation(.easeOut(duration: 0.2)) { photo = found }
+            }
+    }
+
+    private var initials: String {
+        let words = credit.name.split(separator: " ")
+        return [words.first, words.count > 1 ? words.last : nil].compactMap { $0?.first.map(String.init) }.joined()
+    }
+}
+
+// MARK: - A page's parts
+
+/// A title's page: the picture and the words over it, the story with the details beside it (or under it
+/// in a narrow window), shelves, and where it is.
+private struct TitlePage<Hero: View, Words: View, Details: View, Shelves: View, Foot: View>: View {
+    @ViewBuilder let hero: Hero
+    @ViewBuilder let story: Words
+    @ViewBuilder let details: Details
+    @ViewBuilder let shelves: Shelves
+    @ViewBuilder let foot: Foot
+    @State private var width: CGFloat = 950
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                hero
+                VStack(alignment: .leading, spacing: 34) {
+                    let beside = width > 820
+                    let layout = beside ? AnyLayout(HStackLayout(alignment: .top, spacing: 56)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 22))
+                    layout {
+                        VStack(alignment: .leading, spacing: 22) { story }.frame(maxWidth: 640, alignment: .leading)
+                        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 9) { details }
+                            .frame(maxWidth: beside ? 340 : 640, alignment: .leading)
+                    }
+                    .padding(.horizontal, ShelfSize.margin)
+                    shelves
+                    VStack(alignment: .leading, spacing: 4) { foot }.padding(.horizontal, ShelfSize.margin)
+                }
+                .padding(.top, 14)
+                .padding(.bottom, 36)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .ignoresSafeArea(.container, edges: .top)
+        .scrollEdgeEffectStyle(.soft, for: .top)
+        .background(Color.night) // a page opened from a card has no background of its own
+    }
+}
+
+/// The story, and other sites' scores under it when the viewer has them (Settings).
+private struct Story: View {
+    let entry: LibraryEntry
+    let plot: String?
+
+    var body: some View {
+        if let plot {
+            Text(plot).font(.title3).foregroundStyle(.white.opacity(0.88)).lineSpacing(4).textSelection(.enabled)
+        }
+        if entry.info.scores.count > 1 {
+            HStack(alignment: .top, spacing: 30) {
+                ForEach(entry.info.scores.filter { $0.site != .popcorn }) { score in
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(score.text).font(.title2.weight(.semibold))
+                        Text(score.site.name).font(.callout).foregroundStyle(.secondary)
+                    }
+                    .fixedSize()
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(score.spoken)
+                }
+            }
+        }
+    }
+}
+
+/// "Picture  4K · Dolby Vision", in the details' two columns.
+private struct Fact: View {
+    let name: String, value: String
+
+    init(_ name: String, _ value: String) { (self.name, self.value) = (name, value) }
+
+    var body: some View {
+        GridRow {
+            Text(name).foregroundStyle(.secondary).gridColumnAlignment(.leading)
+            Text(value).foregroundStyle(.white.opacity(0.88)).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.body)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The directors or creators, each a way to their other films.
+private struct Makers: View {
+    let title: String
+    let people: [Credit]
+
+    var body: some View {
+        if !people.isEmpty {
+            GridRow {
+                Text(title).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(people.prefix(3)) { person in
+                        NavigationLink(value: LibraryModel.Page.person(person.id)) { Text(person.name).underlined() }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Shows their films and shows in your library")
+                    }
+                }
+            }
+            .font(.body)
+        }
+    }
+}
+
+private struct UnderlineOnHover: ViewModifier {
+    @State private var hovering = false
+    func body(content: Content) -> some View {
+        content.foregroundStyle(hovering ? Color.lamp : .white.opacity(0.88)).onHover { hovering = $0 }.pointerStyle(.link)
+    }
+}
+
+private extension View {
+    func underlined() -> some View { modifier(UnderlineOnHover()) }
+}

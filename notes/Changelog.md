@@ -5,6 +5,8 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 ## 1.4 · being built
 
 - Tunnel keeps itself up to date: with your yes, a new version downloads quietly and one line in the sidebar says "Relaunch to update". It goes in when you relaunch or quit, never over a film, and Settings > Privacy has the switches.
+- What's New in Tunnel, in the Help menu: what the version brought, in moving pictures. After an update, one line in the sidebar points to it. Every version is on the [website](https://tunnellabs.online/whats-new/).
+- "There's one more scene to come" and "Next" are easy to read over rolling credits.
 - Fixed: at the smallest window size the foot of the sidebar was cut off.
 
 ## 1.3 · 26 December 2026

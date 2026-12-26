@@ -48,6 +48,16 @@ enum ViewerMemory {
         set { defaults.set(newValue, forKey: "askedAboutUpdates") }
     }
 
+    /// The version whose news the viewer has seen, "1.4" (WhatsNew).
+    static var newsSeen: String? {
+        get { defaults.string(forKey: "newsSeen") }
+        set { defaults.set(newValue, forKey: "newsSeen") }
+    }
+    /// Whether this Mac had Tunnel before it opened just now: 1.4 notes it, and older versions leave these behind.
+    static var usedBefore: Bool {
+        openedBefore || ["SUHasLaunchedBefore", "SUEnableAutomaticChecks", "positions", "watched", "volume", "tmdbOn"].contains { defaults.object(forKey: $0) != nil }
+    }
+
     // MARK: Where each film stopped
 
     /// A film is known by its name and size, so a renamed or moved drive keeps its place.

@@ -3,6 +3,7 @@
 // compared with the original the recording was made from. Beside it, the same for the two easy
 // ways: showing both halves together (what Tunnel did before 1.2), and filling each half's
 // missing lines from the lines around them.
+import CoreImage
 import CoreMedia
 import CoreVideo
 import CTunnel
@@ -140,6 +141,26 @@ private struct Plane {
 }
 
 enum HalvesTest {
+    /// TUNNEL_SNAPSHOT_HALVES=<folder>, for What's New's picture of it (scripts/make-player-clips.sh): the film's
+    /// pictures as they were stored (stored-0000.png on) and as Tunnel shows them (made-0000.png on).
+    static func draw(_ film: String, to folder: URL) -> String {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let context = CIContext()
+        var counts: [String] = []
+        for (name, raw) in [("stored", true), ("made", false)] {
+            guard let reader = FilmReader(film, raw: raw) else { return "the film didn't open" }
+            var count = 0
+            while let frame = reader.next() {
+                let file = folder.appending(path: String(format: "%@-%04d.png", name, count))
+                try? context.writePNGRepresentation(of: CIImage(cvPixelBuffer: frame.image), to: file, format: .RGBA8,
+                                                    colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)
+                count += 1
+            }
+            counts.append("\(count) \(name)")
+        }
+        return "drew " + counts.joined(separator: ", ")
+    }
+
     /// Runs off the main thread; calls back on it with what it found and whether that's good.
     static func run(_ film: String, original: String, done: @escaping @MainActor ([(String, Bool)]) -> Void) {
         DispatchQueue.global(qos: .userInitiated).async {

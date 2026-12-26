@@ -1173,7 +1173,7 @@ private struct Choice: View {
 
 // MARK: - Look (D44)
 
-private extension Color {
+extension Color {
     /// The library's background: near-black, like a cinema.
     static let night = Color(red: 9 / 255, green: 9 / 255, blue: 11 / 255)
 }

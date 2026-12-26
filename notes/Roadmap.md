@@ -1,6 +1,6 @@
 # Roadmap
 
-Tunnel 1.3 is out (26 December 2026): what it does, and what's coming. Bugs and requests live in [GitHub Issues](https://github.com/siddharthrath1999/Tunnel/issues).
+Tunnel 1.4 is out (26 December 2026): what it does, and what's coming. Bugs and requests live in [GitHub Issues](https://github.com/siddharthrath1999/Tunnel/issues).
 
 ## In Tunnel 1.0
 
@@ -20,8 +20,9 @@ Tunnel 1.3 is out (26 December 2026): what it does, and what's coming. Bugs and 
 | Make Subtitles in your language | Writes subtitles by listening, or translates a film's own, all on the Mac (D35) |
 | Private by design | No tracking and no accounts; any internet lookup is visible and can be switched off |
 | Folders on the Mac and drives | Add, change or remove any; a drive is looked through again when it's plugged in, any folder when you ask |
-| Film and show pages | Seasons, episodes, watched ticks, Resume and Start Over, and where each file is |
-| Search | Titles, stories and genres, across the whole library |
+| Film and show pages | Scores, story and cast, seasons, episodes, watched ticks, Resume and Start Over, and where each file is (D75) |
+| The library by keyboard | Arrow keys from poster to poster, Return to open or play, Escape to go back (D76) |
+| Search | Titles, stories, genres and people, across the whole library |
 | Resume where you left off | Every film keeps its place, Start Over sits beside every Resume, and your subtitle habit is learned |
 | Skip Intro and Skip Recap | Found by comparing a season's episodes; chapter names help |
 | Skip Credits and Up Next | Spots the end credits and counts down to the next episode |
@@ -37,7 +38,8 @@ Tunnel 1.3 is out (26 December 2026): what it does, and what's coming. Bugs and 
 | HDR10, HLG and Dolby Vision | Bright, accurate HDR, natural tone mapping on normal screens, Dolby Vision from MKV |
 | Instant open and seek | First frame in a blink; scrubbing feels immediate, even on external drives |
 | Picture in Picture | Native macOS Picture in Picture, subtitles included |
-| Updates itself | Tunnel > Check for Updates, and only updates signed by Tunnel install (D46) |
+| Updates itself | With your yes, each version downloads quietly and a line in the sidebar says when to relaunch; only updates signed by Tunnel install (D46, D73) |
+| What's New | Each version's news in moving pictures, in Tunnel and on the website (D74) |
 | Checked end to end | Thousands of damaged files, security and privacy, a long playback run (30 minutes, no drift) and accessibility, before leaving beta ([the check](Check%20for%201.0.md), D49) |
 
 ## Next, in this order
@@ -47,7 +49,7 @@ Tunnel 1.3 is out (26 December 2026): what it does, and what's coming. Bugs and 
 3. **1.1.1**: subtitles from Blu-rays, DVDs, TV recordings and DivX, and subtitle files that show in the player window (D58, D59). Out.
 4. **1.2**: speed and picture by picture, chapters on the timeline, TV recordings and DVDs without the comb, and fixing a wrong match (D60 to D64). Out.
 5. **1.3**: new films noticed by themselves, sound and subtitle choices remembered for each film and show, "What did they say?", films on network drives, and speed and power measured against VLC (D65 to D72). Out.
-6. **1.4**, the polish release: updates that look after themselves, What's New in pictures, Home and film pages with scores and cast, and every screen of the app and website polished (D73). In progress.
+6. **1.4**, the polish release: updates that look after themselves, What's New in pictures, Home and film pages with scores and cast, the library by keyboard, and every screen of the app and website polished (D73 to D77). Out.
 
 ## Later in 1.x
 

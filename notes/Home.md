@@ -2,7 +2,7 @@
 
 A free, open-source video player for Apple silicon Macs: a great player plus your own library, built from folders on your Mac, external drives and network drives.
 
-**Latest: 1.3 · 26 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.3.0), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
+**Latest: 1.4 · 26 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.4.0), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
 
 ## Where we are
 
@@ -40,7 +40,7 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] Speed and power measured against VLC (D71), and hidden controls that rest (D70)
   - [x] The full check for 1.3 passed (26 Dec)
   - [x] 1.3 out (26 Dec, D72)
-- [ ] 1.4, the polish release (D73), piece by piece:
+- [x] 1.4, the polish release (D73), piece by piece:
   - [x] The website's formats, calm and without logos (26 Dec)
   - [x] Updates that download themselves, with "Relaunch to update" (26 Dec)
   - [x] What's New in pictures, on the [website](https://tunnellabs.online/whats-new/) and in Tunnel (26 Dec, D74)
@@ -48,7 +48,7 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] Every screen of the app polished, at several sizes and by keyboard (26 Dec, D76)
   - [x] What's New's stories and the website's library pictures for 1.4 (26 Dec); they go public with the release
   - [x] The full check for 1.4 passed (26 Dec). It found one crash, new in 1.3 and fixed: a film closed the moment it opened. Listening for an intro is slow on a drive another app keeps busy ([#15](https://github.com/siddharthrath1999/Tunnel/issues/15))
-  - [ ] 1.4 out
+  - [x] 1.4 out (26 Dec, D77)
 
 ## The notes
 

@@ -2,7 +2,7 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
-## 1.4 · being built
+## 1.4 · 26 December 2026
 
 - Tunnel keeps itself up to date: with your yes, a new version downloads quietly and one line in the sidebar says "Relaunch to update". It goes in when you relaunch or quit, never over a film, and Settings > About has the switches.
 - What's New in Tunnel, in the Help menu: what the version brought, in moving pictures. After an update, one line in the sidebar points to it. Every version is on the [website](https://tunnellabs.online/whats-new/).

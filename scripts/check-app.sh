@@ -48,6 +48,7 @@ run() { # copy, name, seconds at most, mode, probe, film
   # It quits by itself: any other end is a crash, or the time running out (142).
   if (( code == 0 && failed == 0 && passed > 0 )); then
     printf 'PASS  %-34s %s checks\n' "$2" "$passed"
+    grep -h '^qa: skip' "$log" | sed 's/^qa: /      /' || true
   elif (( code == 0 && failed == 0 )) && [[ "$2" == damaged* ]] && grep -q "self-test: can't play .*: It doesn't look like a film" "$log"; then
     printf 'PASS  %-34s says why it can’t open\n' "$2"
   else

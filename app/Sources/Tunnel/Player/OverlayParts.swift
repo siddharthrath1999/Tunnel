@@ -356,7 +356,7 @@ struct Scrubber: View {
         .frame(height: 28)
         .accessibilityElement()
         .accessibilityLabel("Playback position")
-        .accessibilityValue("\(timeText(model.time)) of \(timeText(model.duration))\(model.chapter(at: model.time)?.title.map { ", \($0)" } ?? "")")
+        .accessibilityValue("\(timeText(model.shownTime)) of \(timeText(model.duration))\(model.chapter(at: model.shownTime)?.title.map { ", \($0)" } ?? "")")
         .accessibilityAdjustableAction { direction in model.skip(direction == .increment ? model.skipSeconds : -model.skipSeconds) }
     }
 }
@@ -368,7 +368,7 @@ private struct ScrubberTrack: View {
     let width: CGFloat
 
     var body: some View {
-        let shown = model.scrubbing ?? model.seekTarget ?? model.time
+        let shown = model.scrubbing ?? model.seekTarget ?? model.shownTime
         let fraction = model.duration > 0 ? min(1, max(0, shown / model.duration)) : 0
         let active = pointer != nil || model.scrubbing != nil
         let thick: CGFloat = active ? 10 : 6
@@ -398,6 +398,7 @@ private struct ScrubberTrack: View {
                 .offset(x: width * fraction - 9)
         }
         .animation(.easeOut(duration: 0.18), value: active)
+        .animation(nil, value: model.controlsVisible) // (it caught up with the clock as the controls came: no movement)
     }
 
     private var markedStretches: [ClosedRange<Double>] {

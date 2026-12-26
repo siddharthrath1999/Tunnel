@@ -1,9 +1,10 @@
 // The one quiet line at the foot of the library's sidebar about Tunnel itself (D73): an update that's
-// ready, one that's out, or, once, whether Tunnel may keep itself up to date.
+// ready, one that's out, what the last one brought, or, once, whether Tunnel may keep itself up to date.
 import SwiftUI
 
 struct SidebarNews: View {
     private let news = Updates.shared.news
+    private let whatsNew = WhatsNew.shared
 
     var body: some View {
         Group {
@@ -12,6 +13,10 @@ struct SidebarNews: View {
                          help: "Tunnel \(version) is downloaded and ready") { Updates.shared.relaunch() }
             } else if news.asking {
                 UpdateQuestion()
+            } else if let version = whatsNew.fresh {
+                NewsLine(title: "New in \(version)", symbol: "sparkles", help: "See what this version brought", dismiss: { whatsNew.settled() }) {
+                    NSApp.sendAction(#selector(AppDelegate.showWhatsNew(_:)), to: nil, from: nil)
+                }
             } else if let version = news.found {
                 NewsLine(title: "Tunnel \(version) is out", symbol: "arrow.down.circle",
                          help: "See what’s new, and install it") { Updates.shared.checkForUpdates() }
@@ -21,6 +26,7 @@ struct SidebarNews: View {
         .animation(.easeOut(duration: 0.25), value: news.ready)
         .animation(.easeOut(duration: 0.25), value: news.found)
         .animation(.easeOut(duration: 0.25), value: news.asking)
+        .animation(.easeOut(duration: 0.25), value: whatsNew.fresh)
     }
 }
 
@@ -30,10 +36,28 @@ struct NewsLine: View {
     var detail: String?
     let symbol: String
     let help: String
+    /// Waves the line away, for one that's only good to know.
+    var dismiss: (() -> Void)?
     let action: () -> Void
     @State private var hovering = false
 
     var body: some View {
+        line
+            .overlay(alignment: .trailing) {
+                if let dismiss {
+                    Button(action: dismiss) {
+                        Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary)
+                            .frame(width: 28, height: 28).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.trailing, 3)
+                    .help("Dismiss")
+                    .accessibilityLabel("Dismiss")
+                }
+            }
+    }
+
+    private var line: some View {
         Button(action: action) {
             HStack(spacing: 8) {
                 Image(systemName: symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color.lamp)

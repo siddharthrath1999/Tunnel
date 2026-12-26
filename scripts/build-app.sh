@@ -26,6 +26,9 @@ printf 'APPL????' > "$app/Contents/PkgInfo"
 cp app/Resources/TMDB.svg app/Resources/Credits.html "$app/Contents/Resources/" # Credits.html: the About window's credits
 token_file="${TMDB_TOKEN_FILE:-$(cd .. && cd .. && pwd)/Keys and Secrets/tmdb-token.txt}"
 if [ -r "$token_file" ]; then cp "$token_file" "$app/Contents/Resources/tmdb-token"; chmod 644 "$app/Contents/Resources/tmdb-token"; else echo "note: no TMDB key, so this build can't fetch posters from TMDB"; fi
+# What's New (decision D74): the list the website's page is made from, and this version's pictures.
+mkdir -p "$app/Contents/Resources/WhatsNew"
+cp site/whats-new/releases.json app/Resources/WhatsNew/*.mp4 "$app/Contents/Resources/WhatsNew/"
 # Sparkle, the updater (decision D46): its framework, as Sparkle signed it, and its licence.
 mkdir -p "$app/Contents/Frameworks"
 ditto app/.build/release/Sparkle.framework "$app/Contents/Frameworks/Sparkle.framework"

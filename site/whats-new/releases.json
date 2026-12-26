@@ -1,0 +1,171 @@
+{
+  "about": "What each version of Tunnel brought. scripts/make-whats-new.py makes the website's page from this list, and the app shows its own version's stories from it (Help > What's New). In a story's text, [[W]] is a key; clips are in site/assets.",
+  "releases": [
+    {
+      "version": "1.3",
+      "date": "2026-12-26",
+      "summary": "It listens for the line you missed, and remembers what you picked.",
+      "stories": [
+        {
+          "title": "What did they say?",
+          "text": "Missed a line? Press [[W]]. Tunnel goes back ten seconds and plays them again with subtitles, which leave by themselves. If the film has none, your Mac listens and writes them, in the languages it knows.",
+          "clip": "player/said",
+          "still": 6,
+          "shape": "1280 / 534",
+          "alt": "Tears of Steel: two people argue on a bridge. The film goes back ten seconds, and this time their words show as subtitles",
+          "credit": "Tears of Steel",
+          "note": "the lines are what a Mac heard, not typed by us"
+        }
+      ],
+      "more": [
+        "New films join the library by themselves, a few seconds after the copy finishes. Films you move, delete or put back are noticed too.",
+        "Each film keeps the sound and subtitles you picked for it, and each show keeps them for every episode.",
+        "Films play from network drives: a NAS, or a folder another computer shares. Tunnel reads well ahead, and when the drive drops out it connects again and carries on.",
+        "Tunnel takes about half the processor time it did while a film plays with the controls hidden.",
+        "Fixed: Make Subtitles listens to the sound track you chose, not always the first.",
+        "Fixed: a film you closed stayed in memory until you quit Tunnel."
+      ]
+    },
+    {
+      "version": "1.2",
+      "date": "2026-12-26",
+      "summary": "More say over how a film plays, and old recordings that look right.",
+      "stories": [
+        {
+          "title": "Your own pace.",
+          "text": "Play from half speed to twice as fast, with voices at their own pitch. Pick a speed from the bar, or press [[<]] and [[>]]. The next episode keeps it.",
+          "clip": "player/speed",
+          "still": 3.7,
+          "shape": "1280 / 720",
+          "alt": "Caminandes 3: the pointer opens the row of speeds in the bar and picks one and a half, and the film runs faster",
+          "credit": "Caminandes 3: Llamigos"
+        },
+        {
+          "title": "Chapters, right on the timeline.",
+          "text": "Small gaps show where each chapter starts, and its name comes up under the pointer. [[⇧→]] goes to the next one, and [[⇧←]] to the one before.",
+          "clip": "player/chapters",
+          "still": 5,
+          "shape": "1280 / 536",
+          "alt": "Sprite Fright: the pointer runs along a timeline with chapters, and each chapter's name and picture show above it",
+          "credit": "Sprite Fright",
+          "note": "chapter names made up for the picture"
+        },
+        {
+          "title": "Old recordings, without the stripes.",
+          "text": "TV recordings and DVDs keep each picture in two halves, so moving edges used to look like a comb. Tunnel makes them whole again, and movement is as smooth as it was on television.",
+          "clip": "player/tv",
+          "shape": "16 / 9",
+          "alt": "A made-up TV recording with a line going across it: on one side the running text is torn into stripes, on the other it's clean",
+          "credit": "Sprite Fright",
+          "note": "left of the line as it’s stored, right of it in Tunnel, at half speed"
+        }
+      ],
+      "more": [
+        "Go through a film picture by picture, on and back, with [[.]] and [[,]]. Hold them to run.",
+        "Fix the Match: when a film or show got the wrong poster and story, choose the right one from its page.",
+        "Jump into the middle of a subtitle line in a heavy 4K film, and the line shows within a second.",
+        "Without the internet, Tunnel no longer asks for posters again and again.",
+        "Jumps in TV recordings and Blu-ray rips no longer show patches of the old picture."
+      ]
+    },
+    {
+      "version": "1.1.1",
+      "date": "2026-12-25",
+      "summary": "The subtitles that were missing.",
+      "more": [
+        "Subtitles from Blu-rays, DVDs, TV recordings and DivX films show, and so do .sup and .idx/.sub files beside a film.",
+        "Subtitle files show in the player window, not only in picture in picture.",
+        "MP4 films’ own subtitles show, and WebVTT subtitles inside MKV films.",
+        "Jump while a film is paused, and the line on screen there shows straight away."
+      ]
+    },
+    {
+      "version": "1.1",
+      "date": "2026-12-25",
+      "summary": "Past the credits, and almost any file you have.",
+      "stories": [
+        {
+          "title": "Skip the credits, not the last scene.",
+          "text": "A button shows when a film’s credits start. If there’s one more scene after them, Tunnel says so and takes you straight there.",
+          "clip": "player/skip-credits",
+          "still": 3.5,
+          "shape": "1280 / 534",
+          "alt": "Tears of Steel's credits roll, a line says there's one more scene to come, and a click on Skip to Scene goes to it",
+          "credit": "Tears of Steel"
+        }
+      ],
+      "more": [
+        "Plays WebM (VP9 and VP8), AV1 on every Apple silicon Mac, MPEG-2, Xvid and DivX, Windows Media, ProRes, Motion JPEG and Flash.",
+        "Opens .wmv, .asf, .mpg, .vob, .divx and .flv files.",
+        "Plays uncompressed sound from Blu-rays and DVDs, and Windows Media sound.",
+        "A film you close during its credits counts as watched."
+      ]
+    },
+    {
+      "version": "1.0.1",
+      "date": "2026-12-24",
+      "summary": "No more sound over a black picture.",
+      "more": [
+        "TS and M2TS files (TV recordings, Blu-ray rips) and H.264 in AVI files show their picture.",
+        "When a film can’t play yet, Tunnel says so, and why.",
+        "TV recordings start at 0:00, and jumps in them land on a clean picture.",
+        "A folder added through a shortcut to another drive brings its films in."
+      ]
+    },
+    {
+      "version": "1.0",
+      "date": "2026-12-18",
+      "summary": "Out of beta: a player that keeps out of the way, and a library made of your own folders.",
+      "stories": [
+        {
+          "title": "Your folders, as a library.",
+          "text": "Point Tunnel at a folder or a drive, and your films get posters, stories and a place on Home. Unplug the drive and everything waits for it.",
+          "clip": "loops/library",
+          "shape": "1180 / 760",
+          "alt": "Tunnel's library: Home with Continue Watching, the films by their posters, and a show's page",
+          "made": "Films and art made up for the picture"
+        },
+        {
+          "title": "Straight past the intro.",
+          "text": "Tunnel listens across a season to find each episode’s intro, then offers to skip it. Always in the same corner, and one click.",
+          "clip": "loops/skip",
+          "shape": "16 / 9",
+          "alt": "A click on Skip Intro jumps past an episode's intro",
+          "made": "The Cartographers, a show we made up"
+        },
+        {
+          "title": "The next episode is ready.",
+          "text": "When the credits roll, Up Next counts down ten seconds. Let it, or stay for the credits.",
+          "clip": "player/upnext",
+          "shape": "16 / 9",
+          "alt": "As the credits of Caminandes 2 roll, the Next episode button fills up",
+          "credit": "Caminandes 2: Gran Dillama"
+        },
+        {
+          "title": "Subtitles back in step.",
+          "text": "Running early or late? Sync to the Speech listens to the film and moves every line to where the voices are.",
+          "clip": "loops/sync",
+          "shape": "16 / 9",
+          "alt": "Subtitles that come 2.4 seconds early are moved back in step with the voices from the Audio and Subtitles panel",
+          "made": "Midnight Ferry, a film we made up"
+        },
+        {
+          "title": "None in your language? Your Mac makes them.",
+          "text": "Tunnel translates the subtitles a film has, or listens and writes them. All of it happens on your Mac.",
+          "clip": "loops/make",
+          "shape": "16 / 9",
+          "alt": "A film with only Spanish subtitles: Tunnel translates them into English on the Mac",
+          "made": "Signal Fires, a film we made up"
+        }
+      ],
+      "more": [
+        "HDR10, HLG and Dolby Vision, on the Mac’s own video hardware.",
+        "Preview pictures on the timeline, and when the film will end.",
+        "Carry on where you left off, or start over.",
+        "Styled subtitles, drawn the way their makers drew them.",
+        "Updates inside the app, only when signed by Tunnel.",
+        "No account and no tracking. Tunnel goes online only when you let it."
+      ]
+    }
+  ]
+}

@@ -2,6 +2,13 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D74 · What's New, in pictures
+26 Dec 2026 · Design. One list (`site/whats-new/releases.json`) holds every version since 1.0: a heading, two plain sentences and a moving picture for what matters, and short lines for the rest. The website's page is made from it, and Tunnel carries it too, with small copies of its own version's pictures, so its window needs no internet.
+
+- **Real pictures only:** Tunnel draws its own player over the open films, and really listens for the lines in "What did they say?". A TV recording is shown as it's stored and as Tunnel shows it, with a line between.
+- **After an update, one line in the sidebar**, "New in 1.4", never a window by itself. It goes once it's opened or waved away, and someone new to Tunnel never sees it. The window is always in the Help menu.
+- **Every release from now on** gets its stories in that list before it goes out (`docs/releasing.md`).
+
 ### D73 · What goes into 1.4: the polish release
 26 Dec 2026 · Project. The owner's list and their OK to the plan. The library and the website get finished, and people can see what's new; the player and the engine stay as they are.
 

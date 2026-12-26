@@ -629,6 +629,10 @@ enum SelfTest {
         if environment["TUNNEL_PROBE"] == "network" { return after(1) { Task { await NetworkTest.play(player) } } }
         if environment["TUNNEL_PROBE"] == "choices" { return after(1) { probeChoices(player) } }
         if environment["TUNNEL_PROBE"] == "chapters" { return after(1.5) { probeChapters(player) } }
+        if let folder = environment["TUNNEL_SNAPSHOT_HALVES"] {
+            print("qa: \(HalvesTest.draw(model.url.path, to: URL(filePath: folder)))")
+            return finish()
+        }
         if environment["TUNNEL_PROBE"] == "halves" {
             model.session.setPlaying(false)
             return HalvesTest.run(model.url.path, original: environment["TUNNEL_ORIGINAL"] ?? "") { results in
@@ -1661,6 +1665,7 @@ enum SelfTest {
         model.addFolders([demo.appendingPathComponent("Films"), demo.appendingPathComponent("Shows")]) {
             print("demo: \(model.films.count) films, \(model.shows.count) shows, \(model.continueWatching.count) to carry on")
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "updates" { return UpdatesTest.run(controller) }
+            if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "whatsnew" { WhatsNewTest.run() }
             guard let image = ProcessInfo.processInfo.environment["TUNNEL_DEMO_AWAY"] else { return }
             let attached = hdiutil(["attach", "-nobrowse", "-readonly", image])
             guard let mount = mountPoint(attached),
@@ -2869,7 +2874,7 @@ enum SelfTest {
         let filmFrames = environment["TUNNEL_MOTION_FRAMES"].map { URL(fileURLWithPath: $0) }
         let start = Double(environment["TUNNEL_MOTION_START"] ?? "")
         let width = 1280.0, height = Double(environment["TUNNEL_MOTION_HEIGHT"] ?? "") ?? 720
-        let windowed = ["film", "peek", "credits"].contains(scene)
+        let windowed = ["film", "peek", "credits", "speed", "chapters", "said", "skip-credits"].contains(scene)
         let frameCount = filmFrames.map { frames in
             ((try? FileManager.default.contentsOfDirectory(atPath: frames.path)) ?? [])
                 .filter { $0.hasPrefix("frame-") && $0.hasSuffix(".jpg") }.count
@@ -2901,6 +2906,7 @@ enum SelfTest {
             // The subtitle scenes: the panel and the action the pointer is on, the notice, and the
             // subtitles, raised clear of the bar while it shows.
             var panel = 0.0; var hovered: String?; var notice = 0.0; var caption = 0.0; var lift = 0.0
+            var speeds = 0.0 // the row of speeds over its button
         }
         func ease(_ x: Double) -> Double { let t = min(max(x, 0), 1); return t * t * (3 - 2 * t) }
         func ramp(_ t: Double, _ a: Double, _ b: Double) -> Double { ease((t - a) / (b - a)) }
@@ -2970,9 +2976,61 @@ enum SelfTest {
 
             """
 
+        // The stories of What's New (scripts/make-player-clips.sh), over films that jump or speed up:
+        // how far into their pictures each is after `t` seconds.
+        var film: (Double) -> Double = { $0 }
+        let speedButton = CGPoint(x: 969, y: barY)
+        let speedRow = Double(PlayerModel.speeds.count) * 60 - 4
+        let fasterAt = PlayerModel.speeds.firstIndex(of: 1.5) ?? 0
+        let faster = CGPoint(x: speedButton.x - speedRow / 2 + Double(fasterAt) * 60 + 28, y: height - 137)
+        let asked = 4.0, credits = 4.6 // when the viewer asks what they said; when they skip the credits
+
         let length: Double
         let beat: (Double) -> Beat
         switch scene {
+        case "speed":
+            length = 11
+            film = { t in t < 3.55 ? t : 3.55 + (t - 3.55) * 1.5 }
+            beat = { t in
+                var b = Beat(preview: OverlayPreview())
+                if t < 0.5 || t >= 9.6 { b.preview = nil }
+                b.opacity = ramp(t, 0.5, 0.9) * (1 - ramp(t, 9.2, 9.6))
+                b.speeds = ramp(t, 2.15, 2.35) * (1 - ramp(t, 4.6, 4.9))
+                if t >= 0.9 && t < 6 {
+                    let start = CGPoint(x: 760, y: height * 0.45), away = CGPoint(x: faster.x - 160, y: faster.y - 130)
+                    b.cursor = t < 2.4 ? glide(start, speedButton, ramp(t, 0.9, 1.9))
+                        : t < 3.9 ? glide(speedButton, faster, ramp(t, 2.5, 3.3)) : glide(faster, away, ramp(t, 4.0, 5.0))
+                    b.pressed = (t >= 2.0 && t < 2.15) || (t >= 3.45 && t < 3.6)
+                    b.pointer = 1 - ramp(t, 5.3, 5.8)
+                }
+                return b
+            }
+        case "said":
+            length = 13.5
+            film = { t in t < asked ? 10 + t : t - asked + 4 } // ten seconds back
+            beat = { t in
+                var b = Beat(preview: OverlayPreview(controlsHidden: true))
+                if t >= asked && t < asked + 1.3 { b.preview?.pulse = Pulse(kind: .sayAgain("What did they say?")) }
+                b.opacity = t < asked + 0.9 ? 1 : 1 - ramp(t, asked + 0.9, asked + 1.3)
+                b.caption = t < asked + 0.2 ? 0 : 1
+                return b
+            }
+        case "skip-credits":
+            length = 11
+            film = { t in t < credits ? t : t - credits + 5 } // (its pictures come in two parts)
+            beat = { t in
+                var b = Beat(preview: OverlayPreview(skip: PlayerModel.Skip(label: "Skip to Scene", note: "There’s one more scene to come"), controlsHidden: true))
+                if t < 1 || t >= credits { b.preview = nil }
+                b.opacity = ramp(t, 1, 1.4)
+                if t >= 1.8 && t < credits + 0.9 {
+                    let button = CGPoint(x: skipButton.x, y: height - 149)
+                    b.cursor = glide(CGPoint(x: 720, y: height * 0.5), button, ramp(t, 1.9, 3.4))
+                    b.pressed = t >= credits - 0.15 && t < credits
+                    b.pointer = 1 - ramp(t, credits + 0.4, credits + 0.9)
+                }
+                b.dip = t >= credits ? 0.8 * (1 - ramp(t, credits, credits + 0.45)) : 0
+                return b
+            }
         case "skip":
             length = 7
             beat = { t in
@@ -3031,7 +3089,7 @@ enum SelfTest {
                 b.opacity = ramp(t, 0.9, 1.3) * (1 - ramp(t, length - 2.3, length - 1.9))
                 return b
             }
-        case "peek":
+        case "peek", "chapters":
             length = Double(frameCount) / fps
             beat = { t in
                 var b = Beat(preview: OverlayPreview())
@@ -3079,6 +3137,12 @@ enum SelfTest {
         // The model's side of the subtitle scenes, frame by frame: the work's progress, then the
         // sync itself (making them swaps in a new session, between the two halves of the drawing).
         func prepare(_ t: Double) {
+            if scene == "speed" { model.setSpeed(t < 3.55 ? 1 : 1.5) }
+            if scene == "said", let start {
+                model.session.setSubtitleFrameSize(width: 1920, height: Int(height * 1.5))
+                _ = model.session.subtitleFrame(at: .zero)
+                caption = model.session.subtitleFrame(at: CMTime(seconds: start + film(t), preferredTimescale: 1000))
+            }
             guard scene == "sync" || scene == "make" else { return }
             if t >= 3.05 && t < 5.3 {
                 model.subtitleWork = SubtitleWork(title: scene == "sync" ? "Lining up with the speech…" : "Translating into \(viewer)…",
@@ -3161,6 +3225,22 @@ enum SelfTest {
                     .opacity(b.panel)
                     .frame(width: panelRight, height: panelBottom + 13, alignment: .bottomTrailing)
                 }
+                if b.speeds > 0 {
+                    VStack(spacing: 0) {
+                        SpeedMenu(model: model).fixedSize()
+                            .background {
+                                RoundedRectangle(cornerRadius: 18, style: .continuous).fill(panelFill)
+                                RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(.white.opacity(0.14), lineWidth: 1)
+                            }
+                        Arrow().fill(panelFill).frame(width: 24, height: 13).offset(y: -1)
+                    }
+                    .shadow(color: .black.opacity(0.4), radius: 18, y: 8)
+                    .scaleEffect(0.96 + 0.04 * b.speeds, anchor: .bottom)
+                    .opacity(b.speeds)
+                    .frame(width: speedRow + 24)
+                    .frame(height: height - 95, alignment: .bottom)
+                    .offset(x: speedButton.x - speedRow / 2 - 12)
+                }
                 if b.dip > 0 { Color.black.opacity(b.dip) }
                 if let cursor = b.cursor {
                     ZStack {
@@ -3179,7 +3259,7 @@ enum SelfTest {
             .environment(\.glassRendering, .drawn)
         }
 
-        let count = windowed ? frameCount : Int(length * fps)
+        let count = ["film", "peek", "chapters", "credits"].contains(scene) ? frameCount : Int(length * fps)
         func picture(_ index: Int) -> NSImage {
             guard let filmFrames else { return image }
             return NSImage(contentsOf: filmFrames.appendingPathComponent(String(format: "frame-%04d.jpg", index))) ?? image
@@ -3189,9 +3269,9 @@ enum SelfTest {
             prepare(t)
             if windowed {
                 model.touch() // the controls stay up while the scene wants them
-                if let start { model.showTimeForPictures(start + t) }
+                if let start { model.showTimeForPictures(start + film(t)) }
             }
-            let renderer = ImageRenderer(content: view(at: t, picture: picture(index)))
+            let renderer = ImageRenderer(content: view(at: t, picture: picture(Int((film(t) * fps).rounded()))))
             renderer.scale = 1.5
             guard let drawn = renderer.cgImage,
                   let jpeg = NSBitmapImageRep(cgImage: drawn).representation(using: .jpeg, properties: [.compressionFactor: 0.93])
@@ -3260,6 +3340,22 @@ enum SelfTest {
                 }
             case "peek":
                 renderAsking(0, asked: nil, then: finish)
+            case "chapters":
+                // (The open films have none of their own.)
+                let names = ["Into the Woods", "The Mushroom Ring", "Camp at Dusk", "The Elder Sprite", "Run"]
+                model.chapters = Chapter.forViewing(names.enumerated().map { i, name in
+                    Chapter(start: [0, 0.2, 0.37, 0.55, 0.74][i] * model.duration, end: 0, title: name)
+                }, duration: model.duration)
+                renderAsking(0, asked: nil, then: finish)
+            case "said":
+                // What this Mac really hears there, as when the film has no subtitles.
+                guard let start, let audio = model.session.audio else { return finish() }
+                Task {
+                    let cues = try? await SubtitleMaker.hear(model.url, stream: audio.index, locale: Locale(identifier: "en"), from: start, until: start + 15)
+                    print("qa: heard\n\(cues?.srt ?? "nothing")")
+                    addSubtitles(named: "heard.en.srt", cues?.srt ?? "", origin: .made)
+                    after(1.2) { render(0..<count, then: finish) }
+                }
             default:
                 render(0..<count, then: finish)
             }

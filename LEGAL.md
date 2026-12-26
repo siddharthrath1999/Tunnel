@@ -44,9 +44,9 @@ The website names formats in plain text too, since 1.4 (decision D73; from 15 to
 - **TVmaze** and **AniList** (from beta 5, decision D43): asked only when TMDB doesn't know a title, under the same switch and the same rules (only a title and year are sent; nothing is kept longer than six months). TVmaze's data is under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) and credited beside the switch and in the About window; AniList's API is free for apps earning under $150 a month, which Tunnel does. Neither needs a key.
 - **Subtitle websites:** none (decision D35). Tunnel makes and translates subtitles on the Mac with Apple's own speech recognition and translation; macOS downloads a language from Apple the first time, after asking.
 
-## Film clips on the website
+## Film clips on the website and in What's New
 
-The website shows short, silent clips (10 to 15 seconds) from Blender Studio's open films, cut from the copies that `scripts/fetch-open-films.sh` fetches from Blender's own video site, video.blender.org: plain by `scripts/make-film-clips.sh`, and with Tunnel's own player drawn over them, by the app itself, by `scripts/make-player-clips.sh`. Each film is shared under a Creative Commons Attribution licence, which allows this with credit. The clips are shortened and have no sound, and they leave out the films' title logos, which the licences don't cover.
+The website shows short, silent clips (10 to 15 seconds) from Blender Studio's open films, cut from the copies that `scripts/fetch-open-films.sh` fetches from Blender's own video site, video.blender.org: plain by `scripts/make-film-clips.sh`, and with Tunnel's own player drawn over them, by the app itself, by `scripts/make-player-clips.sh`. Each film is shared under a Creative Commons Attribution licence, which allows this with credit. The clips are shortened and have no sound, and they leave out the films' title logos, which the licences don't cover. Tunnel's own What's New window shows small copies of some of them, with the same credit (`app/Resources/WhatsNew`).
 
 Credit: **(CC) Blender Foundation | [studio.blender.org](https://studio.blender.org)**
 

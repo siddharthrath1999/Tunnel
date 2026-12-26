@@ -332,6 +332,7 @@ private struct CornerCard: View {
                     Button { model.takeSkip() } label: { Text(skip.label).frame(minWidth: 96) }
                         .buttonStyle(PillButtonStyle())
                 }
+                    .background { if skip.note != nil { CornerShade() } }
                     .transition(.moving(.opacity.combined(with: .scale(scale: 0.9, anchor: .trailing)), reduced: reduceMotion))
             }
         }
@@ -342,6 +343,18 @@ private struct CornerCard: View {
         .padding(.bottom, PlayerModel.cornerBottom)
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: upNext != nil)
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: skip)
+    }
+}
+
+/// A soft darkness behind words that show over rolling credits, so the names under them don't run into them.
+private struct CornerShade: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 30)
+            .fill(.black.opacity(0.5))
+            .padding(.horizontal, -36)
+            .padding(.vertical, -18)
+            .blur(radius: 24)
+            .allowsHitTesting(false)
     }
 }
 
@@ -379,6 +392,7 @@ private struct UpNextCard: View {
                                     : "Next episode")
             }
         }
+        .background { CornerShade() }
     }
 }
 

@@ -1,0 +1,275 @@
+<!doctype html>
+<!-- Made by scripts/make-whats-new.py from releases.json: change those, not this page. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="canonical" href="https://tunnellabs.online/whats-new/">
+  <!-- The old address, on GitHub Pages, sends people here. Its list of versions stays put: Tunnel reads it there (D55). -->
+  <script>if (location.hostname.endsWith(".github.io")) location.replace("https://tunnellabs.online/whats-new/" + location.search + location.hash);</script>
+  <title>What's new in Tunnel</title>
+  <meta name="description" content="What each version of Tunnel brought, shown in moving pictures from the app itself.">
+  <meta name="theme-color" content="#0a0a0c">
+  <link rel="icon" href="../assets/icon.png">
+  <meta property="og:title" content="What's new in Tunnel">
+  <meta property="og:description" content="What each version brought, shown in moving pictures from the app itself.">
+  <meta property="og:image" content="https://tunnellabs.online/assets/social.png">
+  <meta property="og:url" content="https://tunnellabs.online/whats-new/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="../assets/style.css?v=11">
+  <script>document.documentElement.classList.add("js"); setTimeout(() => { if (!window.tunnelReady) document.documentElement.classList.remove("js"); }, 2500);</script>
+  <script src="../assets/main.js?v=11" defer></script>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-download" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12.1 3.7c-.1 3.5.1 7.2-.1 11"/><path d="M7.5 10.5c1.6 1.5 3.1 3 4.6 4.5 1.5-1.5 3-3 4.5-4.4"/><path d="M4.7 15.9c-.1 1.5.1 3 .4 4.1 4.6.3 9.4.3 14-.1.3-1.3.4-2.7.3-4.1"/></g></symbol>
+    <symbol id="i-apple" viewBox="0 0 24 24"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></symbol>
+  </svg>
+
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="../" aria-label="Tunnel home"><img src="../assets/tunnel-small.svg" alt="Tunnel" width="110" height="32"></a>
+      <nav aria-label="Main">
+        <a href="../#player">Player</a>
+        <a href="../#films">Films</a>
+        <a href="../#library">Library</a>
+        <a href="../#private">Privacy</a>
+        <a href="../whats-new/">What’s New</a>
+        <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>GitHub</a>
+        <a class="download small" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.3.0/Tunnel-1.3.0.dmg"><svg aria-hidden="true"><use href="#i-apple"/></svg>Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="news-page wrap">
+    <div class="head">
+      <p class="eyebrow reveal">What’s new</p>
+      <h1 class="display reveal d1">See what each version brought.</h1>
+      <p class="lede reveal d2">Every picture here is Tunnel itself, playing.</p>
+      <nav class="jumps reveal d2" aria-label="Versions">
+        <a href="#v1-3">1.3</a>
+        <a href="#v1-2">1.2</a>
+        <a href="#v1-1">1.1</a>
+        <a href="#v1-0">1.0</a>
+      </nav>
+    </div>
+
+      <section class="release" id="v1-3">
+        <header class="reveal">
+          <p class="when">26 December 2026<b>Latest</b></p>
+          <h2 class="display">Tunnel 1.3</h2>
+          <p class="summary">It listens for the line you missed, and remembers what you picked.</p>
+        </header>
+        <article class="split">
+          <div class="copy reveal">
+            <h3 class="display">What did they say?</h3>
+            <p>Missed a line? Press <span class="ui">W</span>. Tunnel goes back ten seconds and plays them again with subtitles, which leave by themselves. If the film has none, your Mac listens and writes them, in the languages it knows.</p>
+          </div>
+          <figure class="reveal d1">
+            <div class="stage" style="--shape: 1280 / 534"><video src="../assets/player/said.mp4" poster="../assets/player/said.jpg" data-still="../assets/player/said-still.jpg" muted loop playsinline preload="none" aria-label="Tears of Steel: two people argue on a bridge. The film goes back ten seconds, and this time their words show as subtitles"></video></div>
+            <figcaption class="caption"><small><i>Tears of Steel</i> · Blender Studio · the lines are what a Mac heard, not typed by us</small></figcaption>
+          </figure>
+        </article>
+        <details class="every reveal"><summary>Also in 1.3</summary>
+          <ul class="list">
+            <li>New films join the library by themselves, a few seconds after the copy finishes. Films you move, delete or put back are noticed too.</li>
+            <li>Each film keeps the sound and subtitles you picked for it, and each show keeps them for every episode.</li>
+            <li>Films play from network drives: a NAS, or a folder another computer shares. Tunnel reads well ahead, and when the drive drops out it connects again and carries on.</li>
+            <li>Tunnel takes about half the processor time it did while a film plays with the controls hidden.</li>
+            <li>Fixed: Make Subtitles listens to the sound track you chose, not always the first.</li>
+            <li>Fixed: a film you closed stayed in memory until you quit Tunnel.</li>
+          </ul>
+          <p class="notes"><a href="https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.3.0">Release notes on GitHub</a></p>
+        </details>
+      </section>
+      <section class="release" id="v1-2">
+        <header class="reveal">
+          <p class="when">26 December 2026</p>
+          <h2 class="display">Tunnel 1.2</h2>
+          <p class="summary">More say over how a film plays, and old recordings that look right.</p>
+        </header>
+        <article class="split">
+          <div class="copy reveal">
+            <h3 class="display">Your own pace.</h3>
+            <p>Play from half speed to twice as fast, with voices at their own pitch. Pick a speed from the bar, or press <span class="ui">&lt;</span> and <span class="ui">&gt;</span>. The next episode keeps it.</p>
+          </div>
+          <figure class="reveal d1">
+            <div class="stage" style="--shape: 1280 / 720"><video src="../assets/player/speed.mp4" poster="../assets/player/speed.jpg" data-still="../assets/player/speed-still.jpg" muted loop playsinline preload="none" aria-label="Caminandes 3: the pointer opens the row of speeds in the bar and picks one and a half, and the film runs faster"></video></div>
+            <figcaption class="caption"><small><i>Caminandes 3: Llamigos</i> · Blender Studio</small></figcaption>
+          </figure>
+        </article>
+        <article class="split flip">
+          <div class="copy reveal">
+            <h3 class="display">Chapters, right on the timeline.</h3>
+            <p>Small gaps show where each chapter starts, and its name comes up under the pointer. <span class="ui">⇧→</span> goes to the next one, and <span class="ui">⇧←</span> to the one before.</p>
+          </div>
+          <figure class="reveal d1">
+            <div class="stage" style="--shape: 1280 / 536"><video src="../assets/player/chapters.mp4" poster="../assets/player/chapters.jpg" data-still="../assets/player/chapters-still.jpg" muted loop playsinline preload="none" aria-label="Sprite Fright: the pointer runs along a timeline with chapters, and each chapter&#x27;s name and picture show above it"></video></div>
+            <figcaption class="caption"><small><i>Sprite Fright</i> · Blender Studio · chapter names made up for the picture</small></figcaption>
+          </figure>
+        </article>
+        <article class="split">
+          <div class="copy reveal">
+            <h3 class="display">Old recordings, without the stripes.</h3>
+            <p>TV recordings and DVDs keep each picture in two halves, so moving edges used to look like a comb. Tunnel makes them whole again, and movement is as smooth as it was on television.</p>
+          </div>
+          <figure class="reveal d1">
+            <div class="stage" style="--shape: 16 / 9"><video src="../assets/player/tv.mp4" poster="../assets/player/tv.jpg" data-still="../assets/player/tv-still.jpg" muted loop playsinline preload="none" aria-label="A made-up TV recording with a line going across it: on one side the running text is torn into stripes, on the other it&#x27;s clean"></video></div>
+            <figcaption class="caption"><small><i>Sprite Fright</i> · Blender Studio · left of the line as it’s stored, right of it in Tunnel, at half speed</small></figcaption>
+          </figure>
+        </article>
+        <details class="every reveal"><summary>Also in 1.2</summary>
+          <ul class="list">
+            <li>Go through a film picture by picture, on and back, with <span class="ui">.</span> and <span class="ui">,</span>. Hold them to run.</li>
+            <li>Fix the Match: when a film or show got the wrong poster and story, choose the right one from its page.</li>
+            <li>Jump into the middle of a subtitle line in a heavy 4K film, and the line shows within a second.</li>
+            <li>Without the internet, Tunnel no longer asks for posters again and again.</li>
+            <li>Jumps in TV recordings and Blu-ray rips no longer show patches of the old picture.</li>
+          </ul>
+          <p class="notes"><a href="https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.2.0">Release notes on GitHub</a></p>
+        </details>
+      </section>
+      <section class="release small" id="v1-1-1">
+        <header class="reveal">
+          <p class="when">25 December 2026</p>
+          <h2 class="display">Tunnel 1.1.1</h2>
+          <p class="summary">The subtitles that were missing.</p>
+        </header>
+        <div class="reveal d1">
+          <ul class="list">
+            <li>Subtitles from Blu-rays, DVDs, TV recordings and DivX films show, and so do .sup and .idx/.sub files beside a film.</li>
+            <li>Subtitle files show in the player window, not only in picture in picture.</li>
+            <li>MP4 films’ own subtitles show, and WebVTT subtitles inside MKV films.</li>
+            <li>Jump while a film is paused, and the line on screen there shows straight away.</li>
+          </ul>
+          <p class="notes"><a href="https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.1.1">Release notes on GitHub</a></p>
+        </div>
+      </section>
+      <section class="release" id="v1-1">
+        <header class="reveal">
+          <p class="when">25 December 2026</p>
+          <h2 class="display">Tunnel 1.1</h2>
+          <p class="summary">Past the credits, and almost any file you have.</p>
+        </header>
+        <article class="split">
+          <div class="copy reveal">
+            <h3 class="display">Skip the credits, not the last scene.</h3>
+            <p>A button shows when a film’s credits start. If there’s one more scene after them, Tunnel says so and takes you straight there.</p>
+          </div>
+          <figure class="reveal d1">
+            <div class="stage" style="--shape: 1280 / 534"><video src="../assets/player/skip-credits.mp4" poster="../assets/player/skip-credits.jpg" data-still="../assets/player/skip-credits-still.jpg" muted loop playsinline preload="none" aria-label="Tears of Steel&#x27;s credits roll, a line says there&#x27;s one more scene to come, and a click on Skip to Scene goes to it"></video></div>
+            <figcaption class="caption"><small><i>Tears of Steel</i> · Blender Studio</small></figcaption>
+          </figure>
+        </article>
+        <details class="every reveal"><summary>Also in 1.1</summary>
+          <ul class="list">
+            <li>Plays WebM (VP9 and VP8), AV1 on every Apple silicon Mac, MPEG-2, Xvid and DivX, Windows Media, ProRes, Motion JPEG and Flash.</li>
+            <li>Opens .wmv, .asf, .mpg, .vob, .divx and .flv files.</li>
+            <li>Plays uncompressed sound from Blu-rays and DVDs, and Windows Media sound.</li>
+            <li>A film you close during its credits counts as watched.</li>
+          </ul>
+          <p class="notes"><a href="https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.1.0">Release notes on GitHub</a></p>
+        </details>
+      </section>
+      <section class="release small" id="v1-0-1">
+        <header class="reveal">
+          <p class="when">24 December 2026</p>
+          <h2 class="display">Tunnel 1.0.1</h2>
+          <p class="summary">No more sound over a black picture.</p>
+        </header>
+        <div class="reveal d1">
+          <ul class="list">
+            <li>TS and M2TS files (TV recordings, Blu-ray rips) and H.264 in AVI files show their picture.</li>
+            <li>When a film can’t play yet, Tunnel says so, and why.</li>
+            <li>TV recordings start at 0:00, and jumps in them land on a clean picture.</li>
+            <li>A folder added through a shortcut to another drive brings its films in.</li>
+          </ul>
+          <p class="notes"><a href="https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.0.1">Release notes on GitHub</a></p>
+        </div>
+      </section>
+      <section class="release" id="v1-0">
+        <header class="reveal">
+          <p class="when">18 December 2026</p>
+          <h2 class="display">Tunnel 1.0</h2>
+          <p class="summary">Out of beta: a player that keeps out of the way, and a library made of your own folders.</p>
+        </header>
+        <article class="split">
+          <div class="copy reveal">
+            <h3 class="display">Your folders, as a library.</h3>
+            <p>Point Tunnel at a folder or a drive, and your films get posters, stories and a place on Home. Unplug the drive and everything waits for it.</p>
+          </div>
+          <figure class="reveal d1">
+            <div class="stage" style="--shape: 1180 / 760"><video src="../assets/loops/library.mp4" poster="../assets/loops/library.jpg" data-still="../assets/loops/library.jpg" muted loop playsinline preload="none" aria-label="Tunnel&#x27;s library: Home with Continue Watching, the films by their posters, and a show&#x27;s page"></video></div>
+            <figcaption class="caption"><small>Films and art made up for the picture</small></figcaption>
+          </figure>
+        </article>
+        <article class="split flip">
+          <div class="copy reveal">
+            <h3 class="display">Straight past the intro.</h3>
+            <p>Tunnel listens across a season to find each episode’s intro, then offers to skip it. Always in the same corner, and one click.</p>
+          </div>
+          <figure class="reveal d1">
+            <div class="stage" style="--shape: 16 / 9"><video src="../assets/loops/skip.mp4" poster="../assets/loops/skip.jpg" data-still="../assets/loops/skip-still.jpg" muted loop playsinline preload="none" aria-label="A click on Skip Intro jumps past an episode&#x27;s intro"></video></div>
+            <figcaption class="caption"><small>The Cartographers, a show we made up</small></figcaption>
+          </figure>
+        </article>
+        <article class="split">
+          <div class="copy reveal">
+            <h3 class="display">The next episode is ready.</h3>
+            <p>When the credits roll, Up Next counts down ten seconds. Let it, or stay for the credits.</p>
+          </div>
+          <figure class="reveal d1">
+            <div class="stage" style="--shape: 16 / 9"><video src="../assets/player/upnext.mp4" poster="../assets/player/upnext.jpg" data-still="../assets/player/upnext-still.jpg" muted loop playsinline preload="none" aria-label="As the credits of Caminandes 2 roll, the Next episode button fills up"></video></div>
+            <figcaption class="caption"><small><i>Caminandes 2: Gran Dillama</i> · Blender Studio</small></figcaption>
+          </figure>
+        </article>
+        <article class="split flip">
+          <div class="copy reveal">
+            <h3 class="display">Subtitles back in step.</h3>
+            <p>Running early or late? Sync to the Speech listens to the film and moves every line to where the voices are.</p>
+          </div>
+          <figure class="reveal d1">
+            <div class="stage" style="--shape: 16 / 9"><video src="../assets/loops/sync.mp4" poster="../assets/loops/sync.jpg" data-still="../assets/loops/sync-still.jpg" muted loop playsinline preload="none" aria-label="Subtitles that come 2.4 seconds early are moved back in step with the voices from the Audio and Subtitles panel"></video></div>
+            <figcaption class="caption"><small>Midnight Ferry, a film we made up</small></figcaption>
+          </figure>
+        </article>
+        <article class="split">
+          <div class="copy reveal">
+            <h3 class="display">None in your language? Your Mac makes them.</h3>
+            <p>Tunnel translates the subtitles a film has, or listens and writes them. All of it happens on your Mac.</p>
+          </div>
+          <figure class="reveal d1">
+            <div class="stage" style="--shape: 16 / 9"><video src="../assets/loops/make.mp4" poster="../assets/loops/make.jpg" data-still="../assets/loops/make-still.jpg" muted loop playsinline preload="none" aria-label="A film with only Spanish subtitles: Tunnel translates them into English on the Mac"></video></div>
+            <figcaption class="caption"><small>Signal Fires, a film we made up</small></figcaption>
+          </figure>
+        </article>
+        <details class="every reveal"><summary>Also in 1.0</summary>
+          <ul class="list">
+            <li>HDR10, HLG and Dolby Vision, on the Mac’s own video hardware.</li>
+            <li>Preview pictures on the timeline, and when the film will end.</li>
+            <li>Carry on where you left off, or start over.</li>
+            <li>Styled subtitles, drawn the way their makers drew them.</li>
+            <li>Updates inside the app, only when signed by Tunnel.</li>
+            <li>No account and no tracking. Tunnel goes online only when you let it.</li>
+          </ul>
+          <p class="notes"><a href="https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.0.0">Release notes on GitHub</a></p>
+        </details>
+      </section>
+
+    <p class="before reveal">Eight betas came before 1.0. Their notes are <a href="https://github.com/siddharthrath1999/Tunnel/releases">on GitHub</a>.</p>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <nav aria-label="More">
+        <a href="../">Tunnel home</a>
+        <a href="https://github.com/siddharthrath1999/Tunnel">Source code</a>
+        <a href="../whats-new/">What’s new</a>
+        <a href="https://github.com/siddharthrath1999/Tunnel/blob/main/LEGAL.md">Licences</a>
+      </nav>
+      <p>Tunnel is free and open source under the Mozilla Public License 2.0. This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
+    </div>
+  </footer>
+</body>
+</html>

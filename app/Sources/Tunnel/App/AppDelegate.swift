@@ -8,10 +8,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var players: [PlayerWindowController] = []
     private var library: LibraryWindowController?
     private var settings: SettingsWindowController?
+    private var whatsNew: WhatsNewWindowController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if SelfTest.enabled { ViewerMemory.resetForTests() }
         NSApp.mainMenu = MainMenu.make()
+        WhatsNew.shared.start() // (before the updater, whose first start would look like an older Tunnel's)
         Updates.shared.closeFilms = { [weak self] in self?.closeFilms() ?? true }
         Updates.shared.start() // in-app updates (D46): nothing goes out until the viewer agrees, or asks
         // The skip length in Settings names the Playback menu's items and the media keys' buttons.
@@ -138,6 +140,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     @objc func checkForUpdates(_ sender: Any?) { Updates.shared.checkForUpdates() }
     // Links that open in the viewer's browser.
+    @objc func showWhatsNew(_ sender: Any?) {
+        if whatsNew == nil { whatsNew = WhatsNewWindowController() }
+        whatsNew?.showWindow(nil)
+        WhatsNew.shared.settled()
+    }
     @objc func openWebsite(_ sender: Any?) { browse(Links.website) }
     @objc func openInstallGuide(_ sender: Any?) { browse(Links.install) }
     @objc func reportProblem(_ sender: Any?) { browse(Links.issues) }

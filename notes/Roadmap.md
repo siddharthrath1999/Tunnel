@@ -46,7 +46,7 @@ Tunnel 1.2 is out (26 December 2026): what it does, and what's coming. Bugs and 
 2. **1.1**: the pictures still missing (VP9 and VP8 in WebM, AV1 on every Mac, MPEG-2, Xvid and DivX, ProRes, Windows Media), Blu-ray's uncompressed sound (LPCM), .mpg, .wmv and .flv files, and Skip Credits for films (D56). Out.
 3. **1.1.1**: subtitles from Blu-rays, DVDs, TV recordings and DivX, and subtitle files that show in the player window (D58, D59). Out.
 4. **1.2**: speed and picture by picture, chapters on the timeline, TV recordings and DVDs without the comb, and fixing a wrong match (D60 to D64). Out.
-5. **1.3**: new films noticed by themselves, sound and subtitle choices remembered for each film and show, "What did they say?", films on network drives, and speed and power measured against VLC (D65). Being built.
+5. **1.3**: new films noticed by themselves, sound and subtitle choices remembered for each film and show, "What did they say?", films on network drives, and speed and power measured against VLC (D65). Built and checked; not out yet.
 
 ## Later in 1.x
 

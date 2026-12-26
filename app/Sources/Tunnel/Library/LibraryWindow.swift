@@ -162,11 +162,10 @@ private struct SidebarRow: View {
     var body: some View {
         HStack(spacing: 6) {
             Label {
-                Text(name).lineLimit(1).truncationMode(.middle).foregroundStyle(dimmed ? .secondary : .primary)
+                Text(name).fontWeight(chosen ? .semibold : .regular).lineLimit(1).truncationMode(.middle).foregroundStyle(dimmed ? .secondary : .primary)
             } icon: {
                 Image(systemName: symbol).foregroundStyle(dimmed ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.lamp))
             }
-            .fontWeight(chosen ? .semibold : .regular)
             if let count, count > 0 {
                 Spacer(minLength: 4)
                 Text("\(count)").font(.callout).monospacedDigit().foregroundStyle(.secondary)
@@ -586,7 +585,7 @@ private struct EntryCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { hovering = $0 }
+        .hovers($hovering)
         .accessibilityLabel(spoken(entry, model))
     }
 
@@ -707,7 +706,7 @@ struct PosterCard: View {
             if !entry.connected { NotConnected(drive: entry.drive) }
         }
         .contentShape(Rectangle())
-        .onHover { hovering = $0 }
+        .hovers($hovering)
     }
 }
 

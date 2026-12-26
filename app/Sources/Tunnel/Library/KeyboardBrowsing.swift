@@ -40,6 +40,27 @@ private struct Ring<Outline: Shape>: ViewModifier {
     }
 }
 
+/// A card lifts under the pointer, but not under one that's resting while the viewer goes by keyboard and the
+/// page moves beneath it.
+private struct Hovers: ViewModifier {
+    @Binding var hovering: Bool
+    @Environment(\.pickedStop) private var picked
+
+    func body(content: Content) -> some View {
+        content
+            .onContinuousHover { phase in
+                var over = false
+                if case .active = phase { over = NSEvent.mouseLocation != PageKeys.restingAt }
+                if hovering != over { hovering = over }
+            }
+            .onChange(of: picked) { if picked != nil { hovering = false } }
+    }
+}
+
+extension View {
+    func hovers(_ hovering: Binding<Bool>) -> some View { modifier(Hovers(hovering: hovering)) }
+}
+
 /// Where the ring is on each open page. One keeper for the whole window: the pages come and go.
 @MainActor @Observable
 final class PageKeys {
@@ -48,6 +69,8 @@ final class PageKeys {
     /// The ring shows from the first arrow key until the pointer clicks somewhere.
     var showing = false
     fileprivate(set) var picked: [LibraryModel.Page?: String] = [:]
+    /// Where the pointer was at the last arrow key: until it moves, nothing lifts under it.
+    static var restingAt: NSPoint?
     /// The next page to open was opened with Return.
     @ObservationIgnored fileprivate var openedByKeys = false
     @ObservationIgnored fileprivate var rows: [LibraryModel.Page?: () -> [[Stop]]] = [:]
@@ -104,6 +127,10 @@ extension LibraryWindowController {
             return true
         }
         let inSidebar = !model.keys.focused && window.firstResponder is NSOutlineView
+        if !inSidebar || event.keyCode == Keys.right { // the pointer steps aside until it's moved
+            PageKeys.restingAt = NSEvent.mouseLocation
+            NSCursor.setHiddenUntilMouseMoves(true)
+        }
         switch event.keyCode {
         case Keys.right where inSidebar: takePage()
         case Keys.escape: return model.back()

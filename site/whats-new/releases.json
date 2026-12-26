@@ -2,6 +2,50 @@
   "about": "What each version of Tunnel brought. scripts/make-whats-new.py makes the website's page from this list, and the app shows its own version's stories from it (Help > What's New). In a story's text, [[W]] is a key; clips are in site/assets.",
   "releases": [
     {
+      "version": "1.4",
+      "date": "2026-12-26",
+      "summary": "A library that tells you about its films, and updates that look after themselves.",
+      "stories": [
+        {
+          "title": "Know what you’re in for.",
+          "text": "Home and each film’s page now tell you what it’s about, how it scored, its age rating, and who made it. Click a face in the cast to see what else they’re in on your shelf.",
+          "clip": "library/titles",
+          "still": 4.5,
+          "shape": "1180 / 760",
+          "alt": "Tunnel’s Home, then the page of a film called Northbound: its title in its own lettering, score, year, length and age rating, then its story and the faces of its cast",
+          "made": "Our own made-up films"
+        },
+        {
+          "title": "Your shelf, from the arrow keys.",
+          "text": "Go from poster to poster with the arrow keys. [[Return]] opens or plays, [[Esc]] goes back, and [[⌘F]] finds films, shows and people.",
+          "clip": "library/keys",
+          "still": 2.4,
+          "shape": "1180 / 760",
+          "alt": "The Films page: an amber ring goes from poster to poster, opens Signal Fires, and comes back to where it was",
+          "made": "Our own made-up films"
+        },
+        {
+          "title": "Updates that look after themselves.",
+          "text": "Say yes once, and each new version downloads quietly. A line in the sidebar tells you when it’s ready. Relaunch when it suits you: it never interrupts a film.",
+          "clip": "library/updates",
+          "still": 4,
+          "shape": "960 / 618",
+          "alt": "The foot of Tunnel’s sidebar, close by: a line appears there that says Relaunch to update",
+          "made": "Our own made-up films"
+        }
+      ],
+      "more": [
+        "This page, and What’s New in Tunnel’s Help menu.",
+        "Home and film pages show the title as its own posters write it, and what the file holds: its picture, sound and subtitles.",
+        "Scores come from TMDB, if you let Tunnel look films up online. With a free MDBList key of your own, IMDb, Rotten Tomatoes, Metacritic and Letterboxd join them.",
+        "Your own NFO files, photos and artwork still come first.",
+        "Tunnel’s own amber in the sidebar, switches and buttons.",
+        "Specials come after a show’s last season.",
+        "Fixed: Cut, Copy and Paste work in the search and other text fields.",
+        "Fixed: choosing Films or Shows in the sidebar always goes there, also from a search or a film’s page."
+      ]
+    },
+    {
       "version": "1.3",
       "date": "2026-12-26",
       "summary": "It listens for the line you missed, and remembers what you picked.",

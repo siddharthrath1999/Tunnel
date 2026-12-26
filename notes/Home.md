@@ -46,7 +46,8 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] What's New in pictures, on the [website](https://tunnellabs.online/whats-new/) and in Tunnel (26 Dec, D74)
   - [x] Home and film pages with scores, cast and the title's own artwork (26 Dec, D75); the owner said yes to them
   - [x] Every screen of the app polished, at several sizes and by keyboard (26 Dec, D76)
-  - [ ] What's New's stories and the website's library pictures for 1.4
+  - [x] What's New's stories and the website's library pictures for 1.4 (26 Dec); they go public with the release
+  - [ ] The full check for 1.4
 
 ## The notes
 

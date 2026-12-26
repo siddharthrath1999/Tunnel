@@ -11,16 +11,54 @@ enum KeysTest {
         static let enter: (UInt16, String) = (36, "\r"), escape: (UInt16, String) = (53, "\u{1b}")
     }
 
-    /// For pictures: TUNNEL_DEMO_KEYS="right down down" goes that way from the sidebar.
+    /// For pictures: TUNNEL_DEMO_KEYS="right down down" goes that way from the sidebar. Moving pictures
+    /// (scripts/make-library-pictures.sh) also use wait:<seconds>, film:<title> and show:<title> (with _ for
+    /// a space), back, scroll:<points> and news (an update is ready). It prints when it starts and ends.
     static func press(_ names: String, _ controller: LibraryWindowController) {
         guard let window = controller.window else { return }
-        controller.takeSidebar()
+        let model = controller.model
         let keys = ["left": Key.left, "right": Key.right, "up": Key.up, "down": Key.down, "enter": Key.enter, "escape": Key.escape]
         Task { @MainActor in
-            for name in names.split(separator: " ") {
-                if let key = keys[String(name)] { press(key, [], in: window) }
-                try? await Task.sleep(for: .seconds(name == "enter" ? 1 : 0.3))
+            var moved = false
+            window.ignoresMouseEvents = true // the real pointer lights nothing up in a picture
+            PageKeys.restingAt = NSEvent.mouseLocation
+            for _ in 0..<20 where !window.isKeyWindow { NSApp.activate(); window.makeKeyAndOrderFront(nil); try? await Task.sleep(for: .seconds(0.5)) }
+            print("tour: ready")
+            fflush(stdout)
+            if names.contains("wait:") { try? await Task.sleep(for: .seconds(3.5)) } // the recorder gets going
+            print("tour: from \(ProcessInfo.processInfo.systemUptime)")
+            for step in names.split(separator: " ") {
+                if !window.isKeyWindow { print("tour: another window took the keyboard") }
+                let parts = step.split(separator: ":", maxSplits: 1).map { $0.replacingOccurrences(of: "_", with: " ") }
+                switch parts[0] {
+                case "wait": try? await Task.sleep(for: .seconds(Double(parts[1]) ?? 1))
+                case "film": if let film = model.films.first(where: { $0.title == parts[1] }) { model.pages.append(.film(film.id)) }
+                case "show": model.pages.append(.show(parts[1]))
+                case "back": model.back()
+                case "scroll": scroll(to: Double(parts[1]) ?? 0, in: window)
+                case "news": Updates.shared.news.pretendForTests("ready")
+                default:
+                    guard let key = keys[parts[0]] else { continue }
+                    if !moved { controller.takeSidebar() }
+                    moved = true
+                    press(key, [], in: window)
+                    try? await Task.sleep(for: .seconds(parts[0] == "enter" ? 1 : 0.3))
+                }
             }
+            print("tour: to \(ProcessInfo.processInfo.systemUptime)")
+            fflush(stdout)
+        }
+    }
+
+    /// The page in front glides to so many points from its top: the page is the tallest thing that scrolls.
+    private static func scroll(to down: Double, in window: NSWindow) {
+        func scrolls(_ view: NSView) -> [NSScrollView] { ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(scrolls) }
+        guard let page = window.contentView.map(scrolls)?.filter({ $0.frame.width > 500 && !$0.isHiddenOrHasHiddenAncestor })
+            .max(by: { ($0.documentView?.frame.height ?? 0) < ($1.documentView?.frame.height ?? 0) }) else { return }
+        NSAnimationContext.runAnimationGroup { motion in
+            motion.duration = 1.3
+            motion.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            page.contentView.animator().setBoundsOrigin(NSPoint(x: 0, y: down))
         }
     }
 

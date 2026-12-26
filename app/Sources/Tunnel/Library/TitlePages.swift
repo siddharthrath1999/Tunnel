@@ -280,7 +280,7 @@ private struct EpisodeRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { hovering = $0 }
+        .hovers($hovering)
         .animation(.easeOut(duration: 0.15), value: hovering)
         .contextMenu { EntryMenu(model: model, entry: entry) }
         .accessibilityLabel(spoken(entry, model))
@@ -375,7 +375,7 @@ private struct PersonCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { hovering = $0 }
+        .hovers($hovering)
         .animation(.easeOut(duration: 0.15), value: hovering)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([credit.name, credit.role.map { "as \($0)" }].compactMap { $0 }.joined(separator: " "))

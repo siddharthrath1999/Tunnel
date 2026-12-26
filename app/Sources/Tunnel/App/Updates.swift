@@ -22,9 +22,9 @@ final class UpdateNews {
     fileprivate(set) var asking = false
 
     /// For looking at the sidebar without a new version: TUNNEL_NEWS=ready, found or asking.
-    func pretendForTests() {
+    func pretendForTests(_ asked: String? = nil) {
         guard SelfTest.enabled else { return }
-        let wanted = ProcessInfo.processInfo.environment["TUNNEL_NEWS"]
+        let wanted = asked ?? ProcessInfo.processInfo.environment["TUNNEL_NEWS"]
         ready = wanted == "ready" ? "1.5" : nil
         found = wanted == "found" ? "1.5" : nil
         asking = wanted == "asking"

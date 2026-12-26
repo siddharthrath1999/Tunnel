@@ -1,6 +1,8 @@
-// Apple's own decoder, for when Tunnel needs the finished pictures before the screen gets them: to
-// draw captions into them (picture in picture), or to make whole pictures of a TV recording's
-// halves. Everything else goes to the screen compressed, and Apple decodes it there.
+// Apple's own decoder, on the Mac's video chip. Tunnel decodes H.264 and HEVC films with it and
+// hands the screen finished pictures in the order they're shown (D80): given them compressed,
+// AVSampleBufferDisplayLayer passes over whole groups of pictures stored out of order (seen on
+// macOS 27.2), and says it dropped none. It also lets Tunnel draw captions into the pictures
+// (picture in picture), and make whole ones of a TV recording's halves.
 import AVFoundation
 import CTunnel
 import VideoToolbox
@@ -42,10 +44,16 @@ final class AppleDecoder: FrameSource {
     private var decoding: CMVideoFormatDescription?
     private let attributes: CFDictionary
     private var compressed: [(sample: CMSampleBuffer, fields: UInt8)] = []
-    /// How many pictures can come before one that's shown ahead of them: so many wait for it.
-    private let reorder: Int
+    /// How many pictures can come before one that's shown ahead of them: so many wait for it. A film
+    /// that says fewer than it has shows itself by one that comes too late.
+    private var reorder: Int // guarded by `lock`
+    private var lastHandedOut = CMTime.invalid // so is this
     private var finishing = false
     private(set) var isOver = false
+    /// Where decoding starts in an HEVC film: pictures stored after the first full one can be built
+    /// on others from before it, which aren't there after a jump.
+    private var start = Start.next
+    private enum Start { case next, open, past }
 
     /// Several pictures are decoded at once, each on its own time. Guarded by `lock`:
     private let lock = NSCondition()
@@ -55,9 +63,15 @@ final class AppleDecoder: FrameSource {
     private var early: [Int: DecodedFrame?] = [:] // back before one that went in earlier
     private var decoded: [DecodedFrame] = [] // in the order they're shown
     private var failed = 0
+    private var isLost = false
     private static let mostAtOnce = 4
 
     var failures: Int { lock.lock(); defer { lock.unlock() }; return failed }
+
+    /// Whether macOS took the decoder away (it can, when the Mac sleeps or its video chip starts
+    /// over): what follows is built on pictures that are gone, so the film has to start again from
+    /// the last full one. Says so once.
+    func wasLost() -> Bool { lock.lock(); defer { isLost = false; lock.unlock() }; return isLost }
 
     init(_ info: TNStreamInfo) {
         reorder = Int(info.reorder)
@@ -82,6 +96,7 @@ final class AppleDecoder: FrameSource {
         compressed.removeAll()
         finishing = false
         isOver = false
+        start = .next
         lock.lock(); jumps += 1; lock.unlock() // (what's still in line is passed over)
         work.sync {
             if let decoder {
@@ -95,6 +110,8 @@ final class AppleDecoder: FrameSource {
         (sent, arrived) = (0, 0)
         early.removeAll()
         decoded.removeAll()
+        lastHandedOut = .invalid
+        isLost = false
     }
 
     func next(after target: CMTime?, until deadline: CFTimeInterval = .infinity) -> NextFrame {
@@ -103,6 +120,7 @@ final class AppleDecoder: FrameSource {
             let underWay = sent - arrived
             let isLast = finishing && compressed.isEmpty && underWay == 0
             let frame = decoded.count > (isLast ? 0 : reorder) ? decoded.removeFirst() : nil
+            if let frame { lastHandedOut = frame.pts }
             lock.unlock()
             if let frame {
                 // (One that's still on screen as a jump lands is shown.)
@@ -113,6 +131,7 @@ final class AppleDecoder: FrameSource {
             if CACurrentMediaTime() > deadline { return .later }
             if !compressed.isEmpty, underWay < Self.mostAtOnce {
                 let next = compressed.removeFirst()
+                if hasNothingToBuildOn(next.sample) { continue }
                 if let target, Self.isOver(next.sample, before: target), Self.isLeftAlone(next.sample) { continue }
                 decode(next.sample, fields: next.fields)
             } else if isLast {
@@ -133,37 +152,87 @@ final class AppleDecoder: FrameSource {
         return from.isValid && length.isValid && from + length <= target
     }
 
+    /// Whether the picture is built on ones from before the place decoding started at. HEVC marks
+    /// them; the first full picture that starts afresh ends them.
+    private func hasNothingToBuildOn(_ sample: CMSampleBuffer) -> Bool {
+        guard start != .past else { return false }
+        guard let slice = Self.slices(sample, first: true)?.first, Self.isHEVC(sample) else { start = .past; return false }
+        switch (slice.0 >> 1) & 63 {
+        case 16...21 where start == .next: start = .open
+        case 8, 9: return true
+        case 16...23: start = .past
+        default: break
+        }
+        return false
+    }
+
     /// Whether no other picture is built on this one, so that it needn't be decoded on the way to a
-    /// later one: often two of three, which makes jumps in TV recordings that much quicker. H.264
-    /// says so in the first byte of every slice; no, when in doubt.
+    /// later one: often half of them or more, which makes jumps that much quicker. Every slice says
+    /// so at its start; no, when in doubt.
     private static func isLeftAlone(_ sample: CMSampleBuffer) -> Bool {
-        guard let format = CMSampleBufferGetFormatDescription(sample), format.mediaSubType == .h264, let block = CMSampleBufferGetDataBuffer(sample) else { return false }
+        guard let slices = slices(sample), !slices.isEmpty else { return false }
+        guard isHEVC(sample) else { return slices.allSatisfy { $0.0 & 0x60 == 0 } }
+        // (HEVC says it for the pictures of its own layer: it holds for all of them in the highest.)
+        guard let format = CMSampleBufferGetFormatDescription(sample), let highest = highestLayer(format) else { return false }
+        return slices.allSatisfy { ($0.0 >> 1) & 63 < 16 && ($0.0 >> 1) & 1 == 0 && $0.1 & 7 == highest + 1 }
+    }
+
+    private static func isHEVC(_ sample: CMSampleBuffer) -> Bool {
+        let type = CMSampleBufferGetFormatDescription(sample)?.mediaSubType
+        return type?.rawValue == kCMVideoCodecType_HEVC || type?.rawValue == kCMVideoCodecType_DolbyVisionHEVC
+    }
+
+    /// The highest layer an HEVC film's pictures are stored in, from its setup.
+    private static func highestLayer(_ format: CMVideoFormatDescription) -> UInt8? {
+        var index = 0, count = 1
+        while index < count {
+            var bytes: UnsafePointer<UInt8>?, size = 0
+            guard CMVideoFormatDescriptionGetHEVCParameterSetAtIndex(format, parameterSetIndex: index, parameterSetPointerOut: &bytes, parameterSetSizeOut: &size,
+                                                                     parameterSetCountOut: &count, nalUnitHeaderLengthOut: nil) == noErr, let bytes else { return nil }
+            if size > 2, (bytes[0] >> 1) & 63 == 33 { return (bytes[2] >> 1) & 7 }
+            index += 1
+        }
+        return nil
+    }
+
+    /// The first two bytes of each of the picture's slices, or of the first alone.
+    private static func slices(_ sample: CMSampleBuffer, first: Bool = false) -> [(UInt8, UInt8)]? {
+        guard let format = CMSampleBufferGetFormatDescription(sample), let block = CMSampleBufferGetDataBuffer(sample) else { return nil }
+        let hevc = isHEVC(sample)
         var prefix: Int32 = 0, length = 0, bytes: UnsafeMutablePointer<CChar>?
-        guard CMVideoFormatDescriptionGetH264ParameterSetAtIndex(format, parameterSetIndex: 0, parameterSetPointerOut: nil, parameterSetSizeOut: nil,
-                                                                 parameterSetCountOut: nil, nalUnitHeaderLengthOut: &prefix) == noErr, prefix > 0,
+        let known = hevc
+            ? CMVideoFormatDescriptionGetHEVCParameterSetAtIndex(format, parameterSetIndex: 0, parameterSetPointerOut: nil, parameterSetSizeOut: nil,
+                                                                 parameterSetCountOut: nil, nalUnitHeaderLengthOut: &prefix)
+            : format.mediaSubType == .h264
+            ? CMVideoFormatDescriptionGetH264ParameterSetAtIndex(format, parameterSetIndex: 0, parameterSetPointerOut: nil, parameterSetSizeOut: nil,
+                                                                 parameterSetCountOut: nil, nalUnitHeaderLengthOut: &prefix)
+            : kCMFormatDescriptionError_InvalidParameter
+        guard known == noErr, prefix > 0,
               CMBlockBufferGetDataPointer(block, atOffset: 0, lengthAtOffsetOut: &length, totalLengthOut: nil, dataPointerOut: &bytes) == noErr,
-              length == CMBlockBufferGetDataLength(block), let bytes else { return false }
-        var at = 0, slices = 0
-        while at + Int(prefix) < length {
+              length == CMBlockBufferGetDataLength(block), let bytes else { return nil }
+        var at = 0, slices: [(UInt8, UInt8)] = []
+        while at + Int(prefix) + 1 < length {
             let size = (0..<Int(prefix)).reduce(0) { $0 << 8 | Int(UInt8(bitPattern: bytes[at + $1])) }
-            let head = UInt8(bitPattern: bytes[at + Int(prefix)])
-            if (1...5).contains(head & 31) {
-                guard head & 0x60 == 0 else { return false }
-                slices += 1
+            let head = (UInt8(bitPattern: bytes[at + Int(prefix)]), UInt8(bitPattern: bytes[at + Int(prefix) + 1]))
+            if hevc ? (head.0 >> 1) & 63 < 32 : (1...5).contains(head.0 & 31) {
+                slices.append(head)
+                if first { break }
             }
             at += Int(prefix) + size
         }
-        return slices > 0
+        return slices
     }
 
     /// Picture `number` is back, or was left out. Called wherever Apple's decoder happens to be.
-    private func take(_ number: Int, _ frame: DecodedFrame?, failed isFailure: Bool = false) {
+    private func take(_ number: Int, _ frame: DecodedFrame?, _ status: OSStatus) {
         lock.lock(); defer { lock.unlock() }
-        if isFailure { failed += 1 }
+        if status != noErr { failed += 1 }
+        if [kVTInvalidSessionErr, kVTVideoDecoderMalfunctionErr, kVTVideoDecoderRemovedErr].contains(status) { isLost = true }
         early[number] = .some(frame)
         while let next = early.removeValue(forKey: arrived) {
             arrived += 1
             guard let next else { continue }
+            if lastHandedOut.isValid, next.pts < lastHandedOut { reorder = min(16, reorder + 1) }
             let place = decoded.lastIndex { !($0.pts > next.pts) }.map { $0 + 1 } ?? 0
             decoded.insert(next, at: place)
         }
@@ -189,20 +258,27 @@ final class AppleDecoder: FrameSource {
         decoding = format
     }
 
+    /// For a test: the decoder is taken away once, at this picture after the start or a jump.
+    nonisolated(unsafe) private static var lostForTest: Int? = {
+        let environment = ProcessInfo.processInfo.environment
+        return environment["TUNNEL_SELFTEST"] == nil ? nil : environment["TUNNEL_LOSE_DECODER"].flatMap(Int.init)
+    }()
+
     private func decode(_ sample: CMSampleBuffer, fields: UInt8) {
         lock.lock(); let (number, jump) = (sent, jumps); sent += 1; lock.unlock()
         work.async { [self] in
             lock.lock(); let isWanted = jump == jumps; lock.unlock()
             guard isWanted else { return }
             if let format = CMSampleBufferGetFormatDescription(sample) { follow(format) }
-            guard let decoder else { return take(number, nil, failed: true) }
+            guard let decoder else { return take(number, nil, kVTCouldNotFindVideoDecoderErr) }
+            if number == Self.lostForTest { Self.lostForTest = nil; VTDecompressionSessionInvalidate(decoder) }
             let status = VTDecompressionSessionDecodeFrame(
                 decoder, sampleBuffer: sample, flags: [._EnableAsynchronousDecompression], infoFlagsOut: nil
             ) { [weak self] status, _, image, pts, duration in
                 let frame = image.map { DecodedFrame(image: $0, pts: pts, duration: duration, fields: fields) }
-                self?.take(number, status == noErr ? frame : nil, failed: status != noErr)
+                self?.take(number, status == noErr ? frame : nil, status)
             }
-            if status != noErr { take(number, nil, failed: true) } // (nothing comes back then)
+            if status != noErr { take(number, nil, status) } // (nothing comes back then)
         }
     }
 }

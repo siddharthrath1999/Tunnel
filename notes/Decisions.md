@@ -2,6 +2,20 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D80 · Every picture on screen
+27 Dec 2026 · Bug. The owner's *How To Be Single* lagged and froze. Ten of their fourteen films lost pictures: 14 to 23 a second reached the screen where 24 should.
+
+- **Why:** Tunnel handed H.264 and HEVC to Apple's renderer compressed (prototype 1). The renderer passes over groups of the pictures no other is built on, most of all in full screen, and counts none of them as dropped. Tunnel has handed films over this way since its first version.
+- **The fix:** Tunnel has Apple's decoder unpack every H.264 and HEVC picture (`AppleDecoder.swift`, until now only for TV recordings) and hands the renderer finished ones. It's the same video chip: processor use and memory stay about the same.
+- **Colours are unchanged:** compared picture by picture for ordinary films, HDR10, HLG and Dolby Vision 8.1 and 8.4. Dolby Vision profile 5 came out a little too bright, so it still goes over compressed, and may still lose pictures. So does AV1 on Macs with a decoder for it (M3 and later), which couldn't be tried here.
+- **Never write Dolby's notes onto a picture by hand.** A test that did ended the owner's whole session: macOS's window server stops at a note of the wrong kind.
+- **After a jump the clock waits** for the first picture from there, three seconds at most. On a busy drive it used to set off without it.
+- **Full screen:** Tunnel moves the window itself. macOS's own way held the picture still for 0.4 seconds each way. If the display it came from has been unplugged, macOS's own way finds the window a place. Not tried on a second display.
+- **Beside VLC:** all fourteen films play at 24 pictures a second in both, with no gap longer than 0.07 seconds in either.
+- **Why no test saw it:** they asked Apple's counters and Tunnel's own, and both said all was well. `scripts/check-smooth.sh` reads numbers written in the pictures off the screen, in full screen, in seventeen kinds of film. 1.4.1 fails it. No release goes out without it (`docs/releasing.md`).
+- **Tried and left out:** having macOS read a USB drive ahead. With the 2.7 seconds Tunnel already holds, nothing came late with it or without it.
+- **Not explained:** a damaged test film stopped for good once in 1.4.1. It never did it again, in 1.4.1 or since.
+
 ### D79 · Tunnel 1.4.1
 26 Dec 2026 · Release. On the owner's word ("Publish 1.4.1"). Version 1.4.1, build 16.
 

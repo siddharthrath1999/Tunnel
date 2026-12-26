@@ -133,12 +133,15 @@ final class Session: @unchecked Sendable {
     private var videoFormat: CMVideoFormatDescription?
     /// The engine's decoder, for a picture Apple can't decode on this Mac (then `videoFormat` is nil).
     private var pictures: PictureDecoder?
-    /// Apple's decoder, at work here rather than behind the screen: while captions are drawn into
-    /// the pictures, and for films whose pictures come in halves (TV recordings).
+    /// Apple's decoder, at work here rather than behind the screen, for every H.264 and HEVC film
+    /// (D80): given them compressed, the screen's own part passes over whole groups of the pictures
+    /// that are stored out of order, and counts none of them as lost.
     private var apple: AppleDecoder?
-    /// The finished pictures of whichever of the two there is. Without one, pictures go to the
-    /// screen compressed.
+    /// The finished pictures of whichever of the two there is. Without one (Dolby Vision
+    /// profile 5, and AV1 where the Mac's chip decodes it), pictures go to the screen compressed.
     private var decoded: WholePictures?
+    /// (A decoder that goes away again at once isn't started over and over.)
+    private var decoderLostAt = -CFTimeInterval.infinity
     private var wrapper = FrameWrapper()
     private var videoNow: TNStreamInfo?
     private var audioFormat: CMAudioFormatDescription?
@@ -519,10 +522,26 @@ final class Session: @unchecked Sendable {
     private func runClock(_ runs: Bool, at time: CMTime? = nil) {
         seekLock.lock(); clockRuns = runs; seekLock.unlock()
         if let time {
-            synchronizer.setRate(runs && !holding ? speed : 0, time: time)
+            synchronizer.setRate(runs && clockMayRun ? speed : 0, time: time)
         } else {
-            synchronizer.rate = runs && !holding ? speed : 0
+            synchronizer.rate = runs && clockMayRun ? speed : 0
         }
+    }
+
+    /// After a jump the clock waits for the first picture from there: on a busy drive it set off
+    /// without it, and all that should have shown meanwhile was passed over. On `queue`.
+    private var landing = false
+    private var clockMayRun: Bool { !holding && !landing }
+    private func waitForPicture() {
+        landing = video != nil
+        let mine = videoRun
+        // (A picture that's damaged there doesn't keep the sound waiting for good.)
+        queue.asyncAfter(deadline: .now() + 3) { [weak self] in if let self, mine == videoRun { land() } }
+    }
+    private func land() {
+        guard landing else { return }
+        landing = false
+        if isPlaying, !holding { synchronizer.rate = speed }
     }
     /// The first video frame's time: where the timeline starts.
     var startTime: CMTime { firstVideoTime ?? .zero }
@@ -560,7 +579,7 @@ final class Session: @unchecked Sendable {
     func setSpeed(_ value: Double) {
         queue.async { [self] in
             speed = Float(value)
-            if isPlaying, !holding { synchronizer.rate = speed }
+            if isPlaying, clockMayRun { synchronizer.rate = speed }
         }
     }
 
@@ -571,6 +590,7 @@ final class Session: @unchecked Sendable {
     func start(at seconds: Double? = nil, playing: Bool = true) {
         queue.async { [self] in
             if drive?.isNetwork == true { watchNetworkDrive() }
+            waitForPicture()
             if #available(macOS 27, *), usesReceivers {
                 synchronizer.delaysRateChangeUntilHasSufficientMediaData = true
                 let r = Receivers(synchronizer: synchronizer,
@@ -684,6 +704,7 @@ final class Session: @unchecked Sendable {
         // (Before the first picture is handed over: by the old clock it could be too late already,
         // and the ones after it would show instead.)
         synchronizer.setRate(0, time: target)
+        waitForPicture()
         if let subtitles, subtitle != nil { tn_subtitles_jumped(subtitles) }
         if let own = setAside?.track, setAside?.info != nil { tn_subtitles_jumped(own) }
         if let earlier {
@@ -701,7 +722,7 @@ final class Session: @unchecked Sendable {
             if video != nil { feed(video: true) }
             if audio != nil { feed(video: false) }
         }
-        synchronizer.setRate(playing && !holding ? speed : 0, time: target)
+        synchronizer.setRate(playing && clockMayRun ? speed : 0, time: target)
     }
 
     // MARK: Frame by frame
@@ -1046,14 +1067,25 @@ final class Session: @unchecked Sendable {
         }
     }
 
-    /// Starts a decoder here if the pictures are needed before the screen gets them.
+    /// Starts the decoder the film's pictures need here.
     private func chooseDecoder() {
         guard decoded == nil, let videoNow else { return }
-        if pictures == nil, videoFormat != nil, burnIn != nil || (videoNow.interlaced && !videoNow.has_dolby_vision) {
+        let storedInOrder = videoNow.codec == fourCC("av01")
+        // (Dolby Vision's own colours, profile 5, come out too bright from pictures decoded here.
+        // Never write Dolby's notes onto a picture by hand to mend that: one of the wrong kind
+        // brings down macOS's window server, and every open app with it.)
+        let dolbysOwnColours = videoNow.has_dolby_vision && videoNow.dv_bl_signal_compatibility_id == 0
+        if pictures == nil, videoFormat != nil, burnIn != nil || !(storedInOrder || dolbysOwnColours), !Self.handsOverCompressed {
             apple = AppleDecoder(videoNow)
         }
         if let decoder: any FrameSource = pictures ?? apple { decoded = WholePictures(decoder) }
     }
+
+    /// For comparing in a test: the way films were shown up to 1.4.1.
+    private static let handsOverCompressed: Bool = {
+        let environment = ProcessInfo.processInfo.environment
+        return environment["TUNNEL_SELFTEST"] != nil && environment["TUNNEL_PICTURES"] == "compressed"
+    }()
 
     func seek(by delta: Double) { seek(to: currentTime + delta) }
 
@@ -1067,6 +1099,7 @@ final class Session: @unchecked Sendable {
                 if let sample = nextSample(video: isVideo) {
                     continuation.resume(returning: .sample(sample))
                 } else if isVideo ? videoIsOver : endOfFile && pendingAudio.isEmpty {
+                    if isVideo { land() }
                     continuation.resume(returning: .finished)
                 } else {
                     continuation.resume(returning: .notYet)
@@ -1086,8 +1119,12 @@ final class Session: @unchecked Sendable {
         }
     }
 
-    func counted(video isVideo: Bool) {
-        queue.async { [self] in if isVideo { enqueuedVideo += 1 } else { enqueuedAudio += 1 } }
+    /// A receiver has taken a sample.
+    func counted(video isVideo: Bool, run counted: Int) {
+        queue.async { [self] in
+            if isVideo { enqueuedVideo += 1 } else { enqueuedAudio += 1 }
+            if isVideo, counted == videoRun { land() }
+        }
     }
 
     /// Starts reading and both renderers again from the current time (after
@@ -1314,7 +1351,7 @@ final class Session: @unchecked Sendable {
         if readAgain {
             reposition(to: time)
         } else {
-            if isPlaying { synchronizer.rate = speed }
+            if isPlaying, !landing { synchronizer.rate = speed }
             if !usesReceivers { requestData(); feed(video: true); feed(video: false) }
         }
     }
@@ -1335,8 +1372,9 @@ final class Session: @unchecked Sendable {
         while renderer.isReadyForMoreMediaData {
             guard let sample = nextSample(video: isVideo) else { break }
             renderer.enqueue(sample)
-            if isVideo { enqueuedVideo += 1 } else { enqueuedAudio += 1 }
+            if isVideo { enqueuedVideo += 1; land() } else { enqueuedAudio += 1 }
         }
+        if isVideo, videoIsOver { land() }
         if isVideo ? videoIsOver : endOfFile && pendingAudio.isEmpty {
             renderer.stopRequestingMediaData()
             if isVideo { requestingVideo = false } else { requestingAudio = false }
@@ -1362,10 +1400,10 @@ final class Session: @unchecked Sendable {
         if isVideo, decoded != nil {
             keep(sample)
         }
+        let until = (sample.presentationTimeStamp + (sample.duration.isValid ? sample.duration : .zero)).seconds
+        if until.isFinite, isVideo { handedOverTo.video = max(handedOverTo.video, until) }
+        if until.isFinite, !isVideo { handedOverTo.audio = max(handedOverTo.audio, until) }
         if drive?.isNetwork == true {
-            let until = (sample.presentationTimeStamp + (sample.duration.isValid ? sample.duration : .zero)).seconds
-            if until.isFinite, isVideo { handedOverTo.video = max(handedOverTo.video, until) }
-            if until.isFinite, !isVideo { handedOverTo.audio = max(handedOverTo.audio, until) }
             if isVideo { starved.video = false } else { starved.audio = false }
             jumpedTo = nil
         }
@@ -1385,6 +1423,12 @@ final class Session: @unchecked Sendable {
                     let failed = decoded.failures
                     let next = decoded.next(after: keepFrom ?? seekTarget, until: deadline)
                     for _ in failed..<decoded.failures { pictureFailed() }
+                    if apple?.wasLost() == true, CACurrentMediaTime() - decoderLostAt > 5 {
+                        decoderLostAt = CACurrentMediaTime()
+                        Trace.note("Apple's decoder was taken away: starting again at \(clockText(place))")
+                        restartHere()
+                        return nil
+                    }
                     switch next {
                     case .frame(let frame):
                         if let sample = makeSample(frame), !isEarly(sample) { return sample }
@@ -1740,6 +1784,7 @@ final class Session: @unchecked Sendable {
                 if let error = videoRenderer.error { parts.append("video error: \(error)") }
                 if let error = audioRenderer.error { parts.append("audio error: \(error)") }
             }
+            parts.append(String(format: "ahead: picture %.2f s, sound %.2f s", handedOverTo.video - currentTime, handedOverTo.audio - currentTime))
             completion(parts.joined(separator: " · "))
         }
     }

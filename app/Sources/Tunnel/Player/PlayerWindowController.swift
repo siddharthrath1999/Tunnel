@@ -257,6 +257,32 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         hideTitlebarStrip()
     }
     func windowDidFailToEnterFullScreen(_ window: NSWindow) { model.setFullScreen(false) }
+    // The window itself grows into full screen and back: macOS's own way ends on a still picture of
+    // it, and the film stood for 0.4 s each time.
+    func customWindowsToEnterFullScreen(for window: NSWindow) -> [NSWindow]? { [window] }
+    func customWindowsToExitFullScreen(for window: NSWindow) -> [NSWindow]? {
+        // (Where it was may be on a display that's been unplugged since: macOS finds a place then.)
+        guard let frameBefore, NSScreen.screens.contains(where: { $0.visibleFrame.intersects(frameBefore) }) else { return nil }
+        return [window]
+    }
+    func window(_ window: NSWindow, startCustomAnimationToEnterFullScreenWithDuration duration: TimeInterval) {
+        guard let screen = window.screen ?? NSScreen.main else { return }
+        frameBefore = window.frame
+        move(window, to: screen.frame, in: duration)
+    }
+    func window(_ window: NSWindow, startCustomAnimationToExitFullScreenWithDuration duration: TimeInterval) {
+        guard let frameBefore else { return }
+        move(window, to: frameBefore, in: duration)
+    }
+    private func move(_ window: NSWindow, to frame: NSRect, in duration: TimeInterval) {
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = duration
+            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            window.animator().setFrame(frame, display: true)
+        }
+    }
+    /// Where the window was before it filled the screen.
+    private var frameBefore: NSRect?
 
     func windowWillClose(_ notification: Notification) {
         if let pointerMonitor { NSEvent.removeMonitor(pointerMonitor) }

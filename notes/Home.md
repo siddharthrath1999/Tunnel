@@ -50,6 +50,7 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] The full check for 1.4 passed (26 Dec). It found one crash, new in 1.3 and fixed: a film closed the moment it opened. Listening for an intro is slow on a drive another app keeps busy ([#15](https://github.com/siddharthrath1999/Tunnel/issues/15))
   - [x] 1.4 out (26 Dec, D77)
 - [x] 1.4.1 out: pages in the library stay open when clicked (26 Dec, D78, D79)
+- [x] Every picture of a film on screen, and a check that counts them there (27 Dec, D80)
 
 ## The notes
 

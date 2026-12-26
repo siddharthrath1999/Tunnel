@@ -114,7 +114,7 @@ final class Receivers {
                         switch try await receiver.enqueue(CMReadySampleBuffer(unsafeBuffer: sample)) {
                         case .enqueued:
                             self?.set(video: true, "rendering")
-                            session.counted(video: true)
+                            session.counted(video: true, run: run)
                         case .enqueuedWithDecodeFailures(let errors):
                             self?.set(video: true, "rendering", problem: "decode failures: \(errors)")
                             session.pictureFailed()
@@ -156,7 +156,7 @@ final class Receivers {
                         switch try await receiver.enqueue(CMReadySampleBuffer(unsafeBuffer: sample)) {
                         case .enqueued:
                             self?.set(video: false, "rendering")
-                            session.counted(video: false)
+                            session.counted(video: false, run: run)
                         case .enqueuedWithSuggestedFlush(let reasons):
                             // For example new headphones: the audio already queued was
                             // rendered for the old output, so start again from here.

@@ -2,6 +2,11 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
+## 1.4 · being built
+
+- Tunnel keeps itself up to date: with your yes, a new version downloads quietly and one line in the sidebar says "Relaunch to update". It goes in when you relaunch or quit, never over a film, and Settings > Privacy has the switches.
+- Fixed: at the smallest window size the foot of the sidebar was cut off.
+
 ## 1.3 · 26 December 2026
 
 - New films join the library by themselves: copy one into a folder of yours, and it's there a few seconds after the copy finishes. Films you move, delete or put back are noticed too.

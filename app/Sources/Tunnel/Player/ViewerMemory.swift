@@ -5,9 +5,12 @@ import Foundation
 
 @MainActor
 enum ViewerMemory {
+    /// Lets several test copies run at once, each with settings, a library and pictures of its own.
+    nonisolated static let testSpace = ProcessInfo.processInfo.environment["TUNNEL_TEST_SPACE"].map { "-" + $0 } ?? ""
+
     static let defaults: UserDefaults = {
         if ProcessInfo.processInfo.environment["TUNNEL_SELFTEST"] != nil,
-           let tests = UserDefaults(suiteName: "app.tunnel.Tunnel.tests") {
+           let tests = UserDefaults(suiteName: "app.tunnel.Tunnel.tests" + testSpace) {
             return tests
         }
         return .standard
@@ -33,6 +36,16 @@ enum ViewerMemory {
     static var tmdbOn: Bool {
         get { defaults.bool(forKey: "tmdbOn") }
         set { defaults.set(newValue, forKey: "tmdbOn") }
+    }
+
+    /// Whether Tunnel has been opened before, and whether it has asked to keep itself up to date (Updates).
+    static var openedBefore: Bool {
+        get { defaults.bool(forKey: "openedBefore") }
+        set { defaults.set(newValue, forKey: "openedBefore") }
+    }
+    static var askedAboutUpdates: Bool {
+        get { defaults.bool(forKey: "askedAboutUpdates") }
+        set { defaults.set(newValue, forKey: "askedAboutUpdates") }
     }
 
     // MARK: Where each film stopped
@@ -197,7 +210,7 @@ enum ViewerMemory {
     /// Clears the test store, so every self-test starts from nothing.
     static func resetForTests() {
         guard defaults !== UserDefaults.standard else { return }
-        for key in ["volume", "positions", "watched", "upNextSetAside", "subtitleTimings", "tracks"] + Preferences.keys { defaults.removeObject(forKey: key) }
+        for key in ["volume", "positions", "watched", "upNextSetAside", "subtitleTimings", "tracks", "openedBefore", "askedAboutUpdates"] + Preferences.keys { defaults.removeObject(forKey: key) }
         cachedPositions = nil
         cachedWatched = nil
         cachedTracks = nil

@@ -2,6 +2,9 @@
 import AppKit
 
 setvbuf(stdout, nil, _IOLBF, 0)
+// The checks run copies with an identity of their own. Opened by anything but a test, such a copy
+// would use the viewer's own library, so it goes away at once.
+if Bundle.main.bundleIdentifier?.hasPrefix("app.tunnel.Tunnel.") == true, ProcessInfo.processInfo.environment["TUNNEL_SELFTEST"] == nil { exit(0) }
 MainActor.assumeIsolated {
     let application = NSApplication.shared
     let delegate = AppDelegate()

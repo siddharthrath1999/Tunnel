@@ -27,7 +27,11 @@ final class LibraryWindowController: NSWindowController {
         window.contentViewController = host
         window.setContentSize(NSSize(width: 1180, height: 760))
         window.center()
-        window.setFrameAutosaveName("LibraryWindow") // where the viewer last left it, once they've moved it
+        if SelfTest.enabled, let size = ProcessInfo.processInfo.environment["TUNNEL_WINDOW"].map(NSSizeFromString), size.width > 0 {
+            window.setContentSize(size) // for looking at it in other sizes: TUNNEL_WINDOW="{860, 560}"
+        } else {
+            window.setFrameAutosaveName("LibraryWindow") // where the viewer last left it, once they've moved it
+        }
         super.init(window: window)
     }
 
@@ -50,7 +54,8 @@ struct LibraryView: View {
                 .searchable(text: $model.searchText, placement: .sidebar, prompt: "Films and shows")
             }
         }
-        .frame(minWidth: 860, minHeight: 560)
+        // (The window keeps the smallest size: a minimum here would leave out the title bar's height, and
+        // cut the foot of the sidebar off.)
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             Task { @MainActor in model.drop(await fileURLs(providers)) }
             return true
@@ -126,6 +131,7 @@ private struct LibrarySidebar: View {
                 }
                 Button { model.chooseFolders() } label: { Label("Add a folder or drive", systemImage: "plus").lineLimit(1) }
                     .buttonStyle(.borderless)
+                SidebarNews()
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1064,6 +1070,7 @@ private struct FirstRunView: View {
                 }
                 Text("Just want to watch something? Drop a file onto this window to play it now.")
                     .font(.system(size: 13)).foregroundStyle(.secondary)
+                SidebarNews().frame(maxWidth: 280) // for people who only open files and never see the sidebar
             }
             .padding(48)
             .frame(maxWidth: .infinity)

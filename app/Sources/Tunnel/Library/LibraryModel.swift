@@ -125,7 +125,7 @@ final class LibraryModel {
 
     static var databaseURL: URL {
         if ProcessInfo.processInfo.environment["TUNNEL_SELFTEST"] != nil {
-            return URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("tunnel-library-tests.sqlite")
+            return URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("tunnel-library-tests\(ViewerMemory.testSpace).sqlite")
         }
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("app.tunnel.Tunnel", isDirectory: true)
@@ -905,7 +905,7 @@ final class CardPictures {
     static let folder: URL = {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         let tests = ProcessInfo.processInfo.environment["TUNNEL_SELFTEST"] != nil
-        return caches.appendingPathComponent("app.tunnel.Tunnel/\(tests ? "Pictures (tests)" : "Pictures")", isDirectory: true)
+        return caches.appendingPathComponent("app.tunnel.Tunnel/\(tests ? "Pictures (tests\(ViewerMemory.testSpace))" : "Pictures")", isDirectory: true)
     }()
 
     /// The frame already in memory, so a card that comes back into view shows it at once.

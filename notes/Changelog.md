@@ -2,7 +2,7 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
-## 1.3 · being built
+## 1.3 · 26 December 2026
 
 - New films join the library by themselves: copy one into a folder of yours, and it's there a few seconds after the copy finishes. Films you move, delete or put back are noticed too.
 - Each film keeps the sound and subtitles you picked for it, and each show keeps them for every episode. Subtitles you turn on for a show no longer turn on in every film.

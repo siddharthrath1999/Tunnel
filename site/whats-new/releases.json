@@ -2,6 +2,14 @@
   "about": "What each version of Tunnel brought. scripts/make-whats-new.py makes the website's page from this list, and the app shows its own version's stories from it (Help > What's New). In a story's text, [[W]] is a key; clips are in site/assets.",
   "releases": [
     {
+      "version": "1.4.1",
+      "date": "2026-12-26",
+      "summary": "Films open with a click again.",
+      "more": [
+        "In 1.4, a click on a film, a show or someone in the cast opened their page and closed it again at once. Pages stay open now."
+      ]
+    },
+    {
       "version": "1.4",
       "date": "2026-12-26",
       "summary": "A library that tells you about its films, and updates that look after themselves.",

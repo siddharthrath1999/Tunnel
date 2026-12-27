@@ -52,6 +52,10 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
 - [x] 1.4.1 out: pages in the library stay open when clicked (26 Dec, D78, D79)
 - [x] 1.4.2 out: every picture of a film on screen, and a check that counts them there (27 Dec, D80, D81)
 - [x] An email address, hello@tunnellabs.online, for everything but bugs and ideas (27 Dec, D82)
+- [ ] 1.4.3: subtitles stay put through full screen, and a click beside a panel only closes it (D83)
+  - [x] Fixed and built; every check that runs off the owner's screen passed (28 Dec)
+  - [ ] The checks that need the screen: the library, the mouse, real full screen, smooth playback
+  - [ ] Out
 
 ## The notes
 

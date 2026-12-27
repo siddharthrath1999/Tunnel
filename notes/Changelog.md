@@ -2,6 +2,12 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
+## 1.4.3 · 28 December 2026
+
+- Fixed: after going into full screen or out of it, subtitles could end up behind the controls, or below the picture.
+- When the controls show, subtitles glide up only as far as they need to; a line that isn't in the way stays where it is.
+- Fixed: with the Audio and Subtitles panel or the speed panel open, a click on the film also paused or played it. It only closes the panel now.
+
 ## 1.4.2 · 27 December 2026
 
 - Fixed: films looked jerky, most of all in full screen. Some of the pictures of H.264 and HEVC films, which nearly every film is, never reached the screen.

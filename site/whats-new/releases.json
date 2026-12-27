@@ -2,6 +2,16 @@
   "about": "What each version of Tunnel brought. scripts/make-whats-new.py makes the website's page from this list, and the app shows its own version's stories from it (Help > What's New). In a story's text, [[W]] is a key; clips are in site/assets.",
   "releases": [
     {
+      "version": "1.4.3",
+      "date": "2026-12-28",
+      "summary": "Subtitles stay where they belong, and a click beside a panel leaves the film alone.",
+      "more": [
+        "After going into full screen or out of it, subtitles could end up behind the controls, or below the picture. They stay in their place now.",
+        "When the controls show, subtitles glide up only as far as they need to. A line that isn’t in the way doesn’t move.",
+        "With the subtitle or speed panel open, a click on the film closes the panel and does nothing else. It used to pause or play the film too."
+      ]
+    },
+    {
       "version": "1.4.2",
       "date": "2026-12-27",
       "summary": "Films play smoothly, with every picture on screen.",

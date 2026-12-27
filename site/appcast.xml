@@ -8,6 +8,20 @@
     <language>en</language>
     <!-- versions -->
     <item>
+      <title>Tunnel 1.4.3</title>
+      <pubDate>Sun, 27 Dec 2026 20:04:37 +0000</pubDate>
+      <sparkle:version>18</sparkle:version>
+      <sparkle:shortVersionString>1.4.3</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p><b>Tunnel 1.4.3</b> keeps subtitles where they belong, and a click beside a panel leaves the film alone.</p>
+<ul>
+<li>Fixed: after going into full screen or out of it, subtitles could end up behind the controls, or below the picture.</li>
+<li>When the controls show, subtitles glide up only as far as they need to.</li>
+<li>Fixed: with the subtitle or speed panel open, a click on the film also paused or played it. It only closes the panel now.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.4.3/Tunnel-1.4.3.dmg" length="8718593" type="application/x-apple-diskimage" sparkle:edSignature="IS8WcSBI7U7GVZEkqzKGwSY4/oBgmL5vH51EPE+UmSocU6DmXOCOeRjbHQnoNEkw81o9pMKEiBLP50wutymIBA=="/>
+    </item>
+    <item>
       <title>Tunnel 1.4.2</title>
       <pubDate>Sat, 26 Dec 2026 20:38:02 +0000</pubDate>
       <sparkle:version>17</sparkle:version>

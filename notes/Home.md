@@ -2,7 +2,7 @@
 
 A free, open-source video player for Apple silicon Macs: a great player plus your own library, built from folders on your Mac, external drives and network drives.
 
-**Latest: 1.4.2 · 27 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.4.2), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
+**Latest: 1.4.3 · 28 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.4.3), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
 
 ## Where we are
 
@@ -52,10 +52,10 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
 - [x] 1.4.1 out: pages in the library stay open when clicked (26 Dec, D78, D79)
 - [x] 1.4.2 out: every picture of a film on screen, and a check that counts them there (27 Dec, D80, D81)
 - [x] An email address, hello@tunnellabs.online, for everything but bugs and ideas (27 Dec, D82)
-- [ ] 1.4.3: subtitles stay put through full screen, and a click beside a panel only closes it (D83)
+- [x] 1.4.3 out: subtitles stay put through full screen, and a click beside a panel only closes it (28 Dec, D83)
   - [x] Fixed and built; every check that runs off the owner's screen passed (28 Dec)
-  - [ ] The checks that need the screen: the library, the mouse, real full screen, smooth playback
-  - [ ] Out
+  - [x] The checks that need the screen passed: the library, the mouse, real full screen, smooth playback (28 Dec)
+- [ ] 1.5: an opening card, previews on Home and film pages, subtitle look and position, a richer pause screen
 
 ## The notes
 

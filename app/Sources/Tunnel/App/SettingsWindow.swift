@@ -11,7 +11,7 @@ final class SettingsWindowController: NSWindowController {
         tabs.tabStyle = .toolbar
         let pages: [(String, String, AnyView)] = [
             ("Playback", "play.rectangle", AnyView(PlaybackSettings())),
-            ("Subtitles", "captions.bubble", AnyView(SubtitleSettings())),
+            ("Subtitles", "captions.bubble", AnyView(SubtitleSettings(library: library))),
             ("Library", "film.stack", AnyView(LibrarySettings(library: library))),
             ("Privacy", "hand.raised", AnyView(PrivacySettings(library: library))),
             ("About", "info.circle", AnyView(AboutSettings())),
@@ -29,6 +29,7 @@ final class SettingsWindowController: NSWindowController {
         window.styleMask = [.titled, .closable]
         window.appearance = NSAppearance(named: .darkAqua)
         window.isReleasedWhenClosed = false
+        window.collectionBehavior.insert(.fullScreenAuxiliary) // it opens over a film in full screen too
         window.center()
         window.setFrameAutosaveName("Settings")
         super.init(window: window)
@@ -63,6 +64,7 @@ private struct PlaybackSettings: View {
             Section {
                 Toggle("Carry on where you left off", isOn: $prefs.resume)
                 Toggle("Open films in full screen", isOn: $prefs.openFullScreen)
+                Toggle("Show the age rating as a film starts", isOn: $prefs.openingCard)
                 Picker("Skip back and forward by", selection: $prefs.skipSeconds) {
                     ForEach(Preferences.skipChoices, id: \.self) { Text("\(Int($0)) seconds").tag($0) }
                 }
@@ -114,7 +116,9 @@ enum Languages {
 // MARK: - Subtitles
 
 private struct SubtitleSettings: View {
+    let library: LibraryModel
     @Bindable private var prefs = Preferences.shared
+    @State private var otherFonts: [String] = []
 
     var body: some View {
         Form {
@@ -128,50 +132,132 @@ private struct SubtitleSettings: View {
                 }
                 Toggle("Prefer subtitles for the deaf and hard of hearing (SDH)", isOn: $prefs.subtitleSDH)
             } footer: {
-                Note("Automatic shows subtitles when a film asks for them, or when its sound isn’t in your language. What you pick while watching stays with that film, or with the whole show.")
+                Note("Automatic: when a film asks for them, or its sound isn’t in your language. What you pick while watching stays with that film or show.")
             }
             Section {
+                ExampleFrame(library: library, look: prefs.subtitleLook)
+                    .frame(maxWidth: .infinity)
+                HStack(spacing: 14) {
+                    Picker("Font", selection: $prefs.subtitleFont) {
+                        ForEach(SubtitleLook.goodFonts, id: \.self) { Text($0).tag($0) }
+                        if !SubtitleLook.goodFonts.contains(prefs.subtitleFont), !otherFonts.contains(prefs.subtitleFont) {
+                            Text(prefs.subtitleFont).tag(prefs.subtitleFont) // (until the others are listed, or once it's gone from this Mac)
+                        }
+                        Divider()
+                        ForEach(otherFonts, id: \.self) { Text($0).tag($0) }
+                    }
+                    Toggle("Bold", isOn: $prefs.subtitleBold).toggleStyle(.checkbox).fixedSize()
+                }
                 Picker("Size", selection: $prefs.subtitleSize) {
                     ForEach(Preferences.subtitleSizes, id: \.1) { Text($0.0).tag($0.1) }
                 }
                 .pickerStyle(.segmented)
-                SubtitlePreview(scale: prefs.subtitleSize)
-                    .frame(maxWidth: .infinity)
+                LabeledContent("Colour") { ColourChoice(colour: $prefs.subtitleColour) }
+                Picker("Edge", selection: $prefs.subtitleEdge) {
+                    ForEach(SubtitleLook.Edge.allCases, id: \.self) { Text($0.name).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                Picker("Box behind", selection: $prefs.subtitleBox) {
+                    ForEach(SubtitleLook.boxes, id: \.1) { Text($0.0).tag($0.1) }
+                }
+                .pickerStyle(.segmented)
+                Slider(value: $prefs.subtitleHeight, in: SubtitleLook.heights) { Text("Height") } minimumValueLabel: {
+                    Text("Low").foregroundStyle(.secondary)
+                } maximumValueLabel: {
+                    Text("Middle").foregroundStyle(.secondary)
+                }
             } header: {
-                Text("Subtitle size")
+                Text("How they look")
             } footer: {
-                Note("For plain subtitles. Styled subtitles, and those from a Blu-ray or DVD, keep the sizes their makers chose.")
+                HStack(alignment: .top, spacing: 16) {
+                    Note("A film that’s playing changes as you choose. Styled subtitles and a disc’s keep the look their makers gave them.")
+                    Spacer(minLength: 0)
+                    Button("Back to Standard") { prefs.subtitleLook = .standard }
+                        .disabled(prefs.subtitleLook == .standard)
+                }
             }
         }
         .formStyle(.grouped)
-        .frame(width: 600)
-        .fixedSize(horizontal: false, vertical: true)
+        .frame(width: 600, height: min(832, (NSScreen.main?.visibleFrame.height ?? 900) - 90)) // (a small screen's scrolls)
+        .task { otherFonts = await SubtitleLook.otherFonts.value }
     }
 }
 
-/// How plain subtitles look at the chosen size, over a dark frame (in proportion to a film's picture).
-private struct SubtitlePreview: View {
-    let scale: Double
-    private let height: CGFloat = 230
+/// White, cream, yellow… and any other colour at the end.
+private struct ColourChoice: View {
+    @Binding var colour: UInt32
 
     var body: some View {
-        // Tunnel's own style: Helvetica Neue at 64 on a 1080-line picture, white with a dark edge.
-        let size = height * 64 / 1080 * scale
-        ZStack(alignment: .bottom) {
-            LinearGradient(colors: [Color(red: 0.20, green: 0.25, blue: 0.33), Color(red: 0.06, green: 0.06, blue: 0.08)],
-                           startPoint: .top, endPoint: .bottom)
-            Text("Is this the last ferry tonight?")
-                .font(.custom("Helvetica Neue", size: size))
-                .foregroundStyle(.white)
-                .shadow(color: .black, radius: 0.8)
-                .shadow(color: .black.opacity(0.8), radius: 1.6)
-                .padding(.bottom, height * 64 / 1080)
-                .animation(.easeOut(duration: 0.15), value: scale)
+        HStack(spacing: 10) {
+            ForEach(SubtitleLook.colours, id: \.1) { name, value in
+                Button { colour = value } label: {
+                    Circle().fill(Color(rgb: value)).frame(width: 20, height: 20)
+                        .overlay(Circle().strokeBorder(.black.opacity(0.25)))
+                        .padding(3)
+                        .overlay(Circle().strokeBorder(Color.lamp, lineWidth: 2).opacity(colour == value ? 1 : 0))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help(name)
+                .accessibilityLabel(name)
+                .accessibilityAddTraits(colour == value ? .isSelected : [])
+            }
+            ColorPicker("Another colour", selection: Binding(get: { Color(rgb: colour) }, set: { colour = $0.rgb ?? colour }), supportsOpacity: false)
+                .labelsHidden()
+                .help("Another colour")
         }
-        .frame(width: height * 16 / 9, height: height)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-        .accessibilityHidden(true)
     }
+}
+
+extension Color {
+    /// 0xRRGGBB.
+    init(rgb: UInt32) {
+        self.init(.sRGB, red: Double(rgb >> 16 & 255) / 255, green: Double(rgb >> 8 & 255) / 255, blue: Double(rgb & 255) / 255)
+    }
+
+    var rgb: UInt32? {
+        guard let c = NSColor(self).usingColorSpace(.sRGB) else { return nil }
+        return [c.redComponent, c.greenComponent, c.blueComponent].reduce(0) { $0 << 8 | UInt32((min(max($1, 0), 1) * 255).rounded()) }
+    }
+}
+
+/// Two lines of dialogue in the chosen look over one of the viewer's own films (or an evening sky),
+/// in proportion to a film's whole picture. The engine draws them, as it does in a film.
+private struct ExampleFrame: View {
+    let library: LibraryModel
+    let look: SubtitleLook
+    @State private var example = SubtitleExample()
+    @Environment(\.displayScale) private var scale
+    private let size = CGSize(width: 336, height: 189)
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            background
+            if let lines = example.picture(look, size: CGSize(width: size.width * scale, height: size.height * scale)) {
+                Image(decorative: lines.image, scale: scale)
+                    .offset(x: lines.frame.minX / scale, y: lines.frame.minY / scale)
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .accessibilityElement()
+        .accessibilityLabel("Example of the subtitles")
+    }
+
+    @ViewBuilder private var background: some View {
+        if let film = library.continueWatching.first(where: Self.hasArt) ?? library.entries.first(where: Self.hasArt) {
+            let art = Backdrop.art(for: film)
+            Backdrop(model: library, entry: film, key: art.key, source: art.source)
+                .frame(width: size.width, height: size.height)
+                .clipped()
+        } else {
+            LinearGradient(stops: [.init(color: Color(rgb: 0x1B2A41), location: 0), .init(color: Color(rgb: 0x5B6C86), location: 0.42),
+                                   .init(color: Color(rgb: 0xE0A878), location: 0.62), .init(color: Color(rgb: 0x2A2A33), location: 0.63),
+                                   .init(color: Color(rgb: 0x101015), location: 1)], startPoint: .top, endPoint: .bottom)
+        }
+    }
+
+    private static func hasArt(_ entry: LibraryEntry) -> Bool { Backdrop.art(for: entry).source != nil }
 }
 
 // MARK: - Library

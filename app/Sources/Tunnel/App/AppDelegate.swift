@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
-    private var players: [PlayerWindowController] = []
+    private(set) var players: [PlayerWindowController] = []
     private var library: LibraryWindowController?
     private var settings: SettingsWindowController?
     private var whatsNew: WhatsNewWindowController?
@@ -59,11 +59,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 players.removeAll { $0 === player }
                 if players.isEmpty { showLibrary() }
             }
-            player.model.sceneAfterCredits = library?.model.entries.first { $0.url == url }?.sceneAfterCredits ?? false
+            tellAbout(url, to: player.model)
             players.append(player)
             // (TUNNEL_SELFTEST=library checks the library; =library-view just opens the test library to look at.)
             let checkingPlayer = SelfTest.enabled && SelfTest.mode?.hasPrefix("library") != true && players.count == 1
-            if checkingPlayer { SelfTest.prepare(player) }
+            if checkingPlayer { SelfTest.prepare(player) } else if SelfTest.inCorner { SelfTest.takeCorner(player) }
             // For checking the player on screen without sound (TUNNEL_START_MUTED=1).
             if ProcessInfo.processInfo.environment["TUNNEL_START_MUTED"] != nil { player.model.setMuted(true) }
             player.showWindow(nil)
@@ -83,7 +83,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             alert.informativeText = message
             alert.alertStyle = .warning
             alert.runModal()
-            if players.isEmpty, library == nil { showLibrary() }
+            if players.isEmpty, library?.window?.isVisible != true { showLibrary() }
+        }
+    }
+
+    /// What the library knows about a film that's opening: its rating and facts for the opening card,
+    /// and whether a scene comes after its credits.
+    func tellAbout(_ url: URL, to player: PlayerModel) {
+        let tell: @MainActor (LibraryEntry?) -> Void = { [weak player] entry in
+            guard let player else { return }
+            player.sceneAfterCredits = entry?.sceneAfterCredits ?? false
+            let year = MediaName.parse(url).year
+            player.openingFacts = entry.map { OpeningFacts($0, duration: player.duration) } ?? OpeningFacts(year: year, duration: player.duration)
+        }
+        player.opening = .waiting(playingSince: nil)
+        if let library { return tell(library.model.entry(at: url)) }
+        // Opened from Finder: the library isn't open, so its records are read once, beside the film.
+        let database = LibraryModel.databaseURL.path
+        guard FileManager.default.fileExists(atPath: database) else { return tell(nil) }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let entry = LibraryModel.entry(at: url, in: (try? Library(path: database).entries()) ?? [])
+            DispatchQueue.main.async { MainActor.assumeIsolated { tell(entry) } }
         }
     }
 
@@ -99,15 +119,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     /// The library window: Home, films, shows and drives (or the first-run screen).
     private func showLibrary() {
+        if library != nil { library?.model.reload() } // Continue Watching up to date
+        makeLibrary().showWindow(nil)
+    }
+
+    @discardableResult private func makeLibrary() -> LibraryWindowController {
         if library == nil {
             if SelfTest.mode == "library" || SelfTest.mode == "library-demo" { SelfTest.emptyLibrary() } // they start from nothing
             let model = LibraryModel()
             model.onPlay = { [weak self] url, start in self?.open(url, start: start) }
             library = LibraryWindowController(model: model)
-        } else {
-            library?.model.reload() // Continue Watching up to date
         }
-        library?.showWindow(nil)
+        return library!
     }
 
     /// The About window: the version with its release name ("Version 0.1.0 (Beta 1)") and the credits.
@@ -156,10 +179,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private func browse(_ url: URL) { NSWorkspace.shared.open(url) }
 
     @objc func showSettings(_ sender: Any?) {
-        if library == nil { showLibrary() }
-        guard let model = library?.model else { return }
-        if settings == nil { settings = SettingsWindowController(library: model) }
+        if settings == nil { settings = SettingsWindowController(library: makeLibrary().model) }
         settings?.showWindow(nil)
+    }
+
+    /// "Font, Size and Position…" in the player's Audio and Subtitles panel.
+    func showSubtitleSettings() {
+        showSettings(nil)
+        settings?.show(tab: "Subtitles")
+        settings?.window?.makeKeyAndOrderFront(nil)
     }
 
     @objc func goHome(_ sender: Any?) { go(to: .home) }

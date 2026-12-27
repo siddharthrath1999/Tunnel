@@ -21,6 +21,7 @@ struct PlayerOverlay: View {
         let controls = model.controlsVisible && !ended && !paused && !preview.controlsHidden
         ZStack {
             Shade(visible: controls || model.notice != nil)
+            if let facts = preview.opening ?? model.openingFacts { OpeningCard(facts: facts, shown: preview.opening != nil || model.showsOpeningCard) }
             if paused { PauseScreen(model: model).transition(.opacity) }
             if let notice = model.notice { NoticeCard(notice: notice).transition(.moving(.opacity.combined(with: .scale(scale: 0.96)), reduced: reduceMotion)) }
             if (model.loading || preview.loading) && !ended {

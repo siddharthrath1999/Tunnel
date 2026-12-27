@@ -62,6 +62,8 @@ enum TMDB {
         var logoPaths: [String]? = nil
         /// For a show: what happens in each episode, by "season×episode".
         var stories: [String: String]? = nil
+        /// What age ratings warn about in it ("violence"), where TMDB knows (1.5, D84).
+        var ratingNotes: [String]? = nil
 
         /// A score a few people gave says little.
         var trustedScore: Double? { (votes ?? 0) >= 10 ? score.flatMap { $0 > 0 ? $0 : nil } : nil }
@@ -70,7 +72,7 @@ enum TMDB {
     }
 
     /// Raised when Tunnel asks TMDB for more than before.
-    static let asks = 2
+    static let asks = 3
 
     /// Where fetched posters and backdrops are kept (the tests keep their own).
     static let pictures: URL = {
@@ -195,6 +197,7 @@ enum TMDB {
                               certification: certification(info, kind: kind),
                               posterPath: info["poster_path"] as? String,
                               backdropPath: info["backdrop_path"] as? String)
+        details.ratingNotes = ratingNotes(info, kind: kind)
         if kind == .movie { details.sceneAfterCredits = sceneAfterCredits(info) }
         details.asked = asks
         (details.score, details.votes) = (info["vote_average"] as? Double, info["vote_count"] as? Int)
@@ -334,6 +337,22 @@ enum TMDB {
         let ratings = ((info["content_ratings"] as? [String: Any])?["results"] as? [[String: Any]]) ?? []
         let here = ratings.first { $0["iso_3166_1"] as? String == region } ?? ratings.first { $0["iso_3166_1"] as? String == "US" }
         return (here?["rating"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    /// What the film or show is rated for, in the words of the viewer's country's board, else of one that
+    /// says it plainly: TMDB knows it for a dozen countries only, and it's the same film everywhere.
+    static func ratingNotes(_ info: [String: Any], kind: Kind, region: String = region) -> [String]? {
+        let countries = ((info[kind == .movie ? "release_dates" : "content_ratings"] as? [String: Any])?["results"] as? [[String: Any]]) ?? []
+        var byCountry: [String: [String]] = [:]
+        for country in countries {
+            let ratings = (country["release_dates"] as? [[String: Any]]) ?? [country]
+            guard let code = country["iso_3166_1"] as? String,
+                  let words = ratings.lazy.compactMap({ $0["descriptors"] as? [String] }).first(where: { !$0.isEmpty }) else { continue }
+            var said = Set(["negative examples", "sensitive themes", ""]) // (these say nothing)
+            byCountry[code] = words.flatMap { $0.components(separatedBy: "/") }
+                .map { $0.trimmingCharacters(in: .whitespaces) }.filter { said.insert($0.lowercased()).inserted }
+        }
+        return ([region, "US", "NL", "DE", "CA", "NZ", "ZA", "BR", "FI", "GR", "TR"].lazy.compactMap { byCountry[$0] }.first { !$0.isEmpty })
     }
 
     // MARK: Asking

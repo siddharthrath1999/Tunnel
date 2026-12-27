@@ -14,10 +14,12 @@ use tunnel_libass_sys as sys;
 
 mod file;
 mod lines;
+mod look;
 mod srt;
 
 pub use file::{Event, Parsed, parse};
 pub use lines::{Line, Lines, plain_from_ass, plain_from_srt};
+pub use look::{Edge, Look};
 pub use srt::{SRT_HEADER, srt_to_ass_text, timed_text};
 
 /// The subtitle formats this crate renders.
@@ -82,6 +84,9 @@ pub struct Subtitles {
     /// True time = time in the file × scale + offset (after syncing to speech).
     scale: f64,
     offset_ms: f64,
+    /// How plain subtitles look, and how tall the frame they're drawn for is.
+    look: Look,
+    frame_height: u32,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -169,6 +174,8 @@ impl Subtitles {
                 still: None,
                 scale: 1.0,
                 offset_ms: 0.0,
+                look: Look::default(),
+                frame_height: 1080,
             })
         }
     }
@@ -187,16 +194,25 @@ impl Subtitles {
         }
     }
 
-    /// Makes plain subtitles (SRT and WebVTT, drawn in Tunnel's own style)
-    /// larger or smaller: 1.0 is Tunnel's own size. Styled subtitles keep the
-    /// sizes their makers chose, so signs and effects stay where they belong.
-    pub fn set_text_scale(&mut self, scale: f64) {
+    /// How plain subtitles (SRT, WebVTT and an MP4's) look: the viewer's font, size, colours and
+    /// height. Styled subtitles keep what their makers chose, so signs and effects stay where they
+    /// belong.
+    pub fn set_look(&mut self, look: &Look) {
         if self.format != Format::Srt {
             return;
         }
-        // SAFETY: the renderer is valid for the lifetime of `self`.
+        self.look = look.clone();
+        // SAFETY: the track and its styles, and the renderer, are valid for the lifetime of `self`.
         unsafe {
-            sys::ass_set_font_scale(self.renderer.as_ptr(), scale.clamp(0.5, 2.0));
+            let track = self.track.as_ref();
+            for i in 0..track.n_styles.max(0) as usize {
+                look.apply(&mut *track.styles.add(i));
+            }
+            // A line on screen keeps the place it was first given, whatever its style says since,
+            // until libass is set up again: a new font scale does that, so it always gets one.
+            let scale = look.scale.clamp(0.5, 2.0);
+            sys::ass_set_font_scale(self.renderer.as_ptr(), scale / 2.0);
+            sys::ass_set_font_scale(self.renderer.as_ptr(), scale);
         }
         self.bitmap = None;
         self.still = None;
@@ -211,6 +227,7 @@ impl Subtitles {
             sys::ass_set_frame_size(self.renderer.as_ptr(), frame.0 as c_int, frame.1 as c_int);
             sys::ass_set_storage_size(self.renderer.as_ptr(), video.0 as c_int, video.1 as c_int);
         }
+        self.frame_height = frame.1;
         self.bitmap = None;
         self.still = None;
     }
@@ -314,6 +331,9 @@ impl Subtitles {
         }
         self.still = self.still_range(time_ms);
         let mut change: c_int = 0;
+        let panel = (self.format == Format::Srt)
+            .then(|| self.look.panel(self.frame_height))
+            .flatten();
         // SAFETY: the images live until the next render call, and are only
         // read inside `composite` before this function returns.
         let changed = unsafe {
@@ -324,7 +344,7 @@ impl Subtitles {
                 &mut change,
             );
             if change != 0 || self.bitmap.is_none() && !images.is_null() {
-                self.bitmap = composite(images);
+                self.bitmap = composite(images, panel.as_ref());
                 true
             } else {
                 false
@@ -421,7 +441,7 @@ unsafe extern "C" fn log_message(
 /// # Safety
 /// `head` must be null or the start of a list returned by `ass_render_frame`
 /// that is still valid.
-unsafe fn composite(head: *const sys::ASS_Image) -> Option<Bitmap> {
+unsafe fn composite(head: *const sys::ASS_Image, panel: Option<&look::Panel>) -> Option<Bitmap> {
     let images: Vec<&sys::ASS_Image> = {
         let mut list = Vec::new();
         let mut node = head;
@@ -434,9 +454,12 @@ unsafe fn composite(head: *const sys::ASS_Image) -> Option<Bitmap> {
         }
         list
     };
-    let x0 = images.iter().map(|i| i.dst_x).min()?;
+    // libass's box behind a line is drawn here instead, wider and with round corners.
+    let boxed = |i: &sys::ASS_Image| panel.filter(|p| unsafe { p.is_box(i) });
+    let wider = |i: &sys::ASS_Image| boxed(i).map_or(0, |p| p.wider);
+    let x0 = images.iter().map(|i| i.dst_x - wider(i)).min()?;
     let y0 = images.iter().map(|i| i.dst_y).min()?;
-    let x1 = images.iter().map(|i| i.dst_x + i.w).max()?;
+    let x1 = images.iter().map(|i| i.dst_x + i.w + wider(i)).max()?;
     let y1 = images.iter().map(|i| i.dst_y + i.h).max()?;
     let (width, height) = ((x1 - x0) as usize, (y1 - y0) as usize);
     let mut pixels = vec![0u8; width * height * 4];
@@ -444,6 +467,31 @@ unsafe fn composite(head: *const sys::ASS_Image) -> Option<Bitmap> {
     for image in images {
         let [r, g, b, transparency] = image.color.to_be_bytes().map(u32::from);
         let opacity = 255 - transparency;
+        let blend =
+            |src: u32, k: u32, dst: u8| ((src * k + u32::from(dst) * (255 - k) + 127) / 255) as u8;
+        let paint = |px: &mut [u8; 4], coverage: u8| {
+            let k = (u32::from(coverage) * opacity + 127) / 255;
+            if k > 0 {
+                *px = [
+                    blend(b, k, px[0]),
+                    blend(g, k, px[1]),
+                    blend(r, k, px[2]),
+                    blend(255, k, px[3]),
+                ];
+            }
+        };
+        if let Some(panel) = boxed(image) {
+            let (w, h) = ((image.w + 2 * panel.wider) as usize, image.h as usize);
+            let left = (image.dst_x - panel.wider - x0) as usize;
+            for row in 0..h {
+                let start = ((image.dst_y - y0) as usize + row) * width + left;
+                let out = &mut pixels[start * 4..(start + w) * 4];
+                for (column, px) in out.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+                    paint(px, panel.coverage(column, row, w, h));
+                }
+            }
+            continue;
+        }
         for row in 0..image.h as usize {
             // SAFETY: each mask row holds `w` bytes, `stride` apart.
             let mask = unsafe {
@@ -455,17 +503,7 @@ unsafe fn composite(head: *const sys::ASS_Image) -> Option<Bitmap> {
             let start = ((image.dst_y - y0) as usize + row) * width + (image.dst_x - x0) as usize;
             let out = &mut pixels[start * 4..(start + image.w as usize) * 4];
             for (&coverage, px) in mask.iter().zip(out.as_chunks_mut::<4>().0) {
-                let k = (u32::from(coverage) * opacity + 127) / 255;
-                if k == 0 {
-                    continue;
-                }
-                let keep = 255 - k;
-                let blend =
-                    |src: u32, dst: u8| ((src * k + u32::from(dst) * keep + 127) / 255) as u8;
-                px[0] = blend(b, px[0]);
-                px[1] = blend(g, px[1]);
-                px[2] = blend(r, px[2]);
-                px[3] = blend(255, px[3]);
+                paint(px, coverage);
             }
         }
     }
@@ -536,7 +574,10 @@ Style: Default,Helvetica Neue,72,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0
             subs.set_frame_size((1280, 720), (1920, 1080));
             subs.add_packet(packet, 0, 2_000);
             let standard = subs.render(500).bitmap.expect("on screen").width;
-            subs.set_text_scale(scale);
+            subs.set_look(&Look {
+                scale,
+                ..Look::default()
+            });
             let after = subs.render(600);
             let changed = after.changed;
             (standard, after.bitmap.map(|b| b.width), changed)

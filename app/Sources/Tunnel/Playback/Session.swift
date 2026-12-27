@@ -188,19 +188,22 @@ final class Session: @unchecked Sendable {
         get { trackLock.withLock { track } }
         set {
             let new = trackLock.withLock { defer { track = newValue }; return newValue != track }
-            if let newValue, new { tn_subtitles_set_text_scale(newValue, subtitleTextScale) }
+            if let newValue, new { subtitleLook.apply(to: newValue) }
         }
     }
     private let trackLock = NSLock()
     private var track: OpaquePointer? // guarded by `trackLock`
-    /// How big plain subtitles are (1: Tunnel's own size); styled subtitles keep their own sizes.
-    var subtitleTextScale: Double = 1 {
-        didSet {
-            guard let subtitles, subtitleTextScale != oldValue else { return }
-            tn_subtitles_set_text_scale(subtitles, subtitleTextScale)
+    /// How plain subtitles look; styled ones keep their makers' look.
+    var subtitleLook: SubtitleLook {
+        get { trackLock.withLock { look } }
+        set {
+            let new = trackLock.withLock { defer { look = newValue }; return newValue != look }
+            guard new, let subtitles else { return }
+            newValue.apply(to: subtitles)
             subtitlesChanged()
         }
     }
+    private var look = SubtitleLook.standard // guarded by `trackLock`
     private(set) var subtitleRedraws = 0
     /// Set while picture in picture needs captions burned into decoded frames.
     private var burnIn: BurnIn?
@@ -440,7 +443,7 @@ final class Session: @unchecked Sendable {
     var hasSubtitles: Bool { subtitles != nil }
 
     /// Counts what can change the subtitles without the film moving on: lines read, their timing
-    /// and their size. A film paused, or jumped in while paused, shows them too.
+    /// and their look. A film paused, or jumped in while paused, shows them too.
     var subtitleChanges: Int { seekLock.lock(); defer { seekLock.unlock() }; return changesToSubtitles }
     private var changesToSubtitles = 0 // guarded by `seekLock`
     private func subtitlesChanged() { seekLock.lock(); changesToSubtitles += 1; seekLock.unlock() }
@@ -483,7 +486,7 @@ final class Session: @unchecked Sendable {
     func subtitleSize(at seconds: Double) -> CGSize? {
         queue.sync {
             guard let subtitles else { return nil }
-            tn_subtitles_set_text_scale(subtitles, subtitleTextScale) // a fresh drawing, not the one kept
+            subtitleLook.apply(to: subtitles) // a fresh drawing, not the one kept
             var out = TNSubtitleImage()
             guard tn_subtitles_render(subtitles, Int64(seconds * 1000), &out) == 1 else { return nil }
             return CGSize(width: Int(out.width), height: Int(out.height))

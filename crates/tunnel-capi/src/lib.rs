@@ -12,7 +12,7 @@ use tunnel_media::captions::{Captions, milliseconds};
 use tunnel_media::h264::Fields;
 use tunnel_media::video::{Chroma, VideoDecoder};
 use tunnel_media::{Codec, Demuxer, Error, MediaKind, NO_TIMESTAMP, StreamInfo};
-use tunnel_subtitles::{Format, Lines, Subtitles, timed_text};
+use tunnel_subtitles::{Edge, Format, Lines, Look, Subtitles, timed_text};
 
 /// An open file. Opaque to C.
 pub struct TNDemuxer {
@@ -1151,22 +1151,64 @@ pub unsafe extern "C" fn tn_subtitles_cue_times(
     })
 }
 
-/// Makes plain subtitles (SRT, WebVTT) larger or smaller: 1.0 is Tunnel's own
-/// size. Styled subtitles keep their own sizes.
+/// How plain subtitles look (`Look` in tunnel-subtitles).
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct TNSubtitleLook {
+    /// A font family on this Mac, or null for Tunnel's own.
+    pub font: *const c_char,
+    pub bold: bool,
+    /// 1.0 is Tunnel's own size.
+    pub scale: f64,
+    /// 0xRRGGBB.
+    pub colour: u32,
+    /// 0 an outline, 1 a thick one, 2 a shadow, 3 nothing.
+    pub edge: i32,
+    /// How solid the box behind the lines is, 0 (no box) to 1.
+    pub panel: f64,
+    /// How far up the picture the lowest line stands, 0 to 1.
+    pub height: f64,
+}
+
+/// Draws plain subtitles (SRT, WebVTT, an MP4's) the way the viewer likes them. Styled subtitles
+/// keep the look their makers chose, and a disc's pictures come as they were made.
 ///
 /// # Safety
-/// `subtitles` must be a track from this library.
+/// `subtitles` must be a track from this library, `look` a valid pointer, and its font null or a
+/// C string.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn tn_subtitles_set_text_scale(subtitles: *mut TNSubtitles, scale: f64) {
+pub unsafe extern "C" fn tn_subtitles_set_look(
+    subtitles: *mut TNSubtitles,
+    look: *const TNSubtitleLook,
+) {
     guarded((), || {
-        let Some(s) = (unsafe { subtitles.as_ref() }) else {
+        let (Some(s), Some(wanted)) = (unsafe { (subtitles.as_ref(), look.as_ref()) }) else {
             return;
         };
-        // A disc's pictures come at the size they were made.
+        let mut look = Look {
+            bold: wanted.bold,
+            scale: wanted.scale,
+            panel: wanted.panel,
+            height: wanted.height,
+            edge: match wanted.edge {
+                1 => Edge::Thick,
+                2 => Edge::Shadow,
+                3 => Edge::None,
+                _ => Edge::Outline,
+            },
+            ..Look::default()
+        };
+        let [_, r, g, b] = wanted.colour.to_be_bytes();
+        look.colour = [r, g, b];
+        if !wanted.font.is_null() {
+            look.font = unsafe { CStr::from_ptr(wanted.font) }
+                .to_string_lossy()
+                .into_owned();
+        }
         if let Ok(mut inner) = s.inner.lock()
             && let Drawn::Text(text) = &mut *inner
         {
-            text.set_text_scale(scale);
+            text.set_look(&look);
         }
     })
 }

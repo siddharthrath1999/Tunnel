@@ -162,9 +162,18 @@ int32_t tn_subtitles_cue_count(const TNSubtitles *subtitles);
 size_t tn_subtitles_cue_times(const TNSubtitles *subtitles, double *out, size_t capacity);
 /* Shows the lines at time x scale + offset_seconds (a sync to the speech). */
 void tn_subtitles_set_timing(TNSubtitles *subtitles, double scale, double offset_seconds);
-/* Makes plain subtitles (SRT, WebVTT) larger or smaller: 1.0 is Tunnel's own
-   size. Styled subtitles keep their own sizes. */
-void tn_subtitles_set_text_scale(TNSubtitles *subtitles, double scale);
+/* How plain subtitles (SRT, WebVTT, an MP4's) look. Styled subtitles keep the look their makers
+   chose, and a disc's pictures come as they were made. */
+typedef struct TNSubtitleLook {
+    const char *font; /* a font family on this Mac, or NULL for Tunnel's own */
+    bool bold;
+    double scale;     /* 1.0 is Tunnel's own size */
+    uint32_t colour;  /* 0xRRGGBB */
+    int32_t edge;     /* 0 an outline, 1 a thick one, 2 a shadow, 3 nothing */
+    double panel;     /* how solid the box behind the lines is, 0 (no box) to 1 */
+    double height;    /* how far up the picture the lowest line stands, 0 to 1 */
+} TNSubtitleLook;
+void tn_subtitles_set_look(TNSubtitles *subtitles, const TNSubtitleLook *look);
 /* The video's rectangle on screen in pixels, and the video's own size. */
 void tn_subtitles_set_size(TNSubtitles *subtitles, int32_t frame_width, int32_t frame_height,
                            int32_t video_width, int32_t video_height);

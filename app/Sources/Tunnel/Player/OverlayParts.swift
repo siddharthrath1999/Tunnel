@@ -29,6 +29,7 @@ struct OverlayPreview {
     var upNext: Double?
     /// A subtitle action in the Audio and Subtitles panel, lit as if the pointer were on it.
     var hoveredAction: String?
+    var opening: OpeningFacts?
     /// The controls hidden, as when the pointer has been still a while (Up Next still shows).
     var controlsHidden = false
 }
@@ -575,6 +576,8 @@ struct TrackMenu: View {
                               focused: model.menuCursor == MenuSpot(column: .subtitles, row: first + 1)) { model.syncSubtitles() }
                     ActionRow(title: model.makeSubtitlesTitle, symbol: "captions.bubble", enabled: model.canMakeSubtitles,
                               focused: model.menuCursor == MenuSpot(column: .subtitles, row: first + 2)) { model.makeSubtitles() }
+                    ActionRow(title: "Font, Size and Position…", symbol: "textformat.size",
+                              focused: model.menuCursor == MenuSpot(column: .subtitles, row: first + 3)) { model.chooseSubtitleLook() }
                 }
             }
         }

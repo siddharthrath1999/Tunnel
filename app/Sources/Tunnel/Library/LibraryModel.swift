@@ -211,6 +211,13 @@ final class LibraryModel {
         }
     }
 
+    /// The film or episode at a place on disk. (Finder and the library can write the same place two ways.)
+    func entry(at url: URL) -> LibraryEntry? { Self.entry(at: url, in: entries) }
+    nonisolated static func entry(at url: URL, in entries: [LibraryEntry]) -> LibraryEntry? {
+        let path = url.standardizedFileURL.path
+        return entries.first { $0.url.path == path } ?? entries.first { $0.url.standardizedFileURL.path == path }
+    }
+
     @ObservationIgnored private var placesObserver: NSObjectProtocol?
     @ObservationIgnored private var placesPending = false
     @ObservationIgnored private var lookAgainSoon: [String: DispatchWorkItem] = [:]

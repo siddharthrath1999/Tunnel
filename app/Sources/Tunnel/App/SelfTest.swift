@@ -647,6 +647,8 @@ enum SelfTest {
         if environment["TUNNEL_PROBE"] == "subtitles" { return probeSubtitles(player) }
         if environment["TUNNEL_PROBE"] == "subtitle-seek" { return probeSubtitleSeek(player) }
         if environment["TUNNEL_PROBE"] == "outside" { return after(1.5) { Task { await probeOutside(player) } } }
+        if environment["TUNNEL_PROBE"] == "opening" { return after(0.1) { Task { await probeOpening(player) } } }
+        if environment["TUNNEL_PROBE"] == "subtitle-look" { return after(1.5) { Task { await probeSubtitleLook(player) } } }
         if environment["TUNNEL_PROBE"] == "subtitle-place" { return after(1.5) { Task { await probeSubtitlePlace(player) } } }
         if environment["TUNNEL_PROBE"] == "disc-subtitles" { return probeDiscSubtitles(player) }
         if environment["TUNNEL_PROBE"] == "long-run" { return probeLongRun(player) }
@@ -2092,7 +2094,7 @@ enum SelfTest {
     /// macOS stops drawing a window it can't see, so several tests at once each take their own
     /// corner of the screen, above everything else (TUNNEL_SLOT, 0 to 3), another app's full-screen
     /// window too. They're all but see-through and let every click by, so they're in nobody's way.
-    private static func takeCorner(_ player: PlayerWindowController) {
+    static func takeCorner(_ player: PlayerWindowController) {
         guard let window = player.window, let slot = Int(ProcessInfo.processInfo.environment["TUNNEL_SLOT"] ?? ""),
               let screen = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame else { return }
         // (TUNNEL_SLOT_WIDTH: a window as big as people have, for the checks that work the controls.)
@@ -2884,6 +2886,9 @@ enum SelfTest {
                 ("10-skip-intro", OverlayPreview(skip: PlayerModel.Skip(label: "Skip Intro"))),
                 ("11-up-next", OverlayPreview(upNext: 0.35)),
                 ("12-skip-credits", OverlayPreview(skip: PlayerModel.Skip(label: "Skip Credits"))),
+                ("19-opening", OverlayPreview(opening: OpeningFacts(rating: "Rated 12A", notes: ["Violence", "Threat"], genres: ["Science Fiction", "Thriller"],
+                                                                    year: 2022, duration: 6840), controlsHidden: true)),
+                ("20-opening-direct", OverlayPreview(opening: OpeningFacts(rating: "Rated R", genres: ["Romance", "Comedy"], year: 2016, duration: 6600))),
                 ("13-skip-to-scene", OverlayPreview(skip: PlayerModel.Skip(label: "Skip to Scene", note: "There’s one more scene to come"),
                                                     controlsHidden: true)),
             ]
@@ -2910,6 +2915,17 @@ enum SelfTest {
                 write(scene(OverlayPreview(pulse: Pulse(kind: .speed(1.5)))), to: folder.appendingPathComponent("player-14-speed.png"))
                 write(scene(OverlayPreview(pulse: Pulse(kind: .frame(2465.208, forward: true)), controlsHidden: true)),
                       to: folder.appendingPathComponent("player-15-frame.png"))
+                for (n, box) in SubtitleLook.boxes.enumerated() {
+                    var look = SubtitleLook.standard
+                    look.box = box.1
+                    if n == 1 { (look.font, look.colour) = ("Georgia", 0xFFD93B) }
+                    if n == 2 { (look.font, look.bold, look.size, look.height) = ("Avenir Next", true, 1.25, 0.2) }
+                    guard let lines = SubtitleExample().picture(look, size: CGSize(width: 1280, height: 720)) else { continue }
+                    write(ZStack(alignment: .topLeading) {
+                        Image(nsImage: image).resizable().aspectRatio(contentMode: .fill).frame(width: 1280, height: 720).clipped()
+                        Image(decorative: lines.image, scale: 1).offset(x: lines.frame.minX, y: lines.frame.minY)
+                    }.frame(width: 1280, height: 720, alignment: .topLeading), to: folder.appendingPathComponent("subtitles-\(n).png"))
+                }
                 for (width, name) in [(860.0, "16-medium"), (700.0, "17-small"), (640.0, "18-smallest")] {
                     model.setSpeed(width == 640 ? 1.5 : 1)
                     write(PlayerOverlay(model: model).frame(width: width, height: width * 9 / 16).background(Color(white: 0.25))

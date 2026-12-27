@@ -160,6 +160,12 @@ final class PlayerModel {
     private(set) var previewImage: CGImage?
     /// After a while paused and untouched: the title over a dimmed picture.
     private(set) var showPauseScreen = false
+    /// The age rating and a few facts, once as the film starts (OpeningCard.swift). An episode that
+    /// follows another in the same window has none: its card was the first one's.
+    var opening = Opening.done
+    var openingFacts: OpeningFacts?
+    /// When the window last went into full screen or out of it.
+    @ObservationIgnored private(set) var fullScreenChanged = Date.distantPast
     /// The picture has been on its way for over half a second (opening, or a
     /// seek on a slow drive): the mark's light breathes in the middle meanwhile.
     /// Quicker waits show nothing, so skipping never flashes it.
@@ -336,7 +342,7 @@ final class PlayerModel {
     func becameFront() { NowPlaying.shared.show(self) }
 
     private func preferencesChanged() {
-        session.subtitleTextScale = Preferences.shared.subtitleSize
+        session.subtitleLook = Preferences.shared.subtitleLook
     }
 
     // MARK: Playing
@@ -737,7 +743,7 @@ final class PlayerModel {
 
     private func adopt(_ session: Session) {
         box.session = session
-        session.subtitleTextScale = Preferences.shared.subtitleSize
+        session.subtitleLook = Preferences.shared.subtitleLook
         session.audioRenderer.volume = volume
         session.audioRenderer.isMuted = muted
         session.setSpeed(speed)
@@ -766,7 +772,10 @@ final class PlayerModel {
 
     func togglePictureInPicture() { pictureInPicture?.toggle() }
     func toggleFullScreen() { onToggleFullScreen?() }
-    func setFullScreen(_ on: Bool) { isFullScreen = on }
+    func setFullScreen(_ on: Bool) {
+        isFullScreen = on
+        fullScreenChanged = Date()
+    }
 
     /// The self-test's moving pictures for the website draw a film frame by frame, faster or
     /// slower than it plays: the time on screen goes with each frame instead of the clock.
@@ -786,6 +795,8 @@ final class PlayerModel {
     func pointerLeft() {
         if isPlaying, !panelOpen, scrubbing == nil { setControls(false, "pointer left the window") }
     }
+
+    func hideControlsForTest() { setControls(false, "the self-test") }
 
     private func setControls(_ visible: Bool, _ reason: String = "pointer moved or a key") {
         if visible != controlsVisible { Trace.note("controls \(visible ? "shown" : "hidden"): \(reason)") }
@@ -831,6 +842,7 @@ final class PlayerModel {
         if pictureNotice == nil, session.pictureNeverCame, let v = session.video {
             pictureCantShow(PlayerModel.pictureNotice(pictureName(cString(v.codec_name)), sound: session.audio != nil, oneOfAKind: true))
         }
+        updateOpeningCard()
         if resumedFrom != nil, Date() > resumeOfferUntil { resumedFrom = nil } // the offer has passed
         if pulse != nil, Date().timeIntervalSince(pulseShownAt) > 0.9 { pulse = nil }
         let waiting = !ended && notice == nil && !pictureInPictureActive

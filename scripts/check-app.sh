@@ -80,12 +80,14 @@ player() { # (more than two at a time, and a busy Mac's late clock fails Up Next
     run 4 player 240 1 "" "$episode"
     run 4 player-clicks 200 qa clicks "$episode"
     run 4 outside 60 qa outside "$episode"
-    run 4 loading 120 qa loading "$episode" ) &
+    run 4 loading 120 qa loading "$episode"
+    TUNNEL_TEST_SPACE=opening run 4 opening 60 qa opening "library/Films/The Quiet Orchard (2026).mkv" ) &
   ( export TUNNEL_SLOT=1
     run 5 episodes 240 qa episodes "$episode"
     run 5 credits 120 qa credits "credits/The Night Ferry (2024).mkv"
     run 5 menu 180 qa menu "tracks/Many Tracks.mkv"
     run 5 subtitle-place 60 qa subtitle-place p3-sdr-srt.mkv
+    run 5 subtitle-look 40 qa subtitle-look p3-sdr-srt.mkv
     run 5 subtitle-seek-srt 120 qa subtitle-seek p3-sdr-srt.mkv
     run 5 subtitle-seek-ass 120 qa subtitle-seek p3-sdr-ass.mkv ) &
   wait

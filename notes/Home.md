@@ -55,7 +55,12 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
 - [x] 1.4.3 out: subtitles stay put through full screen, and a click beside a panel only closes it (28 Dec, D83)
   - [x] Fixed and built; every check that runs off the owner's screen passed (28 Dec)
   - [x] The checks that need the screen passed: the library, the mouse, real full screen, smooth playback (28 Dec)
-- [ ] 1.5: an opening card, previews on Home and film pages, subtitle look and position, a richer pause screen
+- [ ] 1.5, piece by piece:
+  - [x] The opening card: age rating, genres, year and length as a film starts (28 Dec, D84)
+  - [x] Subtitles the way you like: font, size, colour, edge, box and height (28 Dec, D84)
+  - [ ] A richer pause screen: the title's own lettering, story and cast
+  - [ ] Silent previews on Home and on film and show pages
+  - [ ] Posters that come alive, and colour from the film
 
 ## The notes
 

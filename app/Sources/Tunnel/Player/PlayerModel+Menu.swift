@@ -1,7 +1,7 @@
 // The Audio and Subtitles panel by keyboard: ←/→ choose a column, ↑/↓ a row (rows that
 // can't be used are passed over), Return or Space chooses, Escape closes. While the panel
 // is open the arrow keys belong to it, never to the film's place or volume.
-import Foundation
+import AppKit
 
 /// Where the keyboard is in the panel: a column, and a row in it.
 struct MenuSpot: Hashable {
@@ -24,6 +24,7 @@ extension PlayerModel {
                 rows.append((true, { [unowned self] in chooseSubtitleFile() }))
                 rows.append((selectedSubtitleFile != nil, { [unowned self] in syncSubtitles() }))
                 rows.append((canMakeSubtitles, { [unowned self] in makeSubtitles() }))
+                rows.append((true, { [unowned self] in chooseSubtitleLook() }))
             }
             return rows
         }
@@ -61,5 +62,11 @@ extension PlayerModel {
         let list = menuRows(spot.column)
         guard list.indices.contains(spot.row), list[spot.row].enabled else { return }
         list[spot.row].run()
+    }
+
+    /// Settings opens at how subtitles look, beside the film: what's chosen there shows in it at once.
+    func chooseSubtitleLook() {
+        menuOpen = false
+        (NSApp.delegate as? AppDelegate)?.showSubtitleSettings()
     }
 }

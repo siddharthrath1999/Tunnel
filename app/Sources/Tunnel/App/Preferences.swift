@@ -26,6 +26,8 @@ final class Preferences {
     static let skipChoices: [Double] = [5, 10, 15, 30] // the lengths Apple draws a skip symbol for
     /// Films open in full screen.
     var openFullScreen = false { didSet { save("openFullScreen", openFullScreen) } }
+    /// The age rating and a few facts slide in as a film starts (OpeningCard.swift).
+    var openingCard = true { didSet { save("openingCard", openingCard) } }
 
     // MARK: Subtitles and sound
 
@@ -37,6 +39,24 @@ final class Preferences {
     /// How big plain subtitles (SRT, WebVTT) are: 1 is Tunnel's own size.
     var subtitleSize: Double = 1 { didSet { save("subtitleSize", subtitleSize) } }
     static let subtitleSizes: [(String, Double)] = [("Small", 0.8), ("Standard", 1), ("Large", 1.25), ("Largest", 1.5)]
+    /// The rest of their look (SubtitleLook).
+    var subtitleFont = SubtitleLook.standard.font { didSet { save("subtitleFont", subtitleFont) } }
+    var subtitleBold = false { didSet { save("subtitleBold", subtitleBold) } }
+    var subtitleColour = SubtitleLook.standard.colour { didSet { save("subtitleColour", Int(subtitleColour)) } }
+    var subtitleEdge = SubtitleLook.standard.edge { didSet { save("subtitleEdge", Int(subtitleEdge.rawValue)) } }
+    var subtitleBox: Double = 0 { didSet { save("subtitleBox", subtitleBox) } }
+    var subtitleHeight = SubtitleLook.standard.height { didSet { save("subtitleHeight", subtitleHeight) } }
+    var subtitleLook: SubtitleLook {
+        get {
+            SubtitleLook(font: subtitleFont, bold: subtitleBold, size: subtitleSize, colour: subtitleColour, edge: subtitleEdge,
+                         box: subtitleBox, height: subtitleHeight)
+        }
+        set {
+            (subtitleFont, subtitleBold, subtitleSize) = (newValue.font, newValue.bold, newValue.size)
+            (subtitleColour, subtitleEdge) = (newValue.colour, newValue.edge)
+            (subtitleBox, subtitleHeight) = (newValue.box, newValue.height)
+        }
+    }
     /// nil: the film's own choice; or a language code: the sound in that language when a film has it.
     var audioLanguage: String? { didSet { save("audioLanguage", audioLanguage) } }
 
@@ -48,7 +68,8 @@ final class Preferences {
 
     /// Every key kept here, for resetting the self-test's store.
     static let keys = ["resume", "skipIntros", "playNextEpisode", "upNextCountdown", "skipSeconds", "openFullScreen",
-                       "subtitleLanguage", "subtitleSDH", "subtitleSize", "audioLanguage", "lookWhenConnected"]
+                       "openingCard", "subtitleLanguage", "subtitleSDH", "subtitleSize", "subtitleFont", "subtitleBold",
+                       "subtitleColour", "subtitleEdge", "subtitleBox", "subtitleHeight", "audioLanguage", "lookWhenConnected"]
 
     @ObservationIgnored private var loading = false
 
@@ -66,9 +87,17 @@ final class Preferences {
         let skip = d.object(forKey: "skipSeconds") as? Double ?? 10
         skipSeconds = Self.skipChoices.contains(skip) ? skip : 10
         openFullScreen = d.bool(forKey: "openFullScreen")
+        openingCard = d.object(forKey: "openingCard") as? Bool ?? true
         subtitleLanguage = d.string(forKey: "subtitleLanguage")
         subtitleSDH = d.bool(forKey: "subtitleSDH")
         subtitleSize = min(2, max(0.5, d.object(forKey: "subtitleSize") as? Double ?? 1))
+        subtitleFont = d.string(forKey: "subtitleFont") ?? SubtitleLook.standard.font
+        subtitleBold = d.bool(forKey: "subtitleBold")
+        subtitleColour = (d.object(forKey: "subtitleColour") as? Int).flatMap { UInt32(exactly: $0) } ?? SubtitleLook.standard.colour
+        subtitleEdge = (d.object(forKey: "subtitleEdge") as? Int).flatMap { Int32(exactly: $0) }.flatMap(SubtitleLook.Edge.init) ?? .outline
+        subtitleBox = min(1, max(0, d.double(forKey: "subtitleBox")))
+        let height = d.object(forKey: "subtitleHeight") as? Double ?? SubtitleLook.standard.height
+        subtitleHeight = min(SubtitleLook.heights.upperBound, max(SubtitleLook.heights.lowerBound, height))
         audioLanguage = d.string(forKey: "audioLanguage")
         lookWhenConnected = d.object(forKey: "lookWhenConnected") as? Bool ?? true
     }

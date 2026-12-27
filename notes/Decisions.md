@@ -2,6 +2,18 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D84 · The opening card, and subtitles that look the way you like
+28 Dec 2026 · Design. The first two pieces of 1.5, from the owner's list; the subtitles were also asked for by a viewer ([#16](https://github.com/siddharthrath1999/Tunnel/issues/16)).
+
+- **The opening card:** a thin amber strip grows at the top left and the film's age rating, what it's rated for, genres, year and length slide out from behind it, as on Netflix, in Tunnel's own colour and shape. It comes about a second after the picture and goes by itself after six and a half.
+- **Only as a film opens or carries on,** from the library or from Finder. Never after a pause, never in the middle, and not on an episode that follows by itself. A switch in Settings > Playback turns it off.
+- **"Violence, threat"** comes from TMDB, where a rating board wrote it down in English: many films have none, and then the genres stand there. The viewer's own country is asked first, then others that write such notes. Titles already matched are asked about once more.
+- **Subtitles:** font, bold, size, colour, edge, a box behind them and their height on the picture, in Settings > Subtitles and from the last row of the player's Audio and Subtitles panel. A film that's playing changes at once, and the example in Settings is drawn by the engine itself, so it's what the film will show.
+- **Only plain subtitles** (SRT, WebVTT). Styled ones and a disc's pictures keep their makers' look.
+- **Fonts:** a short list that reads well over a film, then every other font on the Mac the engine can really draw. Some of Apple's are locked away in macOS, so they aren't offered.
+- **Two faults found on the way:** a line already on screen didn't move with the height until the next line came, and opening Settings from a film also opened the library's window.
+- **Not tested yet:** the library's own checks, which need the owner's screen; they run before the release.
+
 ### D83 · 1.4.3: subtitles in their place, clicks beside a panel, and tests off the owner's screen
 28 Dec 2026 · Bug. The owner's report: subtitles below the picture after full screen, uneven on pause and play, and a click that closes a panel also pausing the film.
 

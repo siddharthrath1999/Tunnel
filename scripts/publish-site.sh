@@ -21,6 +21,10 @@ git archive HEAD site wrangler.jsonc | tar -x -C "$out"
 done
 
 if [ "${1:-}" != "--check" ]; then
+  # (Its Download button comes from the install guide: after a release it must be made again.)
+  if ! scripts/make-whats-new.py --check > /dev/null; then
+    echo "What's New is out of date: run scripts/make-whats-new.py, commit and push." >&2; exit 1
+  fi
   git fetch -q origin main
   if ! git diff --quiet HEAD -- site wrangler.jsonc; then
     echo "The website has changes that aren't committed." >&2; exit 1

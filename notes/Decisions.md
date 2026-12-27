@@ -10,6 +10,9 @@ Settled choices, newest first. Each has a number so it can be referred to; to ch
 - **The unevenness** on pause and play is most likely the same fault: the line came from below the picture to behind the bar. In a test window the glide itself was already even, picture by picture.
 - **Clicks, why:** macOS closes such a panel at a press beside it and passes the press on. The picture now knows a press that closed a panel, and leaves the film as it was; a double-click too.
 - **Tests that see both:** `SubtitlePlaceTest.swift` follows the line picture by picture while the window grows and shrinks, `OutsideTest.swift` clicks beside the panels. Both failed on 1.4.2's code.
+- **In real full screen** the same test follows one line there and back: its letters end where they should to the point. (It measures the letters, not their picture, whose empty margin grows in steps with the size.)
+- **Checks that need Tunnel in front** (keys, mouse, clicks) are opened as Finder opens an app. Started from a script, macOS sometimes kept them behind the app used last, and clicks in the sidebar then did nothing: 12 of the mouse's checks failed once for that alone, and did so again with Tunnel held behind Finder on purpose. A viewer's own click brings Tunnel in front first.
+- **Unexplained:** in the smooth-playback check, the H.264 film stood still on its first try, and then played ten times without a picture missing. Nothing in playback has changed since 1.4.2.
 - **The player's whole suite now runs beside whoever is using the Mac** (`scripts/check-app.sh player`, and `others`): its windows are all but invisible in the corners and never take the pointer or the keyboard. Only the library's checks, the player's first click and hovers, real full screen and `check-smooth.sh` still need the screen to themselves. The owner asked for this: earlier runs kept their screen for a quarter of an hour at a time.
 
 ### D82 · hello@tunnellabs.online

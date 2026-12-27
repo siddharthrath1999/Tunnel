@@ -3,6 +3,7 @@
 // be, comes through full screen (the window growing and shrinking the same way) and glides without a jump.
 // Works in a corner of the screen (TUNNEL_SLOT) while somebody uses the Mac.
 import AppKit
+import AVFoundation
 
 extension SelfTest {
     /// Where the line's foot was at each new picture of the screen.
@@ -50,7 +51,10 @@ extension SelfTest {
         guard let window = player.window, let content = window.contentView,
               let video = content.subviews.compactMap({ $0 as? VideoView }).first else { return finish() }
         func pause(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
-        func hide() async { // as when the pointer leaves
+        // As when the pointer leaves, always on the same line of the film: lines end at heights of their own.
+        func hide() async {
+            model.seek(to: 20.4)
+            await pause(0.5)
             model.pointerLeft()
             await pause(0.9)
         }
@@ -66,9 +70,20 @@ extension SelfTest {
             }
             await pause(0.4)
         }
-        /// The line's foot, in points and as a share of the picture's height.
+        /// The film's picture: full screen has black bars above and below it where the screen isn't 16:9.
+        var picture: CGRect { AVMakeRect(aspectRatio: CGSize(width: 16, height: 9), insideRect: content.bounds) }
+        /// The line's foot, in points.
         var foot: CGFloat { video.subtitlePlaceNow?.minY ?? -999 }
-        var share: CGFloat { foot / content.bounds.height }
+        /// The foot of its letters: its picture has an empty margin around them, for their soft edge, that grows
+        /// in steps with the size and not along with it.
+        var letters: CGFloat {
+            guard let line = video.shownSubtitle, let data = line.image.dataProvider?.data, let bytes = CFDataGetBytePtr(data) else { return -999 }
+            let image = line.image
+            let last = (0..<image.height).last { row in (0..<image.width).contains { bytes[row * image.bytesPerRow + $0 * 4 + 1] > 200 } }
+            return foot + CGFloat(image.height - 1 - (last ?? 0)) / CGFloat(image.height) * line.place.height * picture.height
+        }
+        /// The same as a share of the picture's height.
+        var share: CGFloat { (letters - picture.minY) / picture.height }
         func told(_ value: CGFloat) -> String { String(format: "%.0f pt", value) }
         let clear = PlayerModel.controlsTop
 
@@ -77,7 +92,7 @@ extension SelfTest {
         await resize(960)
         await hide()
         let made = share
-        check(foot > 0 && made < 0.15, "with the controls hidden, the line's foot is \(told(foot)) up, where it was made to be")
+        check(foot > 0 && made < 0.15, "with the controls hidden, the letters' foot is \(told(letters)) up, where it was made to be")
         await show()
         check(foot >= clear, "with the controls showing, \(told(foot)): clear of them (\(told(clear)))")
         for (width, name) in [(1280.0, "bigger"), (800, "smaller")] {
@@ -86,7 +101,7 @@ extension SelfTest {
             await show()
             check(foot >= clear, "the window grown \(name) with the controls showing: \(told(foot)), still clear of them")
             await hide()
-            check(abs(share - made) < 0.004, "then the controls hidden: \(told(foot)), back where it was made to be (\(told(made * content.bounds.height)))")
+            check(abs(share - made) < 0.002, "then the controls hidden: \(told(letters)), back where it was made to be (\(told(picture.minY + made * picture.height)))")
         }
         if !inCorner { // in front: macOS's full screen itself, there and back, the controls showing all the way
             for name in ["into", "out of"] {
@@ -95,7 +110,7 @@ extension SelfTest {
                 for _ in 0..<12 { model.touch(); await pause(0.2) }
                 check(model.isFullScreen == (name == "into") && foot >= clear, "\(name) full screen with the controls showing: \(told(foot)), clear of them")
                 await hide()
-                check(abs(share - made) < 0.004, "then the controls hidden: \(told(foot)), back where it was made to be (\(told(made * content.bounds.height)))")
+                check(abs(share - made) < 0.002, "then the controls hidden: \(told(letters)), back where it was made to be (\(told(picture.minY + made * picture.height)))")
             }
         }
         await resize(1280)

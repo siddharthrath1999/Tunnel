@@ -30,7 +30,7 @@ case "${1:-all}" in
 esac
 # The copies run from the startup disk, as in scripts/check-formats.sh, each with an identity of
 # its own, so they never touch the owner's settings or library, or each other's.
-copies=$(mktemp -d) logs=build/check-app
+copies=$(mktemp -d) logs="$PWD/build/check-app"
 trap 'rm -rf "$copies"' EXIT
 mkdir -p "$logs"
 ln -s "$PWD/testdata" "$copies/testdata" # the library's checks look for it two folders up
@@ -45,8 +45,20 @@ run() { # copy, name, seconds at most, mode, probe, film
   (( ${#words[@]} == 0 || wanted )) || return 0
   [[ -n "${6:-}" ]] && film=("testdata/$6")
   local code=0 passed failed
-  TUNNEL_SELFTEST=$4 TUNNEL_PROBE=$5 TUNNEL_TEST_VOLUME0=1 perl -e 'alarm shift; exec @ARGV' "$3" \
-    "$copies/$1/Tunnel.app/Contents/MacOS/Tunnel" ${film[@]+"${film[@]}"} > "$log" 2>&1 || code=$?
+  rm -f "$log" # (a run that never starts mustn't be read off the last one's)
+  if [[ -n "${FRONT:-}" ]]; then
+    # Opened as Finder opens it: macOS lets it come in front of the app somebody used last. (What it reads
+    # and writes has to be on the startup disk then: macOS asks about removable drives, and won't start it with its log on one.)
+    [[ -n "${6:-}" ]] && cp -n "testdata/$6" "$copies/" && film=(--args "$copies/$(basename "$6")")
+    perl -e 'alarm shift; exec @ARGV' "$3" open -W -n --env TUNNEL_SELFTEST="$4" --env TUNNEL_PROBE="$5" --env TUNNEL_TEST_VOLUME0=1 \
+      --env TUNNEL_DEMO="${TUNNEL_DEMO:-}" --env TUNNEL_NEWS="${TUNNEL_NEWS:-}" --stdout "$copies/log" --stderr "$copies/log" -a "$copies/$1/Tunnel.app" ${film[@]+"${film[@]}"} || code=$?
+    [[ -e "$copies/log" ]] && mv "$copies/log" "$log" || echo "it never started" > "$log"
+    pkill -f "$copies/$1/Tunnel.app" || true
+    (( code != 0 )) || grep -qE '(all passed|[0-9]+ failed)$' "$log" || code=1 # it ended before its last check
+  else
+    TUNNEL_SELFTEST=$4 TUNNEL_PROBE=$5 TUNNEL_TEST_VOLUME0=1 perl -e 'alarm shift; exec @ARGV' "$3" \
+      "$copies/$1/Tunnel.app/Contents/MacOS/Tunnel" ${film[@]+"${film[@]}"} > "$log" 2>&1 || code=$?
+  fi
   passed=$(grep -cE 'self-test PASS|qa: ok' "$log" || true) failed=$(grep -cE '(self-test|qa:?) FAIL' "$log" || true)
   # It quits by itself: any other end is a crash, or the time running out (142).
   if (( code == 0 && failed == 0 && passed > 0 )); then
@@ -86,10 +98,13 @@ windows() {
   run 0 match 90 library match
   run 0 titles 60 library titles
   TUNNEL_DEMO="$PWD/testdata/demo" TUNNEL_NEWS=new run 0 whatsnew 60 library-demo whatsnew
-  TUNNEL_DEMO="$PWD/testdata/demo" run 0 keys 60 library-demo keys
-  TUNNEL_DEMO="$PWD/testdata/demo" TUNNEL_NEWS=new run 0 mouse 100 library-demo mouse
+  # (Kept behind another app, the library takes no keys, and its sidebar no clicks: these three have to come in front. The
+  # mouse's two clicks on a drive in the sidebar are left out here, with the demo on the startup disk.)
+  ditto testdata/demo "$copies/demo"
+  FRONT=1 TUNNEL_DEMO="$copies/demo" run 0 keys 60 library-demo keys
+  TUNNEL_DEMO="$copies/demo" TUNNEL_NEWS=new FRONT=1 run 0 mouse 100 library-demo mouse
   run 0 new-files 150 library new-files
-  run 0 clicks 200 qa clicks "$episode"
+  FRONT=1 run 0 clicks 200 qa clicks "$episode"
   run 0 full-screen 60 qa subtitle-place p3-sdr-srt.mkv
 }
 others() {

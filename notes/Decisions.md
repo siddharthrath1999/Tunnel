@@ -2,6 +2,15 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D82 · hello@tunnellabs.online
+27 Dec 2026 · Project. An address for everything that isn't a bug or an idea: those stay on GitHub Issues, where others can see them.
+
+- **How:** the owner's iCloud+ (a custom email domain, no extra cost). Mail lands in their usual inbox, and a reply goes out from hello@ by itself. Their own default sending address stays as it was.
+- **At Cloudflare:** six records for mail (two MX, Apple's own line, SPF, DKIM, DMARC), put there by Apple except DMARC. The two A records are the website's. **Never turn on Cloudflare's Email Routing for this domain:** it replaces Apple's records, and mail stops.
+- **On the website** the address sits between `<!--email_off-->` marks. Without them Cloudflare rewrites it in the page, and `scripts/publish-site.sh` finds a file that isn't ours.
+- **Where it shows:** the footer of every page, the install guide's "Need a hand?" and the README.
+- **Checked:** a mail to it arrived, and a reply came back from it, both within iCloud. Not tried: mail from and to another service, such as Gmail.
+
 ### D81 · Tunnel 1.4.2
 27 Dec 2026 · Release. On the owner's word ("Build and publish"). Version 1.4.2, build 17.
 

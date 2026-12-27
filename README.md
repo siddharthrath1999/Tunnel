@@ -93,7 +93,7 @@ Why the extra step? Tunnel isn't notarized by Apple: that needs a paid Apple Dev
 - [x] 1.4.1: films, shows and people open with a click again
 - [x] 1.4.2: every picture of a film reaches the screen, so films play smoothly
 
-Found a problem or have an idea? [Open an issue](https://github.com/siddharthrath1999/Tunnel/issues/new/choose).
+Found a problem or have an idea? [Open an issue](https://github.com/siddharthrath1999/Tunnel/issues/new/choose). For anything else, write to [hello@tunnellabs.online](mailto:hello@tunnellabs.online).
 
 ## Build it yourself
 

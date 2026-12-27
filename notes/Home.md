@@ -51,6 +51,7 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] 1.4 out (26 Dec, D77)
 - [x] 1.4.1 out: pages in the library stay open when clicked (26 Dec, D78, D79)
 - [x] 1.4.2 out: every picture of a film on screen, and a check that counts them there (27 Dec, D80, D81)
+- [x] An email address, hello@tunnellabs.online, for everything but bugs and ideas (27 Dec, D82)
 
 ## The notes
 

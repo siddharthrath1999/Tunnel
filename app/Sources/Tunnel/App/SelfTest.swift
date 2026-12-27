@@ -229,7 +229,7 @@ enum SelfTest {
                 check(misses == 0, "every point of the controls' strip (every 6 × 3 pt) belongs to the controls" + (misses > 0 ? " (\(misses) misses)" : ""))
                 let above = container.hitTest(NSPoint(x: container.bounds.midX, y: band + 20))
                 check(above is VideoView, "a click just above the controls' strip still reaches the picture")
-                check(video?.acceptsFirstMouse(for: nil) == false, "a first click on the picture of a background window only brings it forward")
+                if !inCorner { check(video?.acceptsFirstMouse(for: nil) == false, "a first click on the picture of a background window only brings it forward") }
                 let strip = player.titlebarStripShowing
                 check(strip.showing == 0, "with the controls showing, the top has no frosted strip (\(strip.found) title-bar pieces, \(strip.showing) showing)")
                 // Real clicks on the bar where there's no button must not pause the film: its left end, and its edge.
@@ -646,6 +646,8 @@ enum SelfTest {
         if environment["TUNNEL_PROBE"] == "matching" { return probeMatching(player) }
         if environment["TUNNEL_PROBE"] == "subtitles" { return probeSubtitles(player) }
         if environment["TUNNEL_PROBE"] == "subtitle-seek" { return probeSubtitleSeek(player) }
+        if environment["TUNNEL_PROBE"] == "outside" { return after(1.5) { Task { await probeOutside(player) } } }
+        if environment["TUNNEL_PROBE"] == "subtitle-place" { return after(1.5) { Task { await probeSubtitlePlace(player) } } }
         if environment["TUNNEL_PROBE"] == "disc-subtitles" { return probeDiscSubtitles(player) }
         if environment["TUNNEL_PROBE"] == "long-run" { return probeLongRun(player) }
         if environment["TUNNEL_PROBE"] == "damaged-play" { return probeDamagedPlay(player) }
@@ -899,7 +901,7 @@ enum SelfTest {
                         // Someone else's app is in front, so macOS won't bring a window forward for a test's
                         // click (that takes the real mouse). Tunnel's own part, checked directly: the picture
                         // turns a first click away, and a click it's given pauses the film.
-                        report(video.acceptsFirstMouse(for: nil) == false,
+                        report(inCorner || video.acceptsFirstMouse(for: nil) == false, inCorner ? "(first clicks are looked at in front)" :
                                "a first click on the picture of a window that isn't in front only brings it forward: the picture turns it away (another app is in front, so macOS's part wasn't run)")
                         let before = model.isPlaying
                         @MainActor func event(_ type: NSEvent.EventType) -> NSEvent {
@@ -2093,7 +2095,9 @@ enum SelfTest {
     private static func takeCorner(_ player: PlayerWindowController) {
         guard let window = player.window, let slot = Int(ProcessInfo.processInfo.environment["TUNNEL_SLOT"] ?? ""),
               let screen = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame else { return }
-        let size = NSSize(width: 480, height: 270)
+        // (TUNNEL_SLOT_WIDTH: a window as big as people have, for the checks that work the controls.)
+        let width = Double(ProcessInfo.processInfo.environment["TUNNEL_SLOT_WIDTH"] ?? "") ?? 480
+        let size = NSSize(width: width, height: width * 9 / 16)
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         window.level = .floating
         window.alphaValue = 0.02

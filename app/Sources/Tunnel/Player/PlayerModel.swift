@@ -84,14 +84,30 @@ final class PlayerModel {
             if menuOpen != oldValue {
                 Trace.note("audio and subtitles menu \(menuOpen ? "opened" : "closed")")
                 menuCursor = menuOpen ? menuStart() : nil
+                if !menuOpen { panelClosed = ProcessInfo.processInfo.systemUptime }
             }
             touch()
         }
     }
     /// The speed panel is open.
-    var speedOpen = false { didSet { touch() } }
+    var speedOpen = false {
+        didSet {
+            if !speedOpen, oldValue { panelClosed = ProcessInfo.processInfo.systemUptime }
+            touch()
+        }
+    }
     /// One of the bar's panels is open: the controls stay, whatever the pointer does.
     private var panelOpen: Bool { menuOpen || speedOpen }
+    /// When a panel last closed, by the clock events carry.
+    @ObservationIgnored private var panelClosed: TimeInterval = 0
+
+    /// Whether the press of the mouse made at `press` closes a panel, which is then all it does. (macOS has
+    /// mostly closed it already, for the same press, by the time the picture hears of it.)
+    func closesPanel(press: TimeInterval) -> Bool {
+        guard panelOpen else { return panelClosed >= press }
+        (menuOpen, speedOpen) = (false, false)
+        return true
+    }
     /// How fast the film plays: 1 is as it was made. Every film starts at that; the next episode
     /// keeps the last one's.
     private(set) var speed: Double = 1
@@ -176,6 +192,9 @@ final class PlayerModel {
     static func cornerArea(in size: CGSize) -> CGRect {
         CGRect(x: size.width - cornerTrailing(in: size.width) - 460, y: size.height - cornerBottom - 120, width: 460, height: 128)
     }
+
+    /// How far up the title over the bar reaches, in points: subtitles keep above it while the controls show.
+    static let controlsTop: CGFloat = 168
 
     /// How tall the controls' strip along the bottom of the window is, in
     /// points. While the controls show, every click in it belongs to them and

@@ -1,12 +1,15 @@
 #!/bin/bash
 # Runs the app's self-tests (app/Sources/Tunnel/App/SelfTest.swift) in test copies of
 # build/Tunnel.app, muted, and prints a line for each. The screen has to be unlocked.
-#   scripts/check-app.sh           all of them: windows first, then the rest three at a time
-#   scripts/check-app.sh windows   the player, the library and their controls, one after another:
-#                                  they hover and click in their windows, so nothing may cover them
+#   scripts/check-app.sh           all of them
+#   scripts/check-app.sh player    the player and its controls, two at a time
 #   scripts/check-app.sh others    subtitles, intros and credits, sound formats, damaged films, speeds, frame steps, chapters
+#   scripts/check-app.sh windows   the library, and the player's clicks and hovers again in front, one after another:
+#                                  nothing may cover their windows, so leave the Mac alone for these six minutes
 #   scripts/check-app.sh clicks library ...   only those with one of these words in their name
-#   scripts/check-app.sh windows match ...    the same, in one of the two groups
+#   scripts/check-app.sh windows match ...    the same, in one of the groups
+# `player` and `others` don't get in the way of anybody using the Mac: their windows are all but
+# invisible in the corners, let the mouse through and never take the keyboard (SelfTest.inCorner).
 # The pictures on screen have their own check, scripts/check-formats.sh, and so do the subtitles on
 # screen, scripts/check-disc-subtitles.sh, and films on a network drive, scripts/check-network.sh:
 # run them too before a release. The library's checks keep
@@ -19,10 +22,10 @@ if [[ "$(ioreg -n Root -d1 -a | plutil -extract IOConsoleUsers.0.CGSSessionScree
   echo "The screen is locked: unlock the Mac first."
   exit 2
 fi
-groups="windows others" words=()
+groups="player others windows" words=()
 case "${1:-all}" in
   all) ;;
-  windows|others) groups=$1 words=("${@:2}") ;;
+  player|windows|others) groups=$1 words=("${@:2}") ;;
   *) words=("$@") ;;
 esac
 # The copies run from the startup disk, as in scripts/check-formats.sh, each with an identity of
@@ -57,10 +60,27 @@ run() { # copy, name, seconds at most, mode, probe, film
     grep -E 'FAIL|Fatal|crash' "$log" | head -8 | cut -c1-240 | sed 's/^/      /' || true
   fi
 }
+episode="episodes/Harbour Lights S01E01.mkv"
+player() { # (more than two at a time, and a busy Mac's late clock fails Up Next's countdown)
+  copy 4; copy 5
+  export TUNNEL_SLOT_WIDTH=1120
+  ( export TUNNEL_SLOT=0
+    run 4 player 240 1 "" "$episode"
+    run 4 player-clicks 200 qa clicks "$episode"
+    run 4 outside 60 qa outside "$episode"
+    run 4 loading 120 qa loading "$episode" ) &
+  ( export TUNNEL_SLOT=1
+    run 5 episodes 240 qa episodes "$episode"
+    run 5 credits 120 qa credits "credits/The Night Ferry (2024).mkv"
+    run 5 menu 180 qa menu "tracks/Many Tracks.mkv"
+    run 5 subtitle-place 60 qa subtitle-place p3-sdr-srt.mkv
+    run 5 subtitle-seek-srt 120 qa subtitle-seek p3-sdr-srt.mkv
+    run 5 subtitle-seek-ass 120 qa subtitle-seek p3-sdr-ass.mkv ) &
+  wait
+  unset TUNNEL_SLOT_WIDTH
+}
 windows() {
   copy 0
-  local episode="episodes/Harbour Lights S01E01.mkv"
-  run 0 player 240 1 "" "$episode"
   run 0 library 300 library ""
   run 0 odd-files 120 library odd-files
   run 0 match 90 library match
@@ -70,31 +90,30 @@ windows() {
   TUNNEL_DEMO="$PWD/testdata/demo" TUNNEL_NEWS=new run 0 mouse 100 library-demo mouse
   run 0 new-files 150 library new-files
   run 0 clicks 200 qa clicks "$episode"
-  run 0 loading 120 qa loading "$episode"
-  run 0 episodes 240 qa episodes "$episode"
-  run 0 credits 120 qa credits "credits/The Night Ferry (2024).mkv"
-  run 0 menu 180 qa menu "tracks/Many Tracks.mkv"
-  run 0 subtitle-seek-srt 120 qa subtitle-seek p3-sdr-srt.mkv
-  run 0 subtitle-seek-ass 120 qa subtitle-seek p3-sdr-ass.mkv
+  run 0 full-screen 60 qa subtitle-place p3-sdr-srt.mkv
 }
 others() {
   copy 1; copy 2; copy 3
+  export TUNNEL_SLOT=0
   ( run 1 subtitles 900 qa subtitles "subs/Spoken Word.mkv"
     run 1 subtitles-make 600 qa subtitles-make "subs/Short Talk.mkv"
-    TUNNEL_SLOT=0 run 1 choices 60 qa choices "choices/Two Tongues (2020).mkv"
-    TUNNEL_SLOT=0 run 1 said 90 qa said "choices/Foreign Lines (2022).mkv"
-    TUNNEL_SLOT=0 run 1 said-listening 90 qa said "subs/Short Talk.mkv"
-    TUNNEL_SLOT=0 run 1 speeds 40 qa speeds "episodes/Harbour Lights S01E01.mkv"
-    TUNNEL_SLOT=0 run 1 closes 30 qa closes "library/Films/Saltwater (2019).mkv"
-    TUNNEL_PAUSED=1 TUNNEL_SLOT=0 run 1 closes-paused 30 qa closes "library/Films/Saltwater (2019).mkv"
-    TUNNEL_SLOT=0 run 1 chapters 40 qa chapters "episodes/Harbour Lights S01E01.mkv"
-    TUNNEL_SLOT=0 run 1 steps 60 qa steps "formats/plays - Blu-ray M2TS.m2ts"
-    TUNNEL_SLOT=0 run 1 speeds-decoded-here 40 qa speeds "formats/plays - VP9 WebM.webm" ) &
-  ( run 2 matching 900 qa matching "season/Lighthouse S01E02.mkv"
+    run 1 choices 60 qa choices "choices/Two Tongues (2020).mkv"
+    run 1 said 90 qa said "choices/Foreign Lines (2022).mkv"
+    run 1 said-listening 90 qa said "subs/Short Talk.mkv"
+    run 1 speeds 40 qa speeds "episodes/Harbour Lights S01E01.mkv"
+    run 1 closes 30 qa closes "library/Films/Saltwater (2019).mkv"
+    TUNNEL_PAUSED=1 run 1 closes-paused 30 qa closes "library/Films/Saltwater (2019).mkv"
+    run 1 chapters 40 qa chapters "episodes/Harbour Lights S01E01.mkv"
+    run 1 steps 60 qa steps "formats/plays - Blu-ray M2TS.m2ts"
+    run 1 speeds-decoded-here 40 qa speeds "formats/plays - VP9 WebM.webm" ) &
+  ( export TUNNEL_SLOT=1
+    run 2 matching 900 qa matching "season/Lighthouse S01E02.mkv"
     run 2 subtitles-translate 600 qa subtitles-translate "subs/Quiet Words.mkv" ) &
-  ( for film in testdata/sound-*.*; do run 3 "$(basename "$film")" 120 sound "" "$(basename "$film")"; done
+  ( export TUNNEL_SLOT=2
+    for film in testdata/sound-*.*; do run 3 "$(basename "$film")" 120 sound "" "$(basename "$film")"; done
     for film in testdata/damaged/*.*; do run 3 "damaged $(basename "$film")" 60 qa damaged-play "damaged/$(basename "$film")"; done ) &
   wait
+  unset TUNNEL_SLOT
 }
 for group in $groups; do $group; done
 [[ ! -e "$copies/failed" ]]

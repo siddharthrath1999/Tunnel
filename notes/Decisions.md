@@ -2,6 +2,16 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D83 · 1.4.3: subtitles in their place, clicks beside a panel, and tests off the owner's screen
+28 Dec 2026 · Bug. The owner's report: subtitles below the picture after full screen, uneven on pause and play, and a click that closes a panel also pausing the film.
+
+- **Subtitles, why:** the layer that holds them was moved up for the controls with a transform, and given its frame again each time the window changed size. Core Animation takes a transform into account there, so the frame cancelled the move: in full screen they sat behind the bar, and once it hid they dropped 128 points too low.
+- **The fix:** the holder is placed by its position, with no transform (`VideoView.liftSubtitles`). A line moves only as far as it needs to be above the film's title over the bar (`PlayerModel.controlsTop`), so a line that isn't in the way stays put. Lines that end a few points apart share one lift, so they stand level. The glide is a spring that carries on from wherever the last one had got to.
+- **The unevenness** on pause and play is most likely the same fault: the line came from below the picture to behind the bar. In a test window the glide itself was already even, picture by picture.
+- **Clicks, why:** macOS closes such a panel at a press beside it and passes the press on. The picture now knows a press that closed a panel, and leaves the film as it was; a double-click too.
+- **Tests that see both:** `SubtitlePlaceTest.swift` follows the line picture by picture while the window grows and shrinks, `OutsideTest.swift` clicks beside the panels. Both failed on 1.4.2's code.
+- **The player's whole suite now runs beside whoever is using the Mac** (`scripts/check-app.sh player`, and `others`): its windows are all but invisible in the corners and never take the pointer or the keyboard. Only the library's checks, the player's first click and hovers, real full screen and `check-smooth.sh` still need the screen to themselves. The owner asked for this: earlier runs kept their screen for a quarter of an hour at a time.
+
 ### D82 · hello@tunnellabs.online
 27 Dec 2026 · Project. An address for everything that isn't a bug or an idea: those stay on GitHub Issues, where others can see them.
 

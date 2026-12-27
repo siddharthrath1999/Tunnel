@@ -106,6 +106,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
             self?.model.togglePlay(from: "a double-click on the picture")
             self?.window?.toggleFullScreen(nil)
         }
+        videoView.closesPanel = { [weak self] press in self?.model.closesPanel(press: press) ?? false }
         videoView.onKey = { [weak self] event in self?.handleKey(event) ?? false }
         // One rule for where the controls are, asked by the overlay (to take a
         // click) and by the picture (to refuse one).
@@ -156,7 +157,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         model.onControlsChange = { [weak self] visible in
             guard let self else { return }
             setChromeVisible(visible)
-            videoView.subtitleLift = visible ? 128 : 0 // clear of the glass bar
+            videoView.controlsReach = visible ? PlayerModel.controlsTop : 0
         }
         model.onToggleFullScreen = { [weak self] in self?.window?.toggleFullScreen(nil) }
         model.onCloseRequest = { [weak self] in self?.window?.close() }
@@ -192,7 +193,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         next.setMuted(previous.muted)
         next.setSpeed(previous.speed)
         setChromeVisible(true)
-        videoView.subtitleLift = 128
+        videoView.controlsReach = PlayerModel.controlsTop
         next.start()
         Trace.note("now playing the next episode: \(url.lastPathComponent)")
     }

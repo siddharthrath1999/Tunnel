@@ -37,6 +37,8 @@ enum MouseTest {
                                            clickCount: type == .mouseMoved ? 0 : 1, pressure: type == .leftMouseDown ? 1 : 0)!, atStart: false)
     }
 
+    static func move(_ point: NSPoint, in window: NSWindow) { post(.mouseMoved, point, in: window) }
+
     static func click(_ point: NSPoint, in window: NSWindow) async {
         post(.mouseMoved, point, in: window)
         await wait(0.25)

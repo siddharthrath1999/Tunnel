@@ -3,7 +3,7 @@
 # build/Tunnel.app, muted, and prints a line for each. The screen has to be unlocked.
 #   scripts/check-app.sh           all of them
 #   scripts/check-app.sh player    the player and its controls, two at a time
-#   scripts/check-app.sh others    subtitles, intros and credits, sound formats, damaged films, speeds, frame steps, chapters
+#   scripts/check-app.sh others    posters and previews, subtitles, intros and credits, sound formats, damaged films, speeds, frame steps, chapters
 #   scripts/check-app.sh windows   the library, and the player's clicks and hovers again in front, one after another:
 #                                  nothing may cover their windows, so leave the Mac alone for these six minutes
 #   scripts/check-app.sh clicks library ...   only those with one of these words in their name
@@ -126,6 +126,7 @@ others() {
     run 1 speeds-decoded-here 40 qa speeds "formats/plays - VP9 WebM.webm" ) &
   ( export TUNNEL_SLOT=1
     TUNNEL_TEST_SPACE=previews TUNNEL_DEMO="$PWD/testdata/previews" run 2 previews 200 library-demo previews
+    TUNNEL_TEST_SPACE=posters TUNNEL_DEMO="$PWD/testdata/demo" run 2 posters 90 library-demo posters
     run 2 matching 900 qa matching "season/Lighthouse S01E02.mkv"
     run 2 subtitles-translate 600 qa subtitles-translate "subs/Quiet Words.mkv" ) &
   ( export TUNNEL_SLOT=2

@@ -69,7 +69,10 @@ final class Previews {
     /// The titles that would get one while there's nothing else to do, the first ones first.
     @ObservationIgnored var candidates: () -> [LibraryEntry] = { [] }
     @ObservationIgnored private var wanted: LibraryEntry?
-    @ObservationIgnored private var making: Int64?
+    @ObservationIgnored private var wantedNext: LibraryEntry?
+    @ObservationIgnored private(set) var making: Int64?
+    /// Nobody asked for the one being made.
+    @ObservationIgnored private var makingAhead = false
     /// Counts them, so that one stopped to be forgotten isn't taken for the next of the same film.
     @ObservationIgnored private var run = 0
     /// Films that gave none (this time the app runs), and those stopped midway a few times.
@@ -150,9 +153,14 @@ final class Previews {
     // MARK: Making
 
     /// The page or banner on screen would like this one's preview: it's next. A film on a network drive is read
-    /// only when its own page is opened, not for Home's banner.
-    func want(_ entry: LibraryEntry, onHome: Bool = false) {
+    /// only when its own page is opened, not for Home's banner or an opened poster.
+    /// One the pointer only rests on (`byPointer`) waits for the page's own.
+    func want(_ entry: LibraryEntry, onHome: Bool = false, byPointer: Bool = false) {
         guard Preferences.shared.previews, canMake(entry), !onHome || NetworkDrive.holding(entry.url.path) == nil else { return }
+        if byPointer, wanted != nil || (making != nil && !makingAhead) {
+            wantedNext = entry
+            return
+        }
         wanted = entry
         if making != nil, making != entry.id { work.stop() } // (it's the one the viewer is looking at that counts)
         goOn(after: 0)
@@ -172,8 +180,8 @@ final class Previews {
 
     private func makeNext() {
         guard loaded, making == nil, mayPlay else { return }
-        if let entry = wanted {
-            wanted = nil
+        if let entry = wanted ?? wantedNext {
+            if wanted == nil { wantedNext = nil } else { wanted = nil }
             if canMake(entry) { return make(entry, ahead: false) }
         }
         // Ahead of being asked for: only from drives of the Mac's own, and only on mains power.
@@ -184,6 +192,7 @@ final class Previews {
 
     private func make(_ entry: LibraryEntry, ahead: Bool) {
         making = entry.id
+        makingAhead = ahead
         let id = entry.id, output = Self.file(id), name = entry.url.lastPathComponent, size = entry.size
         guard Self.hasRoom else { making = nil; return }
         run += 1
@@ -203,7 +212,7 @@ final class Previews {
                         if self.making != id { try? FileManager.default.removeItem(at: output) }
                         if !self.filmOpen, self.wanted == nil, !forgotten { self.failures[id, default: 0] += 1 }
                     }
-                    self.goOn(after: self.wanted == nil ? 4 : 0)
+                    self.goOn(after: self.wanted == nil && self.wantedNext == nil ? 4 : 0)
                 }
             }
         }
@@ -229,6 +238,7 @@ final class Previews {
             if andFailures { failures[id] = nil }
             if making == id { making = nil; work.stop() }
             if wanted?.id == id { wanted = nil }
+            if wantedNext?.id == id { wantedNext = nil }
             try? FileManager.default.removeItem(at: Self.file(id))
         }
         save()

@@ -9,13 +9,16 @@ import SwiftUI
 struct TitleArt: View {
     let model: LibraryModel
     let entry: LibraryEntry
+    /// For an opened poster.
+    let small: Bool
     @State private var art: NSImage?
     /// Whether the artwork has been looked for: until then its place is kept, so nothing jumps.
     @State private var looked: Bool
 
-    init(model: LibraryModel, entry: LibraryEntry) {
+    init(model: LibraryModel, entry: LibraryEntry, small: Bool = false) {
         self.model = model
         self.entry = entry
+        self.small = small
         let ready = model.pictures.cachedLogo(Self.key(entry), from: entry.info.logo)
         _art = State(initialValue: ready)
         _looked = State(initialValue: entry.info.logo == nil || ready != nil)
@@ -26,17 +29,17 @@ struct TitleArt: View {
     var body: some View {
         Group {
             if let art {
-                let size = Self.size(art.size)
+                let full = Self.size(art.size), size = small ? CGSize(width: full.width * 0.45, height: full.height * 0.45) : full
                 Image(nsImage: art).resizable().aspectRatio(contentMode: .fit) // (a narrow window makes it smaller)
                     .frame(maxWidth: size.width, maxHeight: size.height, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .shadow(color: .black.opacity(0.45), radius: 10, y: 3)
-                    .padding(.bottom, 10)
+                    .padding(.bottom, small ? 2 : 10)
                     .transition(.opacity)
             } else if looked {
-                Text(entry.title).font(.heroTitle).lineLimit(3)
+                Text(entry.title).font(small ? .title2.weight(.bold) : .heroTitle).lineLimit(small ? 2 : 3).multilineTextAlignment(.leading)
             } else {
-                Color.clear.frame(width: 300, height: 96)
+                Color.clear.frame(width: small ? 130 : 300, height: small ? 40 : 96)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -67,6 +70,8 @@ struct TitleFacts: View {
     var count: String?
     /// A film's page adds "4K" to one that is.
     var in4K = false
+    /// For an opened poster.
+    var small = false
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -74,7 +79,7 @@ struct TitleFacts: View {
             line(genres: 1)
             line(genres: 0)
         }
-        .font(.title3)
+        .font(small ? .callout.weight(.medium) : .title3)
         .foregroundStyle(.white.opacity(0.85))
     }
 
@@ -83,10 +88,10 @@ struct TitleFacts: View {
         if let year = entry.year { parts.append(String(year)) }
         if let count { parts.append(count) } else if entry.episode == nil, let duration = entry.duration, duration > 0 { parts.append(length(duration)) }
         if genres > 0, !entry.genres.isEmpty { parts.append(entry.genres.prefix(genres).joined(separator: ", ")) }
-        return HStack(spacing: 12) {
-            if let score = entry.info.scores.first { ScoreText(score: score) }
+        return HStack(spacing: small ? 9 : 12) {
+            if let score = entry.info.scores.first { ScoreText(score: score, small: small) }
             if !parts.isEmpty { Text(parts.joined(separator: " · ")) }
-            if let certification = AgeRating.plain(entry.certification) { Boxed(text: certification).accessibilityLabel("Rated \(certification)") }
+            if let certification = AgeRating.plain(entry.certification) { Boxed(text: certification, small: small).accessibilityLabel("Rated \(certification)") }
             if in4K { Boxed(text: "4K") }
         }
         .lineLimit(1)
@@ -97,10 +102,11 @@ struct TitleFacts: View {
 /// A star and the score, with whose it is in the tooltip and for VoiceOver.
 private struct ScoreText: View {
     let score: Score
+    var small = false
 
     var body: some View {
         HStack(spacing: 5) {
-            Image(systemName: "star.fill").font(.system(size: 13)).foregroundStyle(Color.lamp)
+            Image(systemName: "star.fill").font(.system(size: small ? 11 : 13)).foregroundStyle(Color.lamp)
             Text(score.text).fontWeight(.semibold).foregroundStyle(.white)
         }
         .help("\(score.text) on \(score.site.name)")
@@ -112,10 +118,11 @@ private struct ScoreText: View {
 /// An age rating or "4K", in a thin box.
 private struct Boxed: View {
     let text: String
+    var small = false
 
     var body: some View {
-        Text(text).font(.callout.weight(.semibold))
-            .padding(.horizontal, 7).padding(.vertical, 2)
+        Text(text).font(small ? .caption.weight(.semibold) : .callout.weight(.semibold))
+            .padding(.horizontal, small ? 5 : 7).padding(.vertical, 2)
             .overlay(RoundedRectangle(cornerRadius: 5).stroke(.white.opacity(0.5)))
     }
 }
@@ -151,6 +158,7 @@ struct FilmView: View {
             if !entry.connected { NotConnected(drive: entry.drive) }
             FixMatchButton(model: model, entry: entry).padding(.top, 6)
         }
+        .toned(model, by: entry)
         .keyboardPage(model, .film(entry.id)) {
             [model.buttonStops(entry, withTick: true), model.personStops(Array(entry.info.directors.prefix(3)), "maker"),
              model.personStops(entry.info.cast, "cast"), model.posterStops(series)]
@@ -203,6 +211,7 @@ struct ShowView: View {
             Text(whereItIs).font(.callout).foregroundStyle(.secondary)
             FixMatchButton(model: model, entry: first).padding(.top, 6)
         }
+        .toned(model, by: first)
         .keyboardPage(model, .show(show.name)) {
             var rows = [next.map { model.buttonStops($0) } ?? [], model.personStops(Array(first.info.directors.prefix(3)), "maker")]
             if show.seasons.count > 1 { rows.append(show.seasons.map { number in Stop(id: "season-\(number)") { season = number } }) }
@@ -319,6 +328,7 @@ struct PersonView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
+        .arrives()
         .background(Color.night)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .keyboardPage(model, .person(person.credit.id)) { PosterGrid.rows(model.posterStops(person.titles.map(\.entry)), width: width) }
@@ -443,13 +453,14 @@ private struct TitlePage<Hero: View, Words: View, Details: View, Shelves: View, 
                 }
                 .padding(.top, 14)
                 .padding(.bottom, 36)
+                .arrives()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .ignoresSafeArea(.container, edges: .top)
         .scrollEdgeEffectStyle(.soft, for: .top)
-        .background(Color.night) // a page opened from a card has no background of its own
+        // (A page opened from a card has no background of its own: `toned` gives it one.)
     }
 }
 

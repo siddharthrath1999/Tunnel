@@ -102,7 +102,10 @@ private struct KeyboardPage: ViewModifier {
         ScrollViewReader { proxy in
             let _ = model.keys.offer(page, rows, proxy) // (kept fresh, and not watched: nothing redraws for it)
             content
+                .overlay { LivePosterLayer(model: model, page: page) }
+                .overlay { FlightLayer(flights: model.flights, page: page) }
                 .environment(\.pickedStop, model.keys.ring(on: page))
+                .environment(\.libraryPage, page)
                 .onAppear {
                     guard model.keys.openedByKeys, model.pages.last == page else { return }
                     model.keys.openedByKeys = false
@@ -121,6 +124,10 @@ extension LibraryWindowController {
     func pressed(_ event: NSEvent) -> Bool {
         guard let window, event.window === window, window.isKeyWindow, window.attachedSheet == nil, !model.isEmpty,
               event.modifierFlags.isDisjoint(with: [.command, .option, .control]) else { return false }
+        if model.live.open != nil { // (Escape only closes an opened poster)
+            model.live.hold()
+            if event.keyCode == Keys.escape { return true }
+        }
         if window.firstResponder is NSText, !model.keys.focused { // typing a search: Return or ↓ goes to what it found
             guard !model.searchText.isEmpty, event.keyCode == Keys.enter || event.keyCode == Keys.down else { return false }
             takePage()
@@ -166,6 +173,21 @@ extension LibraryWindowController {
         guard model.keys.focused || model.keys.showing else { return }
         model.keys.focused = false
         model.keys.showing = false
+    }
+
+    /// The page scrolls: a poster that's open closes, and the page gets the scroll that was over it. (True: it did.)
+    func scrolled(_ event: NSEvent) -> Bool {
+        let wasOpen = model.live.open != nil
+        model.live.hold()
+        guard wasOpen, let frame = window?.contentView else { return false }
+        func under(_ view: NSView) -> NSScrollView? { // the innermost page or shelf at the pointer
+            guard !view.isHidden, view.bounds.contains(view.convert(event.locationInWindow, from: nil)) || !(view is NSClipView) else { return nil }
+            for child in view.subviews.reversed() { if let found = under(child) { return found } }
+            return (view as? NSScrollView).flatMap { $0.bounds.contains($0.convert(event.locationInWindow, from: nil)) ? $0 : nil }
+        }
+        guard let page = under(frame) else { return false }
+        page.scrollWheel(with: event)
+        return true
     }
 
     /// A click on the section that's chosen already goes back to it, from a page or a search: the sidebar's

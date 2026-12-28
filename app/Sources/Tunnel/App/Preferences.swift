@@ -71,11 +71,14 @@ final class Preferences {
     /// Also for films and shows rated for adults (AgeRating.isForAdults).
     var adultPreviews = false { didSet { save("adultPreviews", adultPreviews) } }
 
+    /// A poster the pointer rests on opens up (LivePosters.swift).
+    var livePosters = true { didSet { save("livePosters", livePosters) } }
+
     /// Every key kept here, for resetting the self-test's store.
     static let keys = ["resume", "skipIntros", "playNextEpisode", "upNextCountdown", "skipSeconds", "openFullScreen",
                        "openingCard", "subtitleLanguage", "subtitleSDH", "subtitleSize", "subtitleFont", "subtitleBold",
                        "subtitleColour", "subtitleEdge", "subtitleBox", "subtitleHeight", "audioLanguage", "lookWhenConnected",
-                       "previews", "adultPreviews"]
+                       "previews", "adultPreviews", "livePosters"]
 
     @ObservationIgnored private var loading = false
 
@@ -108,6 +111,7 @@ final class Preferences {
         lookWhenConnected = d.object(forKey: "lookWhenConnected") as? Bool ?? true
         previews = d.object(forKey: "previews") as? Bool ?? true
         adultPreviews = d.bool(forKey: "adultPreviews")
+        livePosters = d.object(forKey: "livePosters") as? Bool ?? true
     }
 
     private func save(_ key: String, _ value: Any?) {

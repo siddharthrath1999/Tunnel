@@ -2,6 +2,20 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D86 · Posters that come alive, colour from the artwork, and pages that flow
+28 Dec 2026 · Design. The last pieces of 1.5, from the owner's list, to be "subtle and quick".
+
+- **A poster the pointer rests on opens up** after about half a second, in its place: the film's wide picture with its silent preview, Play or Resume (a show's says which episode), Start Over, the watched tick, More Info, its facts and two lines of its story. The next one opens a little sooner. It's everywhere posters are, and on Continue Watching.
+- **A click does what it did:** a poster opens its page, one of Continue Watching carries on.
+- **It never gets in the way.** It stays inside the page, closes a tenth of a second after the pointer has left, and at a scroll, a key or another page; a scroll over it scrolls the page. After a scroll nothing opens until the pointer itself moves. Nothing opens in a window that isn't the one in use, or with VoiceOver on. Settings > Library turns it off.
+- **Its preview waits its turn:** making one for a poster never stops the one being made for the page, and the big picture behind holds still while a poster is open.
+- **The page takes its colour from the artwork,** very dark, so the picture runs into it: Home from its banner, a film's or show's page from its own. The strongest colour of the picture is found in OKLab, with the foot of the picture counting for more. Black-and-white art leaves the page as it was; yellows are calmed, as dark yellow looks like mustard. White words keep more than 14 to 1 on all of the test library's pages. **Amber stays the only bright colour,** and lists of posters and people's pages stay neutral. Increased Contrast leaves the colour out.
+- **Between pages the poster flies** to its place and back home, in about 0.4 seconds; an opened poster's picture spreads into the page's. It's only a picture passing over: the page is there and answers at once, and where anything is missing the page simply opens.
+- **Our own, not Apple's:** the zoom between pages that iPhones have doesn't exist on the Mac. macOS also draws a page that opens over everything around it, so each page draws the picture that arrives on it.
+- **With Reduce Motion** posters only fade and nothing flies.
+- **Light:** an open poster with its preview playing takes about 3.6% of one processor core.
+- **Checked** in a test window in a corner (35 checks, `TUNNEL_PROBE=posters`), and picture by picture slowed down; then everything that runs beside the owner, once, with nothing failing. **Not tested yet:** the library's own checks, its mouse check and smooth playback, which need the owner's screen; Reduce Motion, VoiceOver and Increased Contrast switched on for real; and a library of many hundreds of films.
+
 ### D85 · A richer pause screen, and silent previews made from the films themselves
 28 Dec 2026 · Design. The next two pieces of 1.5, from the owner's list, after Netflix. **It replaces D75's "no autoplay".**
 

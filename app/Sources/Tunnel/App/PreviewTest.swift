@@ -118,6 +118,12 @@ enum PreviewTest {
         previews.forget([plain.id])
         previews.want(plain)
         let opened = await wait(5) { isOpen(plain.url) }
+        if let other = model.films.first(where: { $0.id != plain.id && $0.forAdults != true }) {
+            previews.forget([other.id])
+            previews.want(other, byPointer: true)
+            try? await Task.sleep(for: .seconds(0.2))
+            check(previews.making == plain.id, "a poster that opens under the pointer doesn't stop the page's own being made")
+        }
         let asked = Date()
         previews.work.letGo(of: URL(fileURLWithPath: "/" + plain.url.pathComponents.dropFirst().prefix(2).joined(separator: "/")))
         let took = Date().timeIntervalSince(asked)

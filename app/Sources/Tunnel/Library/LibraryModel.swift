@@ -80,16 +80,27 @@ final class LibraryModel {
         didSet {
             guard section != oldValue else { return }
             pages = []
+            live.clear()
             keys.startOver()
         }
     }
     /// The pages opened on top of the section (a film, a show).
-    var pages: [Page] = [] { didSet { if pages.count < oldValue.count { keys.forget(but: pages) } } }
+    var pages: [Page] = [] {
+        didSet {
+            if pages.count < oldValue.count { keys.forget(but: pages) }
+            guard pages != oldValue else { return }
+            live.clear()
+            flights.turned(from: oldValue, to: pages, self)
+        }
+    }
     var message: LibraryMessage?
     var away: AwayItem?
 
     /// The arrow keys' ring on the pages.
     let keys = PageKeys()
+    /// The poster that has opened under the pointer, and the one flying between two pages.
+    let live = LivePosters()
+    let flights = Flights()
     /// Counted up to put the cursor in the search field.
     var keysToSearch = 0
 
@@ -120,6 +131,7 @@ final class LibraryModel {
         didSet {
             guard searchText != oldValue else { return }
             if searchText.isEmpty != oldValue.isEmpty { pages = [] }
+            live.clear()
             keys.startOver()
         }
     }
@@ -1138,6 +1150,8 @@ final class LibraryModel {
 final class CardPictures {
     private let frames = NSCache<NSNumber, NSImage>()
     private let arts = NSCache<NSString, NSImage>()
+    /// The colours of titles' pages (ArtTone.swift): small enough to keep them all.
+    var tones: [String: ArtTone] = [:]
     private var waiting: [Int64: [CheckedContinuation<NSImage?, Never>]] = [:]
     private var queued: [LibraryEntry] = []
     private var reader: Thumbnails?
@@ -1192,7 +1206,10 @@ final class CardPictures {
         }
     }
 
-    func forgetArt() { arts.removeAllObjects() }
+    func forgetArt() {
+        arts.removeAllObjects()
+        tones = [:]
+    }
 
     /// A title's own artwork, cut to its letters and ready for a dark page (LogoArt).
     func logo(_ key: String, from source: URL?) async -> NSImage? {

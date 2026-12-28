@@ -15,6 +15,10 @@ struct PreviewView: View {
     @Binding var isPlaying: Bool
     /// The page is scrolled away from it: it waits.
     let isAway: Bool
+    /// How long a page rests before its picture starts to move, in seconds.
+    var rest = 1.2
+    /// It's in an opened poster, whose page isn't open: whatever is being made for the page goes first.
+    var byPointer = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.accessibilityPlayAnimatedImages) private var playsPictures
@@ -22,8 +26,8 @@ struct PreviewView: View {
     /// It has played since the page opened: once is enough.
     @State private var hasPlayed: Int64?
 
-    /// How long a page rests before its picture starts to move, and how long the fade takes, in seconds.
-    static let rest = 1.2, fade = 0.9
+    /// How long the fade takes, in seconds.
+    static let fade = 0.9
 
     var body: some View {
         let clip = model.previews.mayPlay && !reduceMotion && !voiceOver && playsPictures ? model.previewClip(entry) : nil
@@ -44,7 +48,7 @@ struct PreviewView: View {
 
     private func ask() {
         guard !reduceMotion, !voiceOver, playsPictures else { return }
-        model.previews.want(entry, onHome: model.pages.isEmpty)
+        model.previews.want(entry, onHome: byPointer || model.pages.isEmpty, byPointer: byPointer)
     }
 
     private func play(_ clip: Previews.Clip?) async {
@@ -54,7 +58,7 @@ struct PreviewView: View {
             stop()
         }
         guard let clip, hasPlayed != clip.id else { return }
-        try? await Task.sleep(for: .seconds(Self.rest))
+        try? await Task.sleep(for: .seconds(rest))
         while isAway, !Task.isCancelled { try? await Task.sleep(for: .seconds(0.3)) }
         guard !Task.isCancelled else { return }
         let player = PreviewPlayer(clip.url, length: clip.length)

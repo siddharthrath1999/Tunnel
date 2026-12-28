@@ -60,7 +60,7 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] Subtitles the way you like: font, size, colour, edge, box and height (28 Dec, D84)
   - [x] The pause screen: the title's own lettering, story and cast (28 Dec, D85)
   - [x] Silent previews on Home and on film and show pages (28 Dec, D85)
-  - [ ] Posters that come alive, and colour from the film
+  - [x] Posters that come alive, colour from the artwork, and pages that flow (28 Dec, D86)
 
 ## The notes
 

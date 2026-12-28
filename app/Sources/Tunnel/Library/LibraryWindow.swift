@@ -33,10 +33,12 @@ final class LibraryWindowController: NSWindowController {
             window.setFrameAutosaveName("LibraryWindow") // where the viewer last left it, once they've moved it
         }
         super.init(window: window)
+        model.live.window = window
         // (See KeyboardBrowsing.swift. The library's window lasts as long as Tunnel does.)
-        NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { [weak self] event in
+        NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .scrollWheel]) { [weak self] event in
             guard let self else { return event }
             if event.type == .keyDown { return self.pressed(event) ? nil : event }
+            if event.type == .scrollWheel { return event.window === self.window && self.scrolled(event) ? nil : event }
             if event.window === self.window {
                 self.clicked()
                 self.clickedSidebar(event)
@@ -260,7 +262,7 @@ struct EntryMenu: View {
 }
 
 /// A show's right-click menu.
-private struct ShowMenu: View {
+struct ShowMenu: View {
     let model: LibraryModel
     let show: LibraryShow
 
@@ -352,7 +354,7 @@ private struct HomeView: View {
         }
         .ignoresSafeArea(.container, edges: .top)
         .scrollEdgeEffectStyle(.soft, for: .top)
-        .background(Color.night) // a page opened from a card has no background of its own
+        .toned(model, by: featured?.entry)
         .keyboardPage(model) {
             [featured.map { model.buttonStops($0.entry, page: page(of: $0.entry)) } ?? [],
              others.map { entry in Stop(id: "card-\(entry.id)") { model.play(entry, start: .resume) } },
@@ -388,6 +390,10 @@ struct HeroHeader<Words: View>: View {
     @State private var softReady = false
     @State private var previewPlays = false
     @State private var isAway = false
+    @Environment(\.pageTone) private var tone
+    @Environment(\.libraryPage) private var page
+    /// Its poster came flying from the page before (PosterFlight.swift): it's there when that one lands.
+    @State private var flewIn: Bool
 
     init(model: LibraryModel, entry: LibraryEntry, key: String, source: URL?, poster: URL? = nil, @ViewBuilder words: @escaping () -> Words) {
         self.model = model
@@ -397,6 +403,7 @@ struct HeroHeader<Words: View>: View {
         self.poster = poster
         self.words = words
         _posterArt = State(initialValue: poster == nil ? nil : model.pictures.cachedArt(key + "-poster", from: poster))
+        _flewIn = State(initialValue: model.flights.isComing(key))
     }
 
     var body: some View {
@@ -407,8 +414,10 @@ struct HeroHeader<Words: View>: View {
             Color.clear
                 .overlay {
                     ZStack {
+                        // (Home's is simply there; a page's comes up out of its colour, under the picture flying in.)
                         Backdrop(model: model, entry: entry, key: key, source: source)
-                        PreviewView(model: model, entry: model.previewed(entry), isPlaying: $previewPlays, isAway: isAway)
+                            .opacity(model.flights.isSpreading(key, on: page) ? 0 : shown || still || model.pages.isEmpty ? 1 : 0)
+                        PreviewView(model: model, entry: model.previewed(entry), isPlaying: $previewPlays, isAway: isAway || model.live.open != nil)
                         if !still, softReady {
                             Backdrop(model: model, entry: entry, key: key, source: source)
                                 .blur(radius: 26, opaque: true)
@@ -418,32 +427,38 @@ struct HeroHeader<Words: View>: View {
                     .visualEffect { content, proxy in content.offset(y: still ? 0 : HeroDepth.drift(proxy)) }
                     .scaleEffect(shown || still ? 1 : 1.04)
                 }
-                // Shades: the page's own night at the foot, a little on the left for the words, a little at the top
+                // Shades: the page's own colour at the foot, a little on the left for the words, a little at the top
                 // for the toolbar. They go under the sidebar with the picture, so its colour fades away there too.
+                // (Masks, not gradients of the colour: so it can flow into another.)
                 .overlay {
-                    LinearGradient(stops: [.init(color: .night, location: 0), .init(color: .night.opacity(0.72), location: 0.2), .init(color: .clear, location: 0.62)],
-                                   startPoint: .bottom, endPoint: .top)
+                    tone.mask(LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white.opacity(0.72), location: 0.2), .init(color: .clear, location: 0.62)],
+                                             startPoint: .bottom, endPoint: .top))
                 }
-                .overlay { LinearGradient(colors: [.night.opacity(0.68), .night.opacity(0.4), .clear], startPoint: .leading, endPoint: UnitPoint(x: 0.8, y: 0.5)) }
+                .overlay { tone.mask(LinearGradient(colors: [.white.opacity(0.68), .white.opacity(0.4), .clear], startPoint: .leading, endPoint: UnitPoint(x: 0.8, y: 0.5))) }
                 .overlay { LinearGradient(colors: [.black.opacity(0.35), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.24)) }
                 .clipped()
                 .backgroundExtensionEffect()
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.flights.isAt(key, wide: true, $0) }
+                // An opened poster's picture spreads over this one, and under the words.
+                .overlay { FlightLayer(flights: model.flights, page: page, wide: true) }
             HStack(alignment: .bottom, spacing: 24) {
                 if let posterArt {
                     Image(nsImage: posterArt).resizable().aspectRatio(2 / 3, contentMode: .fill)
                         .frame(width: 150, height: 225).clipShape(RoundedRectangle(cornerRadius: 12))
                         .shadow(color: .black.opacity(0.5), radius: 18, y: 8)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.flights.isAt(key, wide: false, $0) }
+                        .opacity(model.flights.isComing(key) ? 0 : shown || flewIn ? 1 : 0)
                         .transition(.opacity)
                 }
                 VStack(alignment: .leading, spacing: 10) { words() }
+                    .opacity(shown ? 1 : 0)
+                    .offset(y: shown || still ? 0 : 14)
                     .environment(\.previewIsPlaying, previewPlays)
                     .foregroundStyle(.white)
                     .frame(maxWidth: 660, alignment: .leading)
             }
             .padding(.horizontal, 40)
             .padding(.bottom, 28)
-            .opacity(shown ? 1 : 0)
-            .offset(y: shown || still ? 0 : 14)
         }
         .containerRelativeFrame(.vertical) { height, _ in min(max(height * 0.62, 380), 640) }
         .frame(maxWidth: .infinity)
@@ -556,6 +571,7 @@ private struct EntryGrid: View {
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .arrives()
         .keyboardPage(model) { [model.personStops(people, "cast")] + PosterGrid.rows(model.posterStops(entries), width: width) }
     }
 }
@@ -579,6 +595,7 @@ private struct ShowsGrid: View {
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .arrives()
         .keyboardPage(model) { PosterGrid.rows(model.posterStops(model.shows.map { $0.episodes[0] }), width: width) }
     }
 }
@@ -598,9 +615,13 @@ private struct EntryCard: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                     .ring("card-\(entry.id)", in: RoundedRectangle(cornerRadius: 16))
                     .lift(hovering)
-                Text(entry.title).font(.cardTitle).lineLimit(1)
-                Text(line).font(.body).foregroundStyle(.secondary).lineLimit(1)
-                if !entry.connected { NotConnected(drive: entry.drive) }
+                    .comesAlive(model, entry, .still, hovering: hovering)
+                Group {
+                    Text(entry.title).font(.cardTitle).lineLimit(1)
+                    Text(line).font(.body).foregroundStyle(.secondary).lineLimit(1)
+                    if !entry.connected { NotConnected(drive: entry.drive) }
+                }
+                .stepsAside(for: entry, .still, model)
             }
             .contentShape(Rectangle())
         }
@@ -662,7 +683,7 @@ struct PosterCard: View {
     }
 
     /// Which poster the card shows: its key in the caches folder, where it comes from, and both together.
-    private static func wanted(_ entry: LibraryEntry) -> (key: String, source: URL?, id: String) {
+    fileprivate static func wanted(_ entry: LibraryEntry) -> (key: String, source: URL?, id: String) {
         let isShow = entry.episode != nil
         let key = isShow ? "show-\(entry.title)-poster" : "\(entry.id)-poster"
         let source = isShow ? entry.showPoster : entry.poster
@@ -713,6 +734,7 @@ struct PosterCard: View {
                 .opacity(entry.connected && !entry.missing ? 1 : 0.5)
                 .ring("poster-\(entry.id)", in: RoundedRectangle(cornerRadius: 16))
                 .lift(hovering)
+                .comesAlive(model, entry, .poster, hovering: hovering)
                 .task(id: wanted.id) {
                     guard artFor != wanted.id || art == nil else { return }
                     let image = await model.pictures.art(wanted.key, from: wanted.source, longestSide: 720)
@@ -721,12 +743,32 @@ struct PosterCard: View {
                         artFor = wanted.id
                     }
                 }
-            Text(entry.title).font(.cardTitle).lineLimit(1)
-            Text(subtitle ?? (isShow ? "Show" : facts(entry, progress: model.progress(entry)) ?? " ")).font(.callout).foregroundStyle(.secondary).lineLimit(1)
-            if !entry.connected { NotConnected(drive: entry.drive) }
+            Group {
+                Text(entry.title).font(.cardTitle).lineLimit(1)
+                Text(subtitle ?? (isShow ? "Show" : facts(entry, progress: model.progress(entry)) ?? " ")).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                if !entry.connected { NotConnected(drive: entry.drive) }
+            }
+            .stepsAside(for: entry, .poster, model)
         }
         .contentShape(Rectangle())
         .hovers($hovering)
+    }
+}
+
+/// A card's poster as it is now, filling whatever box it's given.
+struct PosterFace: View {
+    let model: LibraryModel
+    let entry: LibraryEntry
+
+    var body: some View {
+        let wanted = PosterCard.wanted(entry)
+        Color.clear.overlay {
+            if let art = model.pictures.cachedArt(wanted.key, from: wanted.source) {
+                Image(nsImage: art).resizable().aspectRatio(contentMode: .fill)
+            } else {
+                StandInPoster(model: model, entry: entry)
+            }
+        }
     }
 }
 
@@ -961,14 +1003,15 @@ struct PlayButtons: View {
 struct WatchedButton: View {
     let model: LibraryModel
     let entry: LibraryEntry
+    var size: CGFloat = 42
 
     var body: some View {
         let watched = model.isWatched(entry)
         Button { withAnimation(.snappy(duration: 0.25)) { model.setWatched([entry], !watched) } } label: {
             Image(systemName: "checkmark")
-                .font(.system(size: 16, weight: .bold))
+                .font(.system(size: size * 0.38, weight: .bold))
                 .foregroundStyle(watched ? Color.black.opacity(0.85) : .white)
-                .frame(width: 42, height: 42)
+                .frame(width: size, height: size)
                 .tunnelGlass(.regular, interactive: true, tint: watched ? .lamp : nil, in: Circle())
         }
         .buttonStyle(.plain)
@@ -1184,6 +1227,20 @@ private struct Lift: ViewModifier {
     }
 }
 
+/// A page without a big picture eases in the first time it's shown; coming back to it, it's simply there.
+private struct Arrives: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var here = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(here ? 1 : 0)
+            .offset(y: here || reduceMotion ? 0 : 8)
+            .onAppear { withAnimation(.easeOut(duration: 0.22)) { here = true } }
+    }
+}
+
 extension View {
     func lift(_ raised: Bool) -> some View { modifier(Lift(raised: raised)) }
+    func arrives() -> some View { modifier(Arrives()) }
 }

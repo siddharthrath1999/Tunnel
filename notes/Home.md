@@ -77,7 +77,8 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] Folders on an SFTP server in the library, passwords in the keychain, subtitles beside its films (28 Dec, D97)
   - [x] Servers that ask for a code (28 Dec, D98)
   - [x] FTP, protected where the server can, with a warning where it can't (28 Dec, D98)
-  - [ ] The release: version, What's New, the website's words, and the checks that need the whole screen
+  - [x] The release's words, version and a first build; What's New's moving pictures rehearsed (28 Dec)
+  - [ ] The release: filming What's New, the checks that need the whole screen, and the owner's OK to publish
 
 ## The notes
 

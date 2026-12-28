@@ -66,7 +66,7 @@ enum WebLink {
         switch scheme {
         case "https", "sftp", "ftp", "ftps": break
         case "http": guard isOwnNetwork(host) else { throw unprotected }
-        case "smb", "nfs", "afp": throw WebProblem(words: "That’s a shared folder, not a film. Connect to it in Finder (Go > Connect to Server), then add the folder to your library.")
+        case "smb", "nfs", "afp": throw WebProblem(words: "That’s a shared folder, not a film. Add it to your library with File > Connect to a NAS or Shared Folder.")
         case "file": throw WebProblem(words: "That’s a file on this Mac. Open it with File > Open.")
         default: throw WebProblem(words: "Tunnel can’t open \(scheme) links yet. Links that begin with https:// work.")
         }

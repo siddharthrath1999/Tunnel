@@ -16,7 +16,8 @@ enum KeysTest {
     /// a space), back, scroll:<points>, news (an update is ready), section:<home, movies or shows>, open:<title> (its
     /// poster opens up), leave and info (that closes, or goes on to its page), preview:<title> (waits until it has one),
     /// play:<title>, seek:<seconds>, card (the opening card) and pause, drive:<name> (its page), nas (the page for
-    /// connecting to one, with made-up servers), connect:<server> and link:<address> (typed into Open Web Link).
+    /// connecting to one, with made-up servers), connect:<server> and link:<address> (typed into Open Web Link); and
+    /// server (the page for adding one), address:, name: and word: (typed there), connect, into:<folder> and add.
     /// What stands before a | happens before the recording. It prints when it starts and ends.
     static func press(_ names: String, _ controller: LibraryWindowController) {
         guard let window = controller.window else { return }
@@ -29,8 +30,8 @@ enum KeysTest {
             window.ignoresMouseEvents = true // the real pointer lights nothing up in a picture
             PageKeys.restingAt = NSEvent.mouseLocation
             for step in before.split(separator: " ") { await show(step, controller) }
-            let player = (NSApp.delegate as? AppDelegate)?.players.last, front = player?.window ?? window
-            for _ in 0..<20 where !front.isKeyWindow { NSApp.activate(); front.makeKeyAndOrderFront(nil); try? await Task.sleep(for: .seconds(0.5)) }
+            let player = (NSApp.delegate as? AppDelegate)?.players.last, front = player?.window ?? window.attachedSheet ?? window
+            for _ in 0..<20 where !front.isKeyWindow && !SelfTest.inCorner { NSApp.activate(); front.makeKeyAndOrderFront(nil); try? await Task.sleep(for: .seconds(0.5)) } // (in a corner it’s only a rehearsal)
             print("tour: ready")
             fflush(stdout)
             if tour.contains("wait:") { try? await Task.sleep(for: .seconds(3.5)) } // the recorder gets going
@@ -94,17 +95,30 @@ enum KeysTest {
             ServerConnector.standIn = ["Living Room NAS", "Office Mac"]
             NetworkConnection.standIn = { _ in Thread.sleep(forTimeInterval: 30); return ECANCELED } // (macOS's own window would come)
             model.askingForServer = true
-        case "connect": model.connector?.connect(to: what)
+        case "connect" where model.visiting == nil: model.connector?.connect(to: what)
         case "link":
             delegate.openWebLink(nil)
-            guard let opener = delegate.openLink?.opener else { break }
-            for letter in what {
-                opener.text.append(letter)
-                try? await Task.sleep(for: .seconds(0.035))
-            }
+            if let opener = delegate.openLink?.opener { await type(what, into: \.text, of: opener) }
+        case "server": model.addFromServer()
+        case "address": if let page = model.visiting { await type(what, into: \.text, of: page) }
+        case "name": if let page = model.visiting { await type(what, into: \.user, of: page) }
+        case "word": if let page = model.visiting { await type(what, into: \.password, of: page) }
+        case "connect", "into":
+            if parts[0] == "into" { model.visiting?.goInto(what) } else { model.visiting?.connect() }
+            for _ in 0..<100 where model.visiting?.isAsking == true { try? await Task.sleep(for: .seconds(0.05)) }
+            if let said = model.visiting?.problem { print("tour: \(said)") }
+        case "add": model.visiting?.choose()
         default: return false
         }
         return true
+    }
+
+    /// Letter by letter, as somebody types.
+    private static func type<Page: AnyObject>(_ words: String, into field: ReferenceWritableKeyPath<Page, String>, of page: Page) async {
+        for letter in words {
+            page[keyPath: field].append(letter)
+            try? await Task.sleep(for: .seconds(0.035))
+        }
     }
 
     /// The page in front glides to so many points from its top: the page is the tallest thing that scrolls.

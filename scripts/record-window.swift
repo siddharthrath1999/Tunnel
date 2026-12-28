@@ -53,7 +53,8 @@ _ = NSApplication.shared // macOS's windows can only be asked about once this is
 let arguments = CommandLine.arguments
 guard arguments.count == 4, let process = Int32(arguments[1]), let seconds = Double(arguments[2]) else { print("record-window <process> <seconds> <out.mov>"); exit(2) }
 let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-guard let window = content.windows.filter({ $0.owningApplication?.processID == process && $0.windowLayer == 0 })
+let isRehearsal = ProcessInfo.processInfo.environment["TUNNEL_SLOT"] != nil // (test copies in a corner have a layer of their own)
+guard let window = content.windows.filter({ $0.owningApplication?.processID == process && ($0.windowLayer == 0 || isRehearsal) })
     .max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }) else { print("no window"); exit(1) }
 let setup = SCStreamConfiguration()
 (setup.width, setup.height) = (Int(window.frame.width) * 2, Int(window.frame.height) * 2)

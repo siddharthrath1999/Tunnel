@@ -48,6 +48,7 @@
       <h1 class="display reveal d1">See what each version brought.</h1>
       <p class="lede reveal d2">Every picture here is Tunnel itself, playing.</p>
       <nav class="jumps reveal d2" aria-label="Versions">
+        <a href="#v1-7">1.7</a>
         <a href="#v1-6">1.6</a>
         <a href="#v1-5">1.5</a>
         <a href="#v1-4">1.4</a>
@@ -58,9 +59,48 @@
       </nav>
     </div>
 
-      <section class="release small" id="v1-6-1">
+      <section class="release" id="v1-7">
         <header class="reveal">
           <p class="when">28 December 2026<b>Latest</b></p>
+          <h2 class="display">Tunnel 1.7</h2>
+          <p class="summary">Films from your own server, over SFTP or FTP.</p>
+        </header>
+        <article class="split">
+          <div class="copy reveal">
+            <h3 class="display">Your server joins the library.</h3>
+            <p>Sign in to a server that offers SFTP or FTP, as most NAS boxes and Linux computers can, and choose the folder with your films. They play straight from it, with the subtitles beside them. Your password is kept in this Mac’s keychain, if you like.</p>
+          </div>
+          <figure class="reveal d1">
+            <div class="stage" style="--shape: 1180 / 760"><video src="../assets/library/server.mp4" poster="../assets/library/server.jpg" data-still="../assets/library/server-still.jpg" muted loop playsinline preload="none" aria-label="A page called Add films from a server: an address, a name and a password are typed in, a folder called Films is chosen, and its three films appear among the posters with a small amber icon"></video></div>
+            <figcaption class="caption"><small>Our own made-up films</small></figcaption>
+          </figure>
+        </article>
+        <article class="split flip">
+          <div class="copy reveal">
+            <h3 class="display">You’re told before anything goes out.</h3>
+            <p>Many older FTP servers send passwords in the open. Tunnel always tries a protected connection first. If a server has none, Tunnel says so before your name or password leaves your Mac, and you decide.</p>
+          </div>
+          <figure class="reveal d1">
+            <div class="stage" style="--shape: 1180 / 760"><video src="../assets/library/unprotected.mp4" poster="../assets/library/unprotected.jpg" data-still="../assets/library/unprotected-still.jpg" muted loop playsinline preload="none" aria-label="The page says nas.local doesn’t protect its connections and what others could read, with the buttons Cancel and Connect Anyway"></video></div>
+            <figcaption class="caption"><small>A made-up server</small></figcaption>
+          </figure>
+        </article>
+        <details class="every reveal"><summary>Also in 1.7</summary>
+          <ul class="list">
+            <li>To play one film without adding a folder, paste its sftp:// or ftp:// address into Open Web Link in the File menu.</li>
+            <li>If your server asks for a one-time code, Tunnel shows the server’s own question. It uses the code once and never keeps it.</li>
+            <li>The first time, Tunnel shows a server’s fingerprint and asks whether it’s yours. If that ever changes, it stops and tells you.</li>
+            <li>Tunnel only reads from your servers. It never changes or deletes anything there.</li>
+            <li>After an update, macOS may ask once whether Tunnel can still use a password it kept. That’s expected.</li>
+            <li>We’ve tried a real FTP server that’s open to everyone, but not yet a real NAS or a server that wants a code. Servers far away take a while to open a film. Tell us if yours gives you trouble.</li>
+            <li>In rare cases, removing a folder while Tunnel was about to look through it closed the app. That’s fixed.</li>
+          </ul>
+          <p class="notes"><a href="https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.7.0">Release notes on GitHub</a></p>
+        </details>
+      </section>
+      <section class="release small" id="v1-6-1">
+        <header class="reveal">
+          <p class="when">28 December 2026</p>
           <h2 class="display">Tunnel 1.6.1</h2>
           <p class="summary">Every card in the library keeps its shape and its place.</p>
         </header>

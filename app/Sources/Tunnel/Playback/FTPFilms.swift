@@ -65,10 +65,13 @@ private final class FTPLine {
 
     deinit { curl_easy_cleanup(curl) } // (says goodbye to the server)
 
+    /// For pictures: every FTP server is this one ("127.0.0.1:2419"), whatever it's called.
+    private static let pretended = SelfTest.enabled ? ProcessInfo.processInfo.environment["TUNNEL_FTP_PLACE"] : nil
+
     /// Where a path is, as curl reads it: a whole path from the top, or nothing for the viewer's own folder.
     static func url(_ address: ServerAddress, _ path: String?, isFolder: Bool) -> String {
         // (One port is protected from the first word on; elsewhere the protection is asked for once connected.)
-        let start = "\(address.kind == .ftps && address.port == ServerAddress.early ? "ftps" : "ftp")://\(address.webHost):\(address.port ?? 21)/"
+        let start = "\(address.kind == .ftps && address.port == ServerAddress.early ? "ftps" : "ftp")://\(pretended ?? "\(address.webHost):\(address.port ?? 21)")/"
         guard let path else { return start }
         var plain = CharacterSet.alphanumerics.intersection(CharacterSet(charactersIn: Unicode.Scalar(0)..<Unicode.Scalar(128)))
         plain.insert(charactersIn: "-._~/")

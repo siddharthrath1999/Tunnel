@@ -4,7 +4,8 @@
 # site/assets/library, over the demo library of made-up films, and for some Blender Studio's open films
 # (scripts/fetch-open-films.sh). Names: shots (stills of Home, a film's page and a show's), keys (with
 # Films), away (a drive that's been unplugged), titles, updates, posters, previews, opening, pause, clouds
-# (films in a pretend Google Drive), nas (connecting to a made-up one) and link (Open Web Link).
+# (films in a pretend Google Drive), nas (connecting to a made-up one), link (Open Web Link), server (adding a
+# folder on a pretend one) and unprotected (an FTP server that can't protect its connections).
 #
 #   scripts/build-app.sh && scripts/make-demo-library.sh && scripts/make-library-pictures.sh [name...]
 #
@@ -33,13 +34,13 @@ codesign --force --deep --options runtime --entitlements app/Tunnel.entitlements
 rsync -a --delete testdata/demo/Films testdata/demo/Shows "$WORK/Demo/"
 [ "$WORK/record-window" -nt scripts/record-window.swift ] || xcrun swiftc -O -suppress-warnings scripts/record-window.swift -o "$WORK/record-window"
 
-trap '[ -z "${APP:-}" ] || kill "$APP" 2>/dev/null || true' EXIT
+trap '[ -z "${APP:-}" ] || kill "$APP" 2>/dev/null || true; [ -z "${FTP:-}" ] || kill "$FTP" 2>/dev/null || true' EXIT
 
 JOBS=()
 film() { # film <name> <seconds> <page> <tour>: the window, from the tour's start, in $FILMED/<name>.mov
   for _ in 1 2 3; do
     take "$@"
-    [[ "$1" != nas && "$1" != link ]] || return 0
+    [[ " nas link server unprotected " != *" $1 "* ]] || return 0
     grep -q "took the keyboard" "$WORK/$1.log" || return 0
     echo "$1: another window came in front, so it's filmed again" >&2
   done
@@ -139,6 +140,21 @@ fi
 # (These two open a window over the library's, which has the keyboard then.)
 clip nas 9 home 5 "wait:1 nas wait:3 connect:Living_Room_NAS wait:6"
 clip link 8 home 5 "wait:1 link:https://media.example.com/films/Northbound.mkv wait:7"
+# A server with some of the films, all on this Mac: over SFTP it's macOS's own sftp-server, reading only, started in
+# the place of ssh; over FTP the one scripts/check-servers.sh uses. (Passwords typed here go nowhere, and aren't kept.)
+if want server || want unprotected; then
+  media="$WORK/nas/Media"
+  rm -rf "${WORK:?}/nas" && mkdir -p "$media/Films" "$media/Music" "$media/Photos"
+  cp -R "$WORK/Demo/Films/Midnight Ferry (2026)" "$WORK/Demo/Films/Paper Moons (2024)" "$WORK/Demo/Films/Signal Fires (2022)" "$media/Films/"
+  rsync -a --delete --exclude "Midnight Ferry (2026)" --exclude "Paper Moons (2024)" --exclude "Signal Fires (2022)" "$WORK/Demo/" "$WORK/DemoServer/"
+  printf '#!/bin/bash\nexec /usr/libexec/sftp-server -R -d "%s"\n' "$media" > "$WORK/pretend-ssh" && chmod +x "$WORK/pretend-ssh"
+  printf harbourlights > "$WORK/ftp-word"
+  python3 scripts/pretend-ftp.py "$media" 2419 "$WORK/ftp.log" --user anna --word-file "$WORK/ftp-word" & FTP=$!
+  export TUNNEL_SSH="$WORK/pretend-ssh" TUNNEL_FTP_PLACE=127.0.0.1:2419
+  DEMO="$WORK/DemoServer" clip server 14 home 11.6 "wait:0.8 server wait:0.9 address:nas.local wait:0.2 name:anna wait:0.2 word:harbourlights wait:0.5 connect wait:1.6 into:Films wait:1.5 add wait:0.7 section:movies wait:1.8 open:Paper_Moons wait:6"
+  DEMO="$WORK/DemoServer" clip unprotected 10 home 5 "server wait:1 address:ftp://nas.local name:anna word:harbourlights | wait:1 connect wait:5 connect wait:5" "1640:1056:360:232"
+  unset TUNNEL_SSH TUNNEL_FTP_PLACE
+fi
 for job in ${JOBS[@]+"${JOBS[@]}"}; do wait "$job"; done
 rm -f "${FILMED:?}"/*.mov
 

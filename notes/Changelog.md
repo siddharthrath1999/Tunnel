@@ -2,6 +2,17 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
+## 1.7 · 28 December 2026
+
+- Films from your own server, over SFTP or FTP: sign in, choose a folder, and its films join the library with the subtitles and posters beside them. They play straight from the server, and Tunnel only ever reads there.
+- The password stays in this Mac's keychain, if you want it kept. After an update, macOS may ask once whether Tunnel can still use it.
+- Tunnel always tries a protected connection first. If an FTP server has none, Tunnel says so before your name or password leaves the Mac, and you decide.
+- A server you haven't met is shown by its fingerprint, and you say whether it's yours. If that changes later, Tunnel stops and tells you.
+- Servers that ask for a one-time code: Tunnel shows the server's own question, uses the code once and never keeps it.
+- File > Open Web Link… also plays one film from an sftp:// or ftp:// address.
+- Fixed: in rare cases, removing a folder while Tunnel was about to look through it closed the app.
+- Not tried yet: a real NAS, a real server that wants a password or a code, and a real protected FTP server. Pretend ones on this Mac, and a real FTP server open to everyone, all worked.
+
 ## 1.6.1 · 28 December 2026
 
 - Fixed: a wide or upright film stretched its card in Continue Watching over its neighbours and under the sidebar, and a click could start the wrong film.

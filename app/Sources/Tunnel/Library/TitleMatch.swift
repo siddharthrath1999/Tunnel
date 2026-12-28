@@ -96,6 +96,45 @@ enum TitleMatch {
         }
     }
 
+    /// How good a guess an answer is, for the viewer to say yes or no to: far more forgiving than `worth`, which
+    /// decides by itself. Nil for one that would only puzzle.
+    static func guess(_ title: String, _ names: [String], year: Int?, theirYear: Int?, votes: Int) -> Double? {
+        let apart = year.flatMap { year in theirYear.map { abs($0 - year) } }
+        // (The very same year says a lot, for a title that's written another way.)
+        guard let alike = names.map({ nearness(title, $0) }).max(), alike >= (apart.map { $0 <= 1 } == true ? 0.53 : 0.66) else { return nil }
+        let off = year == nil ? 0 : apart.map { $0 <= 1 ? -0.1 : min(Double($0) * 0.03, 0.3) } ?? 0.2
+        return alike - off + min(log10(Double(votes) + 1), 4) * 0.04
+    }
+
+    /// 0 to 1: how much of their words two titles share, or how few letters set them apart.
+    private static func nearness(_ title: String, _ name: String) -> Double {
+        let all = words(title), theirs = words(name)
+        // A number that only says which of a series it is ("Harry Potter 7") may well not be in its real name.
+        let ours = all.filter { !isNumber($0) || theirs.contains($0) }, dropped = Double(all.count - ours.count) * 0.1
+        guard !ours.isEmpty, !theirs.isEmpty else { return letters(title, name) }
+        func weight(_ words: [String]) -> Double { words.reduce(0) { $0 + (small.contains($1) ? 0.3 : isNumber($1) ? 0.7 : 1) } }
+        var left = theirs, common: [String] = []
+        for word in ours {
+            guard let i = left.firstIndex(where: { $0 == word || (min($0.count, word.count) >= 5 && distance($0, word) <= 1) }) else { continue }
+            common.append(word)
+            left.remove(at: i)
+        }
+        let shared = weight(common), both = weight(ours) + weight(theirs)
+        // (All of the shorter title in the longer one says more than a few words both happen to have.)
+        let holds = common.count == min(ours.count, theirs.count) && shared >= 1 ? 0.5 + 0.5 * shared / max(weight(ours), weight(theirs)) : 0
+        return max((shared > 0.3 ? 2 * shared / both : 0) - dropped, holds - dropped, letters(title, name))
+    }
+
+    /// The same for their letters alone, just as they're written ("Seven" and "Se7en"): nothing for less than three in four.
+    private static func letters(_ title: String, _ name: String) -> Double {
+        func plain(_ text: String) -> String { String(text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).filter { $0.isLetter || $0.isNumber }) }
+        let a = plain(title), b = plain(name), apart = distance(a, b)
+        let alike = apart == .max ? 0 : 1 - Double(apart) / Double(max(a.count, b.count, 1))
+        return alike >= 0.75 ? alike : 0
+    }
+
+    private static let small: Set<String> = ["the", "a", "an", "of", "and", "in", "on", "to", "for", "at", "with", "part", "movie", "film"]
+
     /// Nothing better can come: the same title from the same year, or the same one when no year is known.
     static let certain = 40.0
 

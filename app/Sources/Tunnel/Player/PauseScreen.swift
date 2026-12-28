@@ -12,6 +12,8 @@ struct FilmStory: Equatable {
     /// "2024", "Science Fiction, Adventure", "PG-13": those there are.
     var facts: [String] = []
     var plot: String?
+    /// How good its file is, as its page says.
+    var grade: FilmQuality.Grade?
     /// The first few of the cast.
     var cast: [Credit] = []
     /// The title's own artwork and the photos, read from disk once the film is open.
@@ -31,6 +33,7 @@ struct FilmStory: Equatable {
                           OpeningFacts.rating(entry.certification)].compactMap { $0 },
                   plot: entry.plot ?? entry.showPlot,
                   cast: Array(entry.info.cast.prefix(Self.mostPeople)))
+        grade = entry.quality?.grade
     }
 
     /// Its pictures, read off the main thread.
@@ -113,6 +116,18 @@ struct PauseScreen: View {
                 .font(.system(size: max(13, 15 * size), weight: .medium).monospacedDigit())
                 .foregroundStyle(.white.opacity(0.66))
                 .padding(.top, 16 * size)
+                if let picture = model.pictureWords {
+                    HStack(alignment: .firstTextBaseline, spacing: 9 * size) {
+                        if let grade = picture.grade { QualityBars(grade: grade, size: max(0.9, size)) }
+                        Text(picture.words)
+                    }
+                    .font(.system(size: max(13, 15 * size), weight: .medium)).foregroundStyle(.white.opacity(0.66)).lineLimit(1)
+                    .padding(.top, 6 * size)
+                    if picture.tooSlow {
+                        Text("It comes in slower than it plays, so it may stop now and then.")
+                            .font(.system(size: max(13, 15 * size), weight: .medium)).foregroundStyle(Color.lamp).padding(.top, 6 * size)
+                    }
+                }
             }
             .modifier(Arrives(shown: shown, order: 2))
         }

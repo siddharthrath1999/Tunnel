@@ -2,6 +2,12 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
+## 1.8 · not out yet
+
+- "Needs a Look", new in the sidebar: the films and shows Tunnel couldn't place, each with its best guess. One click says yes, for a whole show at once, and Undo takes it back.
+- A film's page says how good its file really is, from Low to Excellent, not only whether it's 4K or 1080p. The pause screen does too.
+- Films from the internet or a network say whether the connection is fast enough for them, once one has played from there. A film that keeps stopping says so when the connection is the reason.
+
 ## 1.7.1 · 29 December 2026
 
 - Episodes called "EP.01" or "S6:E1" join their show instead of showing up as films, and a folder called "Show Season 1" belongs to Show.

@@ -120,6 +120,11 @@ private struct LibrarySidebar: View {
                 SidebarRow(name: "Home", symbol: "house", chosen: chosen == .home).tag(LibraryModel.Section.home)
                 SidebarRow(name: "Films", symbol: "film", count: model.films.count, chosen: chosen == .films).tag(LibraryModel.Section.films)
                 SidebarRow(name: "Shows", symbol: "tv", count: model.shows.count, chosen: chosen == .shows).tag(LibraryModel.Section.shows)
+                // (Once it's empty it stays until the viewer goes elsewhere.)
+                if !model.needsALook.isEmpty || model.section == .needsALook {
+                    SidebarRow(name: "Needs a Look", symbol: "questionmark.circle", count: model.needsALook.count, chosen: chosen == .needsALook)
+                        .help("Films and shows Tunnel couldn’t place by their names").tag(LibraryModel.Section.needsALook)
+                }
             }
             let external = model.drives.filter { !$0.isThisMac && !$0.folders.isEmpty }
             if !external.isEmpty {
@@ -314,6 +319,7 @@ private struct LibraryDetail: View {
                 case .home: HomeView(model: model)
                 case .films: EntryGrid(model: model, title: "Films", entries: model.films)
                 case .shows: ShowsGrid(model: model)
+                case .needsALook: NeedsALookView(model: model)
                 case .drive(let id):
                     EntryGrid(model: model, title: model.drives.first { $0.id == id }?.name ?? "Drive", entries: model.cards(for: model.entries(on: id)))
                         .environment(\.showsSources, false)
@@ -783,16 +789,20 @@ struct PosterCard: View {
 struct PosterFace: View {
     let model: LibraryModel
     let entry: LibraryEntry
+    /// For one that no card has read from disk yet.
+    var reads = false
+    @State private var read: NSImage?
 
     var body: some View {
         let wanted = PosterCard.wanted(entry)
         Color.clear.overlay {
-            if let art = model.pictures.cachedArt(wanted.key, from: wanted.source) {
+            if let art = read ?? model.pictures.cachedArt(wanted.key, from: wanted.source) {
                 Image(nsImage: art).resizable().aspectRatio(contentMode: .fill)
             } else {
                 StandInPoster(model: model, entry: entry)
             }
         }
+        .task(id: wanted.source) { if reads { read = await model.pictures.art(wanted.key, from: wanted.source, longestSide: 720) } }
     }
 }
 

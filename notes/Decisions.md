@@ -2,6 +2,31 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D102 · "Needs a Look", and how good a film's file really is
+29 Dec 2026 · Design. The second of the five phases. Not out yet: it goes out with the third, as 1.8.
+
+**Needs a Look**
+
+- **One list of what Tunnel couldn't place,** in the sidebar under Shows, and only while there is something in it. Each title has its best guess beside the file's own name and a picture from the film. One click says yes; a show is answered once, for all its episodes.
+- **Tunnel guesses here and nowhere else.** A guess (`TitleMatch.guess`) is far more forgiving than what Tunnel decides by itself (`worth`), as the viewer has the last word: "Seven" may be "Se7en", "Hobbit 1" the first of the three. One that would only puzzle isn't shown.
+- **Where guesses come from:** what TMDB answered and Tunnel turned down, a search by the title's first words, and the best-known films of the file's year. That last one sends only the year. They're kept, so opening the page asks nothing.
+- **What was answered stays on the page** until the viewer leaves it, with an Undo. "Leave It" keeps the file's own name for good, for home videos; "Fix the Match…" can still change that.
+- **Titles missed by older versions are asked about once more,** to have a guess.
+
+**Real quality**
+
+- **Resolution alone misleads:** a poor 4K file can look worse than a good 1080p one. A film's page, a show's and the pause screen say how good the file is in one word of five, from its size, length, format and picture (`Library/FilmQuality.swift`), with what it takes a second beside it on the pages. A small picture is never called more than "Good", and a file too small to be a whole film isn't judged.
+- **Nothing over the film while it plays,** as decided before (no tags on the picture).
+- **Whether the internet or network is fast enough:** the engine times what it reads anyway, and never reads more to find out. The middle of the last three measurements counts, so one hiccup doesn't. The speed is kept for the place a film came from, and other films there say beforehand whether they'll play without stopping.
+- **A film that keeps running dry says why,** once: "Your internet is slower than this film". It goes away as the film goes on.
+- **Not a choice of qualities:** Tunnel plays the original file, and there is only one.
+
+**Checked**, on the build with everything in it, in a corner of the screen: the player (107), its clicks (25), episodes (17), the menu (14), clicks beside a panel (19), loading (3), where subtitles are (10), the pause screen (9), the library (35), cloud folders (36) and every page's layout in the usual window (45). **On builds a few lines older:** the layout in the other three window sizes (87), matching (54), titles (23), odd files (4), new files (13), web links with a slow server (56), a library on a server (76) and network drives (68).
+
+- **Real TMDB:** "Seven (1995)", "Harry Potter 7 Part 2 (2011)" and "Hobbit 1 (2012)" each got the right guess, and "Friends Remastered" was placed without one.
+- **Known limit:** a home video whose name ends like a film's may get that film as its guess ("… Holiday" is asked about as "The Holiday"). "Leave It" answers that.
+- **Not run yet:** a mouse alone and the keyboard, which have new steps for this page, and smooth playback in full screen. They need the screen to themselves and come before 1.8. The owner's own library and a really slow connection haven't been tried either.
+
 ### D101 · Tunnel 1.7.1 goes out
 29 Dec 2026 · Release, with the owner's OK. Only how names are read and matched changed since 1.7 (D100), so the checks were chosen to match.
 

@@ -9,7 +9,7 @@ import SwiftUI
 @MainActor
 enum MouseTest {
     /// Something on screen that says what it is, and where (window coordinates, from the bottom left).
-    struct Thing { let label: String, role: String, frame: NSRect }
+    struct Thing { let label: String, role: String, frame: NSRect, element: AnyObject }
 
     static func things(in window: NSWindow) -> [Thing] {
         var found: [Thing] = []
@@ -20,7 +20,7 @@ enum MouseTest {
             let value = (element as? NSObject).flatMap { $0.responds(to: Selector(("accessibilityValue"))) ? $0.value(forKey: "accessibilityValue") as? String : nil }
             let label = [element.accessibilityLabel?(), element.accessibilityTitle?(), value].compactMap { $0 ?? nil }.first { !$0.isEmpty } ?? ""
             let frame = element.accessibilityFrame?() ?? .zero, role = (element.accessibilityRole?() ?? nil)?.rawValue ?? ""
-            if !label.isEmpty || role == "AXTextField", frame.width > 0 { found.append(Thing(label: label, role: role, frame: window.convertFromScreen(frame))) }
+            if !label.isEmpty || role == "AXTextField", frame.width > 0 { found.append(Thing(label: label, role: role, frame: window.convertFromScreen(frame), element: element)) }
             var children = (element.accessibilityChildren?() ?? nil) ?? []
             if let list = element as? NSOutlineView { // (its rows only answer through their views)
                 children = (0..<list.numberOfRows).compactMap { list.rowView(atRow: $0, makeIfNecessary: false) }
@@ -175,6 +175,21 @@ enum MouseTest {
                 await check("a film it found opens", card(wanted.title)) { model.pages == film(wanted.title).map { [$0] } }
                 await check("and the sidebar leaves the search", row("Films")) { model.searchText.isEmpty && model.pages.isEmpty && model.section == .films }
             }
+
+            // Titles that wait for a look (D102): left, taken back, looked up by hand.
+            SelfTest.pretendUnplaced(model)
+            await wait(1)
+            await check("Needs a Look in the sidebar", row("Needs a Look")) { model.section == .needsALook && model.pages.isEmpty }
+            let waiting = model.needsALook.count
+            await check("Leave It", { $0.label.hasPrefix("Leave ") && $0.role == "AXButton" }) { model.answers.values.contains { $0.kind == .left } && model.lookRows.count == waiting }
+            await check("Undo", { $0.label.hasPrefix("Undo") && $0.role == "AXButton" }) { model.answers.isEmpty }
+            await check("Yes, without the internet", { $0.label.hasPrefix("Yes, ") && $0.role == "AXButton" }) { model.answers.values.contains { $0.kind == .failed } }
+            await check("Something Else…", { $0.label.hasPrefix("Look up ") && $0.role == "AXButton" }) { model.fixing != nil }
+            model.fixing = nil
+            await wait(0.8)
+            model.waitForTests(nil)
+            TMDB.standIn = nil
+            await withCheckedContinuation { done in model.reload { done.resume() } }
 
             // Tunnel's own line, when there's something to say (TUNNEL_NEWS=new).
             if WhatsNew.shared.fresh != nil {

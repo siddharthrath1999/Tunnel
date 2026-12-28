@@ -112,6 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// that follows another in the same window, which has no card of its own.
     func tellAbout(_ url: URL, to player: PlayerModel, opening: Bool = true) {
         let pictures = library?.model.pictures
+        player.onSpeed = { [weak self] speed in self?.library?.model.noteSpeed(speed, at: url) }
         let tell: @MainActor (LibraryEntry?) -> Void = { [weak player] entry in
             guard let player else { return }
             player.sceneAfterCredits = entry?.sceneAfterCredits ?? false
@@ -234,6 +235,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func goHome(_ sender: Any?) { go(to: .home) }
     @objc func goToFilms(_ sender: Any?) { go(to: .films) }
     @objc func goToShows(_ sender: Any?) { go(to: .shows) }
+    @objc func goToNeedsALook(_ sender: Any?) { go(to: .needsALook) }
     @objc func goBack(_ sender: Any?) { library?.model.back() }
 
     private func go(to section: LibraryModel.Section) {

@@ -124,7 +124,9 @@ struct FileFacts: Codable, Equatable, Sendable {
     var subtitles: [String] = []
 
     /// "4K", "1080p" or "720p".
-    var resolution: String? {
+    var resolution: String? { Self.resolution(width, height) }
+
+    static func resolution(_ width: Int, _ height: Int) -> String? {
         if width >= 3800 || height >= 2100 { return "4K" }
         if width >= 1900 || height >= 1000 { return "1080p" }
         if width >= 1200 || height >= 700 { return "720p" }
@@ -132,9 +134,11 @@ struct FileFacts: Codable, Equatable, Sendable {
     }
 
     /// "4K · Dolby Vision"; a small picture says its size.
-    var picture: String? {
+    var picture: String? { Self.picture(width, height, hdr) }
+
+    static func picture(_ width: Int, _ height: Int, _ hdr: String?) -> String? {
         guard width > 0 else { return nil }
-        return [resolution ?? "\(width) × \(height)", hdr].compactMap { $0 }.joined(separator: " · ")
+        return [resolution(width, height) ?? "\(width) × \(height)", hdr].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// "English (Dolby Atmos), French (Stereo)": each language once, by its fullest track.
@@ -183,7 +187,7 @@ struct FileFacts: Codable, Equatable, Sendable {
             switch info.kind {
             case 1 where width == 0:
                 (width, height) = (Int(info.width), Int(info.height))
-                hdr = info.has_dolby_vision ? "Dolby Vision" : info.color_transfer == 16 ? "HDR10" : info.color_transfer == 18 ? "HLG" : nil
+                hdr = Self.hdr(info)
                 codec = Self.codecs[cString(info.codec_name)]
             case 2:
                 let format = cString(info.codec_name)
@@ -223,6 +227,10 @@ struct FileFacts: Codable, Equatable, Sendable {
                 left[packet.stream_index] = nil
             }
         }
+    }
+
+    static func hdr(_ info: TNStreamInfo) -> String? {
+        info.has_dolby_vision ? "Dolby Vision" : info.color_transfer == 16 ? "HDR10" : info.color_transfer == 18 ? "HLG" : nil
     }
 
     private static func code(_ text: String) -> String? { text.isEmpty ? nil : text }

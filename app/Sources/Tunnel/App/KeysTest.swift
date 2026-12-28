@@ -267,6 +267,22 @@ enum KeysTest {
                 }
                 SelfTest.check(seen.filter { $0.hasPrefix("episode-") }.count == show.episodes.count, "down a show's page passes each of its \(show.episodes.count) episodes (\(seen.joined(separator: ", ")))")
             }
+            // Titles that wait for a look (D102): along the answers, and down from one title to the next.
+            SelfTest.pretendUnplaced(model)
+            await wait(0.6)
+            model.choose(.needsALook)
+            await wait(0.8)
+            controller.takePage()
+            await wait()
+            var rings: [String] = []
+            for key in [Key.right, Key.right, Key.down, Key.left] {
+                if let ring { rings.append(ring) }
+                press(key)
+                await wait(0.3)
+            }
+            SelfTest.check(rings.map { $0.split(separator: "-").prefix(2).joined(separator: "-") }.prefix(3) == ["look-yes", "look-other", "look-leave"] && ring?.hasPrefix("look-") == true, "the arrows go along a title's answers and down to the next (\((rings + [ring ?? "none"]).joined(separator: ", ")))")
+            model.waitForTests(nil)
+            TMDB.standIn = nil
             SelfTest.finish()
         }
     }

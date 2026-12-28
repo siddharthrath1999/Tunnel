@@ -151,6 +151,7 @@ struct FilmView: View {
             Makers(title: entry.info.directors.count > 1 ? "Directors" : "Director", people: entry.info.directors)
             if entry.genres.count > 2 { Fact("Genres", entry.genres.prefix(4).joined(separator: ", ")) }
             if let picture = entry.facts?.picture { Fact("Picture", picture) }
+            QualityFacts(model: model, entry: entry)
             if let sound = entry.facts?.soundText { Fact("Sound", sound) }
             if let subtitles = entry.facts?.subtitleText { Fact("Subtitles", subtitles) }
         } shelves: {
@@ -195,6 +196,7 @@ struct ShowView: View {
             Makers(title: "Created by", people: first.info.directors)
             if first.genres.count > 2 { Fact("Genres", first.genres.prefix(4).joined(separator: ", ")) }
             if let picture = (next ?? first).facts?.picture { Fact("Picture", picture) }
+            QualityFacts(model: model, entry: next ?? first)
             if let sound = (next ?? first).facts?.soundText { Fact("Sound", sound) }
             if let subtitles = (next ?? first).facts?.subtitleText { Fact("Subtitles", subtitles) }
         } shelves: {

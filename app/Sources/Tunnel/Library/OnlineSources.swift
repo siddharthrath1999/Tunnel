@@ -6,14 +6,16 @@
 import Foundation
 
 enum Online {
-    enum Answer: Sendable { case found(TMDB.Details), notFound, unsure }
+    /// `.notFound` comes with what the title may be, for the viewer to say.
+    enum Answer: Sendable { case found(TMDB.Details), notFound([TMDB.Candidate]), unsure }
 
     /// TMDB first; then TVmaze for a show and AniList for anime. `.unsure` when a backup couldn't
     /// be reached: the title is asked about again next time instead of being marked unknown.
     /// Throws only when TMDB can't be reached (the whole run stops and tries again later).
     static func find(_ kind: TMDB.Kind, title: String, year: Int?, seasons: [Int], anime: Bool) async throws -> Answer {
-        if let details = try await TMDB.find(kind, title: title, year: year, seasons: seasons) { return .found(details) }
-        if TMDB.standIn != nil { return .notFound }
+        var others: [TMDB.Candidate] = []
+        if let details = try await TMDB.find(kind, title: title, year: year, seasons: seasons, others: &others) { return .found(details) }
+        if TMDB.standIn != nil { return .notFound(try await TMDB.guesses(kind, title: title, year: year, among: others)) }
         var backups: [@Sendable () async throws -> TMDB.Details?] = []
         if kind == .tv {
             if anime { backups.append { try await AniList.find(kind, title: title, year: year) } }
@@ -35,7 +37,7 @@ enum Online {
                 unsure = true
             }
         }
-        return unsure ? .unsure : .notFound
+        return unsure ? .unsure : .notFound(try await TMDB.guesses(kind, title: title, year: year, among: others))
     }
 
     /// A picture's bytes, from TMDB's, TVmaze's or AniList's own picture servers, and no bigger

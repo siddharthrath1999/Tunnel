@@ -7,7 +7,11 @@ import SwiftUI
 /// Something the arrow keys can reach on a page, and what Return does there.
 struct Stop {
     let id: String
+    /// What to scroll to for it, in a long list whose rows come and go: itself, unless it's part of a row.
+    var row: String?
     let act: () -> Void
+
+    init(id: String, row: String? = nil, act: @escaping () -> Void) { (self.id, self.row, self.act) = (id, row, act) }
 }
 
 extension EnvironmentValues {
@@ -222,12 +226,12 @@ extension LibraryWindowController {
         default: row = min(row + 1, rows.count - 1)
         }
         column = min(column, rows[row].count - 1)
-        let stop = rows[row][column].id
-        model.keys.picked[page] = stop
+        let stop = rows[row][column]
+        model.keys.picked[page] = stop.id
         withAnimation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .easeOut(duration: 0.25)) {
             let proxy = model.keys.scroll[page]
             if row == 0 { proxy?.scrollTo(pageTop, anchor: .top) }
-            proxy?.scrollTo(stop, anchor: row == 0 ? nil : .center)
+            proxy?.scrollTo(stop.row ?? stop.id, anchor: row == 0 ? nil : .center)
         }
     }
 

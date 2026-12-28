@@ -34,6 +34,10 @@ const PATIENCE: Duration = Duration::from_millis(500);
 /// Between two tries at a read that fails.
 const REST: Duration = Duration::from_millis(500);
 
+/// The speed is only measured once this much has come without a break, or for this long: the first of it
+/// may have waited on this Mac already.
+const WARM_UP: (u64, Duration) = (8 * 1024 * 1024, Duration::from_secs(3));
+
 /// A place counts as one the film is read from for this long after its last read.
 const LIVE: Duration = Duration::from_secs(5);
 /// Some films keep their picture and their sound far apart, and are read here and there in turn.
@@ -73,6 +77,8 @@ struct State {
     failing: bool,
     /// The player was told that bytes can't be read, and hasn't started again since.
     gave_up: bool,
+    /// How much was read while the speed was measured, and how long that took.
+    measured: (u64, Duration),
 }
 
 impl State {
@@ -161,6 +167,8 @@ impl Shared {
 
     /// The thread: reads what's missing until the film is closed.
     fn run(&self, mut source: Source) {
+        // Read since there was last nothing to read, and how long that took.
+        let mut in_a_row = (0, Duration::ZERO);
         loop {
             let index = {
                 let mut state = self.lock();
@@ -171,13 +179,22 @@ impl Shared {
                     if let Some(index) = self.missing(&state) {
                         break index;
                     }
+                    in_a_row = (0, Duration::ZERO);
                     state = (self.changed.wait(state)).unwrap_or_else(PoisonError::into_inner);
                 }
             };
+            let began = Instant::now();
             match self.read_piece(&source, index) {
                 Ok(bytes) => {
                     let mut state = self.lock();
                     state.failing = false;
+                    let (size, time) = (bytes.len() as u64, began.elapsed());
+                    if in_a_row.0 >= WARM_UP.0 || in_a_row.1 >= WARM_UP.1 {
+                        state.measured.0 += size;
+                        state.measured.1 += time;
+                    }
+                    in_a_row.0 += size;
+                    in_a_row.1 += time;
                     state.pieces.insert(index, Arc::new(bytes));
                     self.tidy(&mut state);
                     self.changed.notify_all();
@@ -188,6 +205,7 @@ impl Shared {
                         return;
                     }
                     state.failing = true;
+                    in_a_row = (0, Duration::ZERO);
                     self.changed.notify_all();
                     // (Closing wakes it at once.)
                     let rest = self.changed.wait_timeout_while(state, REST, |s| !s.closed);
@@ -239,6 +257,10 @@ pub struct Buffered {
     /// read on.
     pub gave_up: bool,
     pub file_size: u64,
+    /// How fast it comes in: so many bytes in so long, while the reader had nothing to wait for but
+    /// the drive.
+    pub measured_bytes: u64,
+    pub measured_time: Duration,
 }
 
 /// The reader FFmpeg is given in place of the file.
@@ -277,6 +299,7 @@ impl ReadAhead {
                 closed: false,
                 failing: false,
                 gave_up: false,
+                measured: (0, Duration::ZERO),
             }),
             changed: Condvar::new(),
         });
@@ -329,6 +352,8 @@ impl ReadAhead {
             failing: state.failing,
             gave_up: state.gave_up,
             file_size: size,
+            measured_bytes: state.measured.0,
+            measured_time: state.measured.1,
         }
     }
 

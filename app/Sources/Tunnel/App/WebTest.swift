@@ -193,16 +193,24 @@ enum WebTest {
 
             await afresh()
             await tell("change")
-            model.seek(to: 100)
+            model.seek(to: 640) // (neither the film's beginning nor where it carries on reads that far ahead)
             await pause(2.5)
             check(model.loading && !model.ended, "another file in the film's place isn't played on into")
             await tell("go")
-            await expect("the film is back: it goes on", within: 15) { isGoingOn(from: 100) }
+            await expect("the film is back: it goes on", within: 15) { isGoingOn(from: 640) }
 
             await tell("speed-250") // the film takes 340 KB a second
             model.seek(to: 600)
-            await expect("from a server too slow for the film it still starts, once enough is there", within: 25) { model.time > 601 && model.isPlaying && !model.loading }
+            await expect("from a server too slow for the film it still starts, once enough is there", within: 40) { model.time > 601 && model.isPlaying && !model.loading }
+            // How fast it comes in is known, and said when it's why the film stops (D102).
+            Session.tooSlowAfter = 1
+            await expect("it knows how fast the film comes in, and that it isn't enough", within: 12) {
+                model.session.connection.map { $0.verdict == .tooSlow && $0.gives > 180_000 && $0.gives < 320_000 } == true && model.pictureWords?.tooSlow == true
+            }
+            await tell("speed-100")
+            await expect("the film runs dry, and it says the internet is slower than it", within: 25) { model.notice?.title == "Your internet is slower than this film" }
             await tell("speed-0")
+            await expect("which goes away as the film goes on", within: 8) { model.notice == nil && !model.loading }
             await expect("fast again, it plays without waiting", within: 15) { !model.loading && !model.session.isWaitingForDrive && model.time > 603 }
 
             model.seek(to: 520)

@@ -140,6 +140,33 @@ enum LayoutTest {
                     await wait(0.7)
                     await look("\(section)", size)
                 }
+                // Titles that wait for a look, with guesses as long as they come.
+                SelfTest.pretendUnplaced(model)
+                await wait(0.5)
+                model.section = .needsALook
+                await wait(0.8)
+                await look("Needs a Look", size)
+                @MainActor func press(_ name: String) -> Bool { MouseTest.things(in: window).first { $0.label.hasPrefix(name) && $0.role == "AXButton" }.map { $0.element.accessibilityPerformPress?() == true } ?? false }
+                if size == "usual" {
+                    let rows = model.lookRows.count
+                    let left = press("Leave ")
+                    await wait(0.8)
+                    SelfTest.check(left && press("Yes, "), "usual: its buttons can be pressed")
+                    await wait(0.8)
+                    SelfTest.check(model.answers.values.map(\.kind).contains(.left) && model.answers.values.map(\.kind).contains(.failed) && model.lookRows.count == rows, "usual: one is left as it is, another says TMDB can't be reached, and every row is still there")
+                    await look("Needs a Look with answers", size)
+                    SelfTest.check(press("Undo"), "usual: Undo can be pressed")
+                    await wait(0.8)
+                    SelfTest.check(!model.answers.values.map(\.kind).contains(.left), "usual: and takes it back")
+                }
+                scroll(nil)
+                await wait(0.4)
+                await look("its foot", size, atTop: false)
+                scroll(0)
+                model.waitForTests(nil)
+                TMDB.standIn = nil
+                model.section = .films
+                await withCheckedContinuation { done in model.reload { done.resume() } }
                 // A poster that opens under the pointer, and one of Continue Watching: inside the page, with its words inside it.
                 for (section, title) in [(LibraryModel.Section.films, "Wide Horizon"), (.films, "Upright"), (.home, "Square Peg"), (.home, "Wide Horizon")] where size != "big" {
                     model.section = section

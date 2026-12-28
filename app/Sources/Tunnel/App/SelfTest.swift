@@ -195,6 +195,31 @@ enum SelfTest {
             let found = TMDB.bestMatch(films.map { ["title": $0.0, "release_date": "\($0.1)-05-05", "vote_count": $0.2] }, kind: .movie, title: title, year: year)?.result["title"] as? String
             check(found == right, "“\(title)”\(year.map { " (\($0))" } ?? "") is \(found.map { "“\($0)”" } ?? "none of what came")")
         }
+        // What a title nobody clearly knows may be, for the viewer to say (D102): the best of several, or none.
+        for (title, year, answers, wanted) in [
+            ("Seven", 1995, [("Se7en", 1995, 22000), ("Toy Story", 1995, 19000), ("Seven Pounds", 2008, 7000)], "Se7en"),
+            ("Harry Potter 7 Part 2", 2011, [("Harry Potter and the Deathly Hallows: Part 1", 2010, 19000), ("Harry Potter and the Deathly Hallows: Part 2", 2011, 21000),
+                                             ("The Hangover Part II", 2011, 11000)], "Harry Potter and the Deathly Hallows: Part 2"),
+            ("Hobbit 1", 2012, [("The Hobbit", 1977, 700), ("The Hobbit: An Unexpected Journey", 2012, 19000), ("The Hobbit: The Desolation of Smaug", 2013, 14000)], "The Hobbit: An Unexpected Journey"),
+            ("Home Video 14", nil, [("Home Alone", 1990, 11000), ("Video Killed the Radio Star", 2010, 100)], nil),
+            ("Birthday 2019", nil, [("The Birthday Party", 1968, 60), ("Boyhood", 2014, 5000)], nil),
+        ] as [(String, Int?, [(String, Int, Int)], String?)] {
+            let best = answers.compactMap { answer in TitleMatch.guess(title, [answer.0], year: year, theirYear: answer.1, votes: answer.2).map { ($0, answer.0) } }.max { $0.0 < $1.0 }
+            check(best?.1 == wanted, "“\(title)” may be \(wanted.map { "“\($0)”" } ?? "nothing Tunnel should offer") (\(best.map { "\($0.1), \(String(format: "%.2f", $0.0))" } ?? "no guess"))")
+        }
+        // How good a film's file is (D102): size of the picture, format, megabits a second, and what's said of it.
+        for (width, height, codec, rate, wanted) in [
+            (1280, 536, "H.264", 1.0, .low), (1920, 1080, "H.264", 2.2, .fair), (1920, 1080, "HEVC", 3.5, .good), (1920, 804, "H.264", 10, .veryGood), (1920, 1080, "H.264", 30, .excellent),
+            (3840, 2160, "HEVC", 16, .veryGood), (3840, 1600, "HEVC", 60, .excellent), (3840, 2160, "HEVC", 4, .fair), (1280, 720, "H.264", 20, .good), (720, 576, "MPEG-2", 7, .fair), (320, 240, "MPEG-4", 9, .low),
+        ] as [(Int, Int, String, Double, FilmQuality.Grade)] {
+            let quality = FilmQuality(width: width, height: height, codec: codec, bytesPerSecond: rate * 125_000, sounds: 0.2)
+            check(quality?.grade == wanted, "\(width) × \(height) in \(codec) at \(rate) Mbit/s is “\(wanted.word)” (\(quality.map { "“\($0.grade.word)”: \($0.line)" } ?? "nothing"))")
+        }
+        check(FilmQuality(width: 1920, height: 1080, codec: "h264", bytesPerSecond: 5000, sounds: 0.2) == nil && FilmQuality.megabits(2000) == "under \(0.1.formatted()) Mbit/s",
+              "a file too small to be a whole film isn't judged, and nothing ever takes “0 Mbit/s” (\(FilmQuality.megabits(2000)))")
+        check(FilmQuality.megabits(112_500) == "0.9 Mbit/s" && FilmQuality.megabits(3_125_000) == "25 Mbit/s", "speeds are written plainly (\(FilmQuality.megabits(112_500)), \(FilmQuality.megabits(3_125_000)))")
+        check(ConnectionSpeed(needs: 1e6, gives: 2e6).verdict == .fastEnough && ConnectionSpeed(needs: 1e6, gives: 1.1e6).verdict == .justEnough && ConnectionSpeed(needs: 1e6, gives: 9e5).verdict == .tooSlow
+              && !ConnectionSpeed.isBelievable(1.5e9), "whether a connection is fast enough, and that a copy already on this Mac says nothing about it")
         check(TitleMatch.written("Edge Of Tommorrow", found: "Edge of Tomorrow") == "Edge of Tomorrow" && TitleMatch.written("Star Wars Episode IV", found: "Star Wars") == "Star Wars Episode IV"
               && TitleMatch.written("Your Name", found: "Kimi no Na wa") == "Your Name", "a found title is written as it should be, unless the file's says more or another language's")
         let codes = ["eng": "en", "fre": "fr", "spa": "es", "en": "en", "und": nil, "": nil] as [String: String?]
@@ -1769,8 +1794,24 @@ enum SelfTest {
         }
     }
 
+    /// Has the library's first few titles wait on “Needs a Look” with made-up guesses (one with none), however well it
+    /// knows them; TMDB isn't asked, and can't be reached.
+    static func pretendUnplaced(_ model: LibraryModel) {
+        TMDB.standIn = { _, _ in throw URLError(.notConnectedToInternet) }
+        model.waitForTests { entries in
+            func guess(_ id: Int, _ title: String, _ year: Int, _ story: String, _ kind: TMDB.Kind) -> TMDB.Candidate? {
+                TMDB.Candidate(["id": id, "title": title, "name": title, "release_date": "\(year)-02-03", "first_air_date": "\(year)-02-03", "overview": story, "vote_count": 900], kind)
+            }
+            let films = entries.filter { $0.episode == nil && !$0.missing }.sorted { $0.id < $1.id }.prefix(3), show = Dictionary(grouping: entries.filter { $0.episode != nil }, by: \.title).values.first
+            let guesses = [guess(1, "A Rather Long Name for a Film That Nobody Would Ever Put in a File's Name: Part Two", 1987, "A keeper, a storm and a letter that comes forty years late. What was only a rumour in the harbour turns out to be true, and the whole town has to choose between the light and the sea.", .movie),
+                           guess(2, "Saltwater", 2019, "", .movie)]
+            return films.enumerated().map { place, film in Unplaced(id: film.lookup.key, entries: [film], guesses: place < 2 ? [guesses[place]].compactMap { $0 } : []) }
+                + (show.map { [Unplaced(id: $0[0].lookup.key, entries: $0, guesses: [guess(3, "The Cartographers", 2024, "Three sisters map a coast that moves a little every night.", .tv)].compactMap { $0 })] } ?? [])
+        }
+    }
+
     /// For pictures of one page: TUNNEL_DEMO_PAGE="film:Northbound", "show:The Cartographers", "person:Ada Quill",
-    /// "search:north", "settings:Privacy", "fix:Northbound", "away:Northbound", "movies" or "shows"; TUNNEL_DEMO_PARTLY=<title> is one watched part of the way. With
+    /// "search:north", "settings:Privacy", "fix:Northbound", "away:Northbound", "movies" "shows" or "look" (Needs a Look); TUNNEL_DEMO_PARTLY=<title> is one watched part of the way. With
     /// details from the internet, the page opens once they're in.
     private static func demoPage(_ model: LibraryModel) {
         let environment = ProcessInfo.processInfo.environment
@@ -1786,6 +1827,9 @@ enum SelfTest {
             switch parts[0] {
             case "movies": model.section = .films
             case "shows": model.section = .shows
+            case "look":
+                if !model.tmdbOn { pretendUnplaced(model) }
+                after(0.5) { model.section = .needsALook }
             case "search": model.searchText = parts[1]
             case "film": if let film = model.films.first(where: { $0.title == parts[1] }) { model.section = .films; model.pages = [.film(film.id)] }
             case "show": model.section = .shows; model.pages = [.show(parts[1])]

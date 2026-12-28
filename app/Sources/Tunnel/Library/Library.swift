@@ -172,6 +172,10 @@ final class Library {
         if !(try store.rows("PRAGMA table_info(drives)").contains { $0[1] as? String == "link" }) {
             try store.exec("ALTER TABLE drives ADD COLUMN link TEXT")
         }
+        // (1.8) How fast films last came in from it, in bytes a second.
+        if !(try store.rows("PRAGMA table_info(drives)").contains { $0[1] as? String == "speed" }) {
+            try store.exec("ALTER TABLE drives ADD COLUMN speed REAL")
+        }
         // (1.4) A file's picture, sound and subtitles; and the people, series, score and artwork its NFO file names.
         if !(try store.rows("PRAGMA table_info(items)").contains { $0[1] as? String == "facts" }) {
             try store.exec("ALTER TABLE items ADD COLUMN facts TEXT; ALTER TABLE details ADD COLUMN extra TEXT")
@@ -691,6 +695,9 @@ final class Library {
         return true
     }
 
+    /// How fast a film came in from its drive.
+    func keep(speed: Double, ofDrive id: Int64) throws { try store.run("UPDATE drives SET speed = ? WHERE id = ?", speed, id) }
+
     /// The notes to bring in since this was last asked.
     func takeNotesAway() -> [String] {
         defer { notesAway = [] }
@@ -885,6 +892,8 @@ struct LibraryEntry: Identifiable, Equatable, Sendable {
     var detail: String?
     let episode: EpisodeNumber?
     let duration: Double?
+    /// What TMDB says it is, in seconds, for a film whose own file hasn't been read yet (it's in the cloud, say).
+    var runtime: Double?
     let added: Double
     let drive: String
     /// The drive's row in the library (a name can be shared by two drives).
@@ -930,6 +939,10 @@ struct LibraryEntry: Identifiable, Equatable, Sendable {
     var asksForMore = false
     /// Older rules found its details, under another title or year than its own: it's looked for once more.
     var isUnsure = false
+    /// Nobody online clearly knew it: what it may be, the likeliest first (maybe nothing). Nil for any other.
+    var guesses: [TMDB.Candidate]?
+    /// It has neither a poster nor a story, and only the viewer can say what it is ("Needs a Look", D102).
+    var needsALook: Bool { guesses != nil && !missing && (episode == nil ? poster == nil && plot == nil : showPoster == nil && showPlot == nil) }
     /// Who made it, its scores, series and title artwork (an episode's are its show's).
     var info = TitleInfo()
     /// The file's picture, sound and subtitles; nil for one that hasn't been looked at since 1.4.
@@ -953,6 +966,8 @@ struct DriveSummary: Identifiable, Equatable, Sendable {
     /// For a server: how to reach it, and what it wants the viewer to say first.
     var server: ServerAddress?
     var wants: WebProblem?
+    /// How fast films last came in from it, in bytes a second (over a network or the internet).
+    var speed: Double?
     /// What it sends can be read by others on the way: the viewer was told so when they added it.
     var isUnprotected: Bool { server?.kind == .ftp }
     /// The folders added from it.
@@ -992,7 +1007,7 @@ extension Library {
         let servers = Dictionary(uniqueKeysWithValues: try store.rows("SELECT uuid FROM drives WHERE uuid LIKE '%ftp%://%'").compactMap { row in
             (row[0] as? String).flatMap { uuid in URL(string: uuid).flatMap(ServerAddress.init).map { (uuid, $0) } }
         })
-        let fromTMDB = try tmdbFound(), chosen = try matches(), scores = try scoresKept().mapValues(\.scores)
+        let fromTMDB = try tmdbFound(), missed = try tmdbMissed(), chosen = try matches(), scores = try scoresKept().mapValues(\.scores)
         // (Listed once: asking for each picture of each title would be thousands of questions.)
         let pictures = Set((try? FileManager.default.contentsOfDirectory(atPath: TMDB.pictures.path)) ?? [])
         let decoder = JSONDecoder()
@@ -1043,6 +1058,7 @@ extension Library {
             entry.facts = decoded(FileFacts.self, r[24])
             let own = decoded(LocalDetails.Extra.self, r[25]) ?? .init()
             let tmdb = entry.match == .none ? nil : fromTMDB[key]
+            if entry.match == .automatic { entry.guesses = missed[key] }
             entry.info = Self.info(own, tmdb, pictures: pictures, file: file)
             if let tmdb {
                 // A file's name can't hold every title ("Dune - Part Two"), and may be misspelt or a year off:
@@ -1159,6 +1175,7 @@ extension Library {
             if entry.genres.isEmpty { entry.genres = tmdb.genres }
             if entry.certification == nil { entry.certification = tmdb.certification }
             entry.sceneAfterCredits = tmdb.sceneAfterCredits ?? false
+            entry.runtime = tmdb.runtime.map { Double($0) * 60 }
         }
     }
 
@@ -1212,23 +1229,31 @@ extension Library {
         return found
     }
 
-    /// When each key was last asked about, and whether TMDB knew it.
-    func tmdbAsked() throws -> [String: (found: Bool, fetched: Double)] {
-        Dictionary(uniqueKeysWithValues: try store.rows("SELECT key, found, fetched FROM tmdb").map { row in
-            (row[0] as! String, ((row[1] as? Int64 ?? 0) != 0, row[2] as? Double ?? 0))
+    /// When each key was last asked about, whether TMDB knew it, and if not, whether Tunnel thought of what it may
+    /// be (since 1.8).
+    func tmdbAsked() throws -> [String: (found: Bool, fetched: Double, guessed: Bool)] {
+        Dictionary(uniqueKeysWithValues: try store.rows("SELECT key, found, fetched, json IS NOT NULL FROM tmdb").map { row in
+            (row[0] as! String, ((row[1] as? Int64 ?? 0) != 0, row[2] as? Double ?? 0, (row[3] as? Int64 ?? 0) != 0))
         })
     }
 
-    /// Keeps what TMDB said (nil: it didn't know this title). An answer that comes after the viewer
-    /// chose something else is dropped.
-    func keepTMDB(_ key: String, _ details: TMDB.Details?) throws {
+    /// The titles nobody clearly knew, by lookup key, with what they may be.
+    func tmdbMissed() throws -> [String: [TMDB.Candidate]] {
+        Dictionary(uniqueKeysWithValues: try store.rows("SELECT key, json FROM tmdb WHERE found = 0").map { row in
+            (row[0] as! String, (row[1] as? String).flatMap { try? JSONDecoder().decode([TMDB.Candidate].self, from: Data($0.utf8)) } ?? [])
+        })
+    }
+
+    /// Keeps what TMDB said (nil: it didn't clearly know this title, which may be one of `guesses`). An answer that
+    /// comes after the viewer chose something else is dropped.
+    func keepTMDB(_ key: String, _ details: TMDB.Details?, guesses: [TMDB.Candidate] = []) throws {
         switch try matches()[key] ?? .automatic {
         case .automatic: break
         case .chosen(let id): guard details?.id == id, details?.source == nil else { return }
         case .none: return
         }
         try forgetTMDB(key: key, unless: details)
-        let json = try details.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }
+        let json = String(decoding: try details.map { try JSONEncoder().encode($0) } ?? JSONEncoder().encode(guesses), as: UTF8.self)
         try store.run("INSERT OR REPLACE INTO tmdb (key, found, json, fetched) VALUES (?, ?, ?, ?)", key, details != nil, json, now)
     }
 
@@ -1304,7 +1329,7 @@ extension Library {
 
     func drives() throws -> [DriveSummary] {
         let mounted = Dictionary(Volume.all().map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
-        return try store.rows("SELECT id, uuid, name, capacity, link, mount FROM drives ORDER BY name").map { r in
+        return try store.rows("SELECT id, uuid, name, capacity, link, mount, speed FROM drives ORDER BY name").map { r in
             let id = r[0] as! Int64, name = r[2] as! String
             let volume = mounted[r[1] as! String]
             let kind = SourceKind(uuid: r[1] as! String, mount: volume?.url.path ?? r[5] as? String, link: r[4] as? String)
@@ -1321,7 +1346,8 @@ extension Library {
             }
             let trouble = server.flatMap { FilmServer.at($0).trouble }
             return DriveSummary(id: id, name: name, connected: volume != nil, free: free, capacity: r[3] as? Int64 ?? 0,
-                                kind: kind, url: volume?.url, server: server, wants: trouble?.needsViewer == true ? trouble : nil, folders: folders)
+                                kind: kind, url: volume?.url, server: server, wants: trouble?.needsViewer == true ? trouble : nil,
+                                speed: r[6] as? Double, folders: folders)
         }
     }
 }

@@ -162,6 +162,14 @@ final class PlayerModel {
     private(set) var showPauseScreen = false
     /// What the library knows about the film, for that screen.
     var story: FilmStory?
+    /// As it closes: how fast the film came in, if it came over a network.
+    var onSpeed: ((Double) -> Void)?
+    /// "4K · Dolby Vision · Very good quality", and whether it comes in fast enough, for the pause screen.
+    var pictureWords: (words: String, grade: FilmQuality.Grade?, tooSlow: Bool)? {
+        guard let session = box.session, let picture = session.picture else { return nil }
+        let grade = story?.grade ?? session.quality?.grade
+        return ([picture, grade.map { "\($0.word) quality" }].compactMap { $0 }.joined(separator: "  ·  "), grade, session.connection?.verdict == .tooSlow)
+    }
     /// The age rating and a few facts, once as the film starts (OpeningCard.swift). An episode that
     /// follows another in the same window has none: its card was the first one's.
     var opening = Opening.done
@@ -338,6 +346,7 @@ final class PlayerModel {
         rememberPlace()
         timer?.invalidate()
         timer = nil
+        if let speed = session.incoming { onSpeed?(speed) }
         session.close()
         NowPlaying.shared.clear(self)
         creditsFinder?.stop()

@@ -473,10 +473,12 @@ private struct PrivacySettings: View {
                 }
                 if library.tmdbOn {
                     Text(library.postersSummary)
-                    if library.onlineMisses > 0 {
+                    let misses = library.needsALook.count
+                    if misses > 0 {
                         HStack {
-                            Text("\(library.onlineMisses) couldn’t be found online.").foregroundStyle(.secondary)
+                            Text(misses == 1 ? "1 needs a look: Tunnel couldn’t place it." : "\(misses) need a look: Tunnel couldn’t place them.").foregroundStyle(.secondary)
                             Spacer()
+                            Button("Show \(misses == 1 ? "It" : "Them")") { (NSApp.delegate as? AppDelegate)?.goToNeedsALook(nil) }
                             Button("Try Again") { library.retryOnline() }.disabled(library.tmdbActivity != nil)
                         }
                     }

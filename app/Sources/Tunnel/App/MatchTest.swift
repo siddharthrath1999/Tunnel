@@ -28,9 +28,11 @@ enum MatchTest {
         }
         let films = [film(348, "Alien", "1979-05-25", 9000), film(8077, "Alien³", "1992-05-22", 5000),
                      film(1640, "Crash", "2005-05-06", 3000), film(884, "Crash", "1996-07-17", 1000), film(55, "Tide: Part Two", "2020-01-02", 5),
-                     film(61, "Grey Coast: The Making Of", "2016-03-01", 0), film(62, "Grey Coast", "2017-02-01", 9000), film(63, "Harbour Lanterns", "2014-02-01", 800)]
+                     film(61, "Grey Coast: The Making Of", "2016-03-01", 0), film(62, "Grey Coast", "2017-02-01", 9000), film(63, "Harbour Lanterns", "2014-02-01", 800),
+                     film(64, "The Keepers' Daughter: Part 2", "2011-07-07", 15000), film(65, "Copper Sky", "2011-03-04", 16000)]
         let shows = [show(2316, "The Office", "2005-03-24", 4000), show(2996, "The Office (UK)", "2001-07-09", 900),
-                     show(4001, "Long Pier", "2010-01-01", 300), show(4002, "Long Pier Nights", "2014-01-01", 40)]
+                     show(4001, "Long Pier", "2010-01-01", 300), show(4002, "Long Pier Nights", "2014-01-01", 40),
+                     show(4003, "Grand Pier Nights", "2016-01-01", 700)]
         let parts = path.split(separator: "/").map(String.init)
         if parts[0] == "search" {
             let wanted = TMDB.normalized(query["query"] ?? "")
@@ -40,6 +42,11 @@ enum MatchTest {
                 TMDB.normalized((item["title"] ?? item["name"]) as! String).hasPrefix(wanted)
                     && (year == nil || ((item["release_date"] ?? item["first_air_date"]) as! String).hasPrefix(year!))
             }]
+        }
+        if parts[0] == "discover" { // the best known of a year
+            let year = query["primary_release_year"] ?? query["first_air_date_year"] ?? "none"
+            return ["results": (parts[1] == "movie" ? films : shows).filter { (($0["release_date"] ?? $0["first_air_date"]) as! String).hasPrefix(year) }
+                .sorted { $0["vote_count"] as! Int > $1["vote_count"] as! Int }]
         }
         if parts.count == 4 { return ["episodes": [["episode_number": 1, "name": "\(parts[1]) one", "overview": "What happens in \(parts[1]) one."], ["episode_number": 2, "name": "\(parts[1]) two"]]] }
         guard let item = (parts[0] == "movie" ? films : shows).first(where: { $0["id"] as? Int == Int(parts[1]) }) else { throw URLError(.badServerResponse) }
@@ -248,13 +255,81 @@ enum MatchTest {
             await settle()
             SelfTest.check(log.paths.count == before, "and nothing is asked about again after that (\(log.paths.count - before) questions)")
 
-            // 9. Switched off: nothing goes out.
+            // 9. Needs a Look (D102): what nobody clearly knew, with a guess, on a page of its own.
+            let puzzling = FileManager.default.temporaryDirectory.appendingPathComponent("tunnel-match-\(UUID().uuidString)")
+            for name in ["Keepers 7 Part 2 (2011).mkv", "Zzyqv Wvx.mkv", "Zzyqv Holiday.mkv", "Grand Pier Stories/Grand.Pier.Stories.S01E01.mkv", "Grand Pier Stories/Grand.Pier.Stories.S01E02.mkv"] {
+                let file = puzzling.appendingPathComponent(name)
+                try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try? FileManager.default.copyItem(at: testdata.appendingPathComponent("tmdb/Qzxv Lumbering Teapot (2031).mkv"), to: file)
+            }
+            await withCheckedContinuation { done in model.addFolders([puzzling]) { done.resume() } }
+            await settle()
+            @MainActor func look(_ name: String) -> Unplaced? { model.needsALook.first { $0.name == name } }
+            @MainActor func answer(_ name: String) -> Unplaced.Answer.Kind? { model.lookRows.first { $0.name == name }.flatMap { model.answers[$0.id]?.kind } }
+            SelfTest.check(model.needsALook.map(\.name) == ["Grand Pier Stories", "Keepers 7 Part 2", "Zzyqv Holiday", "Zzyqv Wvx"],
+                           "titles nobody clearly knew wait on one page, those with a guess first (\(model.needsALook.map(\.name).joined(separator: ", ")))")
+            SelfTest.check(look("Keepers 7 Part 2")?.guesses.first?.id == 64 && look("Grand Pier Stories")?.guesses.first?.id == 4003 && look("Zzyqv Wvx")?.guesses == [],
+                           "a film named another way gets its real name as a guess, a show too, and nonsense gets none (\(model.needsALook.map { $0.guesses.map(\.titled).joined(separator: " or ") }.joined(separator: "; ")))")
+            SelfTest.check(look("Grand Pier Stories")?.entries.count == 2 && film("Keepers 7 Part 2 (2011).mkv")?.poster == nil, "a show is one row, and a guess changes nothing by itself")
+            before = log.paths.count
+            model.reload()
+            await settle()
+            SelfTest.check(log.paths.count == before, "they aren't asked about again")
+
+            model.choose(.needsALook)
+            shoot(NeedsALookView(model: model).frame(width: 1000, height: 900), "look")
+            log.isAway = true
+            if let item = look("Grand Pier Stories") { model.sayYes(item, to: item.guesses[0]) }
+            await settle()
+            SelfTest.check(answer("Grand Pier Stories") == .failed && look("Grand Pier Stories") != nil, "without the internet, yes changes nothing and says so")
+            log.isAway = false
+            if let item = look("Grand Pier Stories") { model.sayYes(item, to: item.guesses[0]) }
+            await settle()
+            let nights = model.shows.first { $0.name == "Grand Pier Nights" }
+            SelfTest.check(nights?.episodes.count == 2 && nights?.episodes.allSatisfy { $0.match == .chosen(4003) && $0.showPoster != nil } == true && look("Grand Pier Stories") == nil,
+                           "one yes puts a whole show right")
+            SelfTest.check(answer("Grand Pier Stories") == .placed("Grand Pier Nights (2016)") && model.lookRows.count == 4 && model.lookRows.first?.name == "Grand Pier Stories",
+                           "its row stays where it was, to be taken back")
+            before = log.paths.count
+            if let item = model.lookRows.first { model.takeBack([item]) }
+            await settle()
+            SelfTest.check(look("Grand Pier Stories")?.guesses.first?.id == 4003 && answer("Grand Pier Stories") == nil && !model.shows.contains { $0.name == "Grand Pier Nights" } && log.paths.count == before,
+                           "Undo puts it back on the list with its guess, and asks nothing (\(log.paths.count - before) questions)")
+
+            model.leave(model.needsALook.filter { $0.guesses.isEmpty })
+            await settle()
+            SelfTest.check(model.needsALook.count == 2 && answer("Zzyqv Wvx") == .left && answer("Zzyqv Holiday") == .left && model.leftTogether.count == 2, "several are left as they are with one click")
+            model.takeBack(model.leftTogether)
+            await settle()
+            SelfTest.check(model.needsALook.count == 4 && model.leftTogether.isEmpty, "and taken back with one")
+            if let item = look("Zzyqv Wvx") { model.leave([item]) }
+            if let item = look("Keepers 7 Part 2") { model.sayYes(item, to: item.guesses[0]) }
+            await settle()
+            model.choose(.films)
+            await scan()
+            await settle()
+            SelfTest.check(model.needsALook.map(\.name) == ["Grand Pier Stories", "Zzyqv Holiday"] && model.lookRows.count == 2 && model.films.contains { $0.title == "The Keepers' Daughter: Part 2" && $0.year == 2011 },
+                           "what was answered stays so, and leaves the page once the viewer does (\(model.needsALook.map(\.name).joined(separator: ", ")))")
+            // A miss as 1.7 kept it, without a guess.
+            await withCheckedContinuation { done in model.changeForTests(["UPDATE tmdb SET json = NULL WHERE key LIKE 'tv|grand pier stories%'"]) { done.resume() } }
+            before = log.paths.count
+            await withCheckedContinuation { done in model.reload { done.resume() } }
+            await settle()
+            let more = log.paths.count - before
+            before = log.paths.count
+            model.reload()
+            await settle()
+            SelfTest.check(more > 0 && log.paths.count == before && look("Grand Pier Stories")?.guesses.first?.id == 4003, "a title an older Tunnel missed is asked about once more, for a guess (\(more) questions, then none)")
+
+            // 10. Switched off: nothing goes out.
             model.tmdbOn = false
             before = log.paths.count
             await scan()
             if let crash = film("Crash.mkv") { shoot(FixMatchView(model: model, entry: crash), "off") }
             await pause(1.5)
             SelfTest.check(log.paths.count == before, "with online details switched off, nothing is asked")
+            SelfTest.check(model.needsALook.isEmpty, "and nothing waits for a look, as nothing could be placed")
+            try? FileManager.default.removeItem(at: puzzling)
             try? FileManager.default.removeItem(at: folder)
             try? FileManager.default.removeItem(at: untidy)
             SelfTest.finish()

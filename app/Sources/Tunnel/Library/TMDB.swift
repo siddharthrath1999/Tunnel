@@ -67,6 +67,9 @@ enum TMDB {
         /// Whether it's for adults only, for previews (1.5, D85). Nil: nobody says.
         var forAdults: Bool? = nil
 
+        /// How long a film is, in minutes: until its own file has said so (1.8, D102).
+        var runtime: Int? = nil
+
         /// Which rules found it (`MediaName.version`): an uncertain match by older ones is looked for once more.
         var matcher: Int? = nil
         /// For a show: the seasons whose episodes were asked for, so that a new one is asked for too.
@@ -120,12 +123,26 @@ enum TMDB {
     enum Match: Equatable, Sendable { case automatic, chosen(Int), none }
 
     /// One of TMDB's answers to a search, for the viewer to pick from.
-    struct Candidate: Identifiable, Equatable, Sendable {
+    struct Candidate: Identifiable, Equatable, Sendable, Codable {
         let id: Int
         let title: String
         let year: Int?
         let overview: String
         let posterPath: String?
+        /// Its title in its own language.
+        let original: String?
+        /// How many people scored it.
+        let votes: Int
+
+        init?(_ result: [String: Any], _ kind: Kind) {
+            guard let id = result["id"] as? Int, let title = result[kind == .movie ? "title" : "name"] as? String else { return nil }
+            (self.id, self.title) = (id, title)
+            year = yearOf(result[kind == .movie ? "release_date" : "first_air_date"])
+            overview = result["overview"] as? String ?? ""
+            posterPath = result["poster_path"] as? String
+            original = result[kind == .movie ? "original_title" : "original_name"] as? String
+            votes = result["vote_count"] as? Int ?? 0
+        }
     }
 
     /// What TMDB finds for the viewer's own words, best first. A year at the end ("Crash 1996")
@@ -144,13 +161,43 @@ enum TMDB {
                          URLQueryItem(name: "language", value: language)]
             if let year = attempt.year { query.append(URLQueryItem(name: kind == .movie ? "year" : "first_air_date_year", value: String(year))) }
             for result in (try await get("search/\(kind.rawValue)", query))["results"] as? [[String: Any]] ?? [] {
-                guard let id = result["id"] as? Int, !found.contains(where: { $0.id == id }),
-                      let title = result[kind == .movie ? "title" : "name"] as? String else { continue }
-                found.append(Candidate(id: id, title: title, year: yearOf(result[kind == .movie ? "release_date" : "first_air_date"]),
-                                       overview: result["overview"] as? String ?? "", posterPath: result["poster_path"] as? String))
+                guard let candidate = Candidate(result, kind), !found.contains(where: { $0.id == candidate.id }) else { continue }
+                found.append(candidate)
             }
         }
         return found
+    }
+
+    /// What a title nobody clearly knows may be, the likeliest first, for the viewer to say yes to ("Needs a Look",
+    /// D102). `seen` is what TMDB answered and Tunnel turned down. TMDB finds nothing for a title written another way
+    /// ("Harry Potter 7"), so the best-known ones of its year are looked through too: that sends only the year.
+    static func guesses(_ kind: Kind, title: String, year: Int?, among seen: [Candidate]) async throws -> [Candidate] {
+        var all = seen
+        func likely() -> [Candidate] {
+            var ids = Set<Int>()
+            let ranked = all.filter { ids.insert($0.id).inserted }.compactMap { candidate in
+                TitleMatch.guess(title, [candidate.title, candidate.original].compactMap { $0 }, year: year, theirYear: candidate.year, votes: candidate.votes).map { ($0, candidate) }
+            }
+            return ranked.sorted { ($0.0, $1.1.id) > ($1.0, $0.1.id) }.prefix(3).map(\.1)
+        }
+        func ask(_ path: String, _ query: [URLQueryItem]) async throws {
+            let query = query + [URLQueryItem(name: "include_adult", value: "false"), URLQueryItem(name: "language", value: language)]
+            do { all += ((try await get(path, query))["results"] as? [[String: Any]] ?? []).compactMap { Candidate($0, kind) } }
+            catch let error as URLError where error.code == .badServerResponse {} // (the guesses there are will do)
+        }
+        // A long name may only begin with the title.
+        let words = title.split(separator: " ")
+        for count in [3, 2] where words.count > count && likely().isEmpty {
+            try await ask("search/\(kind.rawValue)", [URLQueryItem(name: "query", value: words.prefix(count).joined(separator: " "))])
+        }
+        if let year {
+            for page in 1...2 {
+                if let best = likely().first, best.year == year, best.votes >= 100 { break }
+                try await ask("discover/\(kind.rawValue)", [URLQueryItem(name: kind == .movie ? "primary_release_year" : "first_air_date_year", value: String(year)),
+                                                            URLQueryItem(name: "sort_by", value: "vote_count.desc"), URLQueryItem(name: "page", value: String(page))])
+            }
+        }
+        return likely()
     }
 
     /// The viewer's language for TMDB: "en-US" for any English (TMDB's fullest), else "fr-FR" and so on.
@@ -163,8 +210,8 @@ enum TMDB {
     private static var region: String { Locale.current.region?.identifier ?? "US" }
 
     /// Looks a film or show up by its title and year. Nil when nothing clearly
-    /// matches: a wrong poster is worse than none.
-    static func find(_ kind: Kind, title: String, year: Int?, seasons: [Int] = []) async throws -> Details? {
+    /// matches: a wrong poster is worse than none. What it turned down goes to `others`.
+    static func find(_ kind: Kind, title: String, year: Int?, seasons: [Int] = [], others: inout [Candidate]) async throws -> Details? {
         var best: (worth: Double, id: Int)?
         /// The best known of what came: it may go by the file's title elsewhere.
         var strangers: [[String: Any]] = []
@@ -175,6 +222,7 @@ enum TMDB {
                          URLQueryItem(name: "language", value: language)]
             if let asked { query.append(URLQueryItem(name: kind == .movie ? "year" : "first_air_date_year", value: String(asked))) }
             let results = ((try await get("search/\(kind.rawValue)", query))["results"] as? [[String: Any]]) ?? []
+            others += results.compactMap { Candidate($0, kind) }
             if text == title { strangers += results.sorted { $0["vote_count"] as? Int ?? 0 > $1["vote_count"] as? Int ?? 0 }.prefix(2) }
             // (A film keeps its year check; a show's year can be a season's.)
             if let match = bestMatch(results, kind: kind, title: title, year: asked ?? (kind == .movie ? year : nil)), let id = match.result["id"] as? Int,
@@ -187,15 +235,15 @@ enum TMDB {
         if best?.worth ?? 0 < TitleMatch.certain, year != nil { try await ask(title, year: nil, "en-US") }
         // Then without a trailing country ("The Office US") or a place in somebody's list ("01 - Iron Man").
         for bare in [withoutCountry(title), TitleMatch.withoutListNumber(title)].compactMap({ $0 }) where best == nil {
-            if let details = try await find(kind, title: bare, year: year, seasons: seasons) { return details }
+            if let details = try await find(kind, title: bare, year: year, seasons: seasons, others: &others) { return details }
         }
         // TMDB looks through every name a title goes by, but doesn't say which it found ("Shingeki no Kyojin" is
         // "Attack on Titan", "Fast and Furious 8" is "The Fate of the Furious"): for one people know, it's asked.
         var seen = Set<Int>()
         for stranger in strangers where best == nil {
             guard let id = stranger["id"] as? Int, seen.insert(id).inserted, seen.count <= 2, let votes = stranger["vote_count"] as? Int, votes >= 50 else { continue }
-            let others = try await get("\(kind.rawValue)/\(id)/alternative_titles", [])
-            let names = ((others["titles"] ?? others["results"]) as? [[String: Any]] ?? []).compactMap { $0["title"] as? String }
+            let known = try await get("\(kind.rawValue)/\(id)/alternative_titles", [])
+            let names = ((known["titles"] ?? known["results"]) as? [[String: Any]] ?? []).compactMap { $0["title"] as? String }
                 .filter { TitleMatch.words($0) == TitleMatch.words(title) }
             if let worth = TitleMatch.worth(title, names, year: kind == .movie ? year : nil, theirYear: yearOf(stranger[kind == .movie ? "release_date" : "first_air_date"]), votes: votes) {
                 best = (worth, id)
@@ -229,7 +277,10 @@ enum TMDB {
                               backdropPath: info["backdrop_path"] as? String)
         details.ratingNotes = ratingNotes(info, kind: kind)
         details.forAdults = forAdults(info, kind: kind)
-        if kind == .movie { details.sceneAfterCredits = sceneAfterCredits(info) }
+        if kind == .movie {
+            details.sceneAfterCredits = sceneAfterCredits(info)
+            details.runtime = (info["runtime"] as? Int).flatMap { $0 > 0 ? $0 : nil }
+        }
         details.asked = asks
         (details.score, details.votes) = (info["vote_average"] as? Double, info["vote_count"] as? Int)
         (details.directors, details.cast) = people(info, kind: kind)

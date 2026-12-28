@@ -70,7 +70,7 @@ struct LibraryShow: Identifiable, Equatable {
 
 @MainActor @Observable
 final class LibraryModel {
-    enum Section: Hashable { case home, films, shows, drive(Int64), folder(Int64) }
+    enum Section: Hashable { case home, films, shows, needsALook, drive(Int64), folder(Int64) }
     /// A page opened from a card: a film's, a show's, or a person's.
     enum Page: Hashable { case film(Int64), show(String), person(String) }
 
@@ -88,6 +88,7 @@ final class LibraryModel {
             pages = []
             live.clear()
             keys.startOver()
+            (answers, leftTogether) = ([:], [])
         }
     }
     /// The pages opened on top of the section (a film, a show).
@@ -408,6 +409,8 @@ final class LibraryModel {
         if newFilms != films { films = newFilms }
         if newShows != shows { shows = newShows }
         if recent != recentlyAdded { recentlyAdded = recent }
+        let lost = Self.unplacedForTests?(entries) ?? Unplaced.all(in: entries)
+        if lost != unplaced { unplaced = lost }
         updateProgress()
     }
 
@@ -791,6 +794,20 @@ final class LibraryModel {
         box.run({ library in try library.learn(contents, of: entry.id) }) { [weak self] new in if new == true { self?.reload() } }
     }
 
+    /// How fast a film came in, for the pages of the others from the same place (D102).
+    func noteSpeed(_ speed: Double, at url: URL) {
+        guard ConnectionSpeed.isBelievable(speed), let entry = entry(at: url), [.network, .cloud, .server].contains(entry.kind) else { return }
+        Trace.note("library: “\(entry.drive)” gave \(FilmQuality.megabits(speed))")
+        box.run({ library in try library.keep(speed: speed, ofDrive: entry.driveID) }) { [weak self] done in if done != nil { self?.reload() } }
+    }
+
+    /// Whether films come in fast enough from where this one is, once one has played from there.
+    func speed(for entry: LibraryEntry) -> ConnectionSpeed? {
+        guard [.network, .cloud, .server].contains(entry.kind), let needs = entry.bytesPerSecond,
+              let gives = drives.first(where: { $0.id == entry.driveID })?.speed else { return nil }
+        return ConnectionSpeed(needs: needs, gives: gives)
+    }
+
     /// The viewer's own NFO files that are only in the cloud are brought in (they're small), and read then.
     private func bringNotes() {
         guard drives.contains(where: \.isCloud) else { return }
@@ -1125,16 +1142,17 @@ final class LibraryModel {
                 wanted[key] = (lookup.kind, lookup.title, lookup.year, seasons[key, default: []].sorted(), MediaName.parse(entry.url).looksLikeAnime)
             }
         }
-        guard !wanted.isEmpty else { fetchScores(); return countMisses() }
+        guard !wanted.isEmpty else { return fetchScores() }
         let againNow = again, unsureNow = unsure, known = again.merging(chosen) { _, chosen in chosen }
         box.run({ library in try library.tmdbAsked() }) { [weak self] asked in
             guard let self, tmdbOn, tmdbTask == nil, let asked else { return }
             let now = Date().timeIntervalSince1970
             let todo = wanted.filter { key, _ in
-                guard let before = asked[key], againNow[key] == nil, !unsureNow.contains(key) else { return true }
+                // (A title missed before 1.8 is asked about once more, for a guess.)
+                guard let before = asked[key], againNow[key] == nil, !unsureNow.contains(key), before.found || before.guessed else { return true }
                 return now - before.fetched > (before.found ? TMDB.keepFor : TMDB.askAgainAfter)
             }
-            guard !todo.isEmpty else { fetchScores(); return countMisses() }
+            guard !todo.isEmpty else { return fetchScores() }
             tmdbRun += 1
             let run = tmdbRun
             tmdbActivity = "Looking up posters and details…"
@@ -1153,15 +1171,17 @@ final class LibraryModel {
                             try await Online.find(item.kind, title: item.title, year: item.year, seasons: item.seasons, anime: item.anime)
                         }
                         let details: TMDB.Details??
+                        var guesses: [TMDB.Candidate] = []
                         switch answer {
                         case .found(let found): await Self.download(found); details = .some(found)
-                        case .notFound: details = .some(nil)
+                        case .notFound(let likely): (details, guesses) = (.some(nil), likely)
                         case .unsure: (details, later) = (nil, true) // a backup couldn't be reached
                         }
                         if let details {
+                            let guesses = guesses
                             await withCheckedContinuation { (resume: CheckedContinuation<Void, Never>) in
                                 guard let self else { return resume.resume() }
-                                self.box.run({ library in try library.keepTMDB(key, details) }) { _ in resume.resume() }
+                                self.box.run({ library in try library.keepTMDB(key, details, guesses: guesses) }) { _ in resume.resume() }
                             }
                         }
                         let source = if case .found(let found) = answer { found.source ?? "tmdb" } else { "" }
@@ -1184,7 +1204,6 @@ final class LibraryModel {
                 tmdbActivity = nil
                 if later { askLater() }
                 reload()
-                countMisses()
                 if !later { fetchScores() }
             }
         }
@@ -1279,9 +1298,14 @@ final class LibraryModel {
     func setMatch(_ entry: LibraryEntry, _ match: TMDB.Match) async -> Bool {
         let key = entry.lookup.key
         var details: TMDB.Details?
+        // On the page of titles to look at, this one stays, with what was said.
+        if section == .needsALook, let item = answers[key]?.item ?? unplaced.first(where: { $0.id == key }) { answers[key] = .init(item: item, kind: .asking) }
         if case .chosen(let id) = match {
             let seasons = Set(entries.filter { $0.lookup.key == key }.compactMap { $0.episode?.season }).sorted()
-            guard let found = try? await TMDB.details(entry.lookup.kind, id: id, title: entry.lookup.title, seasons: seasons) else { return false }
+            guard let found = try? await TMDB.details(entry.lookup.kind, id: id, title: entry.lookup.title, seasons: seasons) else {
+                answers[key]?.kind = .failed
+                return false
+            }
             await Self.download(found)
             details = found
         }
@@ -1290,8 +1314,13 @@ final class LibraryModel {
         askNoSooner = .distantPast
         return await withCheckedContinuation { resume in
             box.run({ library in try library.choose(match, for: key, kept) }) { [weak self] done in
-                guard let self, done != nil else { return resume.resume(returning: false) }
+                guard let self, done != nil else { self?.answers[key]?.kind = .failed; return resume.resume(returning: false) }
                 Trace.note("online: \(old): the viewer chose \(match)")
+                switch match {
+                case .chosen: answers[key]?.kind = .placed(kept.map { $0.year.map { year in "\(kept!.title) (\(year))" } ?? kept!.title } ?? old)
+                case .none: answers[key]?.kind = .left
+                case .automatic: answers[key] = nil
+                }
                 reload {
                     // A show goes by its name: its page follows to the new one.
                     if entry.episode != nil, let new = self.entry(entry.id)?.title, new != old {
@@ -1303,9 +1332,60 @@ final class LibraryModel {
         }
     }
 
+    // MARK: Needs a Look (D102)
+
+    /// The films and shows nobody online clearly knew by their names.
+    private var unplaced: [Unplaced] = []
+    /// What the viewer said about some of them since they opened the page: those stay on it, to be taken back.
+    private(set) var answers: [String: Unplaced.Answer] = [:]
+    /// Those left as they are with one click.
+    private(set) var leftTogether: [Unplaced] = []
+
+    /// Those that wait for the viewer: none while Tunnel isn't allowed online, as it can't place any then.
+    var needsALook: [Unplaced] { tmdbOn && tmdbAvailable || Self.unplacedForTests != nil ? unplaced : [] }
+    /// Made-up ones, for the checks and pictures of the page.
+    private static var unplacedForTests: (([LibraryEntry]) -> [Unplaced])?
+    func waitForTests(_ madeUp: (([LibraryEntry]) -> [Unplaced])?) {
+        Self.unplacedForTests = madeUp
+        organise()
+    }
+    /// The page's rows: those, and the ones just answered, each where it was.
+    var lookRows: [Unplaced] { (needsALook.filter { answers[$0.id] == nil } + answers.values.map(\.item)).sorted(by: Unplaced.comesFirst) }
+
+    /// The guess is right: for a show, all its episodes at once.
+    func sayYes(_ item: Unplaced, to guess: TMDB.Candidate) {
+        Task { _ = await setMatch(item.entry, .chosen(guess.id)) }
+    }
+
+    /// They stay as their files have them, for good (home videos, say). "Fix the Match…" can still change that.
+    func leave(_ items: [Unplaced]) {
+        let keys = items.map(\.id)
+        box.run({ library in for key in keys { try library.choose(.none, for: key) } }) { [weak self] done in
+            guard let self, done != nil else { return }
+            if section == .needsALook {
+                for item in items { answers[item.id] = .init(item: item, kind: .left) }
+                if items.count > 1 { leftTogether = items }
+            }
+            reload()
+        }
+    }
+
+    /// Undo: they wait for the viewer again, with the guesses they had. Nothing is asked for that.
+    func takeBack(_ items: [Unplaced]) {
+        box.run({ library in
+            for item in items {
+                try library.choose(.automatic, for: item.id)
+                try library.keepTMDB(item.id, nil, guesses: item.guesses)
+            }
+        }) { [weak self] done in
+            guard let self, done != nil else { return }
+            for item in items { answers[item.id] = nil }
+            leftTogether = []
+            reload()
+        }
+    }
+
     @ObservationIgnored private var tmdbRun = 0
-    /// How many of the library's films and shows nobody knew online, for Settings' Try Again.
-    private(set) var onlineMisses = 0
 
     /// "Try Again": the titles nobody knew are asked about once more, now.
     func retryOnline() {
@@ -1315,19 +1395,7 @@ final class LibraryModel {
         tmdbTask = nil
         tmdbActivity = nil
         askNoSooner = .distantPast
-        box.run({ library in try library.forgetMisses() }) { [weak self] _ in
-            self?.onlineMisses = 0
-            self?.fetchFromTMDB()
-        }
-    }
-
-    /// Counts the library's titles that were asked about and not found.
-    private func countMisses() {
-        let keys = Set(entries.filter { !$0.missing }.map(\.lookup.key))
-        box.run({ library in try library.tmdbAsked() }) { [weak self] asked in
-            guard let asked else { return }
-            self?.onlineMisses = keys.filter { asked[$0]?.found == false }.count
-        }
+        box.run({ library in try library.forgetMisses() }) { [weak self] _ in self?.fetchFromTMDB() }
     }
 
     /// "112 of 130 films and shows have a poster", for Settings.
@@ -1398,7 +1466,6 @@ final class LibraryModel {
         tmdbTask?.cancel()
         tmdbTask = nil
         tmdbActivity = nil
-        onlineMisses = 0
         scoresTask?.cancel()
         scoresTask = nil
         box.run({ library in try library.forgetTMDB(before: nil); try library.forgetScores() }) { [weak self] _ in

@@ -93,8 +93,9 @@ struct FixMatchView: View {
         do {
             let found = try await TMDB.search(isShow ? .tv : .movie, wanted)
             guard !Task.isCancelled else { return }
-            results = found
-            note = found.isEmpty ? "TMDB knows no \(isShow ? "show" : "film") called “\(wanted)”.\nTry its original title, or fewer words." : nil
+            // (Nothing under its own name: what Tunnel guessed is a beginning.)
+            results = found.isEmpty && wanted == entry.lookup.title ? entry.guesses ?? [] : found
+            note = results.isEmpty ? "TMDB knows no \(isShow ? "show" : "film") called “\(wanted)”.\nTry its original title, or fewer words." : nil
         } catch {
             guard !Task.isCancelled else { return }
             (results, note) = ([], "TMDB can’t be reached. Is this Mac online?")

@@ -101,6 +101,8 @@ let before = all.filter { $0.time >= start && $0.time < pressed }, on = gaps(bef
 guard let from = before.last?.number, before.count > 20 else { print("it stood still"); exit(1) }
 let after = all.filter { $0.time >= pressed && $0.number > from + Int(5 * fps) }, jump = gaps(after)
 var wrong: [String] = []
+// (A film that stands still misses nothing either: about a hundred pictures are seen before the jump, and eighty after it.)
+if before.count < 60 || after.count < 50 { wrong.append("too few pictures seen to tell") }
 if on.missing > 2 || on.longest > 0.15 { wrong.append("not smooth") }
 guard let landed = after.first?.time else { print("the jump showed no picture"); exit(1) }
 // (The picture it lands on may stand a moment longer, while the sound gets going.)

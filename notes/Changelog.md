@@ -2,6 +2,14 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
+## 1.6.1 · 28 December 2026
+
+- Fixed: a wide or upright film stretched its card in Continue Watching over its neighbours and under the sidebar, and a click could start the wrong film.
+- Fixed: on Home, long titles and stories no longer climb into the title bar, and the story no longer shows through the line above it as a preview begins.
+- Fixed: posters of an unusual shape aren't squashed on a film's page, and "Use No Match" takes the old poster away.
+- Fixed: on a long show, the season you're on is in sight.
+- Fixed: the library's window can't be made too small to use.
+
 ## 1.6 · 28 December 2026
 
 - Films from Google Drive, OneDrive, Dropbox and iCloud Drive, through the folder each one's app keeps on your Mac. Tunnel fetches a film only when you play it, and from Google Drive only the parts you watch. The other three haven't been tried with a real account yet.

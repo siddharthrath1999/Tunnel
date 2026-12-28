@@ -8,6 +8,21 @@
     <language>en</language>
     <!-- versions -->
     <item>
+      <title>Tunnel 1.6.1</title>
+      <pubDate>Mon, 28 Dec 2026 13:53:27 +0000</pubDate>
+      <sparkle:version>21</sparkle:version>
+      <sparkle:shortVersionString>1.6.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p><b>Tunnel 1.6.1</b> puts every card in the library back in its place.</p>
+<ul>
+<li>Fixed: a wide or upright film stretched its card in Continue Watching over its neighbours and under the sidebar, and a click could start the wrong film.</li>
+<li>Fixed: long titles and stories on Home no longer climb into the title bar.</li>
+<li>Fixed: posters of an unusual shape aren’t squashed, and “Use No Match” takes the old poster away.</li>
+<li>Fixed: on a long show, the season you’re on is in sight.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.6.1/Tunnel-1.6.1.dmg" length="9061157" type="application/x-apple-diskimage" sparkle:edSignature="7zNjPHdoOP+YKwEnOy0UIFeIZ4a786rp0AbMTP5ntRQ3xCVpSEaW3OR90NZ4TUKjTnbREr0irOYucn9I2hWCCQ=="/>
+    </item>
+    <item>
       <title>Tunnel 1.6</title>
       <pubDate>Mon, 28 Dec 2026 12:33:54 +0000</pubDate>
       <sparkle:version>20</sparkle:version>

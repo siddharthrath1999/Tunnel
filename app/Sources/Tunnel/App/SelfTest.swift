@@ -1811,7 +1811,7 @@ enum SelfTest {
     }
 
     /// For pictures of one page: TUNNEL_DEMO_PAGE="film:Northbound", "show:The Cartographers", "person:Ada Quill",
-    /// "search:north", "settings:Privacy", "fix:Northbound", "away:Northbound", "movies" "shows" or "look" (Needs a Look); TUNNEL_DEMO_PARTLY=<title> is one watched part of the way. With
+    /// "search:north", "settings:Privacy", "fix:Northbound", "away:Northbound", "movies" "shows", "look" (Needs a Look), "add" (Add Films and Shows) or "service:Box" (how to add it); TUNNEL_DEMO_PARTLY=<title> is one watched part of the way. With
     /// details from the internet, the page opens once they're in.
     private static func demoPage(_ model: LibraryModel) {
         let environment = ProcessInfo.processInfo.environment
@@ -1830,6 +1830,8 @@ enum SelfTest {
             case "look":
                 if !model.tmdbOn { pretendUnplaced(model) }
                 after(0.5) { model.section = .needsALook }
+            case "add": model.section = .addFilms
+            case "service": model.addingService = CloudService.named(parts[1])
             case "search": model.searchText = parts[1]
             case "film": if let film = model.films.first(where: { $0.title == parts[1] }) { model.section = .films; model.pages = [.film(film.id)] }
             case "show": model.section = .shows; model.pages = [.show(parts[1])]

@@ -280,7 +280,7 @@ private struct LibrarySettings: View {
                 Text("Folders and drives")
             } footer: {
                 HStack(spacing: 10) {
-                    Menu("Add a Folder or Drive") { AddMenuItems(model: library) }.fixedSize()
+                    Button("Add Films and Shows…") { (NSApp.delegate as? AppDelegate)?.addFilms(nil) }
                     Button("Look Through Everything Again") { library.refresh() }.disabled(folders.isEmpty)
                     Spacer()
                     if let activity = library.activity {

@@ -34,6 +34,7 @@ enum MainMenu {
         let file = submenu(in: main, title: "File")
         file.addItem(withTitle: "Open…", action: #selector(AppDelegate.openDocument(_:)), keyEquivalent: "o")
         file.addItem(withTitle: "Open Web Link…", action: #selector(AppDelegate.openWebLink(_:)), keyEquivalent: "u")
+        file.addItem(withTitle: "Add Films and Shows…", action: #selector(AppDelegate.addFilms(_:)), keyEquivalent: "")
         let add = file.addItem(withTitle: "Add Folder to Library…", action: #selector(AppDelegate.addFolderToLibrary(_:)), keyEquivalent: "o")
         add.keyEquivalentModifierMask = [.command, .shift]
         file.addItem(withTitle: "Connect to a NAS or Shared Folder…", action: #selector(AppDelegate.connectToServer(_:)), keyEquivalent: "k")

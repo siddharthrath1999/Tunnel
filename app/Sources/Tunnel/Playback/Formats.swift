@@ -15,6 +15,8 @@ enum PlayerError: Error, CustomStringConvertible {
     case notAnswering(String)
     /// The cloud service whose folder it's in, by name.
     case cloudNotAnswering(String)
+    /// A cloud service that brings whole films, and a film this Mac has no room for: how big it is, and what's free.
+    case noRoom(service: String, size: Int64, free: Int64)
     /// A film at the end of a web link, and why it doesn't open.
     case web(WebProblem)
 
@@ -25,6 +27,7 @@ enum PlayerError: Error, CustomStringConvertible {
         case .unplayable(let formats): return "nothing in it can play yet (\(formats.joined(separator: ", ")))"
         case .coreMedia(let call, let status): return "\(call) failed (\(status))"
         case .notAnswering(let drive), .cloudNotAnswering(let drive): return "“\(drive)” isn't answering"
+        case .noRoom: return "no room for it on this Mac"
         case .web(let problem): return problem.words
         }
     }
@@ -51,6 +54,8 @@ enum PlayerError: Error, CustomStringConvertible {
             return "“\(drive)” isn't answering. Check that it's switched on, and that this Mac is on the same network, then try again."
         case .cloudNotAnswering(let service):
             return "\(service) isn't answering. Check that it's open, and that this Mac is online, then try again."
+        case .noRoom(let service, let size, let free):
+            return "\(service) brings a whole film to this Mac before it plays. This one is \(sizeText(size)), and the Mac has \(sizeText(free)) free. Make some room, then try again."
         case .web(let problem): return problem.words
         case .coreMedia: return "macOS couldn't set up playback for it (\(description))."
         }

@@ -20,15 +20,7 @@ struct CloudDrive: Equatable, Sendable {
     static let storage = pretend ?? NSHomeDirectory() + "/Library/CloudStorage"
     static let iCloud = pretend.map { $0 + "/iCloud" } ?? NSHomeDirectory() + "/Library/Mobile Documents/com~apple~CloudDocs"
 
-    private struct Known { let folder, name: String, apps: [String] }
-    /// The services people have, by how their folders begin, and their apps.
-    private static let services = [
-        Known(folder: "GoogleDrive", name: "Google Drive", apps: ["com.google.drivefs"]),
-        Known(folder: "OneDrive", name: "OneDrive", apps: ["com.microsoft.OneDrive", "com.microsoft.OneDrive-mac"]),
-        Known(folder: "Dropbox", name: "Dropbox", apps: ["com.getdropbox.dropbox"]),
-        Known(folder: "Box", name: "Box", apps: ["com.box.desktop"]),
-        Known(folder: "ProtonDrive", name: "Proton Drive", apps: ["ch.protonmail.drive"]),
-    ]
+    static let isPretend = pretend != nil
 
     /// The cloud folder a path leads into, going by its words alone.
     static func holding(_ path: String) -> CloudDrive? {
@@ -40,7 +32,7 @@ struct CloudDrive: Equatable, Sendable {
         let folder = String(path.dropFirst(storage.count + 1).prefix { $0 != "/" })
         guard !folder.isEmpty, !folder.hasPrefix(".") else { return nil }
         let named = folder.prefix { $0 != "-" }, rest = folder.dropFirst(named.count + 1)
-        let service = services.first { $0.folder == named }?.name ?? String(named)
+        let service = CloudService.all.first { $0.folder == named }?.name ?? String(named)
         // "anna@example.com" is anna; "Personal" and "Box-Box" say nothing.
         let account = rest.replacingOccurrences(of: "SharedLibraries-", with: "").split(separator: "@").first.map(String.init)
         return CloudDrive(path: storage + "/" + folder, address: "cloud:" + folder, service: service,
@@ -84,15 +76,14 @@ struct CloudDrive: Equatable, Sendable {
     /// The service's app, if this Mac has it.
     var app: URL? {
         if Self.pretend != nil { return Self.standIn == nil ? nil : url }
-        let named = Self.services.first { $0.name == service }?.apps ?? []
-        return named.lazy.compactMap { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }.first
+        return CloudService.named(service)?.app
     }
 
     /// "Google Drive isn’t open": why its films can't play now.
     var notHere: String { Self.notHere(service: service, name: name) }
     static func notHere(service: String, name: String) -> String { service == "iCloud Drive" ? "iCloud Drive isn’t on" : "\(name) isn’t open" }
 
-    static func isServiceApp(_ bundle: String?) -> Bool { bundle.map { id in services.contains { $0.apps.contains(id) } } ?? false }
+    static func isServiceApp(_ bundle: String?) -> Bool { bundle.map { id in CloudService.all.contains { $0.apps.contains(id) } } ?? false }
 
     // MARK: The library's own
 
@@ -145,6 +136,15 @@ enum CloudFile {
         return info.st_flags & UInt32(SF_DATALESS) != 0
     }
 
+    /// Why a service that brings whole films can't bring this one: it doesn't fit, with a little left for the Mac.
+    /// `free` is what macOS can make room for (copies of cloud files it may let go of count as free).
+    static func trouble(bringing size: Int64, with service: CloudService?, free: Int64? = nil) -> PlayerError? {
+        guard let service, service.brings == .wholeFilms,
+              let free = free ?? (try? URL(filePath: CloudDrive.storage).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage) ?? nil,
+              size + 1_000_000_000 > free else { return nil }
+        return .noRoom(service: service.name, size: size, free: free)
+    }
+
     /// Runs `work` with macOS told not to bring anything down for this thread: a read of a file that
     /// isn't here fails at once.
     static func leavingAway<T>(_ work: () throws -> T) rethrows -> T {
@@ -176,6 +176,38 @@ enum CloudFile {
 
     static func bring(_ path: String) async -> Bool {
         await withCheckedContinuation { continuation in bring(path) { continuation.resume(returning: $0) } }
+    }
+}
+
+/// How far a service is with bringing a whole film to this Mac, as macOS tells it (Finder's little circle goes by
+/// the same). A service that brings pieces says nothing worth showing: each is here in a moment.
+@MainActor
+final class FilmComingIn {
+    private var token: Any?
+    private var progress: Progress?
+    private var clock: Timer?
+    private var ticks = 0
+
+    init(_ film: URL, tell: @escaping @MainActor (Double) -> Void) {
+        token = Progress.addSubscriber(forFileURL: film) { [weak self] progress in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.follow(progress) } }
+            return { DispatchQueue.main.async { MainActor.assumeIsolated { self?.follow(nil) } } }
+        }
+        clock = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let progress = self.progress, progress.totalUnitCount > 0 else { return }
+                self.ticks += 1
+                if self.ticks > 1 { tell(min(max(progress.fractionCompleted, 0), 1)) }
+            }
+        }
+    }
+
+    private func follow(_ progress: Progress?) { (self.progress, ticks) = (progress, 0) }
+
+    func stop() {
+        token.map(Progress.removeSubscriber)
+        clock?.invalidate()
+        (token, clock, progress) = (nil, nil, nil)
     }
 }
 

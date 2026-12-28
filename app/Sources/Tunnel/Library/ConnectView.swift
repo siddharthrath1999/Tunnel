@@ -195,20 +195,3 @@ struct ConnectView: View {
         }
     }
 }
-
-/// Where films can come from, wherever Tunnel offers to add some: a folder or drive, each cloud service's folder
-/// on this Mac, a NAS, and a server.
-struct AddMenuItems: View {
-    let model: LibraryModel
-
-    var body: some View {
-        Button("Folder or Drive…", systemImage: "folder") { model.chooseFolders() }
-        ForEach(model.cloudFolders, id: \.address) { cloud in
-            Button("\(cloud.name)…", systemImage: cloud.symbol) { model.chooseFolders(startingAt: cloud.url) }
-        }
-        Button("NAS or Shared Folder…", systemImage: "externaldrive.connected.to.line.below") {
-            (NSApp.delegate as? AppDelegate)?.connectToServer(nil) // (also from Settings, with the library closed)
-        }
-        Button("Server (SFTP or FTP)…", systemImage: "server.rack") { (NSApp.delegate as? AppDelegate)?.addFromServer(nil) }
-    }
-}

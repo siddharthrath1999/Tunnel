@@ -54,13 +54,33 @@ enum CloudTest {
             check(!model.films.isEmpty && model.films.allSatisfy { $0.kind == .cloud && $0.source?.words == "In \(service)" }, "added: “\(service)”, \(model.films.count) films, “\(model.films.first?.source?.words ?? "")”")
             for film in model.films { print("self-test: \(film.title): \(film.isAway ? "not here" : "here"), \(amount(film.url))") }
             guard let film = model.films.filter(\.isAway).max(by: { here($0.url).size < here($1.url).size }) else { check(false, "one of its films isn't on this Mac"); return SelfTest.finish() }
-            let before = here(film.url).bytes
+            let before = here(film.url).bytes, brings = CloudService.named(service)?.brings
             model.choose(.films)
             model.lookAtFacts(film)
             model.refresh()
             await NetworkTest.pause(6)
+            if let look = ProcessInfo.processInfo.environment["TUNNEL_LOOK"], let window = controller.window {
+                for (section, name) in [(LibraryModel.Section.films, "films"), (.addFilms, "add")] {
+                    model.choose(section)
+                    await NetworkTest.pause(1.5)
+                    await shell("/usr/sbin/screencapture", "-x", "-o", "-l", "\(window.windowNumber)", "\(look)/\(name).png")
+                }
+            }
             check(CloudFile.isAway(film.url.path) && here(film.url).bytes == before, "looked at for a while, nothing of it came down: \(amount(film.url))")
             model.play(film)
+            if brings == .wholeFilms { // the small window says how far the film is
+                var said: [Double] = [], opening = Date()
+                await NetworkTest.expect("while it comes in, the small window says how far it is", within: 60) { (NetworkOpening.saying(film.url)?.part ?? 0) > 0.2 }
+                if let window = NetworkOpening.saying(film.url)?.window, let look = ProcessInfo.processInfo.environment["TUNNEL_LOOK"] {
+                    await shell("/usr/sbin/screencapture", "-x", "-o", "-l", "\(window.windowNumber)", "\(look)/coming-in.png")
+                }
+                while let part = NetworkOpening.saying(film.url)?.part, opening.timeIntervalSinceNow > -600 {
+                    if said.last != part { said.append(part) }
+                    await NetworkTest.pause(0.5)
+                }
+                opening = Date()
+                check(said.count > 3 && said == said.sorted(), "and it only goes up (\(said.map { "\(Int($0 * 100))" }.joined(separator: ", ")) %)")
+            }
             @MainActor func player() -> PlayerModel? { NSApp.windows.filter(\.isVisible).compactMap { $0.windowController as? PlayerWindowController }.first?.model }
             await NetworkTest.expect("it plays", within: 120) { (player()?.time ?? 0) > 0.5 }
             print("self-test: as it starts: \(amount(film.url))")
@@ -102,10 +122,54 @@ enum CloudTest {
             check(CloudDrive.holding(CloudDrive.iCloud + "/Films")?.name == "iCloud Drive" && CloudDrive.holding(NSHomeDirectory() + "/Movies") == nil, "iCloud Drive is known, and Movies isn't in the cloud")
             check(CloudDrive.onThisMac().map(\.service) == ["Google Drive"], "the cloud folders on this Mac: \(CloudDrive.onThisMac().map(\.service))")
 
+            // "Add Films and Shows" (D103): every service is there, whether this Mac has it or not.
+            @MainActor func source(_ name: String) -> Source? { model.sourceGroups.flatMap(\.sources).first { $0.name == name } }
+            await model.lookForSources()
+            check(model.sourceGroups.map(\.sources.count).min() ?? 0 >= 2 && model.sourceGroups[1].sources.map(\.name) == ["Google Drive", "OneDrive", "Dropbox", "iCloud Drive", "Box", "Proton Drive"],
+                  "the page for adding films lists every service (\(model.sourceGroups[1].sources.map(\.name).joined(separator: ", ")))")
+            check(source("Google Drive")?.state == .ready && source("Google Drive")?.line == "Choose a folder", "the one on this Mac is ready")
+            check(source("Dropbox")?.state == .missing && source("Dropbox")?.line == "How to add it" && source("Dropbox")?.picture == nil, "one that isn't here is grey, and says how to add it")
+            source("Dropbox")?.act()
+            check(model.addingService?.name == "Dropbox", "which opens its steps")
+            model.addingService = nil
+            CloudService.standIns = ["Dropbox": URL(filePath: "/System/Applications/TextEdit.app")]
+            await model.lookForSources()
+            check(source("Dropbox")?.state == .closed && source("Dropbox")?.line == "Open it and sign in" && source("Dropbox")?.picture != nil, "with its app here it has its picture, and wants signing in")
+            let signedIn = URL(filePath: CloudDrive.storage).appending(path: "Dropbox")
+            try? FileManager.default.createDirectory(at: signedIn, withIntermediateDirectories: true)
+            for name in ["pCloud-Anna", "GoogleDrive-ben@example.com"] { try? FileManager.default.createDirectory(at: URL(filePath: CloudDrive.storage).appending(path: name), withIntermediateDirectories: true) }
+            await model.lookForSources()
+            check(source("Dropbox")?.state == .ready, "and once its folder is there, it's ready")
+            check(source("pCloud")?.state == .ready && source("Google Drive (anna)") != nil && source("Google Drive (ben)") != nil, "a service Tunnel doesn't know shows too, and two accounts are told apart")
+            for name in ["Dropbox", "pCloud-Anna", "GoogleDrive-ben@example.com"] { rmdir(CloudDrive.storage + "/" + name) }
+            CloudService.standIns = [:]
+            await model.lookForSources()
+            check(source("Dropbox")?.state == .missing && source("Google Drive")?.state == .ready, "gone again, it's grey again")
+
+            // A service that brings whole films (OneDrive): how far it is, and whether the film fits.
+            let one = CloudService.named("OneDrive"), other = CloudService.named("Dropbox")
+            let tooBig = CloudFile.trouble(bringing: 40 << 30, with: one, free: 12 << 30)?.forViewer ?? "nothing"
+            check(tooBig.contains(sizeText(40 << 30)) && tooBig.contains(sizeText(12 << 30)), "a film too big for this Mac is told of before it starts: \(tooBig)")
+            check(CloudFile.trouble(bringing: 4 << 30, with: one, free: 12 << 30) == nil && CloudFile.trouble(bringing: 40 << 30, with: other, free: 12 << 30) == nil && CloudFile.trouble(bringing: 40 << 30, with: nil, free: 0) == nil,
+                  "one that fits isn't, nor one that comes in piece by piece")
+            let film = folder.appending(path: "coming.mkv"), progress = Progress(totalUnitCount: 100)
+            var told: [Double] = []
+            let coming = FilmComingIn(film) { told.append($0) }
+            (progress.kind, progress.fileURL) = (.file, film)
+            progress.publish()
+            for part in [10, 40, 70] as [Int64] { progress.completedUnitCount = part; await pause(1) }
+            progress.unpublish()
+            await pause(0.6)
+            let count = told.count
+            await pause(1.2)
+            coming.stop()
+            check(told.contains(0.4) && told.contains(0.7) && told == told.sorted() && told.count == count, "how far a film has come is told as macOS tells it (\(told))")
+
             // Added, and nothing brought down.
             await withCheckedContinuation { done in model.addFolders([folder]) { done.resume() } }
             check(!model.entries.isEmpty && model.entries.allSatisfy { $0.source?.words == "In Google Drive" && $0.source?.symbol == "cloud.fill" }, "their posters say “\(model.entries.first?.source?.words ?? "nothing")”")
             let cloud = model.drives.first(where: \.isCloud)
+            check(source("Google Drive")?.state == .added(1) && source("Google Drive")?.line == "In your library", "and the page for adding films says it's in the library")
             check(cloud?.name == "Google Drive" && cloud?.connected == true && cloud?.free == nil && model.films.count == 4, "a cloud folder is added: “\(cloud?.name ?? "none")”, \(model.films.count) films")
             check(model.films.allSatisfy { $0.isAway && $0.kind == .cloud && $0.duration == nil && $0.facts == nil }, "its films are known by name and size, and not on this Mac")
             await NetworkTest.expect("the viewer's own notes are small: they come in", within: 8) { entry("The Quiet Orchard (2026).mkv")?.plot != nil }

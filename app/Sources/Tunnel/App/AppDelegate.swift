@@ -87,7 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         } catch {
             var message = (error as? PlayerError)?.forViewer ?? "\(error)"
             switch error as? PlayerError {
-            case .notAnswering, .cloudNotAnswering, .web: break
+            case .notAnswering, .cloudNotAnswering, .noRoom, .web: break
             case .open(-ENOENT) where CloudDrive.holding(url.path)?.isHere == false:
                 message = "\(CloudDrive.holding(url.path)?.service ?? "Its cloud service") isn't open. Open it, wait a moment, then try again."
             default: message = Episodes.cantPlayYet(url) ?? message
@@ -236,6 +236,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func goToFilms(_ sender: Any?) { go(to: .films) }
     @objc func goToShows(_ sender: Any?) { go(to: .shows) }
     @objc func goToNeedsALook(_ sender: Any?) { go(to: .needsALook) }
+    /// Every place films can come from (a library with nothing in it shows them anyway).
+    @objc func addFilms(_ sender: Any?) { go(to: .addFilms) }
     @objc func goBack(_ sender: Any?) { library?.model.back() }
 
     private func go(to section: LibraryModel.Section) {

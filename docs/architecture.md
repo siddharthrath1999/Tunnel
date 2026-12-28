@@ -111,6 +111,12 @@ A cloud service's app keeps a folder in `~/Library/CloudStorage` (iCloud Drive h
 4. **"Is it here?"** means that the folder has a visible file in it. No event says so, so Tunnel looks each second for two minutes after the service's app opens or closes, and once when Tunnel comes to the front.
 5. **A service touches a file for every piece it brings in,** and macOS reports each touch as a change to the folder. `NewFiles` therefore looks at cloud folders no more than once in ten seconds, and not while a film plays from far away (D92).
 
+6. **How a service brings a film in differs** (`CloudServices.swift`, D103). Google Drive and Dropbox hand over pieces. OneDrive's app only knows whole files, so the first read waits for all of it: `FilmComingIn` subscribes to the `Progress` macOS publishes for the file, `NetworkOpening` shows it in per cent, and `CloudFile.trouble` says beforehand when the film doesn't fit. An unknown service is taken to bring pieces.
+
+### Adding films (decision D103)
+
+`Library/AddFilmsView.swift` has the page. `SourcesHere.look()` finds what this Mac has, off the main thread: the services' folders and apps, and plugged-in drives. `LibraryModel.sourceGroups` turns that and the library's own drives into the tiles, each added, ready, closed or missing. The first screen shows the same `SourcesGrid`. A missing service opens `AddServiceView`, whose steps follow `SourcesHere`, looked at every two seconds while either is on screen. `CloudService.picture` is the icon of the service's own app, asked of macOS each time.
+
 ### Web links (decision D90)
 
 FFmpeg has no network. A path that begins with `https://` or `http://` is read by the engine through four functions the app hands over once (`tn_set_link_reader`): open, read, leave (the film jumped, or is closed) and close. `link.rs` holds the engine's side and `WebFilms.swift` the app's.
@@ -122,7 +128,7 @@ FFmpeg has no network. A path that begins with `https://` or `http://` is read b
 
 ### Connecting to a NAS (decision D91)
 
-`Library/ConnectView.swift` holds the page and what's behind it. `ShareAddress` reads what was typed into an `smb://`, `nfs://` or `afp://` address. `ServerConnector` lists servers with Bonjour (`_smb._tcp`, declared in `Info.plist`) while the page is open, and hands the chosen one to `NetworkConnection.open`, which calls `NetFSMountURLAsync` with macOS's own windows allowed. It gives back where the shared folders are on this Mac, or the reason there are none in words. `LibraryModel.connected(at:)` then opens the window for choosing folders there. `AddMenuItems` is the one menu behind every "Add a folder or drive".
+`Library/ConnectView.swift` holds the page and what's behind it. `ShareAddress` reads what was typed into an `smb://`, `nfs://` or `afp://` address. `ServerConnector` lists servers with Bonjour (`_smb._tcp`, declared in `Info.plist`) while the page is open, and hands the chosen one to `NetworkConnection.open`, which calls `NetFSMountURLAsync` with macOS's own windows allowed. It gives back where the shared folders are on this Mac, or the reason there are none in words. `LibraryModel.connected(at:)` then opens the window for choosing folders there. The page is reached from "Add Films and Shows" (below).
 
 ### Servers (decisions D95, D97, D98)
 

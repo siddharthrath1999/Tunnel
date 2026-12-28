@@ -952,6 +952,8 @@ struct LibraryEntry: Identifiable, Equatable, Sendable {
 /// A drive, or the Mac's own disk, as the sidebar shows it.
 struct DriveSummary: Identifiable, Equatable, Sendable {
     let id: Int64
+    /// Its ID, or a network drive's, a cloud folder's or a server's address.
+    let uuid: String
     let name: String
     let connected: Bool
     let free: Int64?
@@ -1345,7 +1347,7 @@ extension Library {
                                      url: volume?.place(path, isFolder: true), address: server?.url("/" + path), count: Int(count))
             }
             let trouble = server.flatMap { FilmServer.at($0).trouble }
-            return DriveSummary(id: id, name: name, connected: volume != nil, free: free, capacity: r[3] as? Int64 ?? 0,
+            return DriveSummary(id: id, uuid: r[1] as! String, name: name, connected: volume != nil, free: free, capacity: r[3] as? Int64 ?? 0,
                                 kind: kind, url: volume?.url, server: server, wants: trouble?.needsViewer == true ? trouble : nil,
                                 speed: r[6] as? Double, folders: folders)
         }

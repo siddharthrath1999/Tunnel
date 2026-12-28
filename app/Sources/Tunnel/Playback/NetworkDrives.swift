@@ -209,6 +209,7 @@ final class OpenedFilm: @unchecked Sendable {
 @MainActor
 enum NetworkOpening {
     private static var waiting: [URL: NSPanel] = [:]
+    private static var coming: [URL: FilmComingIn] = [:]
     private static var under: Set<URL> = []
 
     static var isBusy: Bool { !under.isEmpty }
@@ -217,7 +218,18 @@ enum NetworkOpening {
     /// Called off by the viewer: nothing more comes of it.
     static func giveUp(_ url: URL) {
         under.remove(url)
+        close(url)
+    }
+
+    private static func close(_ url: URL) {
         waiting.removeValue(forKey: url)?.close()
+        coming.removeValue(forKey: url)?.stop()
+    }
+
+    /// What the small window says now, for self-tests, and how much of the film it says is here.
+    static func saying(_ url: URL) -> (text: String, part: Double?, window: NSWindow)? {
+        guard let panel = waiting[url], let words = (panel.contentView as? NSHostingView<OpeningView>)?.rootView.words else { return nil }
+        return (words.text, words.part, panel)
     }
 
     /// Calls back once: with the film, or why it can't be opened. After a second a small window
@@ -226,11 +238,20 @@ enum NetworkOpening {
         guard under.insert(url).inserted else { return } // asked again while it's opening
         let path = url.filmPath, isWeb = !url.isFileURL, cloud = isWeb ? nil : CloudFile.cloud(of: path)
         let name = isWeb ? url.host() ?? "the server" : cloud?.name ?? NetworkDrive.holding(path)?.name ?? "The drive"
-        let words = OpeningWords(isWeb ? "Connecting to \(name)…" : cloud == nil ? "Waiting for “\(name)” to answer…" : "Getting the film from \(name)…")
+        let service = cloud.flatMap { CloudService.named($0.service) }, size = cloud == nil ? 0 : Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        let words = OpeningWords(isWeb ? "Connecting to \(name)…" : cloud == nil ? "Waiting for “\(name)” to answer…" : "Getting the film from \(name)…", size: size)
         let finish: @MainActor (Result<OpenedFilm, any Error>?) -> Void = { result in
             guard under.remove(url) != nil else { return } // too late, or called off
-            waiting.removeValue(forKey: url)?.close()
+            close(url)
             if let result { done(result) }
+        }
+        if let trouble = CloudFile.trouble(bringing: size, with: service) { return DispatchQueue.main.async { finish(.failure(trouble)) } }
+        if cloud != nil, service?.brings != .pieces {
+            coming[url] = FilmComingIn(url) { part in
+                let first = words.part == nil
+                (words.text, words.part) = ("\(name) is bringing the film to this Mac.", part)
+                if first { waiting[url].map(fit) }
+            }
         }
         Thread.detachNewThread {
             let result = Result<OpenedFilm, any Error> { try OpenedFilm(path: path) }
@@ -242,7 +263,8 @@ enum NetworkOpening {
             DispatchQueue.main.asyncAfter(deadline: .now() + 25) { finish(.failure(PlayerError.notAnswering(name))) }
         } else {
             DispatchQueue.main.asyncAfter(deadline: .now() + 15) {
-                words.text = "\(name) is still bringing the film to this Mac.\nIt plays as soon as enough of it is here."
+                guard words.part == nil else { return } // (it says how far it is)
+                words.text = "\(name) is still bringing the film to this Mac.\nIt plays as soon as \(service?.brings == .wholeFilms ? "all" : "enough") of it is here."
                 waiting[url].map(fit)
             }
         }
@@ -279,7 +301,10 @@ enum NetworkOpening {
 @MainActor @Observable
 private final class OpeningWords {
     var text: String
-    init(_ text: String) { self.text = text }
+    /// How much of a film that has to come in whole is here, and how big it is.
+    var part: Double?
+    let size: Int64
+    init(_ text: String, size: Int64) { (self.text, self.size) = (text, size) }
 }
 
 private struct OpeningView: View {
@@ -288,8 +313,17 @@ private struct OpeningView: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            ProgressView().controlSize(.small)
-            Text(words.text).font(.system(size: 14))
+            if let part = words.part {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(words.text).font(.system(size: 14))
+                    ProgressView(value: part).tint(Color.lamp).frame(width: 300).animation(.linear(duration: 0.5), value: part)
+                    Text("\(Int(part * 100))% of \(sizeText(words.size)). It plays once all of it is here.").font(.system(size: 13)).monospacedDigit().foregroundStyle(.secondary)
+                }
+                .padding(.trailing, 8)
+            } else {
+                ProgressView().controlSize(.small)
+                Text(words.text).font(.system(size: 14))
+            }
             Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
         }
         .padding(.horizontal, 22).padding(.vertical, 20).fixedSize()

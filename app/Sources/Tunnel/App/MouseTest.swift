@@ -191,6 +191,24 @@ enum MouseTest {
             TMDB.standIn = nil
             await withCheckedContinuation { done in model.reload { done.resume() } }
 
+            // Every place films come from (D103), and out again by the sidebar.
+            let chooser = LibraryModel.chooserStandIn
+            var offered: URL??
+            LibraryModel.chooserStandIn = { offered = $0; return [] }
+            await check("Add Films and Shows, at the sidebar's foot", { $0.label == "Add Films and Shows" && $0.role == "AXButton" }) { model.section == .addFilms }
+            await wait(1)
+            await check("Folder on This Mac", { $0.label.hasPrefix("Folder on This Mac") }) { offered != nil }
+            if let missing = model.sourceGroups[1].sources.first(where: { $0.state == .missing }) {
+                await check("a service this Mac doesn't have (\(missing.name))", { $0.label.hasPrefix(missing.name + ",") }) { model.addingService?.name == missing.name }
+                model.addingService = nil
+                await wait(0.8)
+            }
+            await check("NAS or Shared Folder", { $0.label.hasPrefix("NAS or Shared Folder") }) { model.askingForServer }
+            model.askingForServer = false
+            await wait(0.8)
+            LibraryModel.chooserStandIn = chooser
+            await check("and the sidebar leaves the page", row("Films")) { model.section == .films }
+
             // Tunnel's own line, when there's something to say (TUNNEL_NEWS=new).
             if WhatsNew.shared.fresh != nil {
                 await check("“New in” opens What's New", { $0.label.hasPrefix("New in") }) { NSApp.windows.contains { $0.windowController is WhatsNewWindowController && $0.isVisible } }

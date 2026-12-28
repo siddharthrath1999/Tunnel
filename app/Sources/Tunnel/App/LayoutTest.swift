@@ -165,6 +165,14 @@ enum LayoutTest {
                 scroll(0)
                 model.waitForTests(nil)
                 TMDB.standIn = nil
+                // Every place films come from, and how to add one that isn't here.
+                model.section = .addFilms
+                await wait(1.2)
+                await look("Add Films and Shows", size)
+                scroll(nil)
+                await wait(0.4)
+                await look("its foot", size, atTop: false)
+                scroll(0)
                 model.section = .films
                 await withCheckedContinuation { done in model.reload { done.resume() } }
                 // A poster that opens under the pointer, and one of Continue Watching: inside the page, with its words inside it.

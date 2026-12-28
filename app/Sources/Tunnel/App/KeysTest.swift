@@ -283,6 +283,18 @@ enum KeysTest {
             SelfTest.check(rings.map { $0.split(separator: "-").prefix(2).joined(separator: "-") }.prefix(3) == ["look-yes", "look-other", "look-leave"] && ring?.hasPrefix("look-") == true, "the arrows go along a title's answers and down to the next (\((rings + [ring ?? "none"]).joined(separator: ", ")))")
             model.waitForTests(nil)
             TMDB.standIn = nil
+            // Every place films come from (D103): along a row and down to the next, and Return opens one.
+            model.choose(.addFilms)
+            await wait(1.2)
+            controller.takePage()
+            await wait()
+            var places: [String] = []
+            for key in [Key.right, Key.down, Key.down] {
+                if let ring { places.append(ring) }
+                press(key)
+                await wait(0.3)
+            }
+            SelfTest.check(places.first == "source-folder" && Set(places).count == 3 && places.allSatisfy { $0.hasPrefix("source-") }, "the arrow keys go through the places films come from (\(places.count) of them)")
             SelfTest.finish()
         }
     }

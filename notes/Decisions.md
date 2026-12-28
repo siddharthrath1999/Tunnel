@@ -2,6 +2,29 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D103 · One page for adding films, with every service on it
+29 Dec 2026 · Design. The third of the five phases, and the last piece of 1.8.
+
+**The page**
+
+- **Every place films can come from is always listed:** this Mac and its drives, six cloud services (Google Drive, OneDrive, Dropbox, iCloud Drive, Box, Proton Drive), a NAS, a server and a web link. A service this Mac doesn't have is grey with "How to add it", so nobody has to know that it's possible. Before, a service only appeared once its app was there.
+- **How to add one is three steps,** with a link to the maker's own page. The steps tick themselves as the app is installed and signed in to, as Tunnel looks every two seconds while the page is open.
+- **It replaces the menu** behind "Add" at the foot of the sidebar, and the first screen a new viewer gets shows the same places.
+- **Logos come from the service's own app** on this Mac: always the current one, nothing fetched or kept. Without the app there's its name and a plain grey cloud, as Microsoft gives no right to show its logo and Dropbox wants to be asked. The small marks on posters stay Tunnel's own (D88).
+
+**How each service brings a film in,** tried with one open film in the owner's own accounts
+
+- **Dropbox** brings pieces, as Google Drive does (D92): the film played after 3 seconds, with 19 of its 110 MB here. A jump to where nothing was yet took 9 seconds.
+- **OneDrive brings the whole film before it hands over any of it.** Its Mac app has no other way, so Tunnel can't change that. Instead of a silent wait, a small window says how much is here in per cent and that the film plays once all of it is. 110 MB took about 15 to 30 seconds; a film of 10 GB takes as long as downloading it.
+- **A film too big for this Mac** is told of before OneDrive starts on it, with the film's size and the room there is.
+
+**Known limits:** the next episode from OneDrive waits for its whole file too. Box and Proton Drive haven't been tried, as nobody here has them, and iCloud Drive not with a film that was away. Their how-to windows say so.
+
+**Checked,** on the finished build, in a corner of the screen: cloud folders with a pretend service (48), a film from the real OneDrive, the library (35), matching (54), titles (23), new files (13), odd files (4), folders on a server (76), network drives (68), the player (107), its clicks (25), clicks beside a panel (19), loading (3), the pause screen (9), episodes (17), the menu (14) and where subtitles are (10). **On builds a few lines older:** every page's layout in four window sizes (140), and a film from the real Dropbox.
+
+- **Not run yet:** a mouse alone and the keyboard, which have new steps for this page, real full screen, What's New and smooth playback. They need the screen to themselves and come before 1.8.
+- **A mistake on the way:** the first test film put into OneDrive was made to leave this Mac before OneDrive had finished sending it, and OneDrive then dropped it. Only that test film was lost. A copy may leave the Mac once macOS itself agrees, never by force.
+
 ### D102 · "Needs a Look", and how good a film's file really is
 29 Dec 2026 · Design. The second of the five phases. Not out yet: it goes out with the third, as 1.8.
 

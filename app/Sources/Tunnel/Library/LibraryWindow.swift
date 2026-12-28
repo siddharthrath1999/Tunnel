@@ -87,6 +87,7 @@ struct LibraryView: View {
         .sheet(item: $model.fixing) { entry in FixMatchView(model: model, entry: entry) }
         .sheet(isPresented: $model.askingForServer) { ConnectView(model: model) }
         .sheet(item: $model.visiting) { visit in ServerView(visit: visit) { model.visiting = nil } }
+        .sheet(item: $model.addingService) { service in AddServiceView(model: model, service: service) }
         .alert(item: $model.message) { message in
             Alert(title: Text(message.title), message: Text(message.detail), dismissButton: .default(Text("OK")))
         }
@@ -130,7 +131,7 @@ private struct LibrarySidebar: View {
             if !external.isEmpty {
                 Section("Drives") {
                     ForEach(external) { drive in
-                        SidebarRow(name: drive.name, symbol: drive.symbol, dimmed: !drive.connected, chosen: chosen == .drive(drive.id))
+                        SidebarRow(name: drive.name, symbol: drive.symbol, picture: model.picture(of: drive), dimmed: !drive.connected, chosen: chosen == .drive(drive.id))
                         .help(drive.wants?.words ?? (drive.connected ? drive.free.map { "\(drive.name): \(sizeText($0)) free" } ?? drive.name + (drive.isUnprotected ? ", over a connection that isn’t protected" : "")
                             : drive.isCloud || drive.isServer ? drive.notHere : "\(drive.name): not connected"))
                         .tag(LibraryModel.Section.drive(drive.id))
@@ -158,8 +159,7 @@ private struct LibrarySidebar: View {
                     }
                     .transition(.opacity)
                 }
-                Menu { AddMenuItems(model: model) } label: { Label("Add a folder or drive", systemImage: "plus").lineLimit(1) }
-                    .menuStyle(.button).buttonStyle(.borderless).menuIndicator(.hidden).fixedSize()
+                AddFilmsButton(chosen: chosen == .addFilms) { model.choose(.addFilms) }
                 SidebarNews()
             }
             .padding(14)
@@ -175,6 +175,8 @@ private struct LibrarySidebar: View {
 private struct SidebarRow: View {
     let name: String
     let symbol: String
+    /// A cloud service's own, in place of the symbol.
+    var picture: NSImage?
     var count: Int?
     var dimmed = false
     var chosen = false
@@ -184,7 +186,11 @@ private struct SidebarRow: View {
             Label {
                 Text(name).fontWeight(chosen ? .semibold : .regular).lineLimit(1).truncationMode(.middle).foregroundStyle(dimmed ? .secondary : .primary)
             } icon: {
-                Image(systemName: symbol).foregroundStyle(dimmed ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.lamp))
+                if let picture {
+                    Image(nsImage: picture).resizable().interpolation(.high).frame(width: 19, height: 19).saturation(dimmed ? 0 : 1).opacity(dimmed ? 0.6 : 1)
+                } else {
+                    Image(systemName: symbol).foregroundStyle(dimmed ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.lamp))
+                }
             }
             if let count, count > 0 {
                 Spacer(minLength: 4)
@@ -194,6 +200,28 @@ private struct SidebarRow: View {
         .accessibilityElement(children: .combine)
         .background(QuietSelection())
         .listRowBackground(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(chosen ? 0.13 : 0)).padding(.horizontal, 10))
+    }
+}
+
+/// The way to the page for adding films, at the sidebar's foot. It looks like a row, and lights up like one.
+private struct AddFilmsButton: View {
+    let chosen: Bool
+    let act: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: act) {
+            Label { Text("Add Films and Shows").fontWeight(chosen ? .semibold : .regular).lineLimit(1) } icon: { Image(systemName: "plus").foregroundStyle(Color.lamp) }
+                .padding(.horizontal, 8).padding(.vertical, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(chosen ? 0.13 : hovering ? 0.06 : 0)))
+                .contentShape(RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .padding(.horizontal, -6)
+        .help("From a folder, a drive, the cloud, a NAS or a server")
+        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
 
@@ -320,6 +348,7 @@ private struct LibraryDetail: View {
                 case .films: EntryGrid(model: model, title: "Films", entries: model.films)
                 case .shows: ShowsGrid(model: model)
                 case .needsALook: NeedsALookView(model: model)
+                case .addFilms: AddFilmsView(model: model)
                 case .drive(let id):
                     EntryGrid(model: model, title: model.drives.first { $0.id == id }?.name ?? "Drive", entries: model.cards(for: model.entries(on: id)))
                         .environment(\.showsSources, false)
@@ -1078,6 +1107,7 @@ struct WatchedTick: View {
 /// Nothing added yet (design round 1's first run): where are your films and shows?
 private struct FirstRunView: View {
     @Bindable var model: LibraryModel
+    @State private var width: CGFloat = 960
 
     var body: some View {
         ScrollView {
@@ -1088,41 +1118,7 @@ private struct FirstRunView: View {
                     Text("Show Tunnel where your films and shows are. It builds your library from them and never moves or changes a file.")
                         .font(.system(size: 16)).foregroundStyle(.white.opacity(0.75)).multilineTextAlignment(.center).frame(maxWidth: 520)
                 }
-                HStack(spacing: 16) {
-                    Choice(title: "Add a folder", detail: "A folder on this Mac, such as Movies.", symbol: "folder") {
-                        model.chooseFolders(startingAt: FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask).first)
-                    }
-                    Choice(title: "Add a drive", detail: "Tunnel remembers it, even when it’s away.", symbol: "externaldrive") {
-                        model.chooseFolders(startingAt: URL(fileURLWithPath: "/Volumes"))
-                    }
-                    Choice(title: "Connect to a NAS", detail: "Or a folder another computer shares.", symbol: "externaldrive.connected.to.line.below") {
-                        model.askingForServer = true
-                    }
-                }
-                let drives = model.drivesConnectedNow
-                if !drives.isEmpty || !model.cloudFolders.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Ready to add").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
-                        ForEach(drives, id: \.uuid) { drive in
-                            HStack {
-                                Image(systemName: drive.network != nil ? "externaldrive.connected.to.line.below" : "externaldrive")
-                                Text(drive.name)
-                                Spacer()
-                                Button("Add") { model.addFolders([drive.url]) }.buttonStyle(PillButtonStyle(small: true))
-                            }
-                        }
-                        ForEach(model.cloudFolders, id: \.address) { cloud in
-                            HStack {
-                                Image(systemName: cloud.symbol)
-                                Text(cloud.name)
-                                Spacer()
-                                Button("Choose…") { model.chooseFolders(startingAt: cloud.url) }.buttonStyle(PillButtonStyle(small: true))
-                                    .accessibilityLabel("Choose a folder in \(cloud.name)")
-                            }
-                        }
-                    }
-                    .frame(maxWidth: 520)
-                }
+                SourcesGrid(model: model, columns: SourcesGrid.columns(in: min(width - 96, 860))).frame(maxWidth: 860)
                 if let activity = model.activity {
                     HStack(spacing: 8) { ProgressView().controlSize(.small); Text(activity).foregroundStyle(.secondary) }
                 }
@@ -1142,6 +1138,7 @@ private struct FirstRunView: View {
             .padding(48)
             .frame(maxWidth: .infinity)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .foregroundStyle(.white)
         .background(
             RadialGradient(colors: [Color(red: 0.2, green: 0.14, blue: 0.07), Color(red: 9 / 255, green: 9 / 255, blue: 11 / 255)],
@@ -1218,29 +1215,6 @@ struct TMDBCredit: View {
             }
         }
         .frame(maxWidth: 520, alignment: withBackups ? .center : .leading)
-    }
-}
-
-private struct Choice: View {
-    let title: String
-    let detail: String
-    let symbol: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 8) {
-                Image(systemName: symbol).font(.system(size: 26)).foregroundStyle(Color.lamp).frame(height: 30) // (so the titles line up)
-                Text(title).font(.system(size: 17, weight: .semibold))
-                Text(detail).font(.system(size: 13)).foregroundStyle(.white.opacity(0.7)).fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(width: 196, height: 96, alignment: .topLeading) // all cards the same, side by side in the smallest window
-            .padding(20)
-            .background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.06)))
-            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.12)))
-            .contentShape(RoundedRectangle(cornerRadius: 16))
-        }
-        .buttonStyle(.plain)
     }
 }
 

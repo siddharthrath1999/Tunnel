@@ -70,7 +70,7 @@ struct LibraryShow: Identifiable, Equatable {
 
 @MainActor @Observable
 final class LibraryModel {
-    enum Section: Hashable { case home, films, shows, needsALook, drive(Int64), folder(Int64) }
+    enum Section: Hashable { case home, films, shows, needsALook, addFilms, drive(Int64), folder(Int64) }
     /// A page opened from a card: a film's, a show's, or a person's.
     enum Page: Hashable { case film(Int64), show(String), person(String) }
 
@@ -621,15 +621,11 @@ final class LibraryModel {
     var askingForServer = false
     /// What it does there, for self-tests.
     @ObservationIgnored weak var connector: ServerConnector?
-    /// The folders cloud services keep on this Mac, to offer when films are added. (Their names; nothing looks inside.)
-    private(set) var cloudFolders: [CloudDrive] = []
-
-    private func findCloudFolders() {
-        Task { [weak self] in
-            let found = await Task.detached { CloudDrive.onThisMac() }.value
-            if let self, found != cloudFolders { cloudFolders = found }
-        }
-    }
+    /// What films can be added from now (D103): cloud services' folders and apps, and drives. (Their names; nothing looks inside.)
+    var sourcesHere = SourcesHere()
+    /// The page that says how to add a service this Mac doesn't have.
+    var addingService: CloudService?
+    @ObservationIgnored var servicePictures: [String: NSImage] = [:]
 
     /// Connected to a NAS: the viewer says which folder has their films.
     func connected(at places: [String]) {
@@ -666,8 +662,8 @@ final class LibraryModel {
     }
 
     private func visit(_ page: ServerVisit) {
-        let wasOpen = away != nil || askingForServer || visiting != nil
-        (away, askingForServer, visiting) = (nil, false, nil)
+        let wasOpen = away != nil || askingForServer || visiting != nil || addingService != nil
+        (away, askingForServer, visiting, addingService) = (nil, false, nil, nil)
         page.onChosen = { [weak self, weak page] folder in
             self?.visiting = nil
             if case .change(let old)? = page?.purpose { self?.changeFolder(old.id, to: folder) } else { self?.addFolders([folder]) }
@@ -848,10 +844,10 @@ final class LibraryModel {
         cloudObservers.append(NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.lookForClouds(for: 1)
-                self?.findCloudFolders()
+                Task { await self?.lookForSources() }
             }
         })
-        findCloudFolders()
+        Task { await lookForSources() }
     }
 
     /// Looks every second, for so long, whether a cloud folder's files have come or gone.
@@ -1498,10 +1494,13 @@ final class LibraryModel {
         }
     }
 
-    /// External drives plugged in now, for the first-run screen (not the Mac's own
+}
+
+extension Volume {
+    /// External drives plugged in now, and network drives, to add films from (not the Mac's own
     /// hidden volumes, such as Recovery).
-    var drivesConnectedNow: [Volume] {
-        Volume.all().filter { volume in
+    static func pluggedIn() -> [Volume] {
+        all().filter { volume in
             if volume.network != nil { return volume.url.path.hasPrefix("/Volumes/") }
             let values = try? volume.url.resourceValues(forKeys: [.volumeIsBrowsableKey, .volumeIsInternalKey, .volumeIsEjectableKey])
             return volume.url.path.hasPrefix("/Volumes/") && values?.volumeIsBrowsable == true

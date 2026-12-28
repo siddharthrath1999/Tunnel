@@ -7,6 +7,9 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 - "Needs a Look", new in the sidebar: the films and shows Tunnel couldn't place, each with its best guess. One click says yes, for a whole show at once, and Undo takes it back.
 - A film's page says how good its file really is, from Low to Excellent, not only whether it's 4K or 1080p. The pause screen does too.
 - Films from the internet or a network say whether the connection is fast enough for them, once one has played from there. A film that keeps stopping says so when the connection is the reason.
+- "Add Films and Shows" is a page now, with every place films can come from: drives, Google Drive, OneDrive, Dropbox, iCloud Drive, Box, Proton Drive, a NAS, a server or a web link. A service you don't have yet shows how to add it, step by step.
+- Services show their own app's icon, on that page and in the sidebar.
+- OneDrive only hands over whole films, so Tunnel says how much of the film is here while you wait, and tells you first if it's too big for this Mac.
 
 ## 1.7.1 · 29 December 2026
 

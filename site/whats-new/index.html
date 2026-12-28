@@ -48,6 +48,7 @@
       <h1 class="display reveal d1">See what each version brought.</h1>
       <p class="lede reveal d2">Every picture here is Tunnel itself, playing.</p>
       <nav class="jumps reveal d2" aria-label="Versions">
+        <a href="#v1-6">1.6</a>
         <a href="#v1-5">1.5</a>
         <a href="#v1-4">1.4</a>
         <a href="#v1-3">1.3</a>
@@ -57,9 +58,57 @@
       </nav>
     </div>
 
-      <section class="release" id="v1-5">
+      <section class="release" id="v1-6">
         <header class="reveal">
           <p class="when">28 December 2026<b>Latest</b></p>
+          <h2 class="display">Tunnel 1.6</h2>
+          <p class="summary">Films from anywhere: your cloud drives, the NAS in the other room, or a link.</p>
+        </header>
+        <article class="split">
+          <div class="copy reveal">
+            <h3 class="display">Your cloud drives join the library.</h3>
+            <p>Add a folder from Google Drive, OneDrive, Dropbox or iCloud Drive, through the app you already have on your Mac. A small icon on the poster shows a film isn’t on this Mac, and the name is inside. Tunnel fetches a film only when you play it.</p>
+          </div>
+          <figure class="reveal d1">
+            <div class="stage" style="--shape: 1180 / 760"><video src="../assets/library/clouds.mp4" poster="../assets/library/clouds.jpg" data-still="../assets/library/clouds-still.jpg" muted loop playsinline preload="none" aria-label="Tunnel’s Films: three posters carry a small amber cloud; one opens and says Google Drive, and then Google Drive’s own page opens from the sidebar"></video></div>
+            <figcaption class="caption"><small>Our own made-up films</small></figcaption>
+          </figure>
+        </article>
+        <article class="split flip">
+          <div class="copy reveal">
+            <h3 class="display">Straight to your NAS.</h3>
+            <p>Tunnel finds the servers on your network, or takes an address. macOS asks for the password, so Tunnel never sees it. Then you choose the folder with your films.</p>
+          </div>
+          <figure class="reveal d1">
+            <div class="stage" style="--shape: 1180 / 760"><video src="../assets/library/nas.mp4" poster="../assets/library/nas.jpg" data-still="../assets/library/nas-still.jpg" muted loop playsinline preload="none" aria-label="A page called Connect to a NAS or shared folder lists two servers on the network; Tunnel connects to the first"></video></div>
+            <figcaption class="caption"><small>Our own made-up films</small></figcaption>
+          </figure>
+        </article>
+        <article class="split">
+          <div class="copy reveal">
+            <h3 class="display">Paste a link, press Play.</h3>
+            <p>Open Web Link in the File menu plays a film straight from its link. Nothing is saved to your Mac, and Tunnel remembers where you stopped, but not the link.</p>
+          </div>
+          <figure class="reveal d1">
+            <div class="stage" style="--shape: 1180 / 760"><video src="../assets/library/link.mp4" poster="../assets/library/link.jpg" data-still="../assets/library/link-still.jpg" muted loop playsinline preload="none" aria-label="A small window called Open Web Link, with a link to a film’s file being typed into it"></video></div>
+            <figcaption class="caption"><small>Our own made-up films</small></figcaption>
+          </figure>
+        </article>
+        <details class="every reveal"><summary>Also in 1.6</summary>
+          <ul class="list">
+            <li>New films in a cloud folder or on a NAS join the library when you open Tunnel, or come back to it.</li>
+            <li>If a cloud app is closed or your NAS is off, its films stay in the library, and Tunnel tells you what to open or connect.</li>
+            <li>From Google Drive, only the parts you watch come down. We haven’t tried OneDrive, Dropbox and iCloud Drive with real accounts yet, so tell us if yours gives you trouble.</li>
+            <li>A cloud film that isn’t on your Mac, or one from a link, gets no silent preview, and Skip Intro only if the file has chapters. Working those out would fetch far more than you watch.</li>
+            <li>The icons on posters have a switch in Settings &gt; Library.</li>
+            <li>The button for adding films now opens a short menu: a folder or drive, your cloud folders, or a NAS.</li>
+          </ul>
+          <p class="notes"><a href="https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.6.0">Release notes on GitHub</a></p>
+        </details>
+      </section>
+      <section class="release" id="v1-5">
+        <header class="reveal">
+          <p class="when">28 December 2026</p>
           <h2 class="display">Tunnel 1.5</h2>
           <p class="summary">Your library moves. Rest the pointer on a poster and it opens up, with scenes from the film itself.</p>
         </header>

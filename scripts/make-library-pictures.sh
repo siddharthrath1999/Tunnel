@@ -24,6 +24,7 @@ ONLY=" $* "
 want() { [ "$ONLY" = "  " ] || [[ "$ONLY" == *" $1 "* ]]; }
 [ -d testdata/demo/Films ] || { echo "Run scripts/make-demo-library.sh first." >&2; exit 1; }
 mkdir -p "$WORK" "$FILMED" "$SHOTS" "$CLIPS"
+WORK="$(cd "$WORK" && pwd -P)" # (written the one way: the pretend cloud is known by its path)
 
 rm -rf "$WORK/Tunnel.app"
 ditto build/Tunnel.app "$WORK/Tunnel.app"

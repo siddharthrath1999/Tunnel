@@ -2,6 +2,48 @@
   "about": "What each version of Tunnel brought. scripts/make-whats-new.py makes the website's page from this list, and the app shows its own version's stories from it (Help > What's New). In a story's text, [[W]] is a key; clips are in site/assets.",
   "releases": [
     {
+      "version": "1.6",
+      "date": "2026-12-28",
+      "summary": "Films from anywhere: your cloud drives, the NAS in the other room, or a link.",
+      "stories": [
+        {
+          "title": "Your cloud drives join the library.",
+          "text": "Add a folder from Google Drive, OneDrive, Dropbox or iCloud Drive, through the app you already have on your Mac. A small icon on the poster shows a film isn’t on this Mac, and the name is inside. Tunnel fetches a film only when you play it.",
+          "clip": "library/clouds",
+          "still": 3.8,
+          "shape": "1180 / 760",
+          "alt": "Tunnel’s Films: three posters carry a small amber cloud; one opens and says Google Drive, and then Google Drive’s own page opens from the sidebar",
+          "made": "Our own made-up films"
+        },
+        {
+          "title": "Straight to your NAS.",
+          "text": "Tunnel finds the servers on your network, or takes an address. macOS asks for the password, so Tunnel never sees it. Then you choose the folder with your films.",
+          "clip": "library/nas",
+          "still": 5,
+          "shape": "1180 / 760",
+          "alt": "A page called Connect to a NAS or shared folder lists two servers on the network; Tunnel connects to the first",
+          "made": "Our own made-up films"
+        },
+        {
+          "title": "Paste a link, press Play.",
+          "text": "Open Web Link in the File menu plays a film straight from its link. Nothing is saved to your Mac, and Tunnel remembers where you stopped, but not the link.",
+          "clip": "library/link",
+          "still": 5,
+          "shape": "1180 / 760",
+          "alt": "A small window called Open Web Link, with a link to a film’s file being typed into it",
+          "made": "Our own made-up films"
+        }
+      ],
+      "more": [
+        "New films in a cloud folder or on a NAS join the library when you open Tunnel, or come back to it.",
+        "If a cloud app is closed or your NAS is off, its films stay in the library, and Tunnel tells you what to open or connect.",
+        "From Google Drive, only the parts you watch come down. We haven’t tried OneDrive, Dropbox and iCloud Drive with real accounts yet, so tell us if yours gives you trouble.",
+        "A cloud film that isn’t on your Mac, or one from a link, gets no silent preview, and Skip Intro only if the file has chapters. Working those out would fetch far more than you watch.",
+        "The icons on posters have a switch in Settings > Library.",
+        "The button for adding films now opens a short menu: a folder or drive, your cloud folders, or a NAS."
+      ]
+    },
+    {
       "version": "1.5",
       "date": "2026-12-28",
       "summary": "Your library moves. Rest the pointer on a poster and it opens up, with scenes from the film itself.",
@@ -125,7 +167,7 @@
         "Tunnel’s own amber in the sidebar, switches and buttons.",
         "Specials come after a show’s last season.",
         "Fixed: closing a film the moment it opened could make Tunnel quit.",
-    "Fixed: Cut, Copy and Paste work in the search and other text fields.",
+        "Fixed: Cut, Copy and Paste work in the search and other text fields.",
         "Fixed: choosing Films or Shows in the sidebar always goes there, also from a search or a film’s page."
       ]
     },

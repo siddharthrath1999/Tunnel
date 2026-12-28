@@ -9,22 +9,35 @@ import UniformTypeIdentifiers
 enum LogoArt {
     /// Reads and prepares one, off the main thread. `kept`: a copy for when the viewer's drive is away.
     static func read(_ source: URL, kept: URL?) async -> NSImage? {
+        guard source.isFileURL else { // on a server: the same, but it's brought in whole
+            if let kept, let picture = load(kept), ServerDrive.item(at: source).map({ ServerFiles.carries(kept, $0) }) ?? true { return NSImage(cgImage: picture, size: .zero) }
+            guard let data = await ServerFiles.picture(source), let made = CGImageSourceCreateWithData(data as CFData, nil), let picture = decode(made).flatMap(prepare) else {
+                return kept.flatMap(load).map { NSImage(cgImage: $0, size: .zero) }
+            }
+            if let kept {
+                keep(picture, at: kept)
+                if let item = ServerDrive.item(at: source) { ServerFiles.mark(kept, as: item) }
+            }
+            return NSImage(cgImage: picture, size: .zero)
+        }
         if CloudFile.isAway(source.path) { // (the kept copy is as good; else it's brought in)
             if let kept, let picture = load(kept) { return NSImage(cgImage: picture, size: .zero) }
             guard await CloudFile.bring(source.path) else { return nil }
         }
         if let picture = load(source).flatMap(prepare) {
-            if let kept, !FileManager.default.fileExists(atPath: kept.path) {
-                try? FileManager.default.createDirectory(at: kept.deletingLastPathComponent(), withIntermediateDirectories: true)
-                if let file = CGImageDestinationCreateWithURL(kept as CFURL, UTType.png.identifier as CFString, 1, nil) {
-                    CGImageDestinationAddImage(file, picture, nil)
-                    CGImageDestinationFinalize(file)
-                }
-            }
+            if let kept, !FileManager.default.fileExists(atPath: kept.path) { keep(picture, at: kept) }
             return NSImage(cgImage: picture, size: .zero)
         }
         guard let kept, !FileManager.default.fileExists(atPath: source.path) else { return nil }
         return load(kept).map { NSImage(cgImage: $0, size: .zero) }
+    }
+
+    private static func keep(_ picture: CGImage, at kept: URL) {
+        try? FileManager.default.createDirectory(at: kept.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if let file = CGImageDestinationCreateWithURL(kept as CFURL, UTType.png.identifier as CFString, 1, nil) {
+            CGImageDestinationAddImage(file, picture, nil)
+            CGImageDestinationFinalize(file)
+        }
     }
 
     /// Whether artwork just fetched would do.
@@ -35,7 +48,11 @@ enum LogoArt {
 
     private static func load(_ url: URL) -> CGImage? {
         guard FileManager.default.fileExists(atPath: url.path), let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 1000,
+        return decode(source)
+    }
+
+    private static func decode(_ source: CGImageSource) -> CGImage? {
+        CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 1000,
                                                                kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
     }
 

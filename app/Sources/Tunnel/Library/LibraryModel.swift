@@ -52,6 +52,8 @@ struct AwayItem: Identifiable {
     var network: (link: String, drive: String)?
     /// A cloud service, whose app has to be open.
     var cloud: CloudDrive?
+    /// A server Tunnel connects to by itself, and why it couldn't.
+    var server: (address: SFTPAddress, why: String)?
     var id: Int64 { entry.id }
 }
 
@@ -97,6 +99,8 @@ final class LibraryModel {
     }
     var message: LibraryMessage?
     var away: AwayItem?
+    /// The page for adding films from a server, or signing in to one.
+    var visiting: ServerVisit?
 
     /// The arrow keys' ring on the pages.
     let keys = PageKeys()
@@ -184,6 +188,8 @@ final class LibraryModel {
     @ObservationIgnored private var watcher: DriveWatcher?
     /// Films copied into the library's folders, noticed by themselves.
     @ObservationIgnored private var newFiles: [NewFiles] = []
+    @ObservationIgnored private var servers: ServerWatch?
+    @ObservationIgnored private var serverObserver: NSObjectProtocol?
 
     nonisolated static var databaseURL: URL {
         if ProcessInfo.processInfo.environment["TUNNEL_SELFTEST"] != nil {
@@ -198,7 +204,7 @@ final class LibraryModel {
     init() {
         box = LibraryBox(path: Self.databaseURL.path)
         PlayerModel.chosenTitle = { [weak self] url in
-            guard let entry = self?.entries.first(where: { $0.url == url }), entry.tmdbID != nil else { return nil }
+            guard let entry = self?.entry(at: url), entry.tmdbID != nil else { return nil }
             if case .chosen = entry.match { return entry.title }
             return entry.episode == nil ? entry.title : nil
         }
@@ -215,6 +221,14 @@ final class LibraryModel {
         previews.candidates = { [weak self] in self?.previewCandidates() ?? [] }
         newFiles = NewFiles.Kind.allCases.map { NewFiles(box: box, kind: $0) { [weak self] in self?.reload() } }
         watchClouds()
+        servers = ServerWatch(box: box) { [weak self] in self?.reload() }
+        serverObserver = NotificationCenter.default.addObserver(forName: SFTPServer.changed, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.drives.contains(where: \.isServer) else { return }
+                self.servers?.serversChanged()
+                self.reload()
+            }
+        }
         box.run({ library in try library.refreshDrives() }) { [weak self] _ in self?.reload() }
         // Where the viewer stopped changes as they watch: Continue Watching follows, a moment later.
         placesObserver = NotificationCenter.default.addObserver(forName: ViewerMemory.placesChanged, object: nil, queue: .main) { [weak self] _ in
@@ -232,6 +246,12 @@ final class LibraryModel {
     /// The film or episode at a place on disk. (Finder and the library can write the same place two ways.)
     func entry(at url: URL) -> LibraryEntry? { Self.entry(at: url, in: entries) }
     nonisolated static func entry(at url: URL, in entries: [LibraryEntry]) -> LibraryEntry? {
+        guard url.isFileURL else {
+            guard let address = SFTPAddress(url) else { return nil } // (the library knows no films from the web)
+            let path = SFTPAddress.path(url)
+            return entries.first { $0.kind == .server && SFTPAddress.path($0.url) == path && SFTPAddress($0.url) == address }
+        }
+        let entries = entries.lazy.filter { $0.kind != .server }
         let path = url.standardizedFileURL.path
         return entries.first { $0.url.path == path } ?? entries.first { $0.url.standardizedFileURL.path == path }
     }
@@ -269,7 +289,7 @@ final class LibraryModel {
                     guard let self, let id = found ?? nil else { return }
                     reload() // its films can play now ("Play when it's connected" too)
                     guard scan else { return }
-                    listed(CloudDrive.holding(url.path) == nil ? [] : drives.first { $0.id == id }?.folders.compactMap(\.url) ?? []) { [weak self] in
+                    listed(CloudDrive.holding(url.path) == nil ? [] : drives.first { $0.id == id }?.folders.compactMap(\.url) ?? []) { [weak self] _ in
                         self?.box.run({ library in try library.refresh(drive: id).map(\.description) }) { [weak self] reports in
                             reports?.forEach { Trace.note("library: \($0)") }
                             self?.reload()
@@ -300,6 +320,7 @@ final class LibraryModel {
             for looker in newFiles {
                 looker.follow(drives.filter { NewFiles.Kind.of($0) == looker.kind }.flatMap(\.folders).compactMap(\.url?.path))
             }
+            servers?.follow(drives)
             // "Play when it's connected": its drive is back.
             if let id = playWhenBack {
                 if let entry = entries.first(where: { $0.id == id }) {
@@ -321,7 +342,7 @@ final class LibraryModel {
 
     /// Every folder looked through again (drives that are away are left as they are).
     func refresh(then done: (@MainActor () -> Void)? = nil) {
-        listed(drives.flatMap(\.folders).compactMap(\.url)) { [weak self] in
+        listed(drives.flatMap(\.folders).compactMap { $0.address ?? $0.url }) { [weak self] _ in
             self?.box.run({ library in try library.refresh().count }) { [weak self] _ in
                 self?.reload(then: done)
                 self?.lookAtOldFiles()
@@ -339,7 +360,7 @@ final class LibraryModel {
         box.run({ library in try library.withoutFacts() }) { [weak self] ids in
             guard let self, let ids, !ids.isEmpty, oldFilesTask == nil else { return }
             let network = Set(drives.filter(\.isNetwork).map(\.id))
-            let todo = entries.filter { ids.contains($0.id) && $0.connected && !$0.isAway && !network.contains($0.driveID) }.map(\.id)
+            let todo = entries.filter { ids.contains($0.id) && $0.connected && !$0.isFar && !network.contains($0.driveID) }.map(\.id)
             guard !todo.isEmpty else { return }
             oldFilesTask = Task { [weak self] in
                 for id in todo {
@@ -494,7 +515,7 @@ final class LibraryModel {
 
     /// A page is open: its file's picture and sound are read now, if they never were.
     func lookAtFacts(_ entry: LibraryEntry) {
-        guard entry.facts == nil, entry.connected, !entry.missing, !entry.isAway else { return }
+        guard entry.facts == nil, entry.connected, !entry.missing, !entry.isFar else { return }
         box.run({ library in try library.lookAtFacts(entry.id) }) { [weak self] new in if new == true { self?.reload() } }
     }
 
@@ -541,7 +562,7 @@ final class LibraryModel {
         // The usual case: its drive is here and the file is where it was. Play at once, without
         // waiting for the library (which may be busy looking through a drive).
         // (A network drive is only asked away from the main thread, as the film opens.)
-        if entry.connected, NetworkOpening.isNeeded(entry.url) || FileManager.default.fileExists(atPath: entry.url.path) {
+        if entry.connected, entry.kind != .server || !entry.missing, NetworkOpening.isNeeded(entry.url) || FileManager.default.fileExists(atPath: entry.url.path) {
             onPlay?(entry.url, start)
             return
         }
@@ -558,6 +579,11 @@ final class LibraryModel {
                     if entry.kind == .cloud, let cloud = CloudDrive.holding(entry.url.path) {
                         away = AwayItem(entry: entry, headline: "\(cloud.service == "iCloud Drive" ? "Turn on" : "Open") \(cloud.name) to play '\(title)'.",
                                         facts: Self.describe(found?.0, network: false), cloud: cloud)
+                        return
+                    }
+                    if let address = SFTPAddress(entry.url) {
+                        away = AwayItem(entry: entry, headline: "'\(entry.drive)' isn’t answering, so '\(title)' can’t play yet.", facts: Self.describe(found?.0),
+                                        server: (address, SFTPServer.at(address).trouble?.words ?? "Check that it’s switched on, and that this Mac is online."))
                         return
                     }
                     away = AwayItem(entry: entry, headline: "Connect \(drive) to play '\(title)'.",
@@ -603,8 +629,72 @@ final class LibraryModel {
         }
     }
 
+    // MARK: Servers (D97)
+
+    /// "Server (SFTP)…": films from one the library may not know yet.
+    func addFromServer(_ typed: String = "") { visit(ServerVisit(typed: typed)) }
+
+    /// Another folder on a server of the library's, or one in place of `folder`.
+    func chooseFolder(on server: SFTPAddress, insteadOf folder: FolderSummary? = nil) {
+        guard let folder, let address = folder.address else { return visit(ServerVisit(.add, on: server)) }
+        visit(ServerVisit(.change(folder), on: server, from: folder.path.isEmpty ? address : address.deletingLastPathComponent()))
+    }
+
+    /// Asks for what a server wants the viewer to say, then goes on.
+    func signIn(to server: SFTPAddress, because why: WebProblem?, then: @escaping @MainActor () -> Void = {}) {
+        let page = ServerVisit(.signIn, on: server, because: why)
+        page.onSignedIn = { [weak self] in
+            self?.visiting = nil
+            self?.servers?.lookSoon()
+            self?.reload()
+            then()
+        }
+        visit(page)
+    }
+
+    private func visit(_ page: ServerVisit) {
+        let wasOpen = away != nil || askingForServer || visiting != nil
+        (away, askingForServer, visiting) = (nil, false, nil)
+        page.onChosen = { [weak self, weak page] folder in
+            self?.visiting = nil
+            if case .change(let old)? = page?.purpose { self?.changeFolder(old.id, to: folder) } else { self?.addFolders([folder]) }
+        }
+        page.onNotKept = { [weak self] in
+            self?.message = LibraryMessage(title: "macOS’s keychain didn’t take the password", detail: "Tunnel remembers it until you close it, and asks again next time.")
+        }
+        guard wasOpen else { visiting = page; return }
+        Task { // (one page closes before the next opens)
+            try? await Task.sleep(for: .seconds(0.4))
+            visiting = page
+        }
+    }
+
+    /// "Try Again" on the page that says a server isn't answering.
+    private func connect(_ item: AwayItem, to server: SFTPAddress) {
+        (connecting, connectProblem) = (true, nil)
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let result = Result<Void, WebProblem> { () throws(WebProblem) in try SFTPServer.at(server).asViewer { () throws(WebProblem) in try SFTPServer.at(server).meet() } }
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.connecting = false
+                    guard self.away?.id == item.id else { return } // (the viewer closed the page meanwhile)
+                    switch result {
+                    case .success:
+                        self.playWhenConnected(item.entry)
+                        self.reload()
+                    case .failure(let why) where why.needsViewer:
+                        self.signIn(to: server, because: why) { [weak self] in self?.play(item.entry) }
+                    case .failure(let why): self.connectProblem = why.words
+                    }
+                }
+            }
+        }
+    }
+
     /// "Connect" on that page: macOS connects to the network drive, and the film plays.
     func connect(_ item: AwayItem) {
+        if let server = item.server?.address, !connecting { return connect(item, to: server) }
         guard let network = item.network, !connecting else { return }
         (connecting, connectProblem) = (true, nil)
         NetworkConnection.connect(to: network.link, name: network.drive) { [weak self] problem in
@@ -648,8 +738,10 @@ final class LibraryModel {
 
     func addFolders(_ urls: [URL], then done: (@MainActor () -> Void)? = nil) {
         guard !urls.isEmpty else { return }
-        activity = urls.count == 1 ? "Adding “\(FolderSummary.name(of: urls[0].path))”…" : "Adding \(urls.count) folders…"
-        listed(urls) { [weak self] in
+        activity = urls.count == 1 ? "Adding “\(FolderSummary.name(of: urls[0]))”…" : "Adding \(urls.count) folders…"
+        listed(urls, joining: true) { [weak self] troubles in
+            let urls = urls.filter { troubles[$0] == nil } // (a server's folder that can't be seen doesn't join)
+            self?.tell(of: troubles)
             self?.box.run({ library in urls.map { url in (try? library.addFolder(url))?.description ?? "couldn't add \(url.path)" } }) { [weak self] reports in
                 guard let self else { return }
                 reports?.forEach { Trace.note("library: \($0)") }
@@ -661,15 +753,26 @@ final class LibraryModel {
 
     // MARK: Cloud folders (D88)
 
-    /// Runs `then` once the folders among these that are in the cloud have been gone through: a service brings in
-    /// each list of files the first time it's asked for, and the library's queue mustn't wait for that.
-    private func listed(_ folders: [URL], then: @escaping @MainActor () -> Void) {
-        let clouds = folders.map { $0.resolvingSymlinksInPath() }.filter { CloudDrive.holding($0.path) != nil }
-        guard !clouds.isEmpty else { return then() }
+    /// Runs `then` once the folders among these that are in the cloud or on a server have been gone through: a service
+    /// brings in each list of files the first time it's asked for, and the library's queue mustn't wait for that.
+    private func listed(_ folders: [URL], joining: Bool = false, then: @escaping @MainActor ([URL: WebProblem]) -> Void) {
+        let clouds = folders.filter(\.isFileURL).map { $0.resolvingSymlinksInPath() }.filter { CloudDrive.holding($0.path) != nil }
+        let servers = folders.filter { !$0.isFileURL }
+        guard !clouds.isEmpty || !servers.isEmpty else { return then([:]) }
         DispatchQueue.global(qos: .userInitiated).async {
             clouds.forEach(CloudDrive.list)
-            DispatchQueue.main.async { MainActor.assumeIsolated { then() } }
+            let troubles = servers.reduce(into: [URL: WebProblem]()) { $0[$1] = ServerDrive.look(through: $1, joining: joining) }
+            DispatchQueue.main.async { MainActor.assumeIsolated { then(troubles) } }
         }
+    }
+
+    /// The viewer asked for a server's folder, and it couldn't be looked through.
+    private func tell(of troubles: [URL: WebProblem]) {
+        guard let (folder, why) = troubles.first else { return }
+        if why.needsViewer, let server = SFTPAddress(folder) {
+            return signIn(to: server, because: why) { [weak self] in self?.servers?.lookSoon() }
+        }
+        message = LibraryMessage(title: "“\(FolderSummary.name(of: folder))” couldn’t be looked through", detail: why.words)
     }
 
     /// The viewer opened a film that was only in the cloud: what's in it is known now.
@@ -784,6 +887,7 @@ final class LibraryModel {
     static var chooserStandIn: ((URL?) -> [URL])?
 
     func chooseFolders(startingAt folder: URL? = nil, message: String? = nil) {
+        if let server = folder.flatMap(SFTPAddress.init) { return chooseFolder(on: server) }
         if let choose = Self.chooserStandIn { return addFolders(choose(folder)) }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
@@ -807,7 +911,8 @@ final class LibraryModel {
     /// Looks through a drive's folders again.
     func lookAgain(_ drive: DriveSummary, then done: (@MainActor () -> Void)? = nil) {
         activity = "Looking through “\(drive.name)”…"
-        listed(drive.folders.compactMap(\.url)) { [weak self] in
+        listed(drive.folders.compactMap { $0.address ?? $0.url }) { [weak self] troubles in
+            self?.tell(of: troubles)
             self?.box.run({ library in try library.refresh(drive: drive.id).map(\.description) }) { [weak self] reports in
                 guard let self else { return }
                 reports?.forEach { Trace.note("library: \($0)") }
@@ -820,7 +925,8 @@ final class LibraryModel {
     /// Looks through one folder again.
     func lookAgain(_ folder: FolderSummary, then done: (@MainActor () -> Void)? = nil) {
         activity = "Looking through “\(folder.name)”…"
-        listed([folder.url].compactMap { $0 }) { [weak self] in
+        listed([folder.address ?? folder.url].compactMap { $0 }) { [weak self] troubles in
+            self?.tell(of: troubles)
             self?.box.run({ library in try library.scan(folder: folder.id).description }) { [weak self] report in
                 guard let self else { return }
                 if let report { Trace.note("library: \(report)") }
@@ -845,7 +951,7 @@ final class LibraryModel {
         let what = Self.describe(entries(on: drive.id))
         confirm("Remove “\(drive.name)” from your library?",
                 (what.isEmpty ? "Its folders will leave Tunnel." : "Its folders and the \(what) from them will leave Tunnel.")
-                + " Nothing \(drive.isCloud ? "in \(drive.name)" : "on the drive") is deleted. If you add it again, Tunnel remembers where you stopped.",
+                + " Nothing \(drive.isCloud ? "in \(drive.name)" : drive.isServer ? "on the server" : "on the drive") is deleted. If you add it again, Tunnel remembers where you stopped.",
                 button: "Remove") { [weak self] in self?.removeDrive(drive.id) }
     }
 
@@ -875,6 +981,7 @@ final class LibraryModel {
 
     /// "Change Folder…": the viewer picks the folder to use instead.
     func chooseNewPlace(for folder: FolderSummary) {
+        if let server = folder.address.flatMap(SFTPAddress.init) { return chooseFolder(on: server, insteadOf: folder) }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
@@ -887,8 +994,13 @@ final class LibraryModel {
     }
 
     func changeFolder(_ id: Int64, to url: URL, then done: (@MainActor () -> Void)? = nil) {
-        activity = "Adding “\(FolderSummary.name(of: url.path))”…"
-        listed([url]) { [weak self] in
+        activity = "Adding “\(FolderSummary.name(of: url))”…"
+        listed([url], joining: true) { [weak self] troubles in
+            guard troubles.isEmpty else { // (the old folder stays)
+                self?.activity = nil
+                self?.tell(of: troubles)
+                return
+            }
             self?.box.run({ library in try library.changeFolder(id, to: url) }) { [weak self] result in
                 guard let self else { return }
                 if let result {
@@ -1352,7 +1464,7 @@ final class CardPictures {
             return image
         }
         if let image = cachedFrame(entry.id) { return image } // made meanwhile, for another card
-        guard entry.connected, !entry.missing, !entry.isAway, !cantMake.contains(entry.id) else { return nil }
+        guard entry.connected, !entry.missing, !entry.isFar, !cantMake.contains(entry.id) else { return nil }
         return await withCheckedContinuation { continuation in
             waiting[entry.id, default: []].append(continuation)
             guard waiting[entry.id]?.count == 1 else { return }
@@ -1432,11 +1544,18 @@ final class CardPictures {
     }
 
     private nonisolated static func readArt(_ source: URL?, kept: URL, keepCopy: Bool, longestSide: Int) async -> NSImage? {
-        var picture: CGImage?
+        var picture: CGImage?, found: CGImageSource?
         // (Only in the cloud: the kept copy is as good; without one it's brought in, being small.)
-        var away = source.map { CloudFile.isAway($0.path) } ?? false
+        var away = source.map { $0.isFileURL && CloudFile.isAway($0.path) } ?? false
         if away, let source, !FileManager.default.fileExists(atPath: kept.path) { away = await !CloudFile.bring(source.path) }
-        if let source, !away, FileManager.default.fileExists(atPath: source.path), let made = CGImageSourceCreateWithURL(source as CFURL, nil) {
+        let onServer = source.flatMap { $0.isFileURL ? nil : ServerDrive.item(at: $0) }
+        if let source, !source.isFileURL {
+            // (On a server the same, unless it's another picture by now.)
+            if !FileManager.default.fileExists(atPath: kept.path) || onServer.map({ !ServerFiles.carries(kept, $0) }) == true {
+                found = await ServerFiles.picture(source).flatMap { CGImageSourceCreateWithData($0 as CFData, nil) }
+            }
+        } else if let source, !away, FileManager.default.fileExists(atPath: source.path) { found = CGImageSourceCreateWithURL(source as CFURL, nil) }
+        if let made = found {
             picture = CGImageSourceCreateThumbnailAtIndex(made, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true,
                                                                     kCGImageSourceThumbnailMaxPixelSize: longestSide,
                                                                     kCGImageSourceCreateThumbnailWithTransform: true,
@@ -1447,6 +1566,7 @@ final class CardPictures {
                     CGImageDestinationAddImage(destination, picture, [kCGImageDestinationLossyCompressionQuality: 0.88] as CFDictionary)
                     CGImageDestinationFinalize(destination)
                 }
+                if let onServer { ServerFiles.mark(kept, as: onServer) }
             }
         }
         // The kept copy stands in while a drive is away (never for TMDB's own pictures), and only for a
@@ -1460,7 +1580,7 @@ final class CardPictures {
     private func next() {
         guard reader == nil, !queued.isEmpty else { return }
         let entry = queued.removeFirst()
-        guard !CloudFile.isAway(entry.url.path) else { // it left this Mac meanwhile
+        guard entry.url.isFileURL, !CloudFile.isAway(entry.url.path) else { // it left this Mac meanwhile
             waiting.removeValue(forKey: entry.id)?.forEach { $0.resume(returning: nil) }
             return next()
         }

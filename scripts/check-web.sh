@@ -25,7 +25,7 @@ ln -s "$PWD/testdata" "$work/testdata"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier app.tunnel.Tunnel.check5" "$work/a/Tunnel.app/Contents/Info.plist"
 codesign --force --deep --options runtime --entitlements app/Tunnel.entitlements --sign - "$work/a/Tunnel.app" 2> /dev/null
 code=0
-TUNNEL_WEB="http://127.0.0.1:$port" TUNNEL_SELFTEST=library TUNNEL_PROBE=web TUNNEL_TRACE=$log.trace TUNNEL_SLOT=${TUNNEL_SLOT:-1} \
+TUNNEL_WEB="http://127.0.0.1:$port" TUNNEL_TEST_SPACE=web TUNNEL_SELFTEST=library TUNNEL_PROBE=web TUNNEL_TRACE=$log.trace TUNNEL_SLOT=${TUNNEL_SLOT:-1} \
   perl -e 'alarm 180; exec @ARGV' "$work/a/Tunnel.app/Contents/MacOS/Tunnel" > "$log.txt" 2>&1 || code=$?
 passed=$(grep -c 'self-test PASS' "$log.txt" || true) failed=$(grep -c 'self-test FAIL' "$log.txt" || true)
 if (( code == 0 && failed == 0 && passed > 0 )); then printf 'PASS  %-34s %s checks\n' web "$passed"; else

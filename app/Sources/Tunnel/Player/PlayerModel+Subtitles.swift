@@ -58,6 +58,17 @@ extension PlayerModel {
         selectSubtitle((best ?? added[0]).id)
     }
 
+    /// Those that weren't here yet when the film opened join the list.
+    func findLateSubtitles() {
+        let known = Set(subtitleFiles.map { "\($0.stream) \($0.url.standardizedFileURL.path)" })
+        let next = (subtitleFiles.map(\.id).max() ?? SubtitleFiles.firstID - 1) + 1
+        let late = SubtitleFiles.find(for: url).filter { !known.contains("\($0.stream) \($0.url.standardizedFileURL.path)") }.enumerated().map {
+            SubtitleFile(id: next + Int32($0.offset), url: $0.element.url, language: $0.element.language, origin: $0.element.origin, from: $0.element.from, stream: $0.element.stream)
+        }
+        subtitleFiles += late
+        subtitleTracks += late.map { Track(id: $0.id, name: $0.name, detail: $0.detail) }
+    }
+
     /// Lines the showing subtitle file up with the speech, and remembers how.
     func syncSubtitles() {
         guard subtitleTask == nil, let file = selectedSubtitleFile else { return }

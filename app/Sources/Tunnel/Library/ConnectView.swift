@@ -17,7 +17,7 @@ enum ServerAddress {
         case "smb", "cifs": parts.scheme = "smb"
         case "nfs", "afp": break
         case "http", "https": throw WebProblem(words: "That’s a web link. To play a film from it, use File > Open Web Link.")
-        case "ftp", "ftps", "sftp", "ssh": throw WebProblem(words: "Tunnel can’t connect to \(parts.scheme!.lowercased()) servers yet.")
+        case "ftp", "ftps", "sftp", "ssh": throw WebProblem(words: "That isn’t a shared folder. Add its films with Server (SFTP) instead.") // (`connectToTyped` leads there)
         default: throw nothing
         }
         // (macOS asks for the password itself.)
@@ -51,6 +51,8 @@ final class ServerConnector {
     @ObservationIgnored private var attempt = 0
     /// Where macOS put the shared folders on this Mac.
     @ObservationIgnored var onConnected: ([String]) -> Void = { _ in }
+    /// It's an SFTP server's address, which has a page of its own.
+    @ObservationIgnored var onServer: (String) -> Void = { _ in }
 
     func look() {
         Task { [weak self] in
@@ -86,6 +88,8 @@ final class ServerConnector {
     }
 
     func connectToTyped() {
+        let typed = text.trimmingCharacters(in: .whitespaces)
+        if ["sftp://", "ssh://"].contains(where: typed.lowercased().hasPrefix) { return onServer(typed) }
         do {
             let address = try ServerAddress.read(text)
             connect(to: address, name: address.path().count > 1 ? address.lastPathComponent : address.host() ?? text)
@@ -132,6 +136,9 @@ struct ConnectView: View {
                 if let name = connector.asking {
                     ProgressView().controlSize(.small)
                     Text("Connecting to “\(name)”…").font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                } else {
+                    Button("Use SFTP Instead…") { connector.onServer(connector.text) }.buttonStyle(.plain).font(.system(size: 13)).foregroundStyle(Color.lamp)
+                        .help("For a server that offers SFTP rather than shared folders")
                 }
                 Spacer(minLength: 0)
                 Button("Cancel") { model.askingForServer = false }.keyboardShortcut(.cancelAction)
@@ -145,6 +152,7 @@ struct ConnectView: View {
         .onAppear {
             model.connector = connector
             connector.onConnected = { places in model.connected(at: places) }
+            connector.onServer = { typed in model.addFromServer(typed) }
             connector.look()
         }
         .onDisappear { connector.stop() }
@@ -189,7 +197,7 @@ struct ConnectView: View {
 }
 
 /// Where films can come from, wherever Tunnel offers to add some: a folder or drive, each cloud service's folder
-/// on this Mac, and a NAS.
+/// on this Mac, a NAS, and a server.
 struct AddMenuItems: View {
     let model: LibraryModel
 
@@ -201,5 +209,6 @@ struct AddMenuItems: View {
         Button("NAS or Shared Folder…", systemImage: "externaldrive.connected.to.line.below") {
             (NSApp.delegate as? AppDelegate)?.connectToServer(nil) // (also from Settings, with the library closed)
         }
+        Button("Server (SFTP)…", systemImage: "server.rack") { (NSApp.delegate as? AppDelegate)?.addFromServer(nil) }
     }
 }

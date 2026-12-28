@@ -152,10 +152,12 @@ final class OpenedFilm: @unchecked Sendable {
         if WebLink.isLink(path) {
             _ = FilmReader.register
             let host: String, size: Int64
+            var beside: ServerFiles.Beside?
             do {
                 if path.hasPrefix("sftp:") {
                     let film = try SFTPFilm.meet(path)
                     (host, size) = (film.server.address.host, film.size)
+                    beside = URL(string: path).map(ServerFiles.Beside.init) // (while the film's beginning comes in)
                 } else {
                     let film = try WebFilm.meet(path)
                     (host, size) = (film.host, film.size)
@@ -167,6 +169,7 @@ final class OpenedFilm: @unchecked Sendable {
             }
             contents = Library.contents(of: handle!)
             FilmSizes.remember(Int(size), of: path)
+            beside?.wait()
             return
         }
         // (A pipe named like a film would never answer.)

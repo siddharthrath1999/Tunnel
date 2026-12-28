@@ -12,6 +12,10 @@ struct WebProblem: Error, Equatable {
     var needsSignIn = false
     /// A server nobody has met before: the viewer has to say whether this is theirs.
     var fingerprint: String?
+    /// It has another fingerprint than the server that was there last time.
+    var isAnother = false
+    /// Trying again by itself can't help: the viewer has to say something first.
+    var needsViewer: Bool { needsSignIn || fingerprint != nil }
 }
 
 /// Hands the engine the bytes of a film that isn't a file: at the end of a web link, or on a server.

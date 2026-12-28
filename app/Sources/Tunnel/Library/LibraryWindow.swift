@@ -86,6 +86,7 @@ struct LibraryView: View {
         .sheet(item: $model.away) { item in AwayView(model: model, item: item) }
         .sheet(item: $model.fixing) { entry in FixMatchView(model: model, entry: entry) }
         .sheet(isPresented: $model.askingForServer) { ConnectView(model: model) }
+        .sheet(item: $model.visiting) { visit in ServerView(visit: visit) { model.visiting = nil } }
         .alert(item: $model.message) { message in
             Alert(title: Text(message.title), message: Text(message.detail), dismissButton: .default(Text("OK")))
         }
@@ -125,7 +126,8 @@ private struct LibrarySidebar: View {
                 Section("Drives") {
                     ForEach(external) { drive in
                         SidebarRow(name: drive.name, symbol: drive.symbol, dimmed: !drive.connected, chosen: chosen == .drive(drive.id))
-                        .help(drive.connected ? drive.free.map { "\(drive.name): \(sizeText($0)) free" } ?? drive.name : drive.isCloud ? drive.notHere : "\(drive.name): not connected")
+                        .help(drive.wants?.words ?? (drive.connected ? drive.free.map { "\(drive.name): \(sizeText($0)) free" } ?? drive.name
+                            : drive.isCloud || drive.isServer ? drive.notHere : "\(drive.name): not connected"))
                         .tag(LibraryModel.Section.drive(drive.id))
                         .contextMenu { DriveMenu(model: model, drive: drive) }
                     }
@@ -215,9 +217,14 @@ private struct DriveMenu: View {
     let drive: DriveSummary
 
     var body: some View {
-        Button("Look Through Again") { model.lookAgain(drive) }.disabled(!drive.connected)
-        Button("Show in Finder") { model.showInFinder(drive) }.disabled(!drive.connected)
-        Button("Add Another Folder from “\(drive.name)”…") { model.chooseFolders(startingAt: drive.url) }.disabled(!drive.connected)
+        if let server = drive.server, let why = drive.wants { Button("Sign In…") { model.signIn(to: server, because: why) } }
+        // (A server that didn't answer may do so by now.)
+        Button("Look Through Again") { model.lookAgain(drive) }.disabled(drive.server == nil ? !drive.connected : drive.wants != nil)
+        if drive.server == nil { Button("Show in Finder") { model.showInFinder(drive) }.disabled(!drive.connected) }
+        Button("Add Another Folder from “\(drive.name)”…") {
+            if let server = drive.server { model.chooseFolder(on: server) } else { model.chooseFolders(startingAt: drive.url) }
+        }
+        .disabled(drive.server == nil && !drive.connected)
         if drive.folders.count == 1, let folder = drive.folders.first, !folder.path.isEmpty {
             Button("Change Folder…") { model.chooseNewPlace(for: folder) }
         }
@@ -237,8 +244,8 @@ private struct FolderMenu: View {
     let folder: FolderSummary
 
     var body: some View {
-        Button("Look Through Again") { model.lookAgain(folder) }.disabled(folder.url == nil)
-        Button("Show in Finder") { model.showInFinder(folder) }.disabled(folder.url == nil)
+        Button("Look Through Again") { model.lookAgain(folder) }.disabled(folder.address == nil && folder.url == nil)
+        if folder.address == nil { Button("Show in Finder") { model.showInFinder(folder) }.disabled(folder.url == nil) }
         Button("Change Folder…") { model.chooseNewPlace(for: folder) }
         Divider()
         Button("Remove “\(folder.name)” from Library…") { model.askToRemove(folder) }
@@ -261,7 +268,7 @@ struct EntryMenu: View {
         } else {
             Button("Mark as Watched") { model.setWatched([entry], true) }
         }
-        Button("Show in Finder") { model.showInFinder(entry) }.disabled(!entry.connected || entry.missing)
+        if entry.kind != .server { Button("Show in Finder") { model.showInFinder(entry) }.disabled(!entry.connected || entry.missing) }
         if entry.episode == nil, model.tmdbAvailable { Button("Fix the Match…") { model.fixing = entry } }
         if inContinueWatching { Button("Remove from Continue Watching") { model.forgetPlace(entry) } }
         Button("Remove from Library") { model.hide([entry]) }
@@ -281,7 +288,7 @@ struct ShowMenu: View {
             }
             if started { Button("Start Over") { model.play(next, start: .beginning) } }
             Divider()
-            Button("Show in Finder") { model.showInFinder(next) }.disabled(!next.connected || next.missing)
+            if next.kind != .server { Button("Show in Finder") { model.showInFinder(next) }.disabled(!next.connected || next.missing) }
         }
         let watched = show.episodes.filter { model.isWatched($0) }.count
         if watched < show.episodes.count { Button("Mark All as Watched") { model.setWatched(show.episodes, true) } }
@@ -725,7 +732,7 @@ struct PosterCard: View {
     private var showLabel: String {
         var parts = [entry.title, subtitle ?? "show"]
         if ticked(isShow: true) { parts.append("all watched") }
-        if !entry.connected { parts.append(entry.kind == .cloud ? entry.notHere : "on “\(entry.drive)”, not connected") }
+        if !entry.connected { parts.append(entry.kind == .cloud || entry.kind == .server ? entry.notHere : "on “\(entry.drive)”, not connected") }
         else if let source = model.source(of: entry, isShow: true) { parts.append(source.words) }
         return parts.joined(separator: ", ")
     }
@@ -939,7 +946,7 @@ struct NotConnected: View {
     let entry: LibraryEntry
 
     var body: some View {
-        Label(entry.notHere, systemImage: entry.kind == .cloud ? CloudDrive.symbol(entry.drive) : "externaldrive.badge.xmark")
+        Label(entry.notHere, systemImage: entry.kind == .cloud ? CloudDrive.symbol(entry.drive) : entry.kind == .server ? "server.rack" : "externaldrive.badge.xmark")
             .font(.callout.weight(.medium))
             .foregroundStyle(.secondary)
             .lineLimit(1)
@@ -968,7 +975,7 @@ func facts(_ entry: LibraryEntry, short: Bool = false, progress: Double? = nil) 
         parts.append("watched")
     }
     if entry.missing { parts.append("missing") }
-    if !entry.connected { parts.append(entry.kind == .cloud ? entry.notHere : "on “\(entry.drive)”, not connected") }
+    if !entry.connected { parts.append(entry.kind == .cloud || entry.kind == .server ? entry.notHere : "on “\(entry.drive)”, not connected") }
     else if let source = entry.source { parts.append(source.words) }
     return parts.joined(separator: ", ")
 }
@@ -1142,7 +1149,7 @@ private struct AwayView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 14) {
-                Image(systemName: item.cloud?.symbol ?? "externaldrive.badge.xmark").font(.system(size: 30)).foregroundStyle(Color.lamp)
+                Image(systemName: item.cloud?.symbol ?? (item.server == nil ? "externaldrive.badge.xmark" : "server.rack")).font(.system(size: 30)).foregroundStyle(Color.lamp)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(item.headline).font(.system(size: 19, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
                     if !item.facts.isEmpty { Text(item.facts).font(.system(size: 13)).foregroundStyle(.secondary) }
@@ -1150,6 +1157,7 @@ private struct AwayView: View {
             }
             Text(item.cloud.map { cloud in cloud.app == nil ? "Its files aren’t on this Mac at the moment. Your place, artwork and history stay here."
                     : "\(cloud.service) shows its files only while it’s running. Your place, artwork and history stay here." }
+                ?? item.server.map { "\($0.why) Your place, artwork and history stay here." }
                 ?? "Your place, artwork and history stay here while the drive is away.")
                 .font(.system(size: 14)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let problem = model.connectProblem {
@@ -1162,8 +1170,8 @@ private struct AwayView: View {
                 }
                 Spacer()
                 Button("Not now") { model.away = nil }.keyboardShortcut(.cancelAction)
-                if item.network != nil {
-                    Button("Connect") { model.connect(item) }.disabled(model.connecting)
+                if item.network != nil || item.server != nil {
+                    Button(item.server == nil ? "Connect" : "Try Again") { model.connect(item) }.disabled(model.connecting)
                         .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).tint(Color.lamp)
                 } else if let cloud = item.cloud, cloud.app != nil {
                     Button("Open \(cloud.service)") { model.openCloud(item) }

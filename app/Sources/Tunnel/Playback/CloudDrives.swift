@@ -185,18 +185,30 @@ extension DriveSummary {
     var symbol: String {
         switch kind {
         case .cloud: CloudDrive.symbol(name)
+        case .server: wants == nil ? "server.rack" : "lock"
         case .network where connected: "externaldrive.connected.to.line.below"
         case .thisMac: "internaldrive"
         default: connected ? "externaldrive" : "externaldrive.badge.xmark"
         }
     }
 
-    var notHere: String { CloudDrive.notHere(service: name, name: name) }
+    /// "Google Drive isn’t open", "“nas.local” isn’t answering", "“Films 2026” not connected".
+    var notHere: String { kind.notHere(name) }
+}
+
+extension SourceKind {
+    func notHere(_ name: String) -> String {
+        switch self {
+        case .cloud: CloudDrive.notHere(service: name, name: name)
+        case .server: "“\(name)” isn’t answering"
+        default: "“\(name)” not connected"
+        }
+    }
 }
 
 extension LibraryEntry {
     /// "“Films 2026” not connected", or "Google Drive isn’t open".
-    var notHere: String { kind == .cloud ? CloudDrive.notHere(service: drive, name: drive) : "“\(drive)” not connected" }
+    var notHere: String { kind.notHere(drive) }
 
     /// "On “Films 2026”", "In Google Drive", or "In Google Drive, not on this Mac yet".
     var place: String {

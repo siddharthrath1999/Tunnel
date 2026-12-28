@@ -123,6 +123,13 @@ FFmpeg has no network. A path that begins with `https://` or `http://` is read b
 
 `Library/ConnectView.swift` holds the page and what's behind it. `ServerAddress` reads what was typed into an `smb://`, `nfs://` or `afp://` address. `ServerConnector` lists servers with Bonjour (`_smb._tcp`, declared in `Info.plist`) while the page is open, and hands the chosen one to `NetworkConnection.open`, which calls `NetFSMountURLAsync` with macOS's own windows allowed. It gives back where the shared folders are on this Mac, or the reason there are none in words. `LibraryModel.connected(at:)` then opens the window for choosing folders there. `AddMenuItems` is the one menu behind every "Add a folder or drive".
 
+### SFTP servers (decisions D95, D97)
+
+- **`Playback/ServerFilms.swift`** speaks SFTP through macOS's own `/usr/bin/ssh`, one connection to a server, closed a while after its last use. `SFTPReader` reads a film for the engine as `WebFilms` does a link's; `look(in:deep:)` lists folders, many at once. Links to folders aren't gone into, as they may lead round in circles. It holds no way to write.
+- **`Library/ServerFolders.swift`**: `ServerDrive` is a server as a drive, whose ID is its address; `ServerFiles` keeps copies of the small files beside films (in the caches folder for servers in the library, in a temporary one for a film opened by its address alone); `ServerWatch` looks again from time to time. The library never waits for a server on its own queue: folders are listed first, and the scan reads what was seen.
+- **`Playback/Passwords.swift`** keeps passwords in the login keychain. Reading is quiet except inside `SFTPServer.asViewer`, so macOS can only ask when the viewer is waiting for it.
+- **`Library/ServerView.swift`** is the page: signing in, the fingerprint, the list of folders.
+
 ## Signature features (prototype 7)
 
 The heavy work is engine code in `tunnel-analysis`; the render layer decodes the audio and runs Apple's speech engine.

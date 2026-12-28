@@ -33,7 +33,7 @@ struct LocalDetails: Equatable, Sendable {
         var logo: String?
     }
 
-    private static let pictureTypes = ["jpg", "jpeg", "png", "webp"]
+    static let pictureTypes = ["jpg", "jpeg", "png", "webp"]
 
     /// What's in each folder, read once and kept while a scan runs: asking the drive about every
     /// name a poster could have, for every film, is slow on a big folder and slower over a network.
@@ -41,9 +41,14 @@ struct LocalDetails: Equatable, Sendable {
         private var folders: [String: [String: String]] = [:]
         /// NFO files that aren't on this Mac, only in a cloud folder: they're read once they've been brought in.
         private(set) var away = Set<String>()
+        /// For a folder on a server: what's in it, as it was last seen.
+        private let server: (address: SFTPAddress, tree: ServerTree)?
+
+        init(server: (address: SFTPAddress, tree: ServerTree)? = nil) { self.server = server }
 
         func nfo(_ name: String, in folder: URL) -> NFO? {
             guard let file = file(name, in: folder) else { return nil }
+            if let server { return ServerFiles.copy(of: SFTPAddress.path(file), from: server.address).flatMap(NFO.read) }
             if CloudFile.isAway(file.path) { away.insert(file.path); return nil }
             return NFO.read(file)
         }
@@ -51,7 +56,8 @@ struct LocalDetails: Equatable, Sendable {
         /// A folder's names, by their lowercase selves (drives don't mind capitals).
         func names(in folder: URL) -> [String: String] {
             if let known = folders[folder.path] { return known }
-            let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+            let names = if let server { (server.tree.folders[SFTPAddress.path(folder)] ?? [:]).filter { !$1.isFolder }.map(\.key) }
+                else { (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] }
             let listing = Dictionary(names.map { ($0.lowercased().precomposedStringWithCanonicalMapping, $0) }, uniquingKeysWith: { first, _ in first })
             folders[folder.path] = listing
             return listing

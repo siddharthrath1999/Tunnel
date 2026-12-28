@@ -12,11 +12,12 @@ struct FilmSource: Equatable {
         case .drive: "externaldrive.fill"
         case .network: "externaldrive.fill.badge.wifi"
         case .cloud: CloudDrive.symbol(name) + ".fill"
+        case .server: "server.rack"
         }
     }
 
     /// "On “Films 2026”", "In Google Drive".
-    var words: String { kind == .cloud ? "In \(name)" : "On “\(name)”" }
+    var words: String { kind == .cloud ? "In \(name)" : kind == .server ? "On the server “\(name)”" : "On “\(name)”" }
 }
 
 extension LibraryEntry {

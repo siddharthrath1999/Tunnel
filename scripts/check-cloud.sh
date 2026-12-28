@@ -36,11 +36,11 @@ ln -s "$PWD/testdata" "$work/testdata"
 codesign --force --deep --options runtime --entitlements app/Tunnel.entitlements --sign - "$work/a/Tunnel.app" 2> /dev/null
 code=0
 if [[ -n "${TUNNEL_CLOUD_REAL:-}" ]]; then # only a real cloud folder, named by whoever runs this
-  TUNNEL_CLOUD_REAL="$TUNNEL_CLOUD_REAL" TUNNEL_SELFTEST=library TUNNEL_PROBE=cloud TUNNEL_TEST_VOLUME0=1 TUNNEL_TRACE=$log-real.trace \
+  TUNNEL_CLOUD_REAL="$TUNNEL_CLOUD_REAL" TUNNEL_TEST_SPACE=cloud TUNNEL_SELFTEST=library TUNNEL_PROBE=cloud TUNNEL_TEST_VOLUME0=1 TUNNEL_TRACE=$log-real.trace \
     TUNNEL_SLOT=${TUNNEL_SLOT:-0} perl -e 'alarm 400; exec @ARGV' "$work/a/Tunnel.app/Contents/MacOS/Tunnel" > "$log-real.txt" 2>&1 || code=$?
   grep 'self-test' "$log-real.txt"; exit $code
 fi
-TUNNEL_CLOUD="$work/cloud" TUNNEL_CLOUD_SERVICE="$work/service" TUNNEL_SELFTEST=library TUNNEL_PROBE=cloud TUNNEL_TEST_VOLUME0=1 TUNNEL_TRACE=$log.trace \
+TUNNEL_CLOUD="$work/cloud" TUNNEL_CLOUD_SERVICE="$work/service" TUNNEL_TEST_SPACE=cloud TUNNEL_SELFTEST=library TUNNEL_PROBE=cloud TUNNEL_TEST_VOLUME0=1 TUNNEL_TRACE=$log.trace \
   TUNNEL_SLOT=${TUNNEL_SLOT:-0} perl -e 'alarm 180; exec @ARGV' "$work/a/Tunnel.app/Contents/MacOS/Tunnel" > "$log.txt" 2>&1 || code=$?
 passed=$(grep -c 'self-test PASS' "$log.txt" || true) failed=$(grep -c 'self-test FAIL' "$log.txt" || true)
 if (( code == 0 && failed == 0 && passed > 0 )); then printf 'PASS  %-34s %s checks\n' cloud "$passed"; else

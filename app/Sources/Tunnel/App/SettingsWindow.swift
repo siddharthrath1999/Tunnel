@@ -335,7 +335,7 @@ private struct FolderRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: drive.isCloud ? drive.symbol : folder.path.isEmpty ? (drive.isThisMac ? "internaldrive" : "externaldrive") : "folder")
+            Image(systemName: drive.isCloud || drive.isServer ? drive.symbol : folder.path.isEmpty ? (drive.isThisMac ? "internaldrive" : "externaldrive") : "folder")
                 .font(.system(size: 17))
                 .foregroundStyle(.secondary)
                 .frame(width: 22)
@@ -354,15 +354,16 @@ private struct FolderRow: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("Look through it again, show it in Finder, change it or remove it")
+            .help(drive.isServer ? "Look through it again, change it or remove it" : "Look through it again, show it in Finder, change it or remove it")
             .accessibilityLabel("Actions for “\(folder.name)”")
         }
         .contextMenu { actions }
     }
 
     @ViewBuilder private var actions: some View {
-        Button("Look Through Again") { library.lookAgain(folder) }.disabled(folder.url == nil)
-        Button("Show in Finder") { library.showInFinder(folder) }.disabled(folder.url == nil)
+        if let server = drive.server, let why = drive.wants { Button("Sign In…") { library.signIn(to: server, because: why) } }
+        Button("Look Through Again") { library.lookAgain(folder) }.disabled(drive.isServer ? drive.wants != nil : folder.url == nil)
+        if !drive.isServer { Button("Show in Finder") { library.showInFinder(folder) }.disabled(folder.url == nil) }
         Button("Change Folder…") { library.chooseNewPlace(for: folder) }
         Divider()
         Button("Remove from Library…") { library.askToRemove(folder) }
@@ -371,6 +372,10 @@ private struct FolderRow: View {
     /// "On “Films 2026” · Movies", "On this Mac · /Users/…/Movies", or not connected.
     private var place: String {
         if drive.isThisMac { return "On this Mac · " + (folder.url?.path ?? "/" + folder.path) }
+        if drive.isServer {
+            let state = drive.wants != nil ? ", waiting for you to sign in" : drive.connected ? "" : ", not answering"
+            return "On “\(drive.name)”\(state) · /\(folder.path)"
+        }
         let inside = folder.path.isEmpty ? "the whole drive" : folder.path
         if drive.isCloud { return drive.connected ? "In \(drive.name) · \(inside)" : "In \(drive.name) · \(drive.notHere) · \(inside)" }
         return drive.connected ? "On “\(drive.name)” · \(inside)" : "On “\(drive.name)”, not connected · \(inside)"

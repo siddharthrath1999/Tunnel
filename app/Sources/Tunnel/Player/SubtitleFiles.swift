@@ -55,11 +55,12 @@ enum SubtitleFiles {
     /// then subtitles made on this Mac for it, then the file the viewer added for it.
     @MainActor static func find(for film: URL) -> [SubtitleFile] {
         let base = film.deletingPathExtension().lastPathComponent.lowercased()
-        let folder = film.deletingLastPathComponent()
+        // (From beside a film on a server they've been copied here as it opened, under their own names.)
+        let folder = film.isFileURL ? film.deletingLastPathComponent() : ServerFiles.copies(of: film.deletingLastPathComponent())
         var found: [(url: URL, language: String?, origin: SubtitleFile.Origin, stream: Int32)] = []
-        let names = film.isFileURL ? (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] : []
+        let names = folder.flatMap { try? FileManager.default.contentsOfDirectory(atPath: $0.path) } ?? []
         for name in names.sorted() {
-            let url = folder.appendingPathComponent(name)
+            guard let url = folder?.appendingPathComponent(name) else { continue }
             guard extensions.contains(url.pathExtension.lowercased()) else { continue }
             let stem = url.deletingPathExtension().lastPathComponent
             guard stem.lowercased() == base || stem.lowercased().hasPrefix(base + ".") else { continue }

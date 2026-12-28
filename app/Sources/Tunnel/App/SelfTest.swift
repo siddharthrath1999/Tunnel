@@ -1202,6 +1202,7 @@ enum SelfTest {
         for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: database + suffix) }
         try? FileManager.default.removeItem(at: CardPictures.folder)
         try? FileManager.default.removeItem(at: Previews.folder)
+        try? FileManager.default.removeItem(at: ServerFiles.kept)
     }
 
     /// TUNNEL_SELFTEST=library, with no film: the first-run screen; adding testdata/library/Films and
@@ -1217,6 +1218,7 @@ enum SelfTest {
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "cloud" { return CloudTest.library(controller) }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "web" { return WebTest.run() }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "servers" { return ServerTest.run() }
+        if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "server-library" { return ServerLibraryTest.run(controller) }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "smooth" { return librarySmooth(controller) }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "odd-files" { return libraryOddFiles(controller) }
         let model = controller.model

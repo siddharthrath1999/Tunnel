@@ -126,11 +126,21 @@ enum ServerTest {
             // What can go wrong, in words.
             for (address, words, what) in [("sftp://\(server)/Nothing.mkv", "no such file", "a file that isn't there"), ("sftp://\(server)", "That’s a folder", "a folder"),
                                            (link.replacing(":2299", with: ":2297"), "doesn’t take SFTP", "a computer that isn't a server"),
-                                           (link.replacing("127.0.0.1:2299", with: "changed"), "fingerprint has changed", "a server that isn't the one it was"),
                                            (link.replacing("127.0.0.1:2299", with: "nobody.invalid"), "There’s no server called", "a name that nobody has")] {
                 let said = await paste(address)
                 check(said?.contains(words) == true && player() == nil && opener?.fingerprint == nil, "\(what): \(said ?? "it played")")
             }
+
+            // Another server than last time: it says so, and connects only once the viewer has said that's right.
+            let other = link.replacing("127.0.0.1:2299", with: "changed"), fresh = given["TUNNEL_OTHER_PRINT"]
+            said = await paste(other)
+            check(said?.contains("fingerprint has changed") == true && player() == nil && opener?.isAnother == true && opener?.fingerprint == fresh, "a server that isn't the one it was: \(said ?? "it played")")
+            await NetworkTest.photograph(app.openLink?.window, "server-changed")
+            said = await paste()
+            check(said == nil && player() != nil, "trusted by the viewer, it plays: \(said ?? "yes")")
+            await close()
+            let known = (try? String(contentsOf: SFTPServer.known, encoding: .utf8))?.split(separator: "\n").count
+            check(known == 1, "and only its new fingerprint is known (\(known ?? 0))")
 
             // A password.
             let locked = link.replacing("127.0.0.1:2299", with: "password.test")
@@ -146,7 +156,7 @@ enum ServerTest {
             check(!seen, "the password is on no command line and in no program's surroundings")
             check(app.openLink?.opener.password.isEmpty == true, "and the window forgets it")
             await close()
-            let left = ((try? FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory())) ?? []).filter { $0.hasPrefix("tunnel.") }
+            let left = ((try? FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory())) ?? []).filter { $0.hasPrefix("tunnel.\(getpid()).") }
             await pause(21)
             let after = ((try? FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory())) ?? []).filter { left.contains($0) }
             check(after.isEmpty, "a while after the film, it hangs up and tidies away its folders (\(left.count) before, \(after.count) now)")

@@ -120,9 +120,10 @@ enum Episodes {
     /// The episode after this one in the same folder: the next number in its
     /// season, or the first of a later season. Nil for a film or the last episode.
     static func next(after url: URL) -> URL? {
-        guard url.isFileURL, let this = EpisodeNumber.parse(url),
-              let names = try? FileManager.default.contentsOfDirectory(atPath: url.deletingLastPathComponent().path) else { return nil }
         let folder = url.deletingLastPathComponent()
+        // (On a server: as the folder was a moment ago, when this one opened.)
+        guard let this = EpisodeNumber.parse(url),
+              let names = url.isFileURL ? try? FileManager.default.contentsOfDirectory(atPath: folder.path) : Array(ServerDrive.names(in: folder).keys) else { return nil }
         return names.compactMap { name -> (URL, EpisodeNumber)? in
             let candidate = folder.appendingPathComponent(name)
             guard videoExtensions.contains(candidate.pathExtension.lowercased()), !name.hasPrefix("."),

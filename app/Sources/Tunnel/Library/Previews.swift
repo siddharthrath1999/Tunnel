@@ -167,7 +167,7 @@ final class Previews {
     }
 
     private func canMake(_ entry: LibraryEntry) -> Bool {
-        entry.connected && !entry.missing && !entry.isAway && allowed(entry) && current(entry) == nil && failures[entry.id, default: 0] < 2 && (entry.duration ?? 0) > 0
+        entry.connected && !entry.missing && !entry.isFar && allowed(entry) && current(entry) == nil && failures[entry.id, default: 0] < 2 && (entry.duration ?? 0) > 0
     }
 
     /// Looks for something to make, a little later. Each film is followed by a pause, so the Mac is never kept busy.

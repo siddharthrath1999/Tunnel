@@ -125,7 +125,7 @@ final class PlayerModel {
     private(set) var muted = false
     private(set) var volume: Float = ViewerMemory.volume
     private(set) var audioTracks: [Track] = []
-    private(set) var subtitleTracks: [Track] = []
+    var subtitleTracks: [Track] = []
     /// Subtitle files for this film: beside it, added, or made on this Mac.
     var subtitleFiles: [SubtitleFile] = []
     /// What Tunnel is doing with subtitles (lining them up, making them), and how far along.
@@ -245,6 +245,7 @@ final class PlayerModel {
     /// back into stays, as they want to see it.
     @ObservationIgnored private var autoSkipped = Set<Double>()
     @ObservationIgnored private var preferencesObserver: NSObjectProtocol?
+    @ObservationIgnored private var lateSubtitlesObserver: NSObjectProtocol?
 
     /// `opened`: a film on a network drive or in the cloud, opened already (`NetworkOpening`).
     init(url: URL, opened: OpenedFilm? = nil) throws {
@@ -288,6 +289,12 @@ final class PlayerModel {
         preferencesObserver = NotificationCenter.default.addObserver(forName: Preferences.changed, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.preferencesChanged() }
         }
+        if !url.isFileURL { // big subtitle files from beside a film on a server come in while it plays
+            lateSubtitlesObserver = NotificationCenter.default.addObserver(forName: ServerFiles.cameLate, object: nil, queue: .main) { [weak self] news in
+                let film = news.object as? URL
+                MainActor.assumeIsolated { if let self, film == self.url { self.findLateSubtitles() } }
+            }
+        }
         let box = self.box
         if session.drive != nil {
             driveWatcher = DriveWatcher(
@@ -324,8 +331,8 @@ final class PlayerModel {
     }
 
     func stop() {
-        if let preferencesObserver { NotificationCenter.default.removeObserver(preferencesObserver) }
-        preferencesObserver = nil
+        for observer in [preferencesObserver, lateSubtitlesObserver] { if let observer { NotificationCenter.default.removeObserver(observer) } }
+        (preferencesObserver, lateSubtitlesObserver) = (nil, nil)
         cancelSubtitleWork()
         rememberPlace()
         timer?.invalidate()

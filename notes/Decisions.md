@@ -2,6 +2,18 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D97 · A server in the library, its password in the Mac's keychain
+28 Dec 2026 · Design. The second piece of 1.7: folders on an SFTP server join the library, and subtitle files beside their films are found.
+
+- **A server is a drive like any other,** with a small icon and "On the server “nas.local”" inside. It's added from the same menu as folders and a NAS, on a page of its own: sign in, check the fingerprint, pick a folder. An `sftp://` address typed on the NAS page leads there too.
+- **Tunnel asks only for lists of names.** Films join by name and size, and no film is read until it's played; its length and what's in it are filled in then. The viewer's own details, posters and subtitles are small, so those are copied to this Mac, and brought in again only when they change.
+- **It keeps up by itself:** when Tunnel opens, when it comes to the front, every ten minutes, and when a server answers again; never while a film plays from a network. A server that doesn't answer keeps its films in the library, greyed, with "Try Again".
+- **Passwords go into the Mac's keychain,** as an entry only Tunnel may read; leaving "Remember the password" off keeps it until Tunnel closes. As Tunnel isn't signed by Apple, macOS may ask once more after an update, and Tunnel lets it ask only when the viewer is connecting or playing. A password the server refuses is never tried again by itself. It's forgotten when the server leaves the library.
+- **A server that was set up anew can be accepted** now (D95 only refused it): the page says what changed and shows the new fingerprint, and Return doesn't agree to it.
+- **A fault found on the way, older than this piece:** removing a folder while Tunnel was still about to look through it could close the app. It could happen with any folder in 1.6.1, rarely. Put right for all of them, and checked on a server.
+- **Checked** on this Mac with macOS's own SSH server and a stand-in that wants a password (90 checks, `scripts/check-servers.sh`): 2,000 films in 421 folders are listed in under a second. Then what lies beside it: web links, cloud folders, a NAS, the library, the player, subtitles, posters, previews and every page's layout. The cloud, web and NAS checks shared one test library, so run together they spoiled each other; each has its own now.
+- **Still to come:** servers that ask for a code, then FTP. **Not tested yet:** a real server, one far away, one with a real password, and macOS's own question after an update. The checks that need the whole screen (a mouse, the keyboard, smooth playback) wait for 1.7's release.
+
 ### D96 · Tunnel 1.6.1 goes out
 28 Dec 2026 · Release, with the owner's OK. Only the library's pages changed since 1.6 (D94), so the checks were chosen to match.
 

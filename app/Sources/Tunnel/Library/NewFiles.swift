@@ -137,7 +137,8 @@ final class NewFiles {
         static func of(_ path: String) -> Kind {
             NetworkDrive.holding(path) != nil ? .network : CloudDrive.holding(path) != nil ? .cloud : .here
         }
-        static func of(_ drive: DriveSummary) -> Kind { drive.isNetwork ? .network : drive.isCloud ? .cloud : .here }
+        /// nil for a server, which has a look of its own (`ServerWatch`).
+        static func of(_ drive: DriveSummary) -> Kind? { drive.isServer ? nil : drive.isNetwork ? .network : drive.isCloud ? .cloud : .here }
     }
     let kind: Kind
     private var lastLook = Date.distantPast

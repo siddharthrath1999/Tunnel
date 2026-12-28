@@ -6,13 +6,15 @@ import SwiftUI
 
 @MainActor @Observable
 final class LinkOpener {
-    var text = "" { didSet { if text != oldValue { (problem, asksForSignIn, fingerprint) = (nil, false, nil) } } }
+    var text = "" { didSet { if text != oldValue { (problem, asksForSignIn, fingerprint, isAnother) = (nil, false, nil, false) } } }
     var user = ""
     var password = ""
     private(set) var problem: String?
     private(set) var asksForSignIn = false
     /// Of a server Tunnel hasn't met: pressing Play again says it's the viewer's.
     private(set) var fingerprint: String?
+    /// The server had another last time.
+    private(set) var isAnother = false
     /// The server being asked.
     private(set) var asking: String?
     @ObservationIgnored private var url: URL?
@@ -33,10 +35,10 @@ final class LinkOpener {
                 }
                 url = try WebLink.onServer(url, user: name)
                 if let address = SFTPAddress(url) {
-                    SFTPServer.at(address).remember(password: given.password.flatMap { $0.isEmpty ? nil : $0 }, trusting: fingerprint)
+                    SFTPServer.at(address).remember(password: given.password.flatMap { $0.isEmpty ? nil : $0 }, trusting: fingerprint, anew: isAnother)
                 }
             } else { WebFilm.signIn(given, to: url) }
-            (problem, fingerprint) = (nil, nil)
+            (problem, fingerprint, isAnother) = (nil, nil, false)
             asking = url.host() ?? "the server"
             self.url = url
             NetworkOpening.open(url, quietly: true) { [weak self] result in self?.came(result, from: url) }
@@ -55,7 +57,7 @@ final class LinkOpener {
         case .failure(let error):
             if case .web(let why)? = error as? PlayerError {
                 // (A server that has to be trusted first is asked again with the same name and password.)
-                (problem, fingerprint) = (why.words, why.fingerprint)
+                (problem, fingerprint, isAnother) = (why.words, why.fingerprint, why.isAnother)
                 asksForSignIn = why.needsSignIn || (asksForSignIn && why.fingerprint != nil)
                 if why.needsSignIn, user.isEmpty, let name = url.user(percentEncoded: false) { user = name }
             } else {
@@ -122,18 +124,18 @@ private struct OpenLinkView: View {
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
             TextField("https://example.com/film.mkv", text: $opener.text)
                 .textFieldStyle(.roundedBorder).controlSize(.large).autocorrectionDisabled()
-                .focused($field, equals: .link).onSubmit(opener.open).padding(.top, 16)
+                .focused($field, equals: .link).onSubmit { if !opener.isAnother { opener.open() } }.padding(.top, 16)
                 .accessibilityLabel("Link to the film")
             if opener.asksForSignIn {
                 HStack(spacing: 8) {
                     TextField("Name", text: $opener.user).focused($field, equals: .user)
                     SecureField("Password", text: $opener.password).focused($field, equals: .password)
                 }
-                .textFieldStyle(.roundedBorder).controlSize(.large).onSubmit(opener.open).padding(.top, 8)
+                .textFieldStyle(.roundedBorder).controlSize(.large).onSubmit { if !opener.isAnother { opener.open() } }.padding(.top, 8)
             }
             if let problem = opener.problem {
                 Label { Text(problem).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) } icon: {
-                    Image(systemName: opener.fingerprint != nil ? "questionmark.circle" : opener.asksForSignIn ? "lock" : "exclamationmark.triangle").foregroundStyle(Color.lamp)
+                    Image(systemName: opener.isAnother ? "exclamationmark.triangle" : opener.fingerprint != nil ? "questionmark.circle" : opener.asksForSignIn ? "lock" : "exclamationmark.triangle").foregroundStyle(Color.lamp)
                 }
                 .font(.callout).padding(.top, 12)
             }
@@ -144,7 +146,8 @@ private struct OpenLinkView: View {
                 }
                 Spacer(minLength: 0)
                 Button("Cancel", action: close).keyboardShortcut(.cancelAction)
-                Button(opener.fingerprint == nil ? "Play" : "Trust and Play", action: opener.open).keyboardShortcut(.defaultAction).disabled(!opener.canOpen)
+                // (A changed fingerprint is never accepted by pressing Return out of habit.)
+                Button(opener.fingerprint == nil ? "Play" : "Trust and Play", action: opener.open).keyboardShortcut(opener.isAnother ? nil : .defaultAction).disabled(!opener.canOpen)
             }
             .controlSize(.large).padding(.top, 20)
         }

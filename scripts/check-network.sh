@@ -45,7 +45,7 @@ prepare() { # name, number, the drive's name
 }
 check() { # name, number, the drive's name, then what the app is started with
   local at=$work/$1 log=build/check-app/$1 code=0 passed failed
-  TUNNEL_NAS="$((11920 + $2 * 2))|$at/mount|$at/served|$3" TUNNEL_TEST_VOLUME0=1 TUNNEL_TRACE=$PWD/$log.trace TUNNEL_SLOT=$2 \
+  TUNNEL_TEST_SPACE=$1 TUNNEL_NAS="$((11920 + $2 * 2))|$at/mount|$at/served|$3" TUNNEL_TEST_VOLUME0=1 TUNNEL_TRACE=$PWD/$log.trace TUNNEL_SLOT=$2 \
     perl -e 'alarm 150; exec @ARGV' env "${@:4}" > "$log.txt" 2>&1 || code=$?
   passed=$(grep -c 'self-test PASS' "$log.txt" || true) failed=$(grep -c 'self-test FAIL' "$log.txt" || true)
   if (( code == 0 && failed == 0 && passed > 0 )); then

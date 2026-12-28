@@ -2,6 +2,18 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
+## 1.5 · 28 December 2026
+
+- Posters open up: rest the pointer on one and it shows a silent preview, Play or Resume, the film's facts and its story, in its place. A click still opens its page, and Settings > Library turns it off.
+- Silent previews on Home and on film and show pages, made on your Mac from your own files. They never show the later part of a film, and only scenes you've seen once you've started it. Films rated for adults stay still unless you switch that on.
+- The opening card: as a film starts, its age rating, genres, year and length slide in beside an amber line, once. Settings > Playback turns it off.
+- The pause screen shows the title as its posters write it, the story, and the first five of the cast with their photos.
+- Subtitles the way you like: font, bold, size, colour, edge, a box behind them, and their height on the picture ([#16](https://github.com/siddharthrath1999/Tunnel/issues/16)). It's in Settings > Subtitles, and at the foot of the player's Audio and Subtitles panel. Styled subtitles and a disc's own keep their look.
+- Home and each film's page take a dark shade of their own artwork, and the poster you click flies to its page and back.
+- Fixed: opening Settings from a film also opened the library's window.
+- Fixed: in a window under about 570 points wide, the controls were wider than the window and the timeline disappeared.
+- Fixed: the screen at the end of a film left a brighter strip along the top of the window.
+
 ## 1.4.3 · 28 December 2026
 
 - Fixed: after going into full screen or out of it, subtitles could end up behind the controls, or below the picture.

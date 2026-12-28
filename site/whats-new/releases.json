@@ -2,6 +2,61 @@
   "about": "What each version of Tunnel brought. scripts/make-whats-new.py makes the website's page from this list, and the app shows its own version's stories from it (Help > What's New). In a story's text, [[W]] is a key; clips are in site/assets.",
   "releases": [
     {
+      "version": "1.5",
+      "date": "2026-12-28",
+      "summary": "Your library moves. Rest the pointer on a poster and it opens up, with scenes from the film itself.",
+      "stories": [
+        {
+          "title": "Posters open up.",
+          "text": "Rest the pointer on a poster and it opens in its place: a silent look at the film, what it’s about, and Play. Click for more, and the picture flies to a page in the film’s own colours.",
+          "clip": "library/posters",
+          "still": 5.6,
+          "shape": "1180 / 760",
+          "alt": "Tunnel’s Films: a poster opens up where it stands, with its picture, buttons and story; the next one starts to move, and a third opens into its own page",
+          "credit": "Sprite Fright",
+          "note": "its rating and genres are made up for the picture, like the other films"
+        },
+        {
+          "title": "A look before you press Play.",
+          "text": "Home and the pages of films and shows play a few silent scenes. Tunnel makes them from your own file, on your Mac, and never from the later part of the film. Films rated for adults stay still unless you say otherwise.",
+          "clip": "library/previews",
+          "still": 3.4,
+          "shape": "1180 / 760",
+          "alt": "Tunnel’s Home: the big picture behind the title comes to life with silent scenes of the film",
+          "credit": "Sprite Fright",
+          "note": "its rating and genres are made up for the picture"
+        },
+        {
+          "title": "First, the facts.",
+          "text": "As a film starts, its age rating, genres, year and length slide in beside an amber line. They leave by themselves, and don’t come back when you pause.",
+          "clip": "library/opening",
+          "still": 4.2,
+          "shape": "1280 / 536",
+          "alt": "Spring starts to play, and in the top left corner its age rating, genres, year and length slide in beside an amber line",
+          "credit": "Spring",
+          "note": "its rating and genres are made up for the picture"
+        },
+        {
+          "title": "Who’s that again?",
+          "text": "Leave a film paused for a moment, and it tells you what it’s about and who’s in it, with their photos. Move the pointer, and you’re back at the film.",
+          "clip": "library/pause",
+          "still": 9,
+          "shape": "16 / 9",
+          "alt": "A paused film dims, and its title, year, genres, story and the first five of its cast appear over it",
+          "made": "Our own made-up films"
+        }
+      ],
+      "more": [
+        "Subtitles the way you like them: font, size, colour, edge, a box behind them, and how high they stand. It’s in Settings > Subtitles, and at the foot of the player’s Audio and Subtitles panel.",
+        "Home and each film’s page take their colour from the film’s own artwork.",
+        "Previews never leave your Mac. None is made while a film is open or in Low Power Mode, and on battery only for a film you stop at.",
+        "Once you’ve started a film, its preview only shows scenes you’ve already seen.",
+        "Posters that open, silent previews and the facts at the start each have a switch in Settings.",
+        "With Reduce Motion on, posters fade instead of growing, and nothing plays or flies by itself.",
+        "Fixed: in a very small window, the controls were wider than the window and the timeline disappeared."
+      ]
+    },
+    {
       "version": "1.4.3",
       "date": "2026-12-28",
       "summary": "Subtitles stay where they belong, and a click beside a panel leaves the film alone.",

@@ -13,25 +13,32 @@ enum KeysTest {
 
     /// For pictures: TUNNEL_DEMO_KEYS="right down down" goes that way from the sidebar. Moving pictures
     /// (scripts/make-library-pictures.sh) also use wait:<seconds>, film:<title> and show:<title> (with _ for
-    /// a space), back, scroll:<points> and news (an update is ready). It prints when it starts and ends.
+    /// a space), back, scroll:<points>, news (an update is ready), section:<home, movies or shows>, open:<title> (its
+    /// poster opens up), leave and info (that closes, or goes on to its page), preview:<title> (waits until it has one),
+    /// play:<title>, seek:<seconds>, card (the opening card) and pause. What stands before a | happens before the
+    /// recording. It prints when it starts and ends.
     static func press(_ names: String, _ controller: LibraryWindowController) {
         guard let window = controller.window else { return }
         let model = controller.model
+        let parts = names.split(separator: "|", maxSplits: 1).map(String.init)
+        let before = parts.count > 1 ? parts[0] : "", tour = parts.last ?? ""
         let keys = ["left": Key.left, "right": Key.right, "up": Key.up, "down": Key.down, "enter": Key.enter, "escape": Key.escape]
         Task { @MainActor in
             var moved = false
             window.ignoresMouseEvents = true // the real pointer lights nothing up in a picture
             PageKeys.restingAt = NSEvent.mouseLocation
-            for _ in 0..<20 where !window.isKeyWindow { NSApp.activate(); window.makeKeyAndOrderFront(nil); try? await Task.sleep(for: .seconds(0.5)) }
+            for step in before.split(separator: " ") { await show(step, controller) }
+            let player = (NSApp.delegate as? AppDelegate)?.players.last, front = player?.window ?? window
+            for _ in 0..<20 where !front.isKeyWindow { NSApp.activate(); front.makeKeyAndOrderFront(nil); try? await Task.sleep(for: .seconds(0.5)) }
             print("tour: ready")
             fflush(stdout)
-            if names.contains("wait:") { try? await Task.sleep(for: .seconds(3.5)) } // the recorder gets going
+            if tour.contains("wait:") { try? await Task.sleep(for: .seconds(3.5)) } // the recorder gets going
             print("tour: from \(ProcessInfo.processInfo.systemUptime)")
-            for step in names.split(separator: " ") {
-                if !window.isKeyWindow { print("tour: another window took the keyboard") }
+            for step in tour.split(separator: " ") {
+                if !front.isKeyWindow { print("tour: another window took the keyboard") }
+                if await show(step, controller) { continue }
                 let parts = step.split(separator: ":", maxSplits: 1).map { $0.replacingOccurrences(of: "_", with: " ") }
                 switch parts[0] {
-                case "wait": try? await Task.sleep(for: .seconds(Double(parts[1]) ?? 1))
                 case "film": if let film = model.films.first(where: { $0.title == parts[1] }) { model.pages.append(.film(film.id)) }
                 case "show": model.pages.append(.show(parts[1]))
                 case "back": model.back()
@@ -48,6 +55,42 @@ enum KeysTest {
             print("tour: to \(ProcessInfo.processInfo.systemUptime)")
             fflush(stdout)
         }
+    }
+
+    /// The steps of a tour that show something instead of pressing a key. False: it isn't one of those.
+    @discardableResult
+    private static func show(_ step: Substring, _ controller: LibraryWindowController) async -> Bool {
+        let model = controller.model, parts = step.split(separator: ":", maxSplits: 1).map { $0.replacingOccurrences(of: "_", with: " ") }
+        let what = parts.count > 1 ? parts[1] : ""
+        guard let delegate = NSApp.delegate as? AppDelegate else { return false }
+        let entry = model.films.first { $0.title == what } ?? model.show(named: what)?.episodes.first
+        switch parts[0] {
+        case "wait": try? await Task.sleep(for: .seconds(Double(what) ?? 1))
+        case "section": model.section = ["movies": .films, "shows": .shows][what] ?? .home
+        case "open": PosterTest.speak(); PosterTest.open(what, controller)
+        case "leave": model.live.close()
+        case "info": PosterTest.goOn(model)
+        case "preview":
+            guard let entry else { print("tour: no \(what)"); break }
+            model.previews.want(entry)
+            for _ in 0..<900 where model.previews.kept[entry.id] == nil { try? await Task.sleep(for: .seconds(0.1)) }
+            print("tour: \(what)'s preview is \(model.previews.kept[entry.id] == nil ? "missing" : "there")")
+        case "play":
+            guard let entry else { print("tour: no \(what)"); break }
+            model.play(entry, start: .beginning)
+            for _ in 0..<100 where delegate.players.last?.model.time ?? 0 < 0.2 { try? await Task.sleep(for: .seconds(0.1)) }
+            guard let window = delegate.players.last?.window else { break }
+            window.ignoresMouseEvents = true
+            controller.window?.orderOut(nil)
+            let shape = window.contentAspectRatio, size = NSSize(width: 1280, height: shape.width > 0 ? (1280 * shape.height / shape.width).rounded() : 720)
+            window.setContentSize(size)
+            window.center()
+        case "seek": delegate.players.last?.model.seek(to: Double(what) ?? 0)
+        case "card": if let player = delegate.players.last?.model { delegate.tellAbout(player.url, to: player) }
+        case "pause": delegate.players.last?.model.togglePlay()
+        default: return false
+        }
+        return true
     }
 
     /// The page in front glides to so many points from its top: the page is the tallest thing that scrolls.

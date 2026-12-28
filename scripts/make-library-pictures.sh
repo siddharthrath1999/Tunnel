@@ -1,8 +1,9 @@
 #!/bin/bash
 # Makes the website's pictures of the library, from the real app's own window: stills in
 # site/assets/shots (Home, Films, a film's page, a show's page) and What's New's moving ones in
-# site/assets/library, over the demo library of made-up films. Names: titles (with Home and a film's
-# page), keys (with Films), show, away (a drive that's been unplugged) and updates.
+# site/assets/library, over the demo library of made-up films, and for some Blender Studio's open films
+# (scripts/fetch-open-films.sh). Names: shots (stills of Home, a film's page and a show's), keys (with
+# Films), away (a drive that's been unplugged), titles, updates, posters, previews, opening and pause.
 #
 #   scripts/build-app.sh && scripts/make-demo-library.sh && scripts/make-library-pictures.sh [name...]
 #
@@ -46,7 +47,7 @@ take() {
   local name="$1" seconds="$2" log="$WORK/$1.log"
   env TUNNEL_SELFTEST=library-demo TUNNEL_TEST_VOLUME0=1 TUNNEL_TEST_SPACE="$name" TUNNEL_DEMO="${DEMO:-$WORK/Demo}" TUNNEL_WINDOW="{1180, 760}" \
     TUNNEL_DEMO_PAGE="$3" TUNNEL_DEMO_KEYS="$4" "$WORK/Tunnel.app/Contents/MacOS/Tunnel" > "$log" 2>&1 & APP=$!
-  for _ in $(seq 100); do grep -q "tour: ready" "$log" && break; perl -e 'select(undef, undef, undef, 0.1)'; done
+  for _ in $(seq 1200); do grep -q "tour: ready" "$log" && break; perl -e 'select(undef, undef, undef, 0.1)'; done
   "$WORK/record-window" "$APP" "$((seconds + 5))" "$FILMED/$name-all.mov" > "$WORK/$name-first.txt"
   kill "$APP"; wait "$APP" 2>/dev/null || true; APP=""
   local from first
@@ -65,7 +66,8 @@ clip() { # clip <name> <seconds> <page> <when its still is> <tour> [crop]: a loo
   local name="$1" seconds="$2" crop="${6:+crop=$6,}"
   film "$name" "$seconds" "$3" "$5"
   { # the pictures are put together while the next one is filmed
-  ff -i "$FILMED/$name.mov" -vf "fps=30,${crop}scale=1600:-2:flags=lanczos,fade=t=in:d=0.35:color=0x0a0a0c,fade=t=out:st=$((seconds - 1)).65:d=0.35:color=0x0a0a0c,format=yuv420p" \
+  # (macOS sends no more pictures once nothing moves: the last one is held to the end)
+  ff -i "$FILMED/$name.mov" -vf "fps=30,tpad=stop_mode=clone:stop_duration=$seconds,trim=duration=$seconds,${crop}scale=1600:-2:flags=lanczos,fade=t=in:d=0.35:color=0x0a0a0c,fade=t=out:st=$((seconds - 1)).65:d=0.35:color=0x0a0a0c,format=yuv420p" \
      -c:v libx264 -preset slow -crf 21 -movflags +faststart -an "$CLIPS/$name.mp4"
   ff -ss 0.6 -i "$CLIPS/$name.mp4" -frames:v 1 -q:v 3 "$CLIPS/$name.jpg"
   ff -ss "$4" -i "$CLIPS/$name.mp4" -frames:v 1 -q:v 3 "$CLIPS/$name-still.jpg"
@@ -74,11 +76,11 @@ clip() { # clip <name> <seconds> <page> <when its still is> <tour> [crop]: a loo
 
 # Home, a film's own page, down to who's in it, and back.
 clip titles 11 home 4.5 "wait:2.3 film:Northbound wait:2.4 scroll:330 wait:3.4 scroll:0 wait:1.6 back wait:2"
-want titles && still library-home titles 1 && still film-page titles 4.4
+want shots && film shots 9 home "wait:2.4 film:Northbound wait:2.6 back wait:0.6 show:The_Cartographers wait:3" &&
+  still library-home shots 1 && still film-page shots 4.6 && still show-page shots 8.4
 # The arrow keys go from poster to poster, Return opens one, Escape goes back.
 clip keys 9 movies 2.4 "wait:0.9 right wait:0.3 right wait:0.25 right wait:0.25 down wait:0.5 left wait:0.6 enter wait:1.2 escape wait:0.8 left wait:2"
 want keys && still library-films keys 0.5
-want show && film show 1 "show:The Cartographers" "wait:1" && still show-page show 0.5
 # Two of the films are on a drive (a disk image, of 2 TB but nearly empty) that's pulled out like a cable: the
 # app plugs it in, unplugs it and asks for one of them (TUNNEL_DEMO_AWAY), which takes it a while.
 if want away; then
@@ -96,6 +98,31 @@ if want away; then
 fi
 # The line in the sidebar when a new version has arrived, seen from close by.
 clip updates 6 home 4 "wait:1.8 news wait:5" "960:618:0:902"
+
+# Blender Studio's films join the made-up ones, or stand alone; their ratings and genres are made up for the picture.
+if want posters || want previews || want opening; then
+  [ -d testdata/open-films ] || { echo "Run scripts/fetch-open-films.sh first." >&2; exit 1; }
+  open() { # open <library> <file> <title> <year> <rating> <genres> <story>
+    local to="$WORK/$1/Films/$3 ($4)"
+    mkdir -p "$to"; cp -c "testdata/open-films/$2" "$to/$2" 2>/dev/null || cp "testdata/open-films/$2" "$to/$2"
+    { echo "<movie><title>$3</title><year>$4</year><mpaa>$5</mpaa><plot>$7</plot>"
+      IFS=, ; for genre in $6; do echo "<genre>$genre</genre>"; done; echo "</movie>"; } > "$to/movie.nfo"
+  }
+  rm -rf "${WORK:?}/DemoOpen" "${WORK:?}/DemoFilms"
+  rsync -a "$WORK/Demo/" "$WORK/DemoOpen/"
+  for library in DemoOpen DemoFilms; do
+    (open $library "Spring (2019).mp4" "Spring" 2019 PG "Animation,Fantasy" "A shepherd girl and her dog face ancient spirits to bring the spring, high in the mountains where winter has gone on for too long.")
+    (open $library "Sprite Fright (2021).mp4" "Sprite Fright" 2021 PG "Animation,Comedy" "Rowdy teenagers trek into an isolated forest, and find peaceful mushroom creatures that turn out to be a force of nature.")
+  done
+fi
+# A poster opens up, then one with a preview, then a third, whose own page opens and is left again.
+DEMO="$WORK/DemoOpen" clip posters 13 movies 5.6 "preview:Sprite_Fright | wait:0.7 open:Paper_Moons wait:2 leave wait:0.35 open:Sprite_Fright wait:4 leave wait:0.35 open:Northbound wait:1.4 info wait:2.4 back wait:3"
+# Home's banner starts to move.
+DEMO="$WORK/DemoFilms" clip previews 11 home 3.4 "preview:Sprite_Fright section:movies | section:home wait:12"
+# A film starts, with its card.
+DEMO="$WORK/DemoFilms" clip opening 9 home 4.2 "play:Spring seek:58 wait:1 | card wait:10"
+# Paused, and left alone for six seconds.
+clip pause 11 home 9 "play:Paper_Moons seek:1800 wait:8 | wait:0.8 pause wait:12"
 for job in ${JOBS[@]+"${JOBS[@]}"}; do wait "$job"; done
 rm -f "${FILMED:?}"/*.mov
 

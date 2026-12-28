@@ -87,7 +87,7 @@ enum SubtitleMaker {
         guard let listener = await listener(for: wanted) else { return nil }
         let model = await model(for: listener)
         guard model.isHere, let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [model.module]) else { return nil }
-        let sampler = try AudioSampler(path: film.path, rate: format.sampleRate, stream: stream)
+        let sampler = try AudioSampler(path: film.filmPath, rate: format.sampleRate, stream: stream)
         let sound = try sampler.read(from: from, until: until)
         guard !sound.samples.isEmpty, let converter = AVAudioConverter(from: sampler.format, to: format),
               let block = AVAudioPCMBuffer(pcmFormat: sampler.format, frameCapacity: AVAudioFrameCount(sound.samples.count)),
@@ -122,7 +122,7 @@ enum SubtitleMaker {
         }
         let analyzer = SpeechAnalyzer(modules: [model.module], options: .init(priority: .userInitiated, modelRetention: .whileInUse))
         guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [model.module]) else { throw Problem.noFormat }
-        let sampler = try AudioSampler(path: film.path, rate: format.sampleRate, stream: stream)
+        let sampler = try AudioSampler(path: film.filmPath, rate: format.sampleRate, stream: stream)
         guard let converter = AVAudioConverter(from: sampler.format, to: format) else { throw Problem.noFormat }
 
         let collector = model.lines()

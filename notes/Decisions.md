@@ -2,6 +2,18 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D90 · Films from a web link, read by the app itself
+28 Dec 2026 · Design. The owner chose "Open a web link" for 1.6: paste a link to a film's file, and it plays.
+
+- **File > Open Web Link… (⌘U):** a small window with one field. It stays until the film plays, so a link that doesn't work is put right in its place, and asks for a name and password only when the server does.
+- **macOS does the talking, not FFmpeg,** which stays built without any network. The app hands the engine a few functions to read with; from there on a link goes the way of network drives (D69): well read ahead, waiting when the server is slow, going on by itself when it's back.
+- **Nothing is left on the disk.** The film is asked for a stretch at a time, up to 8 MB each, and only near where it's being watched. A connection that breaks off is picked up where it broke. If the file at the link changes meanwhile, the film stops rather than play on into another.
+- **Not kept:** the link (it may hold somebody's key to the film), the name and the password. The place in the film is, by its name and size, so it carries on when it's opened again, by any link.
+- **Links must be protected (https),** except on the viewer's own network. A link that leads off the web into the viewer's own network isn't followed.
+- **In plain words, why a link doesn't play:** a web page, a stream, a server that can only send a file from beginning to end, a link that has run out, a password that isn't taken.
+- **No Skip Intro or credits by listening,** as with films in the cloud (D88): that would bring in more than what's watched. Chapters in the file still work. The library doesn't list films from links.
+- **Checked** with a pretend server on this Mac that pauses, fails, breaks off, is slow, lets links run out and changes the file (53 checks, `scripts/check-web.sh`), and with one real film from Blender's website: it opened in 2.4 s, and jumps took 3 to 5 s on a server far away. **Not tested yet:** other real servers, and a certificate that isn't valid.
+
 ### D89 · A small icon says where a film is
 28 Dec 2026 · Design. From the owner's request for "a small icon on top of a film showing its source", subtle and in Tunnel's colours.
 

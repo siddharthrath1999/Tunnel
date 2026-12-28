@@ -486,7 +486,7 @@ private struct PrivacySettings: View {
             }
             if library.tmdbOn { ScoresSettings(library: library) }
             Section {
-                Note("Tunnel works without the internet and never tracks you. It goes online only for what you switch on in these settings, and to open the links you click. Subtitles are made and translated on this Mac.")
+                Note("Tunnel works without the internet and never tracks you. It goes online only for what you switch on in these settings, for the links you click, and for films you open from the web. Subtitles are made and translated on this Mac.")
             } header: {
                 Text("Private by design")
             }

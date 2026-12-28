@@ -26,6 +26,13 @@
 	<string>Free and open source under the Mozilla Public License 2.0.</string>
 	<key>NSNetworkVolumesUsageDescription</key>
 	<string>Tunnel plays the films on your network drives, and lists them in your library when you add a folder.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Tunnel plays films from links to computers and drives on your own network.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>LSMinimumSystemVersion</key>
 	<string>26.0</string>
 	<key>LSApplicationCategoryType</key>

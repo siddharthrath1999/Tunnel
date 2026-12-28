@@ -1215,6 +1215,7 @@ enum SelfTest {
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "new-files" { return NewFilesTest.run(controller) }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "network-library" { return NetworkTest.library(controller) }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "cloud" { return CloudTest.library(controller) }
+        if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "web" { return WebTest.run() }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "smooth" { return librarySmooth(controller) }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "odd-files" { return libraryOddFiles(controller) }
         let model = controller.model

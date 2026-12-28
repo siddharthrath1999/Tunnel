@@ -100,6 +100,17 @@ int32_t tn_demuxer_open(const char *path, TNDemuxer **out);
    bytes that are slow to come (25 at most once reads fail). Close it with tn_demuxer_close. */
 int32_t tn_demuxer_open_ahead(const char *path, int64_t bytes, double patience, TNDemuxer **out);
 void tn_demuxer_set_ahead(const TNDemuxer *demuxer, int64_t bytes);
+/* Films at the end of a web link: a path that begins with https:// or http:// is read through these,
+   given once before the first is opened. FFmpeg itself has no network. They're called from the
+   engine's threads and may wait; a negative number is an error (-errno).
+   `open` gives a handle and the film's size. `read` fills the whole buffer from `offset` on, from one
+   thread at a time. `leave` may come at any time, also during a read: the film jumped, and what's
+   still on its way for the old place isn't needed; or (`for_good`) every read ends at once.
+   `close` comes last. */
+void tn_set_link_reader(int32_t (*open)(const char *link, void **film, int64_t *size),
+                        int32_t (*read)(void *film, int64_t offset, uint8_t *out, int32_t size),
+                        void (*leave)(void *film, bool for_good),
+                        void (*close)(void *film));
 typedef struct {
     int64_t bytes;    /* in memory from where the player reads next */
     bool to_the_end;  /* all of the rest of the file is there */

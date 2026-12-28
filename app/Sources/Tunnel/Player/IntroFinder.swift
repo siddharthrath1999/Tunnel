@@ -27,7 +27,7 @@ enum IntroFinder {
     /// The episode and up to four others from its season in the same folder,
     /// the nearest in episode order.
     static func season(around url: URL) -> [URL] {
-        guard let this = EpisodeNumber.parse(url),
+        guard url.isFileURL, let this = EpisodeNumber.parse(url),
               let names = try? FileManager.default.contentsOfDirectory(atPath: url.deletingLastPathComponent().path) else { return [] }
         let folder = url.deletingLastPathComponent()
         let episodes = names.compactMap { name -> (url: URL, episode: Int)? in

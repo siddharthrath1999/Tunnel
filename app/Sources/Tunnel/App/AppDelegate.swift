@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var library: LibraryWindowController?
     private var settings: SettingsWindowController?
     private var whatsNew: WhatsNewWindowController?
+    private(set) var openLink: OpenLinkWindowController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if SelfTest.enabled { ViewerMemory.resetForTests() }
@@ -53,7 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     private func open(_ url: URL, opened: Result<OpenedFilm, any Error>?, start: PlayStart) {
-        if case .success(let film)? = opened { library?.model.learn(film.contents, at: url) }
+        if url.isFileURL, case .success(let film)? = opened { library?.model.learn(film.contents, at: url) }
         do {
             let player = try PlayerWindowController(url: url, opened: opened?.get(), start: start)
             player.onClose = { [weak self, weak player] in
@@ -73,23 +74,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             if ProcessInfo.processInfo.environment["TUNNEL_START_MUTED"] != nil { player.model.setMuted(true) }
             player.showWindow(nil)
             if checkingPlayer { SelfTest.run(player) }
-            NSDocumentController.shared.noteNewRecentDocumentURL(url)
+            if url.isFileURL { NSDocumentController.shared.noteNewRecentDocumentURL(url) } // (a link may hold somebody's key)
         } catch {
             var message = (error as? PlayerError)?.forViewer ?? "\(error)"
             switch error as? PlayerError {
-            case .notAnswering, .cloudNotAnswering: break
+            case .notAnswering, .cloudNotAnswering, .web: break
             case .open(-ENOENT) where CloudDrive.holding(url.path)?.isHere == false:
                 message = "\(CloudDrive.holding(url.path)?.service ?? "Its cloud service") isn't open. Open it, wait a moment, then try again."
             default: message = Episodes.cantPlayYet(url) ?? message
             }
             // A test copy says so and quits, instead of waiting on an alert nobody will see.
             if SelfTest.enabled {
-                print("self-test: can't play “\(url.lastPathComponent)”: \(message)")
+                print("self-test: can't play “\(url.filmName)”: \(message)")
                 NSApp.terminate(nil)
                 return
             }
             let alert = NSAlert()
-            alert.messageText = "Tunnel can’t play “\(url.lastPathComponent)”"
+            alert.messageText = "Tunnel can’t play “\(url.filmName)”"
             alert.informativeText = message
             alert.alertStyle = .warning
             alert.runModal()
@@ -114,10 +115,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
                 }
             }
             guard opening else { return }
-            let year = MediaName.parse(url).year
+            let year = MediaName.parse(url.titled).year
             player.openingFacts = entry.map { OpeningFacts($0, duration: player.duration) } ?? OpeningFacts(year: year, duration: player.duration)
         }
         if opening { player.opening = .waiting(playingSince: nil) }
+        guard url.isFileURL else { return tell(nil) } // (the library doesn't know films from the web)
         if let library { return tell(library.model.entry(at: url)) }
         // Opened from Finder: the library isn't open, so its records are read once, beside the film.
         let database = LibraryModel.databaseURL.path
@@ -136,6 +138,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         panel.canChooseDirectories = false
         panel.message = "Choose films or episodes to play"
         if panel.runModal() == .OK { panel.urls.forEach { open($0) } }
+    }
+
+    /// File > Open Web Link…
+    @objc func openWebLink(_ sender: Any?) {
+        if openLink == nil { openLink = OpenLinkWindowController { [weak self] url, film in self?.open(url, opened: .success(film), start: .usual) } }
+        openLink?.showWindow(nil)
     }
 
     /// The library window: Home, films, shows and drives (or the first-run screen).

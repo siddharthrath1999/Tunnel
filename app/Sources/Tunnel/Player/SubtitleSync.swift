@@ -32,7 +32,7 @@ enum SubtitleSync {
     /// Runs on `queue`; `progress` gets 0 to 1. Returns nil if cancelled.
     static func speech(for film: URL, kept: URL, isCancelled: () -> Bool, progress: (Double) -> Void) throws -> [UInt8]? {
         if let data = try? Data(contentsOf: kept), !data.isEmpty { return [UInt8](data) }
-        let sampler = try AudioSampler(path: film.path, rate: 16_000)
+        let sampler = try AudioSampler(path: film.filmPath, rate: 16_000)
         let detector = tn_speech_detector_new()
         defer { tn_speech_detector_free(detector) }
         var lastReport = 0.0

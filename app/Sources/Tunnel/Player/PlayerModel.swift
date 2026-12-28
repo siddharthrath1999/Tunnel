@@ -249,7 +249,7 @@ final class PlayerModel {
     /// `opened`: a film on a network drive or in the cloud, opened already (`NetworkOpening`).
     init(url: URL, opened: OpenedFilm? = nil) throws {
         self.url = url
-        let session = try Session(path: url.path, opened: opened, audioPick: { PlayerModel.keptSound(for: url, in: $0) }, audioLanguage: Preferences.shared.audioLanguage)
+        let session = try Session(path: url.filmPath, opened: opened, audioPick: { PlayerModel.keptSound(for: url, in: $0) }, audioLanguage: Preferences.shared.audioLanguage)
         let files = SubtitleFiles.find(for: url)
         subtitleFiles = files
         switch PlayerModel.startingSubtitles(for: url, tracks: session.subtitleTracks, files: files, audio: session.audio) {
@@ -468,7 +468,7 @@ final class PlayerModel {
         previewTime = seconds
         guard let seconds, session.video != nil else { return }
         if thumbnails == nil {
-            thumbnails = Thumbnails(path: url.path)
+            thumbnails = Thumbnails(path: url.filmPath)
             box.thumbnails = thumbnails
         }
         thumbnails?.picture(at: seconds) { [weak self] image in
@@ -484,8 +484,8 @@ final class PlayerModel {
     /// its sound is compared with its neighbours' in the background, and what's found shows up
     /// as soon as it arrives (the Skip Intro button, the timeline, Up Next at the credits).
     private func listenForIntroAndCredits() {
-        // (What a cloud folder brings in is the film being watched, never another episode or its last minutes.)
-        guard session.drive?.cloud == nil else { return }
+        // (What a cloud folder or a link brings in is the film being watched, never another episode or its last minutes.)
+        guard session.drive?.isFromAfar != true else { return }
         guard EpisodeNumber.parse(url) != nil, markers?.intro == nil || markers?.credits == nil else { return lookForCredits() }
         let url = self.url, started = Date()
         listening = true
@@ -730,7 +730,7 @@ final class PlayerModel {
         let at = scrubbing ?? seekTarget ?? session.currentTime
         let playing = session.isPlaying
         do {
-            let next = try Session(path: url.path, opened: opened?.get(), audio: audio, audioLanguage: Preferences.shared.audioLanguage, subtitles: subtitleChoice(subtitle))
+            let next = try Session(path: url.filmPath, opened: opened?.get(), audio: audio, audioLanguage: Preferences.shared.audioLanguage, subtitles: subtitleChoice(subtitle))
             session.close()
             endSaidAgain("another session")
             session = next
@@ -887,7 +887,7 @@ final class PlayerModel {
 
     /// "Show Name" and "S1 · E2  Episode Title", or "Film Name" and its year, from a file's
     /// name and folders (MediaName reads the messy ones: release tags, anime numbering, editions).
-    nonisolated static func titles(for url: URL) -> (String, String?) { MediaName.parse(url).titles }
+    nonisolated static func titles(for url: URL) -> (String, String?) { MediaName.parse(url.titled).titles }
 
     /// Dots and underscores become spaces; release tags (1080p, x265, WEB-DL...) are cut off.
     nonisolated static func clean(_ text: String) -> String { MediaName.clean(text) }

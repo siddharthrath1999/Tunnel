@@ -35,7 +35,7 @@ extension PlayerModel {
     func chooseSubtitleFile() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = SubtitleFiles.extensions.compactMap { UTType(filenameExtension: $0) }
-        panel.directoryURL = url.deletingLastPathComponent()
+        if url.isFileURL { panel.directoryURL = url.deletingLastPathComponent() }
         panel.message = "Choose subtitles for “\(title)”"
         panel.prompt = "Add"
         if panel.runModal() == .OK, let file = panel.url { addSubtitleFile(file) }

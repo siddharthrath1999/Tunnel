@@ -1,7 +1,7 @@
 //! The C interface between Tunnel's Rust engine and its Swift app.
 //! The matching header is `include/tunnel.h`; keep the two in sync.
 
-use std::ffi::{CStr, CString, OsStr, c_char};
+use std::ffi::{CStr, CString, OsStr, c_char, c_void};
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::ptr;
@@ -12,7 +12,7 @@ use tunnel_media::audio::AudioDecoder;
 use tunnel_media::captions::{Captions, milliseconds};
 use tunnel_media::h264::Fields;
 use tunnel_media::video::{Chroma, VideoDecoder};
-use tunnel_media::{Codec, Demuxer, Error, MediaKind, NO_TIMESTAMP, StreamInfo};
+use tunnel_media::{Codec, Demuxer, Error, LinkReader, MediaKind, NO_TIMESTAMP, StreamInfo};
 use tunnel_subtitles::{Edge, Format, Lines, Look, Subtitles, timed_text};
 
 /// An open file. Opaque to C.
@@ -287,6 +287,27 @@ pub unsafe extern "C" fn tn_demuxer_open_ahead(
             }
             Err(error) => code_of(&error),
         }
+    })
+}
+
+/// How the engine reads films at the end of a web link: `TNLinkReader` in `tunnel.h`.
+///
+/// # Safety
+/// The four functions must do what the header asks, from any thread, for as long as the app runs.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_set_link_reader(
+    open: unsafe extern "C" fn(*const c_char, *mut *mut c_void, *mut i64) -> i32,
+    read: unsafe extern "C" fn(*mut c_void, i64, *mut u8, i32) -> i32,
+    leave: unsafe extern "C" fn(*mut c_void, bool),
+    close: unsafe extern "C" fn(*mut c_void),
+) {
+    guarded((), || {
+        tunnel_media::set_link_reader(LinkReader {
+            open,
+            read,
+            leave,
+            close,
+        })
     })
 }
 

@@ -108,6 +108,7 @@ enum NetworkReading {
     }
 
     static var isPlaying: Bool { lock.withLock { !open.isEmpty } }
+    static var isBehind: Bool { lock.withLock { !behind.isEmpty } }
 
     /// Called between two reads of a file on a network drive: returns once the film has enough.
     static func giveWay(until stop: () -> Bool = { false }) {
@@ -139,6 +140,17 @@ final class OpenedFilm: @unchecked Sendable {
     static func patience(for path: String) -> Double { CloudFile.isAway(path) ? 12 * 3600 : 25 }
 
     init(path: String) throws {
+        if WebLink.isLink(path) {
+            let film: WebFilm
+            do { film = try WebFilm.meet(path) } catch let problem as WebProblem { throw PlayerError.web(problem) }
+            let rc = tn_demuxer_open_ahead(path, Self.firstAhead, 25, &handle)
+            guard rc == 0, handle != nil else {
+                throw rc == -ETIMEDOUT ? PlayerError.web(WebProblem(words: "\(film.host) isn’t answering any more. Try again in a while.")) : PlayerError.open(rc)
+            }
+            contents = Library.contents(of: handle!)
+            FilmSizes.remember(Int(film.size), of: path)
+            return
+        }
         // (A pipe named like a film would never answer.)
         guard Library.isFile(URL(filePath: path, directoryHint: .notDirectory)) else {
             throw PlayerError.open(access(path, F_OK) == 0 ? -0x4144_4E49 : -ENOENT) // AVERROR_INVALIDDATA
@@ -179,15 +191,21 @@ enum NetworkOpening {
     private static var under: Set<URL> = []
 
     static var isBusy: Bool { !under.isEmpty }
-    static func isNeeded(_ url: URL) -> Bool { NetworkDrive.holding(url.path) != nil || CloudFile.isAway(url.path) }
+    static func isNeeded(_ url: URL) -> Bool { !url.isFileURL || NetworkDrive.holding(url.path) != nil || CloudFile.isAway(url.path) }
+
+    /// Called off by the viewer: nothing more comes of it.
+    static func giveUp(_ url: URL) {
+        under.remove(url)
+        waiting.removeValue(forKey: url)?.close()
+    }
 
     /// Calls back once: with the film, or why it can't be opened. After a second a small window
     /// says what Tunnel is waiting for; closed, nothing more happens.
     static func open(_ url: URL, quietly: Bool = false, then done: @escaping @MainActor (Result<OpenedFilm, any Error>) -> Void) {
         guard under.insert(url).inserted else { return } // asked again while it's opening
-        let path = url.path, cloud = CloudFile.cloud(of: path)
-        let name = cloud?.name ?? NetworkDrive.holding(path)?.name ?? "The drive"
-        let words = OpeningWords(cloud == nil ? "Waiting for “\(name)” to answer…" : "Getting the film from \(name)…")
+        let path = url.filmPath, isWeb = !url.isFileURL, cloud = isWeb ? nil : CloudFile.cloud(of: path)
+        let name = isWeb ? url.host() ?? "the server" : cloud?.name ?? NetworkDrive.holding(path)?.name ?? "The drive"
+        let words = OpeningWords(isWeb ? "Connecting to \(name)…" : cloud == nil ? "Waiting for “\(name)” to answer…" : "Getting the film from \(name)…")
         let finish: @MainActor (Result<OpenedFilm, any Error>?) -> Void = { result in
             guard under.remove(url) != nil else { return } // too late, or called off
             waiting.removeValue(forKey: url)?.close()
@@ -197,7 +215,9 @@ enum NetworkOpening {
             let result = Result<OpenedFilm, any Error> { try OpenedFilm(path: path) }
             DispatchQueue.main.async { finish(result) }
         }
-        if cloud == nil {
+        if isWeb {
+            // (`WebFilm` and the engine give up by themselves, and know why.)
+        } else if cloud == nil {
             DispatchQueue.main.asyncAfter(deadline: .now() + 25) { finish(.failure(PlayerError.notAnswering(name))) }
         } else {
             DispatchQueue.main.asyncAfter(deadline: .now() + 15) {

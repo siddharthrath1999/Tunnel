@@ -50,7 +50,7 @@ enum SubtitleTranslator {
     /// Runs off the main thread; `progress` gets 0 to 1. Nil if stopped.
     static func lines(inStream index: Int32, of film: URL, isCancelled: () -> Bool, progress: (Double) -> Void) throws -> [Cue]? {
         var handle: OpaquePointer?
-        let rc = tn_demuxer_open(film.path, &handle)
+        let rc = tn_demuxer_open(film.filmPath, &handle)
         guard rc == 0, let handle else { throw PlayerError.open(rc) }
         defer { tn_demuxer_close(handle) }
         let duration = tn_demuxer_duration(handle)

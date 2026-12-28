@@ -15,6 +15,8 @@ enum PlayerError: Error, CustomStringConvertible {
     case notAnswering(String)
     /// The cloud service whose folder it's in, by name.
     case cloudNotAnswering(String)
+    /// A film at the end of a web link, and why it doesn't open.
+    case web(WebProblem)
 
     var description: String {
         switch self {
@@ -23,6 +25,7 @@ enum PlayerError: Error, CustomStringConvertible {
         case .unplayable(let formats): return "nothing in it can play yet (\(formats.joined(separator: ", ")))"
         case .coreMedia(let call, let status): return "\(call) failed (\(status))"
         case .notAnswering(let drive), .cloudNotAnswering(let drive): return "“\(drive)” isn't answering"
+        case .web(let problem): return problem.words
         }
     }
 
@@ -48,6 +51,7 @@ enum PlayerError: Error, CustomStringConvertible {
             return "“\(drive)” isn't answering. Check that it's switched on, and that this Mac is on the same network, then try again."
         case .cloudNotAnswering(let service):
             return "\(service) isn't answering. Check that it's open, and that this Mac is online, then try again."
+        case .web(let problem): return problem.words
         case .coreMedia: return "macOS couldn't set up playback for it (\(description))."
         }
     }

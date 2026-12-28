@@ -70,6 +70,8 @@ final class Thumbnails: @unchecked Sendable {
     }
 
     private func make(_ slot: Int) -> CGImage? {
+        // (A film from the web comes first: pictures for the timeline wait until it's well ahead.)
+        if WebLink.isLink(path), NetworkReading.isBehind { return nil }
         guard let image = picture(near: Double(slot) * Self.step)?.picture else { return nil }
         cache[slot] = image
         order.append(slot)

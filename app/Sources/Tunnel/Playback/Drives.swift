@@ -20,13 +20,22 @@ struct Drive {
     let network: NetworkDrive?
     /// Set for a film in a cloud folder that isn't on this Mac: it comes in as it plays.
     var cloud: CloudDrive?
+    /// A film at the end of a web link: `name` is its server. It's never lost, only slow to answer.
+    var isWeb = false
     /// Its bytes come over a network, and may keep the film waiting: it's read well ahead.
-    var readsAhead: Bool { network != nil || cloud != nil }
+    var readsAhead: Bool { network != nil || cloud != nil || isWeb }
+    /// It comes in from the internet as it plays: only what the viewer watches is read.
+    var isFromAfar: Bool { cloud != nil || isWeb }
 }
 
 extension Drive {
     /// nil for files on the startup disk and on drives without an ID.
     init?(path: String) {
+        if WebLink.isLink(path) {
+            let host = URL(string: path)?.host() ?? "The server"
+            self.init(uuid: "web:" + host, name: host, volumeURL: URL(filePath: "/"), relativePath: "", bookmark: nil, network: nil, isWeb: true)
+            return
+        }
         if let network = NetworkDrive.holding(path) { self.init(path: path, on: network); return }
         let url = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath()
         if let network = NetworkDrive.holding(url.path) { self.init(path: url.path, on: network); return } // through a shortcut
@@ -54,11 +63,13 @@ extension Drive {
     var isConnected: Bool {
         if let network { return network.isConnected }
         if let cloud { return cloud.isHere }
+        if isWeb { return true }
         return (FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: []) ?? []).contains(where: isSameDrive)
     }
 
     /// Whether `volume` is this drive.
     func isSameDrive(as volume: URL) -> Bool {
+        if isWeb { return false }
         if let other = NetworkDrive.holding(volume.path) { return other.address == uuid } // (never asked: it may not answer)
         if cloud != nil { return volumeURL.path == volume.path }
         return network == nil && (try? volume.resourceValues(forKeys: [.volumeUUIDStringKey]))?.volumeUUIDString == uuid

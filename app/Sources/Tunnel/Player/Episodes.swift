@@ -96,7 +96,7 @@ struct EpisodeNumber: Equatable {
     var place: (Int, Int) { (season == 0 ? .max : season, episode) }
 
     static func parse(_ url: URL) -> EpisodeNumber? {
-        let name = MediaName.parse(url)
+        let name = MediaName.parse(url.titled)
         guard let episode = name.episode else { return nil }
         return EpisodeNumber(show: name.title.lowercased(), season: name.season ?? 1, episode: episode)
     }
@@ -120,7 +120,7 @@ enum Episodes {
     /// The episode after this one in the same folder: the next number in its
     /// season, or the first of a later season. Nil for a film or the last episode.
     static func next(after url: URL) -> URL? {
-        guard let this = EpisodeNumber.parse(url),
+        guard url.isFileURL, let this = EpisodeNumber.parse(url),
               let names = try? FileManager.default.contentsOfDirectory(atPath: url.deletingLastPathComponent().path) else { return nil }
         let folder = url.deletingLastPathComponent()
         return names.compactMap { name -> (URL, EpisodeNumber)? in

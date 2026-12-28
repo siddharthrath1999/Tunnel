@@ -57,7 +57,7 @@ enum SubtitleFiles {
         let base = film.deletingPathExtension().lastPathComponent.lowercased()
         let folder = film.deletingLastPathComponent()
         var found: [(url: URL, language: String?, origin: SubtitleFile.Origin, stream: Int32)] = []
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        let names = film.isFileURL ? (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] : []
         for name in names.sorted() {
             let url = folder.appendingPathComponent(name)
             guard extensions.contains(url.pathExtension.lowercased()) else { continue }

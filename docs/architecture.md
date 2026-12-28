@@ -109,6 +109,15 @@ A cloud service's app keeps a folder in `~/Library/CloudStorage` (iCloud Drive h
 3. **Playing** goes the way of network drives: opened on a thread of its own, read ahead by `read_ahead.rs`, with the session holding the clock. Opening has no 25-second limit while reads merely wait.
 4. **"Is it here?"** means that the folder has a visible file in it. No event says so, so Tunnel looks each second for two minutes after the service's app opens or closes, and once when Tunnel comes to the front.
 
+### Web links (decision D90)
+
+FFmpeg has no network. A path that begins with `https://` or `http://` is read by the engine through four functions the app hands over once (`tn_set_link_reader`): open, read, leave (the film jumped, or is closed) and close. `link.rs` holds the engine's side and `WebFilms.swift` the app's.
+
+1. **Getting to know it.** `WebFilm.meet` asks for the first megabyte. The answer says how big the film is, what its server calls it, and whether it can be played at all; everything else becomes a `WebProblem` in words for the viewer.
+2. **Reading.** Each reader (the player, the timeline's pictures, an earlier subtitle) has a `WebReader` with up to four stretches of the film, each a request of its own. Reading on, each is twice as long as the last, from 1 to 8 MB. One that breaks off is asked for from there on. One that fails is an error to the engine, which asks again, and the server is after a growing rest, by the first link again in case what it led to has run out.
+3. **Everything else goes the way of network drives:** `read_ahead.rs` keeps the film ahead and the session holds the clock. A plain `tn_demuxer_open` on a link reads through it too, with next to nothing ahead.
+4. **In Swift, a film at a link has no path.** `URL.filmPath` is what the engine opens it by and `URL.filmName` its file name; whatever looks beside a film (subtitle files, the next episode, the season) finds nothing.
+
 ## Signature features (prototype 7)
 
 The heavy work is engine code in `tunnel-analysis`; the render layer decodes the audio and runs Apple's speech engine.

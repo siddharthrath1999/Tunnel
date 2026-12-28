@@ -1,4 +1,5 @@
-//! Reads a film ahead of the player on a thread of its own, for files on a network drive: Wi-Fi
+//! Reads a film ahead of the player on a thread of its own, for files on a network drive and films
+//! at the end of a web link: Wi-Fi
 //! pauses for a second or three all the time, and the film must not. FFmpeg reads from memory
 //! what's there already, and only waits for what isn't. A read that fails is tried again, on the
 //! file opened anew, for as long as the film is open: a drive that comes back carries on.
@@ -17,6 +18,7 @@ use std::time::{Duration, Instant};
 
 use tunnel_ffmpeg_sys as ff;
 
+use crate::link::{self, Link};
 use crate::{AVERROR_EOF, Error};
 
 /// Read at a time: big enough for a network drive to be quick, small enough that a jump doesn't
@@ -36,6 +38,21 @@ const REST: Duration = Duration::from_millis(500);
 const LIVE: Duration = Duration::from_secs(5);
 /// Some films keep their picture and their sound far apart, and are read here and there in turn.
 const MOST_PLACES: usize = 4;
+
+/// Where the film comes from.
+enum Source {
+    File(File),
+    Link(Arc<Link>),
+}
+
+impl Source {
+    fn read_exact_at(&self, out: &mut [u8], place: u64) -> io::Result<()> {
+        match self {
+            Self::File(file) => file.read_exact_at(out, place),
+            Self::Link(link) => link.read_exact_at(out, place),
+        }
+    }
+}
 
 /// Where the player reads: the piece it was at, and when.
 struct Place {
@@ -96,6 +113,8 @@ impl State {
 
 struct Shared {
     path: PathBuf,
+    /// Set for a film at the end of a link.
+    link: Option<Arc<Link>>,
     size: u64,
     /// How far ahead to read, in pieces.
     ahead: AtomicU64,
@@ -133,15 +152,15 @@ impl Shared {
         next.min().map(|(_, index)| index)
     }
 
-    fn read_piece(&self, file: &File, index: u64) -> io::Result<Vec<u8>> {
+    fn read_piece(&self, source: &Source, index: u64) -> io::Result<Vec<u8>> {
         let start = index * PIECE;
         let mut bytes = vec![0; PIECE.min(self.size - start) as usize];
-        file.read_exact_at(&mut bytes, start)?;
+        source.read_exact_at(&mut bytes, start)?;
         Ok(bytes)
     }
 
     /// The thread: reads what's missing until the film is closed.
-    fn run(&self, mut file: File) {
+    fn run(&self, mut source: Source) {
         loop {
             let index = {
                 let mut state = self.lock();
@@ -155,7 +174,7 @@ impl Shared {
                     state = (self.changed.wait(state)).unwrap_or_else(PoisonError::into_inner);
                 }
             };
-            match self.read_piece(&file, index) {
+            match self.read_piece(&source, index) {
                 Ok(bytes) => {
                     let mut state = self.lock();
                     state.failing = false;
@@ -173,11 +192,13 @@ impl Shared {
                     // (Closing wakes it at once.)
                     let rest = self.changed.wait_timeout_while(state, REST, |s| !s.closed);
                     drop(rest);
-                    // A drive that went and came back has forgotten the open file.
-                    if let Ok(again) = File::open(&self.path)
+                    // A drive that went and came back has forgotten the open file. (A link's
+                    // reader asks its server anew by itself.)
+                    if let Source::File(file) = &mut source
+                        && let Ok(again) = File::open(&self.path)
                         && again.metadata().is_ok_and(|m| m.len() == self.size)
                     {
-                        file = again;
+                        *file = again;
                     }
                 }
             }
@@ -230,10 +251,19 @@ impl ReadAhead {
     /// `ahead`: how many bytes to keep read ahead of the player. `patience`: how long opening may
     /// wait for bytes that don't come, though nothing fails.
     pub(crate) fn open(path: &Path, ahead: u64, patience: Duration) -> io::Result<Self> {
-        let file = File::open(path)?;
+        let (source, link, size) = if link::is_link(path) {
+            let link = Arc::new(Link::open(path)?);
+            let size = link.size;
+            (Source::Link(Arc::clone(&link)), Some(link), size)
+        } else {
+            let file = File::open(path)?;
+            let size = file.metadata()?.len();
+            (Source::File(file), None, size)
+        };
         let shared = Arc::new(Shared {
             path: path.to_owned(),
-            size: file.metadata()?.len(),
+            link,
+            size,
             ahead: AtomicU64::new(ahead.div_ceil(PIECE).max(2)),
             opening: AtomicBool::new(true),
             patience,
@@ -254,7 +284,7 @@ impl ReadAhead {
         // Never waited for: a read on a drive that has stopped answering can take minutes to give up.
         thread::Builder::new()
             .name("tunnel-read-ahead".into())
-            .spawn(move || reading.run(file))?;
+            .spawn(move || reading.run(source))?;
         Ok(Self {
             shared,
             position: 0,
@@ -305,6 +335,9 @@ impl ReadAhead {
     /// The film is read from a new place: what couldn't be read before no longer matters. Says
     /// whether something couldn't.
     pub(crate) fn start_again(&self) -> bool {
+        if let Some(link) = &self.shared.link {
+            link.leave(false);
+        }
         let mut state = self.shared.lock();
         state.places.iter_mut().for_each(|p| p.left = true);
         std::mem::take(&mut state.gave_up)
@@ -373,6 +406,9 @@ impl Drop for ReadAhead {
     fn drop(&mut self) {
         self.shared.lock().closed = true;
         self.shared.changed.notify_all();
+        if let Some(link) = &self.shared.link {
+            link.leave(true);
+        }
     }
 }
 
@@ -497,6 +533,34 @@ mod tests {
         }
         assert_eq!(reader.seek(0, 0x10000), what.len() as i64);
         std::fs::remove_file(path).unwrap();
+    }
+
+    /// A film at the end of a link is read the same way, told when the player jumps, and let go of
+    /// even while a read is waiting for its server.
+    #[test]
+    fn reads_a_link() {
+        use crate::link::tests::{JUMPS, OPEN, SIZE, byte, pretend};
+        pretend();
+        let open = |link| ReadAhead::open(Path::new(link), 2 * PIECE, Duration::from_millis(200));
+        assert!(open("https://pretend/gone.mkv").is_err());
+        let mut film = open("https://pretend/film.mkv?key=1").unwrap();
+        let mut stuck = open("https://pretend/stuck.mkv").unwrap();
+        let mut out = [0; 1000];
+        for place in [0, 2_900_000, 1_000_000] {
+            film.start_again();
+            film.seek(place, 0);
+            assert_eq!(film.read(&mut out), Ok(1000));
+            assert!((place..).zip(out).all(|(at, got)| got == byte(at)));
+        }
+        assert_eq!(film.seek(0, 0x10000), SIZE);
+        assert_eq!(JUMPS.load(Ordering::SeqCst), 3);
+        assert_eq!(stuck.read(&mut out), Err(TIMED_OUT));
+        drop((film, stuck));
+        let soon = Instant::now() + Duration::from_secs(5);
+        while OPEN.load(Ordering::SeqCst) > 0 && Instant::now() < soon {
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(OPEN.load(Ordering::SeqCst), 0);
     }
 
     /// It keeps reading while the player doesn't ask, as far as it's told to and no further.

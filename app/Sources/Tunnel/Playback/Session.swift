@@ -1361,11 +1361,12 @@ final class Session: @unchecked Sendable {
         guard there.to_the_end || there.bytes >= 1_000_000 + Int64(min(bytesPerSecond * seconds, 47_000_000)) else {
             if !toldNotAnswering, now - arrived.at > 10 {
                 toldNotAnswering = true
-                let cloud = drive?.cloud?.name
-                onNotice?(PlaybackNotice(title: cloud.map { "\($0) isn’t answering" } ?? "“\(drive?.name ?? "The drive")” isn’t answering",
-                                         message: "The film carries on by itself when it does. " + (cloud.map { "Check that \($0) is open, and that this Mac is online." }
-                                             ?? "Check that the drive is switched on, and the network it’s on."),
-                                         detail: nil, symbol: cloud == nil ? "externaldrive.badge.exclamationmark" : "wifi.exclamationmark"))
+                let cloud = drive?.cloud?.name, web = drive?.isWeb == true
+                let check = cloud.map { "Check that \($0) is open, and that this Mac is online." }
+                    ?? (web ? "Check that this Mac is online. A link that has run out has to be opened anew." : "Check that the drive is switched on, and the network it’s on.")
+                onNotice?(PlaybackNotice(title: (cloud ?? (web ? drive?.name : nil)).map { "\($0) isn’t answering" } ?? "“\(drive?.name ?? "The drive")” isn’t answering",
+                                         message: "The film carries on by itself when it does. " + check,
+                                         detail: nil, symbol: drive?.isFromAfar == true ? "wifi.exclamationmark" : "externaldrive.badge.exclamationmark"))
             }
             return
         }

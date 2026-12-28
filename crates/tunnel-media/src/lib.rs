@@ -17,10 +17,12 @@ pub mod dovi;
 pub mod eac3;
 pub mod h264;
 pub mod hevc;
+mod link;
 mod pictures;
 mod read_ahead;
 pub mod video;
 
+pub use link::{LinkReader, set_reader as set_link_reader};
 use pictures::{Picture, Pictures};
 pub use read_ahead::Buffered;
 use read_ahead::{AheadInput, ReadAhead};
@@ -456,15 +458,28 @@ const SAME_TIME: f64 = 0.0005;
 unsafe impl Send for Demuxer {}
 
 impl Demuxer {
-    /// Opens a file and reads enough of it to describe every stream.
+    /// Opens a file and reads enough of it to describe every stream. A film at the end of a web
+    /// link is read here and there this way, a little at a time, for as long as each read takes.
     pub fn open(path: &Path) -> Result<Self, Error> {
+        if link::is_link(path) {
+            return Self::open_reading(path, 0, read_ahead::PATIENCE_OPENING);
+        }
         Self::open_from(path, None)
     }
 
-    /// The same for a file on a network drive or in the cloud: a thread of its own keeps `bytes` of
+    /// The same for a file on a network drive or in the cloud, or at the end of a web link: a
+    /// thread of its own keeps `bytes` of
     /// it read ahead. Opening waits this long for a file that comes slowly (but not for one that
     /// can't be read).
     pub fn open_ahead(path: &Path, bytes: u64, patience: Duration) -> Result<Self, Error> {
+        let demuxer = Self::open_reading(path, bytes, patience)?;
+        if let Some(ahead) = &demuxer.ahead {
+            ahead.reader().opened();
+        }
+        Ok(demuxer)
+    }
+
+    fn open_reading(path: &Path, bytes: u64, patience: Duration) -> Result<Self, Error> {
         let reader = ReadAhead::open(path, bytes, patience)
             .map_err(|e| Error::from_av(-e.raw_os_error().unwrap_or(5)))?;
         let gave_up = reader.given_up();
@@ -472,9 +487,6 @@ impl Demuxer {
         // FFmpeg takes a read that gave up for the file's end, and may even open what came before.
         if gave_up() {
             return Err(Error::from_av(read_ahead::TIMED_OUT));
-        }
-        if let Some(ahead) = demuxer.as_ref().ok().and_then(|d| d.ahead.as_ref()) {
-            ahead.reader().opened();
         }
         demuxer
     }
@@ -492,8 +504,12 @@ impl Demuxer {
     }
 
     fn open_from(path: &Path, ahead: Option<AheadInput>) -> Result<Self, Error> {
-        let c_path = CString::new(path.as_os_str().as_encoded_bytes())
-            .map_err(|_| Error::other("path contains a NUL byte"))?;
+        let name = if link::is_link(path) {
+            link::file_name(path)
+        } else {
+            path.as_os_str().as_encoded_bytes()
+        };
+        let c_path = CString::new(name).map_err(|_| Error::other("path contains a NUL byte"))?;
         let mut ctx: *mut ff::AVFormatContext = ptr::null_mut();
         if let Some(ahead) = &ahead {
             // SAFETY: a new context, given its input before it's opened, as FFmpeg asks.

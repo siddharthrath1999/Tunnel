@@ -2,6 +2,15 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D87 · Tunnel 1.5 goes out
+28 Dec 2026 · Release. The owner's words: "Check, then publish": one run of about half an hour on their screen, and out only if everything passed.
+
+- **It passed:** the library's own checks, the mouse, real full screen, and smooth playback (17 of 17 kinds of film, no picture missing), then the player's whole suite on the build that went out. macOS could read the screen again without a restart.
+- **Filming What's New found what the checks hadn't:** in a window, the dark behind the pause screen and the opening card stopped at the title bar and left a brighter strip along the top. The screen at a film's end had done so since 1.0. All three reach the edge now, and the checks look there.
+- **And one older fault:** in a window under about 566 points wide, the control bar was wider than the window, so its ends were cut off and the timeline had no room. The two skip buttons make way now, and in the smallest windows the time left ("Ends at" says it too). The new check failed on the old bar at 480 and 520 points.
+- **What's New is filmed from the real app,** also over a playing film: the tour that films the library can open a poster, start a film and pause it (`TUNNEL_DEMO_KEYS`, `scripts/make-library-pictures.sh`). Ratings and genres given to Blender Studio's films there are made up, and the page says so.
+- **Not tested yet:** previews from a real network drive and what they do to battery, a library of many hundreds of films, and Reduce Motion, VoiceOver and Increased Contrast switched on for real. The website's still pictures of the library are from 1.4, before pages took their film's colour.
+
 ### D86 · Posters that come alive, colour from the artwork, and pages that flow
 28 Dec 2026 · Design. The last pieces of 1.5, from the owner's list, to be "subtle and quick".
 
@@ -14,7 +23,7 @@ Settled choices, newest first. Each has a number so it can be referred to; to ch
 - **Our own, not Apple's:** the zoom between pages that iPhones have doesn't exist on the Mac. macOS also draws a page that opens over everything around it, so each page draws the picture that arrives on it.
 - **With Reduce Motion** posters only fade and nothing flies.
 - **Light:** an open poster with its preview playing takes about 3.6% of one processor core.
-- **Checked** in a test window in a corner (35 checks, `TUNNEL_PROBE=posters`), and picture by picture slowed down; then everything that runs beside the owner, once, with nothing failing. **Not tested yet:** the library's own checks, its mouse check and smooth playback, which need the owner's screen; Reduce Motion, VoiceOver and Increased Contrast switched on for real; and a library of many hundreds of films.
+- **Checked** in a test window in a corner (35 checks, `TUNNEL_PROBE=posters`), and picture by picture slowed down; then everything that runs beside the owner, once, with nothing failing. The library's own checks, its mouse check and smooth playback passed on the owner's screen the same day (D87). **Not tested yet:** Reduce Motion, VoiceOver and Increased Contrast switched on for real; and a library of many hundreds of films.
 
 ### D85 · A richer pause screen, and silent previews made from the films themselves
 28 Dec 2026 · Design. The next two pieces of 1.5, from the owner's list, after Netflix. **It replaces D75's "no autoplay".**
@@ -30,7 +39,7 @@ Settled choices, newest first. Each has a number so it can be referred to; to ch
 - **Still pictures only** with Reduce Motion, VoiceOver, or macOS's switch for moving pictures off; for films under two minutes; and for Dolby Vision profile 5, which has no standard picture underneath.
 - **Settings > Library** has the two switches. Turning previews off deletes them.
 - **Checked** in a test window in a corner, on Blender Studio's films: 21 checks of the rules above (`TUNNEL_PROBE=previews`) and 7 of the pause screen (`TUNNEL_PROBE=pause`).
-- **Then once, all of it that runs beside the owner:** the player's suite, subtitles, sound, damaged films and TV recordings, with nothing failing. **Not tested yet:** the library's own checks, its mouse check and smooth playback, which need the owner's screen; previews from a real network drive; and what they do to battery.
+- **Then once, all of it that runs beside the owner:** the player's suite, subtitles, sound, damaged films and TV recordings, with nothing failing. The checks that need the owner's screen passed the same day (D87). **Not tested yet:** previews from a real network drive; and what they do to battery.
 
 ### D84 · The opening card, and subtitles that look the way you like
 28 Dec 2026 · Design. The first two pieces of 1.5, from the owner's list; the subtitles were also asked for by a viewer ([#16](https://github.com/siddharthrath1999/Tunnel/issues/16)).
@@ -42,7 +51,7 @@ Settled choices, newest first. Each has a number so it can be referred to; to ch
 - **Only plain subtitles** (SRT, WebVTT). Styled ones and a disc's pictures keep their makers' look.
 - **Fonts:** a short list that reads well over a film, then every other font on the Mac the engine can really draw. Some of Apple's are locked away in macOS, so they aren't offered.
 - **Two faults found on the way:** a line already on screen didn't move with the height until the next line came, and opening Settings from a film also opened the library's window.
-- **Not tested yet:** the library's own checks, which need the owner's screen; they run before the release.
+- **The library's own checks,** which need the owner's screen, passed before the release (D87).
 
 ### D83 · 1.4.3: subtitles in their place, clicks beside a panel, and tests off the owner's screen
 28 Dec 2026 · Bug. The owner's report: subtitles below the picture after full screen, uneven on pause and play, and a click that closes a panel also pausing the film.

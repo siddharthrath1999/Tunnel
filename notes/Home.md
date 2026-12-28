@@ -2,7 +2,7 @@
 
 A free, open-source video player for Apple silicon Macs: a great player plus your own library, built from folders on your Mac, external drives and network drives.
 
-**Latest: 1.4.3 · 28 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.4.3), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
+**Latest: 1.5 · 28 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.5.0), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
 
 ## Where we are
 
@@ -55,12 +55,14 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
 - [x] 1.4.3 out: subtitles stay put through full screen, and a click beside a panel only closes it (28 Dec, D83)
   - [x] Fixed and built; every check that runs off the owner's screen passed (28 Dec)
   - [x] The checks that need the screen passed: the library, the mouse, real full screen, smooth playback (28 Dec)
-- [ ] 1.5, piece by piece:
+- [x] 1.5, piece by piece:
   - [x] The opening card: age rating, genres, year and length as a film starts (28 Dec, D84)
   - [x] Subtitles the way you like: font, size, colour, edge, box and height (28 Dec, D84)
   - [x] The pause screen: the title's own lettering, story and cast (28 Dec, D85)
   - [x] Silent previews on Home and on film and show pages (28 Dec, D85)
   - [x] Posters that come alive, colour from the artwork, and pages that flow (28 Dec, D86)
+  - [x] The checks that need the screen passed: the library, the mouse, real full screen, smooth playback (28 Dec)
+  - [x] 1.5 out (28 Dec, D87)
 
 ## The notes
 

@@ -1,6 +1,6 @@
 # Roadmap
 
-Tunnel 1.4.3 is out (28 December 2026): what it does, and what's coming. Bugs and requests live in [GitHub Issues](https://github.com/siddharthrath1999/Tunnel/issues).
+Tunnel 1.5 is out (28 December 2026): what it does, and what's coming. Bugs and requests live in [GitHub Issues](https://github.com/siddharthrath1999/Tunnel/issues).
 
 ## In Tunnel 1.0
 
@@ -22,6 +22,9 @@ Tunnel 1.4.3 is out (28 December 2026): what it does, and what's coming. Bugs an
 | Folders on the Mac and drives | Add, change or remove any; a drive is looked through again when it's plugged in, any folder when you ask |
 | Film and show pages | Scores, story and cast, seasons, episodes, watched ticks, Resume and Start Over, and where each file is (D75) |
 | The library by keyboard | Arrow keys from poster to poster, Return to open or play, Escape to go back (D76) |
+| Posters that open up | Rest the pointer on one for a silent preview, Play, the facts and the story; a click flies it to its page (D86) |
+| Silent previews | A few scenes on Home and on film and show pages, made on the Mac from the viewer's own file, never from the later part of it (D85) |
+| The opening card and the pause screen | The age rating and a few facts as a film starts; the story and cast while it's paused (D84, D85) |
 | Search | Titles, stories, genres and people, across the whole library |
 | Resume where you left off | Every film keeps its place, Start Over sits beside every Resume, and your subtitle habit is learned |
 | Skip Intro and Skip Recap | Found by comparing a season's episodes; chapter names help |
@@ -31,6 +34,7 @@ Tunnel 1.4.3 is out (28 December 2026): what it does, and what's coming. Bugs an
 | TV recordings and DVDs without the comb | Each half becomes a whole picture, as smooth as on television (D62) |
 | Fix the Match | A wrong poster and story put right by hand, and remembered (D63) |
 | Audio and Subtitles panel | One clear panel with plainly labelled tracks, by pointer or keyboard |
+| Subtitles the way you like | Font, size, colour, edge, a box behind them and their height, for plain subtitles (D84) |
 | Subtitles shown as authored | Styled ASS/SSA exactly as made, SRT and WebVTT, and the picture subtitles of Blu-rays, DVDs and TV, inside the film or beside it |
 | Every audio track and format | AAC, HE-AAC, AC-3, E-AC-3, TrueHD, DTS and DTS-HD, FLAC, Opus, MP3, Apple Lossless and more, with a correct stereo mix |
 | Plays the files people keep | MKV, MP4, MOV, AVI, TS, M2TS, WebM, WMV, MPG and FLV files, in every picture format people are likely to have (D53, D56); damaged files play as far as they can; a picture Tunnel can't play yet says so |
@@ -50,7 +54,7 @@ Tunnel 1.4.3 is out (28 December 2026): what it does, and what's coming. Bugs an
 4. **1.2**: speed and picture by picture, chapters on the timeline, TV recordings and DVDs without the comb, and fixing a wrong match (D60 to D64). Out.
 5. **1.3**: new films noticed by themselves, sound and subtitle choices remembered for each film and show, "What did they say?", films on network drives, and speed and power measured against VLC (D65 to D72). Out.
 6. **1.4**, the polish release: updates that look after themselves, What's New in pictures, Home and film pages with scores and cast, the library by keyboard, and every screen of the app and website polished (D73 to D77). Out, and 1.4.1 after it, which opens films with a click again (D78, D79), and 1.4.2, which gets every picture of a film on screen (D80, D81). 1.4.3 keeps subtitles in place through full screen, and a click beside a panel only closes it (D83).
-7. **1.5**, next: an opening card with the age rating and a few facts, silent previews on Home and on film and show pages, posters that come alive, subtitle look and position ([#16](https://github.com/siddharthrath1999/Tunnel/issues/16)), a richer pause screen, and colour from the film's artwork. Built so far: the opening card and the subtitles' look (D84), the pause screen and the previews (D85), posters that come alive and colour from the artwork (D86). All of it is built; it still needs its checks on the owner's screen, and the release.
+7. **1.5**, the library comes alive: an opening card with the age rating and a few facts, silent previews on Home and on film and show pages, posters that open up, subtitle look and position ([#16](https://github.com/siddharthrath1999/Tunnel/issues/16)), a richer pause screen, and colour from the film's artwork (D84 to D87). Out.
 
 ## Later in 1.x
 

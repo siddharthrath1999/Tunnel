@@ -8,6 +8,23 @@
     <language>en</language>
     <!-- versions -->
     <item>
+      <title>Tunnel 1.5</title>
+      <pubDate>Mon, 28 Dec 2026 07:14:07 +0000</pubDate>
+      <sparkle:version>19</sparkle:version>
+      <sparkle:shortVersionString>1.5</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p><b>Tunnel 1.5</b> brings your library to life.</p>
+<ul>
+<li>Posters open up: rest the pointer on one for a silent preview, the facts, and Play.</li>
+<li>Silent previews on Home and on film and show pages, made on your Mac from your own files. Films rated for adults stay still unless you say otherwise.</li>
+<li>As a film starts, its age rating, genres, year and length slide in for a moment.</li>
+<li>Pause a film, and it tells you the story and who’s in it.</li>
+<li>Subtitles the way you like: font, size, colour, edge, a box, and how high they stand.</li>
+<li>Pages take their colour from the film’s own artwork.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.5.0/Tunnel-1.5.0.dmg" length="9840716" type="application/x-apple-diskimage" sparkle:edSignature="qh2SN5CsU5YVRrgmc+VPVmzreOzeuJeQ5kgjyyc9vZEPLZ4RCViMIIowc38Bk2mVxWPX29hb2Eb61wuz78jfBQ=="/>
+    </item>
+    <item>
       <title>Tunnel 1.4.3</title>
       <pubDate>Sun, 27 Dec 2026 20:04:37 +0000</pubDate>
       <sparkle:version>18</sparkle:version>

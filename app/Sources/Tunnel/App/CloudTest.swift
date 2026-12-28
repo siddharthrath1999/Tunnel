@@ -59,6 +59,7 @@ enum CloudTest {
 
             // Added, and nothing brought down.
             await withCheckedContinuation { done in model.addFolders([folder]) { done.resume() } }
+            check(!model.entries.isEmpty && model.entries.allSatisfy { $0.source?.words == "In Google Drive" && $0.source?.symbol == "cloud.fill" }, "their posters say “\(model.entries.first?.source?.words ?? "nothing")”")
             let cloud = model.drives.first(where: \.isCloud)
             check(cloud?.name == "Google Drive" && cloud?.connected == true && cloud?.free == nil && model.films.count == 4, "a cloud folder is added: “\(cloud?.name ?? "none")”, \(model.films.count) films")
             check(model.films.allSatisfy { $0.isAway && $0.kind == .cloud && $0.duration == nil && $0.facts == nil }, "its films are known by name and size, and not on this Mac")
@@ -118,11 +119,11 @@ enum CloudTest {
             await NetworkTest.expect("further on it stops, and says why", within: 40) { player.notice?.title == "Google Drive was closed" }
             print("self-test: “\(player.notice?.title ?? "")”, “\(player.notice?.message ?? "")”")
             await picture(players().first?.window, "closed")
+            nonisolated(unsafe) var opened = false
+            CloudDrive.standIn = { opened = true; Task.detached { try? await Task.sleep(for: .seconds(2)); await service("open") } }
             if let other = entry("Late Arrival (2021).mkv") { model.play(other) }
             await NetworkTest.expect("playing another offers to open the service", within: 5) { model.away?.cloud?.name == "Google Drive" }
             print("self-test: the page says “\(model.away?.headline ?? "")” and “\(model.away?.facts ?? "")”")
-            nonisolated(unsafe) var opened = false
-            CloudDrive.standIn = { opened = true; Task.detached { try? await Task.sleep(for: .seconds(2)); await service("open") } }
             await pause(0.5)
             await picture(controller.window?.attachedSheet, "away")
             await picture(controller.window, "library-closed")

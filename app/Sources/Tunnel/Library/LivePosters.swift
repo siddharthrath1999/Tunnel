@@ -244,8 +244,11 @@ private struct LiveCard: View {
 
     /// The poster itself, which it grows out of and goes back into.
     @ViewBuilder private var cover: some View {
-        if card.kind == .still { CardPicture(model: model, entry: entry) } else { PosterFace(model: model, entry: entry) }
+        Group { if card.kind == .still { CardPicture(model: model, entry: entry) } else { PosterFace(model: model, entry: entry) } }
+            .overlay(alignment: .topLeading) { SourceBadge(source: place) }
     }
+
+    private var place: FilmSource? { model.source(of: entry, isShow: card.kind == .poster && entry.episode != nil) }
 
     @ViewBuilder private var menu: some View {
         if card.kind == .poster, entry.episode != nil, let show = model.show(named: entry.title) { ShowMenu(model: model, show: show) }
@@ -279,6 +282,7 @@ private struct LiveCard: View {
                     .overlay { tone.card.mask(LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white.opacity(0.5), location: 0.2), .init(color: .clear, location: 0.6)], startPoint: .bottom, endPoint: .top)) }
                     .clipped()
                     .overlay(alignment: .bottomLeading) { TitleArt(model: model, entry: entry, small: true).padding(.horizontal, 16).padding(.bottom, 8) }
+                    .overlay(alignment: .topLeading) { SourceBadge(source: place, named: true) }
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

@@ -72,18 +72,21 @@ struct TitleFacts: View {
     var in4K = false
     /// For an opened poster.
     var small = false
+    /// Where it is, on its page, when it isn't on this Mac.
+    var source: FilmSource?
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
             line(genres: 2)
             line(genres: 1)
             line(genres: 0)
+            line(genres: 0, withSource: false)
         }
         .font(small ? .callout.weight(.medium) : .title3)
         .foregroundStyle(.white.opacity(0.85))
     }
 
-    private func line(genres: Int) -> some View {
+    private func line(genres: Int, withSource: Bool = true) -> some View {
         var parts: [String] = []
         if let year = entry.year { parts.append(String(year)) }
         if let count { parts.append(count) } else if entry.episode == nil, let duration = entry.duration, duration > 0 { parts.append(length(duration)) }
@@ -93,6 +96,7 @@ struct TitleFacts: View {
             if !parts.isEmpty { Text(parts.joined(separator: " · ")) }
             if let certification = AgeRating.plain(entry.certification) { Boxed(text: certification, small: small).accessibilityLabel("Rated \(certification)") }
             if in4K { Boxed(text: "4K") }
+            if withSource, let source { SourceText(source: source) }
         }
         .lineLimit(1)
         .fixedSize()
@@ -138,7 +142,7 @@ struct FilmView: View {
         TitlePage(hasStory: entry.plot != nil || entry.info.scores.count > 1) {
             HeroHeader(model: model, entry: entry, key: "\(entry.id)", source: entry.backdrop, poster: entry.poster) {
                 TitleArt(model: model, entry: entry)
-                TitleFacts(entry: entry, in4K: entry.facts?.resolution == "4K")
+                TitleFacts(entry: entry, in4K: entry.facts?.resolution == "4K", source: entry.source)
                 PlayButtons(model: model, entry: entry, withTick: true)
             }
         } story: {
@@ -182,7 +186,7 @@ struct ShowView: View {
         TitlePage(hasStory: first.showPlot != nil || first.info.scores.count > 1) {
             HeroHeader(model: model, entry: first, key: "show-\(show.name)", source: first.showBackdrop, poster: first.showPoster) {
                 TitleArt(model: model, entry: first)
-                TitleFacts(entry: first, count: episodeCount(show))
+                TitleFacts(entry: first, count: episodeCount(show), source: show.source)
                 if let next { PlayButtons(model: model, entry: next) }
             }
         } story: {
@@ -222,8 +226,8 @@ struct ShowView: View {
     }
 
     private var whereItIs: String {
-        let drives = Array(Set(show.episodes.map(\.drive))).sorted()
-        return "On " + drives.map { "“\($0)”" }.joined(separator: " and ")
+        let places = Set(show.episodes.map { FilmSource(kind: $0.kind, name: $0.drive).words }).sorted()
+        return places.enumerated().map { $0 == 0 ? $1 : $1.prefix(1).lowercased() + $1.dropFirst() }.joined(separator: " and ")
     }
 }
 

@@ -73,12 +73,14 @@ final class Preferences {
 
     /// A poster the pointer rests on opens up (LivePosters.swift).
     var livePosters = true { didSet { save("livePosters", livePosters) } }
+    /// A small icon on the posters of films that aren't on this Mac (SourceBadge.swift).
+    var sourceIcons = true { didSet { save("sourceIcons", sourceIcons) } }
 
     /// Every key kept here, for resetting the self-test's store.
     static let keys = ["resume", "skipIntros", "playNextEpisode", "upNextCountdown", "skipSeconds", "openFullScreen",
                        "openingCard", "subtitleLanguage", "subtitleSDH", "subtitleSize", "subtitleFont", "subtitleBold",
                        "subtitleColour", "subtitleEdge", "subtitleBox", "subtitleHeight", "audioLanguage", "lookWhenConnected",
-                       "previews", "adultPreviews", "livePosters"]
+                       "previews", "adultPreviews", "livePosters", "sourceIcons"]
 
     @ObservationIgnored private var loading = false
 
@@ -112,6 +114,7 @@ final class Preferences {
         previews = d.object(forKey: "previews") as? Bool ?? true
         adultPreviews = d.bool(forKey: "adultPreviews")
         livePosters = d.object(forKey: "livePosters") as? Bool ?? true
+        sourceIcons = d.object(forKey: "sourceIcons") as? Bool ?? true
     }
 
     private func save(_ key: String, _ value: Any?) {

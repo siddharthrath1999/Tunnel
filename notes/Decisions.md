@@ -2,6 +2,15 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D89 · A small icon says where a film is
+28 Dec 2026 · Design. From the owner's request for "a small icon on top of a film showing its source", subtle and in Tunnel's colours.
+
+- **On posters and Continue Watching:** a small amber icon in the top left corner of films that aren't on this Mac: a drive, a drive on the network, or a cloud. A film on this Mac has none, so the icon always tells something.
+- **The name is inside:** an opened poster says "Samsung T7" or "Google Drive" beside the icon, and so does the line of facts on the film's or show's page. A show whose episodes are in several places has no icon; the foot of its page names them all.
+- **Not on a drive's own page,** where every poster would say the same.
+- **macOS's own plain icons, no company logos,** though the owner allowed them: Google, Microsoft and Dropbox each have rules that forbid recolouring theirs, and Tunnel would look as if it belonged to them. The name in words says it.
+- **Settings > Library** turns the icons off. The names stay.
+
 ### D88 · Films in the cloud, through the companies' own Mac apps
 28 Dec 2026 · Design. The owner asked for films from Google Drive, OneDrive, a NAS and web links, "and you must not break anything". The first piece of 1.6.
 

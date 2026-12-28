@@ -301,6 +301,7 @@ private struct LibraryDetail: View {
                 case .shows: ShowsGrid(model: model)
                 case .drive(let id):
                     EntryGrid(model: model, title: model.drives.first { $0.id == id }?.name ?? "Drive", entries: model.cards(for: model.entries(on: id)))
+                        .environment(\.showsSources, false)
                 case .folder(let id):
                     EntryGrid(model: model, title: model.folder(id)?.name ?? "Folder", entries: model.cards(for: model.entries(inFolder: id)))
                 }
@@ -611,6 +612,7 @@ private struct EntryCard: View {
                 CardPicture(model: model, entry: entry)
                     .aspectRatio(16 / 9, contentMode: .fit)
                     .overlay(alignment: .bottom) { ProgressLine(value: model.progress(entry)) }
+                    .overlay(alignment: .topLeading) { SourceBadge(source: entry.source) }
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                     .ring("card-\(entry.id)", in: RoundedRectangle(cornerRadius: 16))
                     .lift(hovering)
@@ -710,6 +712,7 @@ struct PosterCard: View {
         var parts = [entry.title, subtitle ?? "show"]
         if ticked(isShow: true) { parts.append("all watched") }
         if !entry.connected { parts.append(entry.kind == .cloud ? entry.notHere : "on “\(entry.drive)”, not connected") }
+        else if let source = model.source(of: entry, isShow: true) { parts.append(source.words) }
         return parts.joined(separator: ", ")
     }
 
@@ -729,6 +732,7 @@ struct PosterCard: View {
                 }
                 .overlay(alignment: .bottom) { if !isShow { ProgressLine(value: model.progress(entry)) } }
                 .overlay(alignment: .topTrailing) { if ticked(isShow: isShow) { WatchedTick() } }
+                .overlay(alignment: .topLeading) { SourceBadge(source: model.source(of: entry, isShow: isShow)) }
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .opacity(entry.connected && !entry.missing ? 1 : 0.5)
                 .ring("poster-\(entry.id)", in: RoundedRectangle(cornerRadius: 16))
@@ -948,6 +952,7 @@ func facts(_ entry: LibraryEntry, short: Bool = false, progress: Double? = nil) 
     }
     if entry.missing { parts.append("missing") }
     if !entry.connected { parts.append(entry.kind == .cloud ? entry.notHere : "on “\(entry.drive)”, not connected") }
+    else if let source = entry.source { parts.append(source.words) }
     return parts.joined(separator: ", ")
 }
 

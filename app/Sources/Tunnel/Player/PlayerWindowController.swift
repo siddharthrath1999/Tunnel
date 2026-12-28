@@ -58,6 +58,8 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         if model.hoveringControls != over { model.hoveringControls = over }
     }
     var onClose: (() -> Void)?
+    /// Another episode took over the window (Up Next).
+    var onNextFilm: ((PlayerModel) -> Void)?
 
     init(url: URL, opened: OpenedFilm? = nil, start: PlayStart = .usual) throws {
         model = try PlayerModel(url: url, opened: opened)
@@ -195,6 +197,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         setChromeVisible(true)
         videoView.controlsReach = PlayerModel.controlsTop
         next.start()
+        onNextFilm?(next)
         Trace.note("now playing the next episode: \(url.lastPathComponent)")
     }
 

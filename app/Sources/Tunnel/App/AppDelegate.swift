@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if SelfTest.enabled { ViewerMemory.resetForTests() }
+        if SelfTest.mode == "previews" { return PreviewTest.make(Array(CommandLine.arguments.dropFirst())) }
         NSApp.mainMenu = MainMenu.make()
         WhatsNew.shared.start() // (before the updater, whose first start would look like an older Tunnel's)
         Updates.shared.closeFilms = { [weak self] in self?.closeFilms() ?? true }
@@ -57,10 +58,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             player.onClose = { [weak self, weak player] in
                 guard let self else { return }
                 players.removeAll { $0 === player }
+                library?.model.previews.filmOpen = !players.isEmpty
                 if players.isEmpty { showLibrary() }
             }
             tellAbout(url, to: player.model)
+            player.onNextFilm = { [weak self] next in self?.tellAbout(next.url, to: next, opening: false) }
             players.append(player)
+            library?.model.previews.filmOpen = true
             // (TUNNEL_SELFTEST=library checks the library; =library-view just opens the test library to look at.)
             let checkingPlayer = SelfTest.enabled && SelfTest.mode?.hasPrefix("library") != true && players.count == 1
             if checkingPlayer { SelfTest.prepare(player) } else if SelfTest.inCorner { SelfTest.takeCorner(player) }
@@ -87,16 +91,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
     }
 
-    /// What the library knows about a film that's opening: its rating and facts for the opening card,
-    /// and whether a scene comes after its credits.
-    func tellAbout(_ url: URL, to player: PlayerModel) {
+    /// What the library knows about a film that's opening: its rating and facts for the opening card, its story
+    /// and cast for the pause screen, and whether a scene comes after its credits. `opening`: false for an episode
+    /// that follows another in the same window, which has no card of its own.
+    func tellAbout(_ url: URL, to player: PlayerModel, opening: Bool = true) {
+        let pictures = library?.model.pictures
         let tell: @MainActor (LibraryEntry?) -> Void = { [weak player] entry in
             guard let player else { return }
             player.sceneAfterCredits = entry?.sceneAfterCredits ?? false
+            if let entry {
+                var story = FilmStory(entry)
+                player.story = story
+                Task { [weak player] in
+                    await story.readPictures(of: entry, from: pictures ?? CardPictures())
+                    player?.story = story
+                }
+            }
+            guard opening else { return }
             let year = MediaName.parse(url).year
             player.openingFacts = entry.map { OpeningFacts($0, duration: player.duration) } ?? OpeningFacts(year: year, duration: player.duration)
         }
-        player.opening = .waiting(playingSince: nil)
+        if opening { player.opening = .waiting(playingSince: nil) }
         if let library { return tell(library.model.entry(at: url)) }
         // Opened from Finder: the library isn't open, so its records are read once, beside the film.
         let database = LibraryModel.databaseURL.path
@@ -120,7 +135,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// The library window: Home, films, shows and drives (or the first-run screen).
     private func showLibrary() {
         if library != nil { library?.model.reload() } // Continue Watching up to date
-        makeLibrary().showWindow(nil)
+        let controller = makeLibrary()
+        if SelfTest.inCorner, let window = controller.window { return SelfTest.takeCorner(window, size: window.frame.size) }
+        controller.showWindow(nil)
     }
 
     @discardableResult private func makeLibrary() -> LibraryWindowController {
@@ -128,6 +145,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             if SelfTest.mode == "library" || SelfTest.mode == "library-demo" { SelfTest.emptyLibrary() } // they start from nothing
             let model = LibraryModel()
             model.onPlay = { [weak self] url, start in self?.open(url, start: start) }
+            model.previews.filmOpen = !players.isEmpty
             library = LibraryWindowController(model: model)
         }
         return library!

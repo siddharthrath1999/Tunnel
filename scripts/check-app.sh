@@ -81,6 +81,7 @@ player() { # (more than two at a time, and a busy Mac's late clock fails Up Next
     run 4 player-clicks 200 qa clicks "$episode"
     run 4 outside 60 qa outside "$episode"
     run 4 loading 120 qa loading "$episode"
+    TUNNEL_TEST_SPACE=pause run 4 pause 60 qa pause "$episode"
     TUNNEL_TEST_SPACE=opening run 4 opening 60 qa opening "library/Films/The Quiet Orchard (2026).mkv" ) &
   ( export TUNNEL_SLOT=1
     run 5 episodes 240 qa episodes "$episode"
@@ -124,6 +125,7 @@ others() {
     run 1 steps 60 qa steps "formats/plays - Blu-ray M2TS.m2ts"
     run 1 speeds-decoded-here 40 qa speeds "formats/plays - VP9 WebM.webm" ) &
   ( export TUNNEL_SLOT=1
+    TUNNEL_TEST_SPACE=previews TUNNEL_DEMO="$PWD/testdata/previews" run 2 previews 200 library-demo previews
     run 2 matching 900 qa matching "season/Lighthouse S01E02.mkv"
     run 2 subtitles-translate 600 qa subtitles-translate "subs/Quiet Words.mkv" ) &
   ( export TUNNEL_SLOT=2

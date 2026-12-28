@@ -58,8 +58,8 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
 - [ ] 1.5, piece by piece:
   - [x] The opening card: age rating, genres, year and length as a film starts (28 Dec, D84)
   - [x] Subtitles the way you like: font, size, colour, edge, box and height (28 Dec, D84)
-  - [ ] A richer pause screen: the title's own lettering, story and cast
-  - [ ] Silent previews on Home and on film and show pages
+  - [x] The pause screen: the title's own lettering, story and cast (28 Dec, D85)
+  - [x] Silent previews on Home and on film and show pages (28 Dec, D85)
   - [ ] Posters that come alive, and colour from the film
 
 ## The notes

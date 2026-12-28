@@ -167,9 +167,17 @@ final class Thumbnails: @unchecked Sendable {
         return render(picture, info)
     }
 
-    private func render(_ picture: CVImageBuffer, _ info: TNStreamInfo) -> CGImage? {
-        var image = CIImage(cvImageBuffer: picture)
-        // HDR frames hold brighter-than-white values: roll them off into standard range.
+    /// How wide one of the picture's pixels is for its height, as the picture says: 1 for nearly all.
+    static func pixelShape(_ picture: CVImageBuffer) -> Double {
+        let shape = CVBufferCopyAttachment(picture, kCVImageBufferPixelAspectRatioKey, nil) as? [CFString: Any]
+        guard let across = shape?[kCVImageBufferPixelAspectRatioHorizontalSpacingKey] as? Double, across > 0,
+              let down = shape?[kCVImageBufferPixelAspectRatioVerticalSpacingKey] as? Double, down > 0 else { return 1 }
+        return across / down
+    }
+
+    /// HDR frames hold brighter-than-white values: they're rolled off into standard range.
+    static func standardRange(_ picture: CVImageBuffer) -> CIImage {
+        let image = CIImage(cvImageBuffer: picture)
         let transfer = CVBufferCopyAttachment(picture, kCVImageBufferTransferFunctionKey, nil) as? String
         if transfer == kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ as String
             || transfer == kCVImageBufferTransferFunction_ITU_R_2100_HLG as String {
@@ -177,8 +185,13 @@ final class Thumbnails: @unchecked Sendable {
             toneMap.inputImage = image
             toneMap.sourceHeadroom = 4.9 // about 1,000 nits over a 203-nit white
             toneMap.targetHeadroom = 1
-            image = toneMap.outputImage ?? image
+            return toneMap.outputImage ?? image
         }
+        return image
+    }
+
+    private func render(_ picture: CVImageBuffer, _ info: TNStreamInfo) -> CGImage? {
+        let image = Self.standardRange(picture)
         let pixelAspect = info.sar_num > 0 && info.sar_den > 0 ? Double(info.sar_num) / Double(info.sar_den) : 1
         let scale = width / (image.extent.width * pixelAspect)
         let resize = CIFilter.lanczosScaleTransform()

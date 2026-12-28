@@ -3,7 +3,9 @@
 // never comes back after a pause.
 // TUNNEL_PROBE=subtitle-look, on testdata/p3-sdr-srt.mkv: font, colour, edge, box and height chosen in Settings show in
 // the film at once, and its last row in the Audio and Subtitles panel opens them. (TUNNEL_SHOTS=<folder> keeps a picture of
-// the Subtitles page.) Both work in a corner of the screen (TUNNEL_SLOT) while somebody uses the Mac.
+// the Subtitles page.)
+// TUNNEL_PROBE=pause, on testdata/episodes/Harbour Lights S01E01.mkv: the pause screen comes a while after a pause, says
+// what the library knows, leaves at a touch or as the film plays on, and speaks of the next episode once that plays. All work in a corner of the screen (TUNNEL_SLOT) while somebody uses the Mac.
 import AppKit
 import SwiftUI
 
@@ -110,7 +112,56 @@ extension SelfTest {
         check(here == ["Threat"] && abroad == ["Violence", "Fear"] && turkish == ["Violence", "Horror"] && none == nil
               && OpeningFacts.sentence(["Violence", "Strong Language"]) == "Violence, strong language",
               "what a film is rated for: \(OpeningFacts.sentence(here)); \(OpeningFacts.sentence(abroad)); \(OpeningFacts.sentence(turkish))")
+        // Which are for adults, for previews: by the viewer's country, else America's, else anyone's.
+        let adults = ["R", "US:R", "Rated R", "NC-17", "TV-MA", "18", "18+", "R18+", "FSK 18", "A", "21+", "III"], others = ["PG-13", "16", "TV-14", "FSK 12", "15+", "U/A 16+", "G", "12A", "M"]
+        check(adults.allSatisfy { AgeRating.isForAdults($0) == true } && others.allSatisfy { AgeRating.isForAdults($0) == false } && AgeRating.isForAdults("NR") == nil && AgeRating.isForAdults(nil) == nil,
+              "ratings for adults: \(adults.filter { AgeRating.isForAdults($0) != true } + others.filter { AgeRating.isForAdults($0) != false }) wrong")
+        func rated(_ countries: [String: String]) -> [String: Any] {
+            ["release_dates": ["results": countries.map { ["iso_3166_1": $0.key, "release_dates": [["certification": ""], ["certification": $0.value]]] }]]
+        }
+        let found = [rated(["IN": "", "US": "R"]), rated(["IN": "UA", "US": "R"]), rated(["DE": "18", "FR": "12"]), rated(["DE": "12"]), rated([:])]
+        check(found.map { TMDB.certification($0, kind: .movie, region: "IN") ?? "-" } == ["R", "UA", "-", "-", "-"]
+              && found.map { TMDB.forAdults($0, kind: .movie, region: "IN") } == [true, false, true, false, nil],
+              "a rating from here, else America; for adults if either says so, else if anyone does")
         for folder in added?.folders ?? [] { _ = try? added?.library.removeFolder(folder) } // the next run starts without it again
+        finish()
+    }
+
+    static func probePause(_ player: PlayerWindowController) async {
+        guard let delegate = NSApp.delegate as? AppDelegate else { return finish() }
+        func pause(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
+        /// How long until the pause screen is there; nil: it didn't come.
+        func comes(within seconds: Double) async -> Double? {
+            let from = Date()
+            while !player.model.showPauseScreen { if Date().timeIntervalSince(from) > seconds { return nil }; await pause(0.05) }
+            return Date().timeIntervalSince(from)
+        }
+        func told() -> String { player.model.story.map { "\($0.title) | \($0.episode ?? "-") | \($0.facts.joined(separator: ", ")) | \($0.plot ?? "-")" } ?? "nothing" }
+        guard let library = try? Library(path: LibraryModel.databaseURL.path), (try? library.addFolder(player.model.url.deletingLastPathComponent())) != nil else {
+            check(false, "a library to look in")
+            return finish()
+        }
+        let folders = ((try? library.knownFolders()) ?? []).map(\.id)
+        delegate.tellAbout(player.model.url, to: player.model, opening: false)
+        await pause(1)
+        check(told() == "Harbour Lights | S1 · E1  Low Tide | 2025, Drama | The keeper finds something the sea gave back.", "it knows what's on: \(told())")
+        check(await comes(within: 0.5) == nil, "not while the film plays")
+        player.model.togglePlay()
+        player.model.touch()
+        let came = await comes(within: 9) ?? 0
+        check((5.5...7.5).contains(came), String(format: "%.1f s after a pause it comes", came))
+        await pause(0.5)
+        check(!player.model.controlsVisible, "and the controls make way")
+        player.model.touch()
+        check(!player.model.showPauseScreen && player.model.controlsVisible, "a touch brings them back")
+        let again = await comes(within: 9)
+        player.model.togglePlay()
+        await pause(0.4)
+        check(again != nil && !player.model.showPauseScreen && player.model.isPlaying, "it comes again, and goes as the film plays on")
+        player.model.playNext(from: "the check")
+        await pause(2)
+        check(player.model.story?.episode == "S1 · E2" && player.model.story?.plot?.isEmpty == false, "the next episode has its own: \(told())")
+        for folder in folders { _ = try? library.removeFolder(folder) }
         finish()
     }
 

@@ -9,59 +9,6 @@ import CoreVideo
 import CTunnel
 import QuartzCore
 
-/// Not thread-safe. Hands out a film's pictures in order, the way `Session` gets them.
-private final class FilmReader {
-    private let demuxer: OpaquePointer
-    private let info: TNStreamInfo
-    private let format: CMVideoFormatDescription?
-    private let engine: PictureDecoder?
-    private let apple: AppleDecoder?
-    private let decoder: FrameSource
-    let whole: WholePictures?
-
-    /// `raw`: the pictures just as they were stored.
-    init?(_ path: String, raw: Bool) {
-        var handle: OpaquePointer?
-        guard tn_demuxer_open(path, &handle) == 0, let handle else { return nil }
-        demuxer = handle
-        let streams = (0..<tn_demuxer_stream_count(handle)).compactMap { index -> TNStreamInfo? in
-            var info = TNStreamInfo()
-            return tn_demuxer_stream_info(handle, index, &info) == 0 && info.kind == 1 ? info : nil
-        }
-        guard let info = streams.first else { return nil }
-        self.info = info
-        format = try? makeVideoFormat(info, dolbyVision: .off)
-        engine = format == nil ? try? PictureDecoder(handle, info) : nil
-        apple = format == nil ? nil : AppleDecoder(info)
-        guard let decoder: any FrameSource = engine ?? apple else { return nil }
-        whole = raw ? nil : WholePictures(decoder)
-        self.decoder = whole ?? decoder
-    }
-
-    deinit { tn_demuxer_close(demuxer) }
-
-    func next() -> DecodedFrame? {
-        while true {
-            switch decoder.next(after: nil, until: .infinity) {
-            case .frame(let frame): return frame
-            case .later: continue
-            case .wantsPackets: if decoder.isOver { return nil }
-            }
-            var packet = TNPacket()
-            guard tn_demuxer_read(demuxer, &packet) == 0 else { decoder.finish(); continue }
-            guard packet.stream_index == info.index else { continue }
-            if let engine { engine.send(from: demuxer); continue }
-            guard let format, let bytes = packet.data, let block = makeBlockBuffer(bytes, Int(packet.size)) else { continue }
-            var timing = CMSampleTimingInfo(duration: streamTime(packet.duration, info), presentationTimeStamp: streamTime(packet.pts, info),
-                                            decodeTimeStamp: streamTime(packet.dts, info))
-            var size = Int(packet.size), sample: CMSampleBuffer?
-            CMSampleBufferCreateReady(allocator: nil, dataBuffer: block, formatDescription: format, sampleCount: 1, sampleTimingEntryCount: 1,
-                                      sampleTimingArray: &timing, sampleSizeEntryCount: 1, sampleSizeArray: &size, sampleBufferOut: &sample)
-            if let sample { apple?.send(sample, fields: packet.fields) }
-        }
-    }
-}
-
 /// A picture's brightness: 8 bits a pixel, without the padding.
 private struct Plane {
     let width: Int, height: Int
@@ -126,7 +73,7 @@ private struct Plane {
     private(set) var rate = 25.0
 
     init?(_ path: String) {
-        guard let reader = FilmReader(path, raw: true) else { return nil }
+        guard let reader = SceneReader(path, raw: true) else { return nil }
         var times: [Double] = []
         while let frame = reader.next() { planes.append(Plane(frame.image, every: 8)); times.append(frame.pts.seconds) }
         guard let first = times.first, let last = times.last, planes.count > 2 else { return nil }
@@ -148,7 +95,7 @@ enum HalvesTest {
         let context = CIContext()
         var counts: [String] = []
         for (name, raw) in [("stored", true), ("made", false)] {
-            guard let reader = FilmReader(film, raw: raw) else { return "the film didn't open" }
+            guard let reader = SceneReader(film, raw: raw) else { return "the film didn't open" }
             var count = 0
             while let frame = reader.next() {
                 let file = folder.appending(path: String(format: "%@-%04d.png", name, count))
@@ -178,7 +125,7 @@ enum HalvesTest {
     }
 
     private static func compare(_ film: String, _ original: String) -> [(String, Bool)] {
-        guard let made = FilmReader(film, raw: false), let stored = FilmReader(film, raw: true), let reference = FilmReader(original, raw: true)
+        guard let made = SceneReader(film, raw: false), let stored = SceneReader(film, raw: true), let reference = SceneReader(original, raw: true)
         else { return [("the films opened", false)] }
         var originals: [(time: Double, plane: Plane)] = []
         var start: Double?

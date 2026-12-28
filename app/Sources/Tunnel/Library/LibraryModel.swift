@@ -148,6 +148,7 @@ final class LibraryModel {
     @ObservationIgnored private var peopleByID: [String: PersonInLibrary]?
     @ObservationIgnored private var playWhenBack: Int64?
     let pictures = CardPictures()
+    let previews = Previews()
 
     /// D30: TMDB fills in what the viewer's own files don't say, once they've switched it on.
     var tmdbOn = ViewerMemory.tmdbOn {
@@ -191,11 +192,13 @@ final class LibraryModel {
         // looked through again (only that drive: other disks, such as disk images, change nothing).
         watcher = DriveWatcher(mounted: { [weak self] volume in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.driveAppeared(volume) } }
-        }, unmounting: { [weak self] _ in
+        }, unmounting: { [weak self, work = previews.work] volume in
+            work.letGo(of: volume)
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MainActor.assumeIsolated { self?.reload() } }
         }, gone: { [weak self] in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.reload() } }
         })
+        previews.candidates = { [weak self] in self?.previewCandidates() ?? [] }
         newFiles = [NewFiles(box: box, network: false) { [weak self] in self?.reload() }, NewFiles(box: box, network: true) { [weak self] in self?.reload() }]
         box.run({ library in try library.refreshDrives() }) { [weak self] _ in self?.reload() }
         // Where the viewer stopped changes as they watch: Continue Watching follows, a moment later.
@@ -294,6 +297,7 @@ final class LibraryModel {
             }
             done?()
             fetchFromTMDB()
+            previews.goOn(after: 6)
         }
     }
 
@@ -664,11 +668,17 @@ final class LibraryModel {
                 button: "Remove") { [weak self] in self?.removeDrive(drive.id) }
     }
 
+    /// Items that left the library take their pictures and previews with them.
+    private func forgetPictures(_ ids: [Int64]) {
+        pictures.forget(ids)
+        previews.forget(ids)
+    }
+
     func removeFolder(_ id: Int64, then done: (@MainActor () -> Void)? = nil) {
         box.run({ library in try library.removeFolder(id) }) { [weak self] gone in
             guard let self else { return }
             Trace.note("library: removed a folder, with \(gone?.count ?? 0) items")
-            pictures.forget(gone ?? [])
+            forgetPictures(gone ?? [])
             reload(then: done)
         }
     }
@@ -677,7 +687,7 @@ final class LibraryModel {
         box.run({ library in try library.removeDrive(id) }) { [weak self] gone in
             guard let self else { return }
             Trace.note("library: removed a drive, with \(gone?.count ?? 0) items")
-            pictures.forget(gone ?? [])
+            forgetPictures(gone ?? [])
             reload(then: done)
         }
     }
@@ -701,7 +711,7 @@ final class LibraryModel {
             guard let self else { return }
             if let result {
                 Trace.note("library: \(result.report); \(result.gone.count) items left with the old folder")
-                pictures.forget(result.gone)
+                forgetPictures(result.gone)
             }
             activity = nil
             reload(then: done)
@@ -1139,7 +1149,7 @@ final class CardPictures {
         arts.totalCostLimit = 320 << 20
     }
 
-    static let folder: URL = {
+    nonisolated static let folder: URL = {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         let tests = ProcessInfo.processInfo.environment["TUNNEL_SELFTEST"] != nil
         return caches.appendingPathComponent("app.tunnel.Tunnel/\(tests ? "Pictures (tests\(ViewerMemory.testSpace))" : "Pictures")", isDirectory: true)

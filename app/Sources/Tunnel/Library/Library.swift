@@ -707,6 +707,10 @@ struct LibraryEntry: Identifiable, Equatable, Sendable {
     var certification: String?
     /// What age ratings warn about in it, where TMDB knows.
     var ratingNotes: [String] = []
+    /// Without a rating of its own: whether any country rates it for adults, where TMDB knows.
+    var adultsElsewhere: Bool?
+    /// Whether it's for adults only; nil when nobody says.
+    var forAdults: Bool? { AgeRating.isForAdults(certification) ?? adultsElsewhere }
     var poster: URL?
     var backdrop: URL?
     var thumb: URL?
@@ -843,6 +847,7 @@ extension Library {
         func kept(_ kind: String) -> URL? { pictures.contains(TMDB.pictureName(tmdb, kind)) ? TMDB.picture(tmdb, kind) : nil }
         entry.asksForMore = tmdb.source == nil && (tmdb.asked ?? 0) < TMDB.asks
         entry.ratingNotes = tmdb.ratingNotes ?? []
+        entry.adultsElsewhere = tmdb.forAdults
         if let episode = entry.episode {
             if entry.showPlot == nil { entry.showPlot = tmdb.overview }
             if entry.showPoster == nil { entry.showPoster = kept("poster") }

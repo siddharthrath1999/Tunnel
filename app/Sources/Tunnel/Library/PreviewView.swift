@@ -1,0 +1,188 @@
+// A title's silent preview over its still picture (D85): it fades in once the page has rested a moment, plays once
+// and fades back. Apple's player plays it, apart from Tunnel's own, which only ever plays films.
+import AVFoundation
+import SwiftUI
+
+extension EnvironmentValues {
+    /// A preview is playing behind these words: on Home they make room for it.
+    @Entry var previewIsPlaying = false
+}
+
+struct PreviewView: View {
+    let model: LibraryModel
+    /// The film or episode it's of (`LibraryModel.previewed`).
+    let entry: LibraryEntry
+    @Binding var isPlaying: Bool
+    /// The page is scrolled away from it: it waits.
+    let isAway: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilityPlayAnimatedImages) private var playsPictures
+    @State private var player: PreviewPlayer?
+    /// It has played since the page opened: once is enough.
+    @State private var hasPlayed: Int64?
+
+    /// How long a page rests before its picture starts to move, and how long the fade takes, in seconds.
+    static let rest = 1.2, fade = 0.9
+
+    var body: some View {
+        let clip = model.previews.mayPlay && !reduceMotion && !voiceOver && playsPictures ? model.previewClip(entry) : nil
+        ZStack {
+            if let player { PreviewSurface(player: player).opacity(isPlaying ? 1 : 0) }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onAppear { ask() }
+        .onChange(of: entry.id) { ask() }
+        .onChange(of: isAway) { player?.isAway = isAway }
+        .task(id: clip) { await play(clip) }
+        .onDisappear {
+            stop()
+            hasPlayed = nil
+        }
+    }
+
+    private func ask() {
+        guard !reduceMotion, !voiceOver, playsPictures else { return }
+        model.previews.want(entry, onHome: model.pages.isEmpty)
+    }
+
+    private func play(_ clip: Previews.Clip?) async {
+        if player != nil { // another one, or none any more: the still picture first
+            withAnimation(.easeOut(duration: 0.3)) { isPlaying = false }
+            try? await Task.sleep(for: .seconds(0.3))
+            stop()
+        }
+        guard let clip, hasPlayed != clip.id else { return }
+        try? await Task.sleep(for: .seconds(Self.rest))
+        while isAway, !Task.isCancelled { try? await Task.sleep(for: .seconds(0.3)) }
+        guard !Task.isCancelled else { return }
+        let player = PreviewPlayer(clip.url, length: clip.length)
+        self.player = player
+        guard await player.start() else {
+            if !Task.isCancelled { model.previews.isBroken(clip) }
+            return stop()
+        }
+        hasPlayed = clip.id
+        withAnimation(.easeInOut(duration: Self.fade)) { isPlaying = true }
+        await player.untilNearlyOver(Self.fade)
+        guard !Task.isCancelled else { return }
+        model.previews.played(clip)
+        withAnimation(.easeInOut(duration: Self.fade)) { isPlaying = false }
+        try? await Task.sleep(for: .seconds(Self.fade + 0.1))
+        if !Task.isCancelled { stop() }
+    }
+
+    private func stop() {
+        player?.stop()
+        player = nil
+        isPlaying = false
+    }
+}
+
+/// Plays one small film, once. It waits while its window can't be seen or the page is scrolled away.
+@MainActor
+final class PreviewPlayer {
+    let player = AVPlayer()
+    /// The one playing now, for the self-test.
+    private(set) static weak var current: PreviewPlayer?
+    let length: Double
+    private(set) var stopped = false
+    var isAway = false { didSet { follow() } }
+    var isHidden = false { didSet { follow() } }
+    private var started = false
+
+    init(_ url: URL, length: Double) {
+        self.length = length
+        let item = AVPlayerItem(url: url)
+        item.forwardPlaybackEndTime = CMTime(seconds: length, preferredTimescale: 600)
+        player.isMuted = true
+        player.actionAtItemEnd = .pause
+        player.preventsDisplaySleepDuringVideoPlayback = false
+        player.allowsExternalPlayback = false
+        player.replaceCurrentItem(with: item)
+        Self.current = self
+    }
+
+    /// Ready and playing; false when the file can't be played.
+    func start() async -> Bool {
+        for _ in 0..<100 {
+            guard !stopped, !Task.isCancelled else { return false }
+            switch player.currentItem?.status {
+            case .readyToPlay:
+                started = true
+                follow()
+                return true
+            case .failed: return false
+            default: try? await Task.sleep(for: .milliseconds(30))
+            }
+        }
+        return false
+    }
+
+    /// Returns when this many seconds are left of it, or it was stopped.
+    func untilNearlyOver(_ left: Double) async {
+        while !stopped, !Task.isCancelled, player.currentTime().seconds < length - left {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+    }
+
+    func stop() {
+        stopped = true
+        player.pause()
+        player.replaceCurrentItem(with: nil)
+    }
+
+    private func follow() {
+        guard started, !stopped else { return }
+        if isAway || isHidden { player.pause() } else { player.play() }
+    }
+}
+
+private struct PreviewSurface: NSViewRepresentable {
+    let player: PreviewPlayer
+
+    func makeNSView(context: Context) -> Surface { Surface(player) }
+    func updateNSView(_ view: Surface, context: Context) {}
+
+    final class Surface: NSView {
+        private let preview: PreviewPlayer
+        private let picture: AVPlayerLayer
+        private var observer: NSObjectProtocol?
+
+        init(_ preview: PreviewPlayer) {
+            self.preview = preview
+            picture = AVPlayerLayer(player: preview.player)
+            super.init(frame: .zero)
+            wantsLayer = true
+            picture.videoGravity = .resizeAspectFill
+            layer?.masksToBounds = true
+            layer?.addSublayer(picture)
+        }
+
+        required init?(coder: NSCoder) { fatalError("not used") }
+
+        override func layout() {
+            super.layout()
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            picture.frame = bounds
+            CATransaction.commit()
+        }
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            observer.map(NotificationCenter.default.removeObserver)
+            observer = nil
+            guard let window else { return preview.isHidden = true }
+            observer = NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.look() }
+            }
+            look()
+        }
+
+        private func look() { preview.isHidden = window?.occlusionState.contains(.visible) != true && !SelfTest.inCorner }
+    }
+}

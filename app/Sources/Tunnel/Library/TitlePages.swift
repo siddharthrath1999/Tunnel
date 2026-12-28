@@ -86,7 +86,7 @@ struct TitleFacts: View {
         return HStack(spacing: 12) {
             if let score = entry.info.scores.first { ScoreText(score: score) }
             if !parts.isEmpty { Text(parts.joined(separator: " · ")) }
-            if let certification = entry.certification { Boxed(text: certification).accessibilityLabel("Rated \(certification)") }
+            if let certification = AgeRating.plain(entry.certification) { Boxed(text: certification).accessibilityLabel("Rated \(certification)") }
             if in4K { Boxed(text: "4K") }
         }
         .lineLimit(1)
@@ -398,7 +398,7 @@ private struct PersonPicture: View {
                     Color.clear.overlay(alignment: .top) { Image(nsImage: photo).resizable().aspectRatio(contentMode: .fill) }.transition(.opacity)
                 } else {
                     GeometryReader { box in
-                        Text(initials).font(.system(size: box.size.width * 0.32, weight: .medium)).foregroundStyle(.white.opacity(0.45))
+                        Text(credit.initials).font(.system(size: box.size.width * 0.32, weight: .medium)).foregroundStyle(.white.opacity(0.45))
                             .frame(width: box.size.width, height: box.size.height)
                     }
                 }
@@ -408,11 +408,6 @@ private struct PersonPicture: View {
                 let found = await model.pictures.art("person-" + credit.id, from: credit.picture, longestSide: 280)
                 withAnimation(.easeOut(duration: 0.2)) { photo = found }
             }
-    }
-
-    private var initials: String {
-        let words = credit.name.split(separator: " ")
-        return [words.first, words.count > 1 ? words.last : nil].compactMap { $0?.first.map(String.init) }.joined()
     }
 }
 

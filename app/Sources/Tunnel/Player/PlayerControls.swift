@@ -22,7 +22,7 @@ struct PlayerOverlay: View {
         ZStack {
             Shade(visible: controls || model.notice != nil)
             if let facts = preview.opening ?? model.openingFacts { OpeningCard(facts: facts, shown: preview.opening != nil || model.showsOpeningCard) }
-            if paused { PauseScreen(model: model).transition(.opacity) }
+            if paused { PauseScreen(model: model, story: preview.story).transition(.opacity) }
             if let notice = model.notice { NoticeCard(notice: notice).transition(.moving(.opacity.combined(with: .scale(scale: 0.96)), reduced: reduceMotion)) }
             if (model.loading || preview.loading) && !ended {
                 LoadingLight(still: rendering == .drawn).transition(.opacity)
@@ -269,40 +269,6 @@ private struct ResumeOffer: View {
             .tunnelGlass(.regular, in: Capsule())
             .transition(.moving(.move(edge: .bottom).combined(with: .opacity), reduced: reduceMotion))
         }
-    }
-}
-
-/// After a while paused and untouched: the title over a dimmed picture.
-private struct PauseScreen: View {
-    @Bindable var model: PlayerModel
-
-    var body: some View {
-        ZStack(alignment: .leading) {
-            LinearGradient(colors: [.black.opacity(0.8), .black.opacity(0.45), .black.opacity(0.15)],
-                           startPoint: .leading, endPoint: .trailing)
-            VStack(alignment: .leading, spacing: 10) {
-                Text("PAUSED")
-                    .font(.system(size: 13, weight: .semibold))
-                    .tracking(2.5)
-                    .foregroundStyle(.white.opacity(0.65))
-                Text(model.title)
-                    .font(.system(size: 48, weight: .bold))
-                    .lineLimit(2)
-                if let detail = model.detail {
-                    Text(detail).font(.system(size: 19, weight: .medium)).foregroundStyle(.white.opacity(0.85))
-                }
-                TimelineView(.periodic(from: .now, by: 5)) { _ in
-                    Text("\(timeText(model.shownTime)) of \(timeText(model.duration)) · \(endsAtText(remaining: (model.duration - model.shownTime) / model.speed))")
-                }
-                    .font(.system(size: 15, weight: .medium).monospacedDigit())
-                    .foregroundStyle(.white.opacity(0.62))
-                    .padding(.top, 4)
-            }
-            .foregroundStyle(.white)
-            .frame(maxWidth: 640, alignment: .leading)
-            .padding(.leading, 72)
-        }
-        .allowsHitTesting(false)
     }
 }
 

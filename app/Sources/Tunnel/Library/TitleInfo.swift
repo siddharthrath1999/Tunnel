@@ -22,6 +22,12 @@ struct Credit: Identifiable, Hashable, Sendable {
     let picture: URL?
     /// The same person in every title: TMDB's number, else the name.
     let id: String
+
+    /// For someone without a photo.
+    var initials: String {
+        let words = name.split(separator: " ")
+        return [words.first, words.count > 1 ? words.last : nil].compactMap { $0?.first.map(String.init) }.joined()
+    }
 }
 
 /// One site's score: "IMDb 8.3".

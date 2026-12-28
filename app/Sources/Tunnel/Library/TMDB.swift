@@ -64,6 +64,8 @@ enum TMDB {
         var stories: [String: String]? = nil
         /// What age ratings warn about in it ("violence"), where TMDB knows (1.5, D84).
         var ratingNotes: [String]? = nil
+        /// Whether it's for adults only, for previews (1.5, D85). Nil: nobody says.
+        var forAdults: Bool? = nil
 
         /// A score a few people gave says little.
         var trustedScore: Double? { (votes ?? 0) >= 10 ? score.flatMap { $0 > 0 ? $0 : nil } : nil }
@@ -198,6 +200,7 @@ enum TMDB {
                               posterPath: info["poster_path"] as? String,
                               backdropPath: info["backdrop_path"] as? String)
         details.ratingNotes = ratingNotes(info, kind: kind)
+        details.forAdults = forAdults(info, kind: kind)
         if kind == .movie { details.sceneAfterCredits = sceneAfterCredits(info) }
         details.asked = asks
         (details.score, details.votes) = (info["vote_average"] as? Double, info["vote_count"] as? Int)
@@ -327,16 +330,29 @@ enum TMDB {
         (value as? String).flatMap { $0.count >= 4 ? Int($0.prefix(4)) : nil }
     }
 
-    private static func certification(_ info: [String: Any], kind: Kind) -> String? {
-        if kind == .movie {
-            let countries = ((info["release_dates"] as? [String: Any])?["results"] as? [[String: Any]]) ?? []
-            let here = countries.first { $0["iso_3166_1"] as? String == region } ?? countries.first { $0["iso_3166_1"] as? String == "US" }
-            let dates = (here?["release_dates"] as? [[String: Any]]) ?? []
-            return dates.compactMap { $0["certification"] as? String }.first { !$0.isEmpty }
+    /// The age rating in the viewer's country, else the American one (countries are often listed without theirs).
+    static func certification(_ info: [String: Any], kind: Kind, region: String = region) -> String? {
+        let ratings = ratings(info, kind: kind)
+        return ratings[region] ?? ratings["US"]
+    }
+
+    /// Whether it's for adults only (AgeRating): as its rating says, or without one, as any other country does.
+    static func forAdults(_ info: [String: Any], kind: Kind, region: String = region) -> Bool? {
+        let ratings = ratings(info, kind: kind)
+        if let known = ratings[region] ?? ratings["US"] { return AgeRating.isForAdults(known) }
+        return ratings.isEmpty ? nil : ratings.values.contains { AgeRating.isForAdults($0) == true }
+    }
+
+    /// The age ratings TMDB knows, by country.
+    private static func ratings(_ info: [String: Any], kind: Kind) -> [String: String] {
+        let countries = ((info[kind == .movie ? "release_dates" : "content_ratings"] as? [String: Any])?["results"] as? [[String: Any]]) ?? []
+        var byCountry: [String: String] = [:]
+        for country in countries {
+            let said = kind == .movie ? ((country["release_dates"] as? [[String: Any]]) ?? []).compactMap { $0["certification"] as? String }
+                : [country["rating"] as? String].compactMap { $0 }
+            if let code = country["iso_3166_1"] as? String, let rating = said.first(where: { !$0.isEmpty }) { byCountry[code] = rating }
         }
-        let ratings = ((info["content_ratings"] as? [String: Any])?["results"] as? [[String: Any]]) ?? []
-        let here = ratings.first { $0["iso_3166_1"] as? String == region } ?? ratings.first { $0["iso_3166_1"] as? String == "US" }
-        return (here?["rating"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        return byCountry
     }
 
     /// What the film or show is rated for, in the words of the viewer's country's board, else of one that

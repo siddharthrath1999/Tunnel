@@ -66,10 +66,16 @@ final class Preferences {
     /// and when one of the library's drives is plugged in.
     var lookWhenConnected = true { didSet { save("lookWhenConnected", lookWhenConnected) } }
 
+    /// Silent previews play on Home and on films' and shows' pages (Previews.swift).
+    var previews = true { didSet { save("previews", previews) } }
+    /// Also for films and shows rated for adults (AgeRating.isForAdults).
+    var adultPreviews = false { didSet { save("adultPreviews", adultPreviews) } }
+
     /// Every key kept here, for resetting the self-test's store.
     static let keys = ["resume", "skipIntros", "playNextEpisode", "upNextCountdown", "skipSeconds", "openFullScreen",
                        "openingCard", "subtitleLanguage", "subtitleSDH", "subtitleSize", "subtitleFont", "subtitleBold",
-                       "subtitleColour", "subtitleEdge", "subtitleBox", "subtitleHeight", "audioLanguage", "lookWhenConnected"]
+                       "subtitleColour", "subtitleEdge", "subtitleBox", "subtitleHeight", "audioLanguage", "lookWhenConnected",
+                       "previews", "adultPreviews"]
 
     @ObservationIgnored private var loading = false
 
@@ -100,6 +106,8 @@ final class Preferences {
         subtitleHeight = min(SubtitleLook.heights.upperBound, max(SubtitleLook.heights.lowerBound, height))
         audioLanguage = d.string(forKey: "audioLanguage")
         lookWhenConnected = d.object(forKey: "lookWhenConnected") as? Bool ?? true
+        previews = d.object(forKey: "previews") as? Bool ?? true
+        adultPreviews = d.bool(forKey: "adultPreviews")
     }
 
     private func save(_ key: String, _ value: Any?) {

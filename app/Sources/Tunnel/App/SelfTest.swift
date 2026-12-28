@@ -624,6 +624,7 @@ enum SelfTest {
         if environment["TUNNEL_PROBE"] == "episodes" { return probeEpisodes(player) }
         if environment["TUNNEL_PROBE"] == "credits" { return probeCredits(player) }
         if environment["TUNNEL_PROBE"] == "credits-look" { return probeCreditsLook(player) }
+        if environment["TUNNEL_PROBE"] == "pause" { return after(1.5) { Task { await probePause(player) } } }
         if environment["TUNNEL_PROBE"] == "menu" { return probeMenu(player) }
         if environment["TUNNEL_PROBE"] == "said" { return after(1) { Task { await probeSaid(player) } } }
         if environment["TUNNEL_PROBE"] == "closes" { return probeCloses(player) }
@@ -679,6 +680,10 @@ enum SelfTest {
             return
         }
         if let folder = environment["TUNNEL_SNAPSHOT_DIR"], let frame = environment["TUNNEL_SNAPSHOT_FRAME"] {
+            if let stories = environment["TUNNEL_SNAPSHOT_STORIES"] {
+                after(1) { Task { await pauseScreens(model, of: URL(fileURLWithPath: stories), frame: URL(fileURLWithPath: frame), to: URL(fileURLWithPath: folder)) } }
+                return
+            }
             after(2) { snapshot(model, frame: URL(fileURLWithPath: frame), to: URL(fileURLWithPath: folder)) }
             after(5) { NSApp.terminate(nil) }
             return
@@ -1196,6 +1201,7 @@ enum SelfTest {
         let database = LibraryModel.databaseURL.path
         for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: database + suffix) }
         try? FileManager.default.removeItem(at: CardPictures.folder)
+        try? FileManager.default.removeItem(at: Previews.folder)
     }
 
     /// TUNNEL_SELFTEST=library, with no film: the first-run screen; adding testdata/library/Films and
@@ -1682,6 +1688,7 @@ enum SelfTest {
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "updates" { return UpdatesTest.run(controller) }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "whatsnew" { WhatsNewTest.run() }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "keys" { KeysTest.run(controller) }
+            if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "previews" { Task { await PreviewTest.run(controller) } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "mouse" { MouseTest.run(controller) }
             guard let image = ProcessInfo.processInfo.environment["TUNNEL_DEMO_AWAY"] else { return }
             let attached = hdiutil(["attach", "-nobrowse", "-readonly", image])
@@ -1733,7 +1740,11 @@ enum SelfTest {
             }
             case "settings":
                 (NSApp.delegate as? AppDelegate)?.showSettings(nil)
-                after(0.5) { NSApp.windows.compactMap { $0.windowController as? SettingsWindowController }.first?.show(tab: parts[1]) }
+                after(0.5) {
+                    guard let settings = NSApp.windows.compactMap({ $0.windowController as? SettingsWindowController }).first else { return }
+                    settings.show(tab: parts[1])
+                    if inCorner, let window = settings.window { takeCorner(window, size: window.frame.size) }
+                }
             case "person": if let person = model.people(named: parts[1]).first { model.pages = [.person(person.credit.id)] }
             default: break
             }
@@ -2095,14 +2106,19 @@ enum SelfTest {
     /// corner of the screen, above everything else (TUNNEL_SLOT, 0 to 3), another app's full-screen
     /// window too. They're all but see-through and let every click by, so they're in nobody's way.
     static func takeCorner(_ player: PlayerWindowController) {
-        guard let window = player.window, let slot = Int(ProcessInfo.processInfo.environment["TUNNEL_SLOT"] ?? ""),
-              let screen = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame else { return }
         // (TUNNEL_SLOT_WIDTH: a window as big as people have, for the checks that work the controls.)
         let width = Double(ProcessInfo.processInfo.environment["TUNNEL_SLOT_WIDTH"] ?? "") ?? 480
-        let size = NSSize(width: width, height: width * 9 / 16)
+        if let window = player.window { takeCorner(window, size: NSSize(width: width, height: width * 9 / 16)) }
+    }
+
+    static func takeCorner(_ window: NSWindow, size: NSSize) {
+        guard let slot = Int(ProcessInfo.processInfo.environment["TUNNEL_SLOT"] ?? ""),
+              let screen = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame else { return }
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-        window.level = .floating
-        window.alphaValue = 0.02
+        // (TUNNEL_BEHIND=1: whole, but under every other window: for pictures of it in its real colours.)
+        let behind = ProcessInfo.processInfo.environment["TUNNEL_BEHIND"] != nil
+        window.level = behind ? NSWindow.Level(Int(CGWindowLevelForKey(.desktopIconWindow)) + 1) : .floating
+        window.alphaValue = behind ? 1 : 0.02
         window.ignoresMouseEvents = true
         window.setFrame(NSRect(x: slot % 2 == 0 ? screen.minX : screen.maxX - size.width,
                                y: slot / 2 == 0 ? screen.minY : screen.maxY - size.height, width: size.width, height: size.height), display: true)
@@ -2852,6 +2868,38 @@ enum SelfTest {
                 }
                 walk(frame, 0)
                 NSApp.terminate(nil)
+            }
+        }
+    }
+
+    /// TUNNEL_SNAPSHOT_STORIES=<folder of films and shows>, with the two below: the pause screen for each of them, in
+    /// three sizes of window, and for one with a long story and no artwork.
+    static func pauseScreens(_ model: PlayerModel, of folder: URL, frame: URL, to pictures: URL) async {
+        defer { NSApp.terminate(nil) }
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("tunnel-stories-\(ProcessInfo.processInfo.processIdentifier).sqlite")
+        defer { for end in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: file.path + end) } }
+        guard let image = NSImage(contentsOf: frame), let library = try? Library(path: file.path), (try? library.addFolder(folder)) != nil,
+              let entries = try? library.entries() else { return print("qa: no library of stories") }
+        var stories: [FilmStory] = [], seen = Set<String>()
+        for entry in entries where seen.insert(entry.title).inserted {
+            var story = FilmStory(entry)
+            await story.readPictures(of: entry, from: CardPictures())
+            stories.append(story)
+        }
+        if var long = stories.first(where: { $0.episode == nil }) {
+            (long.title, long.lettering) = ("The Unlikely and Entirely True Adventures of a Film With a Long Name", nil)
+            long.plot = Array(repeating: long.plot ?? "", count: 6).joined(separator: " ")
+            stories.append(long)
+        }
+        (model.opening, model.openingFacts) = (.done, nil) // (the opening card is long gone by then)
+        for story in stories {
+            for (width, height) in [(1280.0, 720.0), (1512, 632), (700, 394), (1000, 430)] {
+                write(ZStack {
+                    Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
+                    PlayerOverlay(model: model)
+                }.frame(width: width, height: height).clipped().environment(\.glassRendering, .drawn)
+                    .environment(\.overlayPreview, OverlayPreview(pauseScreen: true, story: story)),
+                      to: pictures.appendingPathComponent("pause-\(story.title.prefix(20))-\(Int(width)).png"))
             }
         }
     }

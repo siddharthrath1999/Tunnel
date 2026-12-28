@@ -295,6 +295,12 @@ private struct LibrarySettings: View {
                 Note("A film copied into one of these folders, or on a drive you plug in, joins your library on its own. Removing a folder or drive takes its films out of Tunnel, never off your disk. Tunnel never moves, changes or deletes a file.")
             }
             Section {
+                Toggle("Play silent previews", isOn: $prefs.previews)
+                Toggle("Also for films and shows rated for adults", isOn: $prefs.adultPreviews).disabled(!prefs.previews)
+            } footer: {
+                Note("A few moments from early in a film play behind its name, without sound, on Home and on its page. Tunnel makes them on this Mac from your own file, never shows what you haven’t reached yet once you’ve started it, and keeps at most 1 GB of them.")
+            }
+            Section {
                 LabeledContent {
                     Button("Put Them Back") { library.unhideAll() }.disabled(library.hiddenCount == 0)
                 } label: {
@@ -312,7 +318,7 @@ private struct LibrarySettings: View {
         }
         .formStyle(.grouped)
         // As tall as its folders need, up to a point: then the list scrolls.
-        .frame(width: 600, height: min(660, 372 + 52 * CGFloat(max(1, folders.count))))
+        .frame(width: 600, height: min(700, 530 + 52 * CGFloat(max(1, folders.count))))
     }
 }
 

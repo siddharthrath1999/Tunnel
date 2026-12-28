@@ -21,6 +21,8 @@ struct OverlayPreview {
     var scrubFraction: Double?
     var volumeOpen = false
     var pauseScreen = false
+    /// What the pause screen says, in place of what the library knows.
+    var story: FilmStory?
     var endScreen = false
     var pulse: Pulse?
     var resumeFrom: Double?

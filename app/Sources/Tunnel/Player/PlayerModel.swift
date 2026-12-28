@@ -158,8 +158,10 @@ final class PlayerModel {
     /// The time under the pointer on the timeline, and the picture there.
     private(set) var previewTime: Double?
     private(set) var previewImage: CGImage?
-    /// After a while paused and untouched: the title over a dimmed picture.
+    /// After a while paused and untouched: what's on, over a dimmed picture (PauseScreen.swift).
     private(set) var showPauseScreen = false
+    /// What the library knows about the film, for that screen.
+    var story: FilmStory?
     /// The age rating and a few facts, once as the film starts (OpeningCard.swift). An episode that
     /// follows another in the same window has none: its card was the first one's.
     var opening = Opening.done

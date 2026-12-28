@@ -28,13 +28,9 @@ struct OpeningFacts: Equatable, Sendable {
         return words.prefix(1).uppercased() + words.dropFirst()
     }
 
-    /// A rating as its country writes it ("R", "TV-MA", "16", "FSK 12") or as an NFO file does ("US:R",
-    /// "Rated PG-13"), in words. Nil for one that says it has none.
+    /// A rating (AgeRating) in words. Nil for one that says it has none.
     static func rating(_ certification: String?) -> String? {
-        var text = (certification ?? "").components(separatedBy: " / ")[0].trimmingCharacters(in: .whitespaces)
-        text = text.replacingOccurrences(of: #"^[A-Za-z]{2}:\s*"#, with: "", options: .regularExpression)
-        text = text.replacingOccurrences(of: #"^rated\s+"#, with: "", options: [.regularExpression, .caseInsensitive])
-        guard !text.isEmpty, text.count <= 16, !["nr", "not rated", "unrated", "ur", "n/a", "none", "exempt"].contains(text.lowercased()) else { return nil }
+        guard let text = AgeRating.plain(certification) else { return nil }
         if let age = Int(text) { return age == 0 ? "For all ages" : "Rated \(age)+" }
         return "Rated \(text)"
     }

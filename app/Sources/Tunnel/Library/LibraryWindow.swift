@@ -334,9 +334,7 @@ private struct HomeView: View {
                         TitleArt(model: model, entry: entry)
                         TitleFacts(entry: entry)
                         if let detail = entry.episode == nil ? nil : facts(entry) { Text(detail).font(.title3.weight(.medium)).lineLimit(1) }
-                        if let plot = entry.episode == nil ? entry.plot : entry.showPlot {
-                            Text(plot).font(.body).foregroundStyle(.white.opacity(0.78)).lineLimit(3).frame(maxWidth: 560, alignment: .leading)
-                        }
+                        if let plot = entry.episode == nil ? entry.plot : entry.showPlot { HomePlot(text: plot) }
                         PlayButtons(model: model, entry: entry, page: page(of: entry))
                     }
                     .id(pageTop)
@@ -388,6 +386,8 @@ struct HeroHeader<Words: View>: View {
     @State private var shown = false
     /// The softened copy is made once the page has opened: it's unseen until the page scrolls.
     @State private var softReady = false
+    @State private var previewPlays = false
+    @State private var isAway = false
 
     init(model: LibraryModel, entry: LibraryEntry, key: String, source: URL?, poster: URL? = nil, @ViewBuilder words: @escaping () -> Words) {
         self.model = model
@@ -408,6 +408,7 @@ struct HeroHeader<Words: View>: View {
                 .overlay {
                     ZStack {
                         Backdrop(model: model, entry: entry, key: key, source: source)
+                        PreviewView(model: model, entry: model.previewed(entry), isPlaying: $previewPlays, isAway: isAway)
                         if !still, softReady {
                             Backdrop(model: model, entry: entry, key: key, source: source)
                                 .blur(radius: 26, opaque: true)
@@ -435,6 +436,7 @@ struct HeroHeader<Words: View>: View {
                         .transition(.opacity)
                 }
                 VStack(alignment: .leading, spacing: 10) { words() }
+                    .environment(\.previewIsPlaying, previewPlays)
                     .foregroundStyle(.white)
                     .frame(maxWidth: 660, alignment: .leading)
             }
@@ -445,6 +447,7 @@ struct HeroHeader<Words: View>: View {
         }
         .containerRelativeFrame(.vertical) { height, _ in min(max(height * 0.62, 380), 640) }
         .frame(maxWidth: .infinity)
+        .onScrollVisibilityChange(threshold: 0.55) { isAway = !$0 }
         .onAppear { withAnimation(.easeOut(duration: still ? 0.25 : 0.55)) { shown = true } }
         .task {
             try? await Task.sleep(for: .milliseconds(800))
@@ -454,6 +457,19 @@ struct HeroHeader<Words: View>: View {
             guard let poster else { return }
             let image = await model.pictures.art(key + "-poster", from: poster, longestSide: 720)
             withAnimation(.easeOut(duration: 0.25)) { posterArt = image }
+        }
+    }
+}
+
+/// The story in Home's banner: it steps aside while a preview plays, and the title settles down in its place.
+private struct HomePlot: View {
+    let text: String
+    @Environment(\.previewIsPlaying) private var previewIsPlaying
+
+    var body: some View {
+        if !previewIsPlaying {
+            Text(text).font(.body).foregroundStyle(.white.opacity(0.78)).lineLimit(3).frame(maxWidth: 560, alignment: .leading)
+                .transition(.opacity)
         }
     }
 }

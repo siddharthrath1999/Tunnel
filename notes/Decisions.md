@@ -2,6 +2,22 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D85 · A richer pause screen, and silent previews made from the films themselves
+28 Dec 2026 · Design. The next two pieces of 1.5, from the owner's list, after Netflix. **It replaces D75's "no autoplay".**
+
+- **The pause screen** (six seconds after a pause) now shows the title as its posters write it, year, genres and rating, the story and the first five of the cast with their photos. A film the library doesn't know shows its name and the time, and a small window leaves out story and cast.
+- **Previews:** about twenty seconds of silent scenes behind the title, on Home's banner and on a film's or show's page. They start once the page has rested a moment, play once, and give way to the still picture. On Home the story steps aside meanwhile; title and buttons don't move.
+- **Made by Tunnel, on this Mac, from the viewer's own file.** Nothing is fetched, nothing leaves the Mac. Trailers from YouTube were ruled out: not ours to play as a background, a request to Google each time, and often gone.
+- **How one is made** (`PreviewMaker.swift`): up to sixty stills from the first 4% to 40% of the film; Apple's Vision says which look good and where faces are; the best from each stretch; each grown to the unbroken shot it's in, so it starts and ends where the film cuts; black bars cut off, HDR brought into standard range. Seven films took 7 to 15 seconds each and gave 5 to 11 MB.
+- **Nothing is given away.** Never past the first 40%. Once a film is started, only scenes already watched play, and with fewer than two of those the picture stays still. A show uses the episode under way or the last one watched, never the next.
+- **Films for adults stay still** (R, NC-17, TV-MA, India's A, any rating of 18 and up) unless switched on in Settings, and none is made for them. Without a rating from the viewer's country, America's counts, then anybody's. **A film nobody has rated does play.**
+- **Light:** Apple's own player plays the small film, apart from Tunnel's engine: about 2.5% of one processor core. They're made one at a time at low priority, never while a film is open, ahead of time only on mains power, and not at all in Low Power Mode or on a hot Mac. An ejected drive gets its file back at once. At most 1 GB is kept, the longest unplayed go first, and none is made with under 5 GB free.
+- **On a network drive** a film gets one only when its own page is opened.
+- **Still pictures only** with Reduce Motion, VoiceOver, or macOS's switch for moving pictures off; for films under two minutes; and for Dolby Vision profile 5, which has no standard picture underneath.
+- **Settings > Library** has the two switches. Turning previews off deletes them.
+- **Checked** in a test window in a corner, on Blender Studio's films: 21 checks of the rules above (`TUNNEL_PROBE=previews`) and 7 of the pause screen (`TUNNEL_PROBE=pause`).
+- **Then once, all of it that runs beside the owner:** the player's suite, subtitles, sound, damaged films and TV recordings, with nothing failing. **Not tested yet:** the library's own checks, its mouse check and smooth playback, which need the owner's screen; previews from a real network drive; and what they do to battery.
+
 ### D84 · The opening card, and subtitles that look the way you like
 28 Dec 2026 · Design. The first two pieces of 1.5, from the owner's list; the subtitles were also asked for by a viewer ([#16](https://github.com/siddharthrath1999/Tunnel/issues/16)).
 

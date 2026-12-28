@@ -3,7 +3,8 @@
 # site/assets/shots (Home, Films, a film's page, a show's page) and What's New's moving ones in
 # site/assets/library, over the demo library of made-up films, and for some Blender Studio's open films
 # (scripts/fetch-open-films.sh). Names: shots (stills of Home, a film's page and a show's), keys (with
-# Films), away (a drive that's been unplugged), titles, updates, posters, previews, opening and pause.
+# Films), away (a drive that's been unplugged), titles, updates, posters, previews, opening, pause, clouds
+# (films in a pretend Google Drive), nas (connecting to a made-up one) and link (Open Web Link).
 #
 #   scripts/build-app.sh && scripts/make-demo-library.sh && scripts/make-library-pictures.sh [name...]
 #
@@ -37,6 +38,7 @@ JOBS=()
 film() { # film <name> <seconds> <page> <tour>: the window, from the tour's start, in $FILMED/<name>.mov
   for _ in 1 2 3; do
     take "$@"
+    [[ "$1" != nas && "$1" != link ]] || return 0
     grep -q "took the keyboard" "$WORK/$1.log" || return 0
     echo "$1: another window came in front, so it's filmed again" >&2
   done
@@ -123,6 +125,19 @@ DEMO="$WORK/DemoFilms" clip previews 11 home 3.4 "preview:Sprite_Fright section:
 DEMO="$WORK/DemoFilms" clip opening 9 home 4.2 "play:Spring seek:58 wait:1 | card wait:10"
 # Paused, and left alone for six seconds.
 clip pause 11 home 9 "play:Paper_Moons seek:1800 wait:8 | wait:0.8 pause wait:12"
+# Some of the films are in a pretend Google Drive: its icon on their posters, its name inside one, and its own page.
+if want clouds; then
+  cloud="$WORK/cloud/GoogleDrive-anna@example.com/My Drive"
+  rm -rf "${WORK:?}/cloud" && mkdir -p "$cloud/Films"
+  cp -R "$WORK/Demo/Films/Midnight Ferry (2026)" "$WORK/Demo/Films/Paper Moons (2024)" "$WORK/Demo/Films/Signal Fires (2022)" "$cloud/Films/"
+  rsync -a --delete --exclude "Midnight Ferry (2026)" --exclude "Paper Moons (2024)" --exclude "Signal Fires (2022)" "$WORK/Demo/" "$WORK/DemoCloud/"
+  export TUNNEL_CLOUD="$WORK/cloud" TUNNEL_DEMO_MORE="$cloud/Films"
+  DEMO="$WORK/DemoCloud" clip clouds 11 movies 3.8 "wait:1.4 open:Paper_Moons wait:3 leave wait:0.8 drive:Google_Drive wait:6"
+  unset TUNNEL_CLOUD TUNNEL_DEMO_MORE
+fi
+# (These two open a window over the library's, which has the keyboard then.)
+clip nas 9 home 5 "wait:1 nas wait:3 connect:Living_Room_NAS wait:6"
+clip link 8 home 5 "wait:1 link:https://media.example.com/films/Northbound.mkv wait:7"
 for job in ${JOBS[@]+"${JOBS[@]}"}; do wait "$job"; done
 rm -f "${FILMED:?}"/*.mov
 

@@ -32,6 +32,15 @@ struct NetworkDrive: Equatable, Sendable {
         return all().filter { path == $0.path || path.hasPrefix($0.path + "/") }.max { $0.path.count < $1.path.count }
     }
 
+    /// The ones connected from this server, or this folder of it.
+    static func within(_ address: URL) -> [NetworkDrive] {
+        guard let host = address.host(percentEncoded: false) else { return [] }
+        let place = host + (address.port.map { ":\($0)" } ?? ""), shared = address.path()
+        let known = address.scheme == "nfs" ? read(place + ":" + (shared.isEmpty ? "/" : shared), kind: "nfs") : read("//" + place + shared, kind: address.scheme == "afp" ? "afpfs" : "smbfs")
+        let wanted = known.address.hasSuffix("/") ? String(known.address.dropLast()) : known.address
+        return all().filter { $0.address == wanted || $0.address.hasPrefix(wanted + "/") }
+    }
+
     /// (Also mounted elsewhere, it's another connection to it.)
     var isConnected: Bool { Self.all().contains { $0.address == address && $0.path == path } }
     /// (`URL(fileURLWithPath:)` looks at the disk to see whether it's a folder.)
@@ -299,11 +308,40 @@ enum NetworkConnection {
         if status != 0 { report(status) }
     }
 
-    private static func words(for status: Int32, name: String) -> String? {
+    /// Connects to a server the viewer named ("smb://nas.local"), or a folder it shares ("smb://nas/Films"), with
+    /// macOS's own windows for the password and the choice of folder. Calls back with why it didn't, or where the
+    /// shared folders are on this Mac. (Neither: the viewer pressed Cancel.)
+    static func open(_ address: URL, name: String, then done: @escaping @Sendable @MainActor (_ problem: String?, _ places: [String]) -> Void) {
+        let report: @Sendable (Int32, [String]) -> Void = { status, places in
+            Trace.note("connecting to a server: \(status), \(places.count) places")
+            // (One that was connected already may not be named; perhaps by another address: then it's among all the drives.)
+            var there = places
+            if there.isEmpty, status == 0 || status == EEXIST { there = NetworkDrive.within(address).map(\.path) }
+            if there.isEmpty, status == 0 || status == EEXIST { there = ["/Volumes"] }
+            let nobody = status == ENOENT && address.path().count < 2 // (no folder was asked for: it's the server that isn't there)
+            let problem = there.isEmpty ? words(for: nobody ? EHOSTUNREACH : status, name: name, asked: true) : nil
+            DispatchQueue.main.async { [there] in MainActor.assumeIsolated { done(problem, there) } }
+        }
+        if let standIn {
+            DispatchQueue.global().async { report(standIn(address.absoluteString), []) }
+            return
+        }
+        let how = NSMutableDictionary(dictionary: [kNAUIOptionKey: kNAUIOptionAllowUI])
+        var request: AsyncRequestID?
+        let status = NetFSMountURLAsync(address as CFURL, nil, nil, nil, how, nil, &request, .global()) { status, _, places in
+            report(status, places as? [String] ?? [])
+        }
+        if status != 0 { report(status, []) }
+    }
+
+    /// (`asked`: macOS asked the viewer for the name and password just now.)
+    private static func words(for status: Int32, name: String, asked: Bool = false) -> String? {
         switch status {
         case 0, EEXIST, ECANCELED, -128: nil // connected, connected already, or Cancel
-        case EAUTH, EACCES, EPERM: "“\(name)” didn’t take the name or password. Connect to it in Finder once, and let macOS remember them."
+        case EAUTH, EACCES, EPERM: "“\(name)” didn’t take the name or password." + (asked ? "" : " Connect to it in Finder once, and let macOS remember them.")
         case ENOENT, ENODEV: "The server is there, but it doesn’t share “\(name)” any more."
+        case -5998, -6003: "“\(name)” is there, but it shares no folders with that name and password." // (ENETFSNOSHARESAVAIL)
+        case -5999, -6004: "“\(name)” wants a name and password of its own."
         default: "“\(name)” didn’t answer. Check that it’s switched on, and that this Mac is on the same network."
         }
     }

@@ -36,6 +36,7 @@ enum MainMenu {
         file.addItem(withTitle: "Open Web Link…", action: #selector(AppDelegate.openWebLink(_:)), keyEquivalent: "u")
         let add = file.addItem(withTitle: "Add Folder to Library…", action: #selector(AppDelegate.addFolderToLibrary(_:)), keyEquivalent: "o")
         add.keyEquivalentModifierMask = [.command, .shift]
+        file.addItem(withTitle: "Connect to a NAS or Shared Folder…", action: #selector(AppDelegate.connectToServer(_:)), keyEquivalent: "k")
         file.addItem(.separator())
         file.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
 

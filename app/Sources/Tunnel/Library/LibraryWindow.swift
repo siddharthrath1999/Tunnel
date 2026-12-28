@@ -78,6 +78,7 @@ struct LibraryView: View {
         }
         .sheet(item: $model.away) { item in AwayView(model: model, item: item) }
         .sheet(item: $model.fixing) { entry in FixMatchView(model: model, entry: entry) }
+        .sheet(isPresented: $model.askingForServer) { ConnectView(model: model) }
         .alert(item: $model.message) { message in
             Alert(title: Text(message.title), message: Text(message.detail), dismissButton: .default(Text("OK")))
         }
@@ -143,8 +144,8 @@ private struct LibrarySidebar: View {
                     }
                     .transition(.opacity)
                 }
-                Button { model.chooseFolders() } label: { Label("Add a folder or drive", systemImage: "plus").lineLimit(1) }
-                    .buttonStyle(.borderless)
+                Menu { AddMenuItems(model: model) } label: { Label("Add a folder or drive", systemImage: "plus").lineLimit(1) }
+                    .menuStyle(.button).buttonStyle(.borderless).menuIndicator(.hidden).fixedSize()
                 SidebarNews()
             }
             .padding(14)
@@ -1058,20 +1059,32 @@ private struct FirstRunView: View {
                     Choice(title: "Add a folder", detail: "A folder on this Mac, such as Movies.", symbol: "folder") {
                         model.chooseFolders(startingAt: FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask).first)
                     }
-                    Choice(title: "Add a drive", detail: "An external or network drive. Tunnel remembers it, even when it’s away.", symbol: "externaldrive") {
+                    Choice(title: "Add a drive", detail: "Tunnel remembers it, even when it’s away.", symbol: "externaldrive") {
                         model.chooseFolders(startingAt: URL(fileURLWithPath: "/Volumes"))
+                    }
+                    Choice(title: "Connect to a NAS", detail: "Or a folder another computer shares.", symbol: "externaldrive.connected.to.line.below") {
+                        model.askingForServer = true
                     }
                 }
                 let drives = model.drivesConnectedNow
-                if !drives.isEmpty {
+                if !drives.isEmpty || !model.cloudFolders.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Drives connected now").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
+                        Text("Ready to add").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
                         ForEach(drives, id: \.uuid) { drive in
                             HStack {
                                 Image(systemName: drive.network != nil ? "externaldrive.connected.to.line.below" : "externaldrive")
                                 Text(drive.name)
                                 Spacer()
                                 Button("Add") { model.addFolders([drive.url]) }.buttonStyle(PillButtonStyle(small: true))
+                            }
+                        }
+                        ForEach(model.cloudFolders, id: \.address) { cloud in
+                            HStack {
+                                Image(systemName: cloud.symbol)
+                                Text(cloud.name)
+                                Spacer()
+                                Button("Choose…") { model.chooseFolders(startingAt: cloud.url) }.buttonStyle(PillButtonStyle(small: true))
+                                    .accessibilityLabel("Choose a folder in \(cloud.name)")
                             }
                         }
                     }
@@ -1082,7 +1095,7 @@ private struct FirstRunView: View {
                 }
                 VStack(spacing: 10) {
                     Text("Private by design").font(.system(size: 13, weight: .semibold))
-                    Text("Tunnel works without the internet and never tracks you. It only goes online for what you switch on here.")
+                    Text("Tunnel works without the internet and never tracks you. It only goes online for what you switch on or open yourself.")
                         .font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 520)
                     if model.tmdbAvailable {
                         Toggle("Fetch posters and details online", isOn: $model.tmdbOn).toggleStyle(.switch).fixedSize()
@@ -1183,11 +1196,11 @@ private struct Choice: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 8) {
-                Image(systemName: symbol).font(.system(size: 26)).foregroundStyle(Color.lamp)
+                Image(systemName: symbol).font(.system(size: 26)).foregroundStyle(Color.lamp).frame(height: 30) // (so the titles line up)
                 Text(title).font(.system(size: 17, weight: .semibold))
                 Text(detail).font(.system(size: 13)).foregroundStyle(.white.opacity(0.7)).fixedSize(horizontal: false, vertical: true)
             }
-            .frame(width: 230, height: 100, alignment: .topLeading) // both cards the same, side by side
+            .frame(width: 196, height: 96, alignment: .topLeading) // all cards the same, side by side in the smallest window
             .padding(20)
             .background(RoundedRectangle(cornerRadius: 16).fill(Color.white.opacity(0.06)))
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.white.opacity(0.12)))

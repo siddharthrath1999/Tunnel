@@ -242,4 +242,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         showLibrary()
         library?.model.chooseFolders()
     }
+
+    @objc func connectToServer(_ sender: Any?) {
+        showLibrary()
+        library?.model.askingForServer = true
+    }
 }

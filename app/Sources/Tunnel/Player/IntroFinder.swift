@@ -49,8 +49,6 @@ enum IntroFinder {
     /// so the next episode of the season reads only itself. Call it on `queue`:
     /// its disk reads give way to playback's.
     static func find(for url: URL) -> Found? {
-        setiopolicy_np(IOPOL_TYPE_DISK, IOPOL_SCOPE_THREAD, IOPOL_THROTTLE)
-        defer { setiopolicy_np(IOPOL_TYPE_DISK, IOPOL_SCOPE_THREAD, IOPOL_DEFAULT) }
         let season = season(around: url)
         guard season.count > 1 else { return nil }
         // Kept per episode and the neighbours it was compared with: opening it again is instant.
@@ -59,6 +57,10 @@ enum IntroFinder {
         if let data = try? Data(contentsOf: keptResult), let found = try? PropertyListDecoder().decode(Found.self, from: data) {
             return found
         }
+        // From here on films are read, which gives way to everyone else's reading. (What's kept is a few small
+        // looks: giving way with those too made Skip Intro late on a busy drive, for nothing.)
+        setiopolicy_np(IOPOL_TYPE_DISK, IOPOL_SCOPE_THREAD, IOPOL_THROTTLE)
+        defer { setiopolicy_np(IOPOL_TYPE_DISK, IOPOL_SCOPE_THREAD, IOPOL_DEFAULT) }
         var openings: [[UInt32]] = [], endings: [[UInt32]] = []
         var openingStarts: [Double] = [], endingStarts: [Double] = []
         var me: Int?

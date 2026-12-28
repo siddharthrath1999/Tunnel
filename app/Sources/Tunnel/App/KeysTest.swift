@@ -15,8 +15,9 @@ enum KeysTest {
     /// (scripts/make-library-pictures.sh) also use wait:<seconds>, film:<title> and show:<title> (with _ for
     /// a space), back, scroll:<points>, news (an update is ready), section:<home, movies or shows>, open:<title> (its
     /// poster opens up), leave and info (that closes, or goes on to its page), preview:<title> (waits until it has one),
-    /// play:<title>, seek:<seconds>, card (the opening card) and pause. What stands before a | happens before the
-    /// recording. It prints when it starts and ends.
+    /// play:<title>, seek:<seconds>, card (the opening card) and pause, drive:<name> (its page), nas (the page for
+    /// connecting to one, with made-up servers), connect:<server> and link:<address> (typed into Open Web Link).
+    /// What stands before a | happens before the recording. It prints when it starts and ends.
     static func press(_ names: String, _ controller: LibraryWindowController) {
         guard let window = controller.window else { return }
         let model = controller.model
@@ -88,6 +89,19 @@ enum KeysTest {
         case "seek": delegate.players.last?.model.seek(to: Double(what) ?? 0)
         case "card": if let player = delegate.players.last?.model { delegate.tellAbout(player.url, to: player) }
         case "pause": delegate.players.last?.model.togglePlay()
+        case "drive": if let drive = model.drives.first(where: { $0.name == what }) { model.section = .drive(drive.id) } else { print("tour: no \(what)") }
+        case "nas":
+            ServerConnector.standIn = ["Living Room NAS", "Office Mac"]
+            NetworkConnection.standIn = { _ in Thread.sleep(forTimeInterval: 30); return ECANCELED } // (macOS's own window would come)
+            model.askingForServer = true
+        case "connect": model.connector?.connect(to: what)
+        case "link":
+            delegate.openWebLink(nil)
+            guard let opener = delegate.openLink?.opener else { break }
+            for letter in what {
+                opener.text.append(letter)
+                try? await Task.sleep(for: .seconds(0.035))
+            }
         default: return false
         }
         return true

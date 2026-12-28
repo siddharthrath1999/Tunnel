@@ -118,6 +118,10 @@ FFmpeg has no network. A path that begins with `https://` or `http://` is read b
 3. **Everything else goes the way of network drives:** `read_ahead.rs` keeps the film ahead and the session holds the clock. A plain `tn_demuxer_open` on a link reads through it too, with next to nothing ahead.
 4. **In Swift, a film at a link has no path.** `URL.filmPath` is what the engine opens it by and `URL.filmName` its file name; whatever looks beside a film (subtitle files, the next episode, the season) finds nothing.
 
+### Connecting to a NAS (decision D91)
+
+`Library/ConnectView.swift` holds the page and what's behind it. `ServerAddress` reads what was typed into an `smb://`, `nfs://` or `afp://` address. `ServerConnector` lists servers with Bonjour (`_smb._tcp`, declared in `Info.plist`) while the page is open, and hands the chosen one to `NetworkConnection.open`, which calls `NetFSMountURLAsync` with macOS's own windows allowed. It gives back where the shared folders are on this Mac, or the reason there are none in words. `LibraryModel.connected(at:)` then opens the window for choosing folders there. `AddMenuItems` is the one menu behind every "Add a folder or drive".
+
 ## Signature features (prototype 7)
 
 The heavy work is engine code in `tunnel-analysis`; the render layer decodes the audio and runs Apple's speech engine.

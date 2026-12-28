@@ -68,7 +68,7 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [ ] The same with a real Google Drive
   - [x] Where a film is: a small icon on its poster, and its name inside (28 Dec, D89)
   - [x] Open a web link: File > Open Web Link… (28 Dec, D90)
-  - [ ] Connect to a NAS or shared folder from inside Tunnel
+  - [x] Connect to a NAS or shared folder from inside Tunnel (28 Dec, D91), tested with a pretend one
   - [ ] The checks that need the screen, and 1.6 out
 
 ## The notes

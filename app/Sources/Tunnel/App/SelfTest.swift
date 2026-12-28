@@ -1685,7 +1685,8 @@ enum SelfTest {
             }
             Task { _ = await model.useScoresKey("made-up") }
         }
-        model.addFolders([demo.appendingPathComponent("Films"), demo.appendingPathComponent("Shows")].filter { FileManager.default.fileExists(atPath: $0.path) }) {
+        let more = ProcessInfo.processInfo.environment["TUNNEL_DEMO_MORE"].map { URL(filePath: $0, directoryHint: .isDirectory) } // such as a pretend cloud folder's
+        model.addFolders(([demo.appendingPathComponent("Films"), demo.appendingPathComponent("Shows")] + (more.map { [$0] } ?? [])).filter { FileManager.default.fileExists(atPath: $0.path) }) {
             print("demo: \(model.films.count) films, \(model.shows.count) shows, \(model.continueWatching.count) to carry on")
             demoPage(model)
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "updates" { return UpdatesTest.run(controller) }

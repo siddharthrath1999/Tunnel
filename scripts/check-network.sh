@@ -28,6 +28,10 @@ prepare() { # name, number, the drive's name
   python3 scripts/pretend-nas.py "$at/served" "$port" > /dev/null & servers+=($!)
   disown
   ditto build/Tunnel.app "$at/a/Tunnel.app"
+  if [[ -n "${TUNNEL_FRESH:-}" ]]; then # (the program just built, not yet packed)
+    cp app/.build/release/Tunnel "$at/a/Tunnel.app/Contents/MacOS/Tunnel"
+    cp app/Info.plist "$at/a/Tunnel.app/Contents/Info.plist"
+  fi
   ln -s "$PWD/testdata" "$at/testdata"
   /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier app.tunnel.Tunnel.check$2" "$at/a/Tunnel.app/Contents/Info.plist"
   codesign --force --deep --options runtime --entitlements app/Tunnel.entitlements --sign - "$at/a/Tunnel.app" 2> /dev/null

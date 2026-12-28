@@ -578,6 +578,30 @@ final class LibraryModel {
     /// Connecting to a network drive for the away page, and why it didn't work.
     private(set) var connecting = false
     private(set) var connectProblem: String?
+    /// The page for connecting to a NAS or a shared folder is open.
+    var askingForServer = false
+    /// What it does there, for self-tests.
+    @ObservationIgnored weak var connector: ServerConnector?
+    /// The folders cloud services keep on this Mac, to offer when films are added. (Their names; nothing looks inside.)
+    private(set) var cloudFolders: [CloudDrive] = []
+
+    private func findCloudFolders() {
+        Task { [weak self] in
+            let found = await Task.detached { CloudDrive.onThisMac() }.value
+            if let self, found != cloudFolders { cloudFolders = found }
+        }
+    }
+
+    /// Connected to a NAS: the viewer says which folder has their films.
+    func connected(at places: [String]) {
+        askingForServer = false
+        let start = places.count == 1 ? places[0] : "/Volumes", known = start != "/Volumes"
+        Task {
+            try? await Task.sleep(for: .seconds(0.4)) // (its page closes first)
+            chooseFolders(startingAt: URL(filePath: start, directoryHint: .isDirectory),
+                          message: known ? "“\((start as NSString).lastPathComponent)” is connected. Choose the folder with your films, or press Add for all of it." : nil)
+        }
+    }
 
     /// "Connect" on that page: macOS connects to the network drive, and the film plays.
     func connect(_ item: AwayItem) {
@@ -692,8 +716,12 @@ final class LibraryModel {
             })
         }
         cloudObservers.append(NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.lookForClouds(for: 1) }
+            MainActor.assumeIsolated {
+                self?.lookForClouds(for: 1)
+                self?.findCloudFolders()
+            }
         })
+        findCloudFolders()
     }
 
     /// Looks every second, for so long, whether a cloud folder's files have come or gone.
@@ -752,14 +780,18 @@ final class LibraryModel {
         lookForClouds()
     }
 
-    func chooseFolders(startingAt folder: URL? = nil) {
+    /// For self-tests, instead of macOS's window for choosing folders.
+    static var chooserStandIn: ((URL?) -> [URL])?
+
+    func chooseFolders(startingAt folder: URL? = nil, message: String? = nil) {
+        if let choose = Self.chooserStandIn { return addFolders(choose(folder)) }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = true
         panel.directoryURL = folder
         panel.prompt = "Add"
-        panel.message = "Choose folders with films or shows. Tunnel never moves or changes a file."
+        panel.message = message ?? "Choose folders with films or shows. Tunnel never moves or changes a file."
         if panel.runModal() == .OK { addFolders(panel.urls) }
     }
 

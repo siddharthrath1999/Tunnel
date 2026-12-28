@@ -2,6 +2,17 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D91 · A NAS or shared folder is connected from inside Tunnel, by macOS
+28 Dec 2026 · Design. The owner chose "Connect to a NAS or shared folder" for 1.6: no trip to Finder first.
+
+- **One page for it:** the servers that show themselves on the viewer's network, by name, and a field for an address, which can be as short as "nas.local" or "nas/Films", or the way Windows writes it.
+- **macOS does the connecting,** in its own windows: the name and password, whether to remember them, and which shared folder. Tunnel never sees a password, and drops one typed into an address. Then the usual window for choosing a folder opens there, and from there on it's a network drive as before (D69).
+- **It looks on the network only while the page is open.** macOS asks the viewer first, the first time. If they said no, the page says where to allow it, and an address still works.
+- **Offered wherever films are added:** the sidebar's button and Settings > Library now open a short menu (a folder or drive, each cloud folder on this Mac, a NAS), the welcome page has a third card and lists the cloud folders, and File > Connect to a NAS or Shared Folder… (⌘K, as in Finder).
+- **Not SFTP or FTP yet:** macOS can't connect those as drives. They're for 1.7, with Tunnel doing the connecting.
+- **Checked** with the pretend network drive on this Mac and a stand-in for macOS's own windows (`scripts/check-network.sh`). **Not tested yet:** a real NAS, looking on a real network, and macOS's question about it.
+- **Then once, all of it that runs beside the owner:** the player's suite, subtitles, sound, damaged films, posters and previews, the cloud and web links. One check failed: on a drive another app kept busy (#15), an intro Tunnel had found before took 0.49 s to come back. Tunnel gave way to the other app's reading even for that small look. It now gives way only while it listens, and on the same busy drive it takes 0.09 s.
+
 ### D90 · Films from a web link, read by the app itself
 28 Dec 2026 · Design. The owner chose "Open a web link" for 1.6: paste a link to a film's file, and it plays.
 

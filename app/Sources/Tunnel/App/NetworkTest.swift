@@ -83,6 +83,18 @@ enum NetworkTest {
         try? bitmap.representation(using: .png, properties: [:])?.write(to: URL(filePath: folder).appending(path: name + ".png"))
     }
 
+    /// The same, as it really is on screen (a sheet, or a sidebar, can't draw itself): with TUNNEL_BEHIND=1.
+    static func photograph(_ window: NSWindow?, _ name: String) async {
+        guard let look = ProcessInfo.processInfo.environment["TUNNEL_LOOK"], let number = window?.windowNumber else { return }
+        await pause(0.5)
+        await Task.detached {
+            let shot = Process()
+            shot.executableURL = URL(filePath: "/usr/sbin/screencapture")
+            shot.arguments = ["-x", "-o", "-l", "\(number)", "\(look)/\(name).png"]
+            if (try? shot.run()) != nil { shot.waitUntilExit() }
+        }.value
+    }
+
     // MARK: Playing
 
     static func play(_ player: PlayerWindowController) async {
@@ -155,9 +167,50 @@ enum NetworkTest {
                 let read = NetworkDrive.read(from, kind: kind).address
                 SelfTest.check(read == address, "“\(from)” is known as \(read)")
             }
+            for (text, address) in [("nas.local", "smb://nas.local"), ("\\\\NAS\\My Films", "smb://NAS/My%20Films"), ("192.168.1.20/Films ", "smb://192.168.1.20/Films"),
+                                    ("smb://anna:secret@nas/Films", "smb://anna@nas/Films"), ("nfs://nas/volume1", "nfs://nas/volume1"), ("https://nas/film.mkv", nil), ("sftp://nas", nil), ("my nas", nil), ("", nil)] {
+                let read = Result { try ServerAddress.read(text) }
+                let said = if case .failure(let problem) = read { (problem as? WebProblem)?.words ?? "" } else { "" }
+                SelfTest.check((try? read.get())?.absoluteString == address, "“\(text)” leads to \((try? read.get())?.absoluteString ?? "nothing: " + said)")
+            }
+            SelfTest.check(ServerAddress.found("Anna’s NAS")?.absoluteString == "smb://Anna%E2%80%99s%20NAS._smb._tcp.local", "one found by name: \(ServerAddress.found("Anna’s NAS")?.absoluteString ?? "nothing")")
+            await expect("nothing's added yet", within: 5) { model.drives.isEmpty }
+            await pause(1)
+            picture(of: controller.window, "welcome")
             watchMainThread()
-            let folder = URL(filePath: nas.mount, directoryHint: .isDirectory)
-            await withCheckedContinuation { done in model.addFolders([folder]) { done.resume() } }
+
+            // File > Connect to a NAS or Shared Folder…: the page, a server that's off, and the folder.
+            final class Asked: @unchecked Sendable { var links: [String] = [] }
+            let folder = URL(filePath: nas.mount, directoryHint: .isDirectory), asked = Asked()
+            ServerConnector.standIn = ["Living Room NAS", "Studio"]
+            NetworkConnection.standIn = { link in asked.links.append(link); return EHOSTUNREACH }
+            var offered: URL?
+            LibraryModel.chooserStandIn = { start in offered = start; return [folder] }
+            (NSApp.delegate as? AppDelegate)?.connectToServer(nil)
+            await expect("its page opens, with the servers on the network", within: 5) { model.connector?.found == ["Living Room NAS", "Studio"] && controller.window?.attachedSheet != nil }
+            model.connector?.connect(to: "Living Room NAS")
+            await expect("one that doesn't answer: it says so", within: 5) { model.connector?.problem?.contains("“Living Room NAS” didn’t answer") == true && model.connector?.asking == nil }
+            await photograph(controller.window?.attachedSheet, "nas")
+            SelfTest.check(asked.links == ["smb://Living%20Room%20NAS._smb._tcp.local"] && offered == nil, "macOS was asked for \(asked.links)")
+            NetworkConnection.standIn = { _ in ECANCELED }
+            model.connector?.connect(to: "Studio")
+            await expect("Cancel in macOS's own window: the page stays, and says nothing", within: 5) { model.connector?.asking == nil && model.connector?.problem == nil }
+            SelfTest.check(model.askingForServer && offered == nil, "(it's still open)")
+            NetworkConnection.standIn = { _ in EAUTH }
+            model.connector?.connect(to: "Studio")
+            await expect("a password it doesn't take: it says so, and doesn't send anyone to Finder", within: 5) { model.connector?.problem == "“Studio” didn’t take the name or password." }
+            NetworkConnection.standIn = { _ in EEXIST }
+            let elsewhere = await withCheckedContinuation { done in
+                NetworkConnection.open(URL(string: "smb://10.0.0.9")!, name: "10.0.0.9") { problem, places in done.resume(returning: (problem, places)) }
+            }
+            SelfTest.check(elsewhere.0 == nil && elsewhere.1 == ["/Volumes"], "one connected already by another address is looked for among the drives: \(elsewhere)")
+            // (This one is connected: scripts/check-network.sh did it.)
+            model.connector?.text = "nfs://localhost/\(nas.share)"
+            model.connector?.connectToTyped()
+            await expect("connected, the page closes and the viewer chooses a folder there: \(nas.mount)", within: 8) { offered?.path == folder.path && !model.askingForServer }
+            await expect("which joins the library", within: 20) { model.drives.contains(where: \.isNetwork) && model.activity == nil && !model.entries.isEmpty }
+            (ServerConnector.standIn, LibraryModel.chooserStandIn, NetworkConnection.standIn) = (nil, nil, nil)
+            await photograph(controller.window, "added")
             let drive = model.drives.first { $0.isNetwork }
             SelfTest.check(drive?.connected == true && drive?.name == "Films" && entry("Tears of Steel (2012).mp4")?.duration != nil,
                            "a whole network drive is added, with its films: “\(drive?.name ?? "none")”, \(model.films.count)")

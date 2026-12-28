@@ -72,7 +72,10 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] The checks that need the screen passed, and the build that goes out is made (28 Dec)
   - [x] 1.6 out (28 Dec, D93)
 - [ ] 1.6.1: cards of Continue Watching keep their shape, and six more faults on the library's pages (D94): fixed and checked, waits for the owner's word
-- [ ] 1.7, films from servers: SFTP first, then FTP
+- [ ] 1.7, films from servers, piece by piece (on the branch `servers`):
+  - [x] A film plays from an SFTP server by its address (28 Dec, D95)
+  - [ ] Folders on an SFTP server in the library, passwords in the keychain
+  - [ ] FTP, with a warning that it isn't protected
 
 ## The notes
 

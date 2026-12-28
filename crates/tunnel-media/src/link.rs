@@ -1,6 +1,6 @@
-//! Films at the end of a web link. The app does the talking, with macOS's own networking: FFmpeg
-//! is built without any. It hands over its functions once, and the read-ahead thread goes through
-//! them where it would read a file.
+//! Films at the end of a web link, or on an SFTP server. The app does the talking, with macOS's
+//! own networking and ssh: FFmpeg is built without any. It hands over its functions once, and the
+//! read-ahead thread goes through them where it would read a file.
 
 use std::ffi::{CString, c_char, c_int, c_void};
 use std::io;
@@ -31,7 +31,9 @@ pub fn set_reader(reader: LinkReader) {
 
 pub(crate) fn is_link(path: &Path) -> bool {
     let bytes = path.as_os_str().as_encoded_bytes();
-    bytes.starts_with(b"https://") || bytes.starts_with(b"http://")
+    [&b"https://"[..], b"http://", b"sftp://"]
+        .iter()
+        .any(|kind| bytes.starts_with(kind))
 }
 
 /// The name FFmpeg is told: without the server, or whatever follows a question mark, which may be
@@ -170,6 +172,7 @@ pub(crate) mod tests {
     fn tells_links_from_files() {
         assert!(is_link(Path::new("https://example.com/a.mkv")));
         assert!(is_link(Path::new("http://nas.local/a.mkv")));
+        assert!(is_link(Path::new("sftp://anna@nas.local/a.mkv")));
         assert!(!is_link(Path::new("/Volumes/Films/https://a.mkv")));
         let name = |link| String::from_utf8_lossy(file_name(Path::new(link))).into_owned();
         assert_eq!(name("https://example.com/films/a.mkv?key=b/c"), "a.mkv");

@@ -64,7 +64,7 @@ enum WebTest {
             let wrong = leads.filter { WebLink.mayLead(from: URL(string: $0.0)!, to: URL(string: $0.1)!) != $0.2 }
             check(wrong.isEmpty, "a link isn't followed off the web into the viewer's network, or to a server that isn't protected\(wrong.map { " (\($0.0) to \($0.1))" }.joined())")
             for (text, words) in [("hello there", "doesn’t look like a link"), ("http://example.com/film.mkv", "isn’t protected"), ("smb://nas/Films", "shared folder"),
-                                  ("sftp://nas/film.mkv", "can’t open sftp links"), ("file:///Users/x/film.mkv", "on this Mac"), ("https://", "doesn’t look like a link")] {
+                                  ("ftp://nas/film.mkv", "can’t open ftp links"), ("file:///Users/x/film.mkv", "on this Mac"), ("https://", "doesn’t look like a link")] {
                 let said = await paste(text)
                 check(said?.contains(words) == true, "“\(text)”: \(said ?? "nothing")")
             }

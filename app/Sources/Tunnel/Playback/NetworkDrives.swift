@@ -150,14 +150,23 @@ final class OpenedFilm: @unchecked Sendable {
 
     init(path: String) throws {
         if WebLink.isLink(path) {
-            let film: WebFilm
-            do { film = try WebFilm.meet(path) } catch let problem as WebProblem { throw PlayerError.web(problem) }
+            _ = FilmReader.register
+            let host: String, size: Int64
+            do {
+                if path.hasPrefix("sftp:") {
+                    let film = try SFTPFilm.meet(path)
+                    (host, size) = (film.server.address.host, film.size)
+                } else {
+                    let film = try WebFilm.meet(path)
+                    (host, size) = (film.host, film.size)
+                }
+            } catch let problem as WebProblem { throw PlayerError.web(problem) }
             let rc = tn_demuxer_open_ahead(path, Self.firstAhead, 25, &handle)
             guard rc == 0, handle != nil else {
-                throw rc == -ETIMEDOUT ? PlayerError.web(WebProblem(words: "\(film.host) isn’t answering any more. Try again in a while.")) : PlayerError.open(rc)
+                throw rc == -ETIMEDOUT ? PlayerError.web(WebProblem(words: "\(host) isn’t answering any more. Try again in a while.")) : PlayerError.open(rc)
             }
             contents = Library.contents(of: handle!)
-            FilmSizes.remember(Int(film.size), of: path)
+            FilmSizes.remember(Int(size), of: path)
             return
         }
         // (A pipe named like a film would never answer.)

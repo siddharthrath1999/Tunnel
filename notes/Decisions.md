@@ -2,6 +2,17 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D95 · SFTP through the ssh that macOS already has
+28 Dec 2026 · Design. The first piece of 1.7: a film plays from an SFTP server, by its address (`sftp://nas.local/Films/film.mkv`), in File > Open Web Link….
+
+- **macOS makes the connection, Tunnel only speaks SFTP through it.** Every Mac has OpenSSH, and Apple keeps it up to date. So there's no new package, no new licence and no encryption of our own, and the viewer's own keys and ssh settings work.
+- **Films go the way of web links (D90):** well read ahead, waiting when the server is slow, going on by themselves when the connection is back. Tunnel asks only for what comes in within about half a second, so a jump doesn't wait long for what's still on its way.
+- **Tunnel only reads.** It has no way to change or delete anything on a server.
+- **A server it hasn't met is asked about,** with its fingerprint, before anything is sent to it. One whose fingerprint has changed is refused. Tunnel keeps a list of its own and never writes in the viewer's `~/.ssh`.
+- **Passwords** are kept in memory while Tunnel is open. They reach ssh through a helper, never on a command line.
+- **Checked** with macOS's own SSH server on this Mac (28 checks, `scripts/check-servers.sh`): a film opens in 0.8 s, jumps land in half a second, a broken connection and a silent server are got over, and what's read is what's on the disk.
+- **Still to come:** folders on a server in the library, with passwords in the keychain; subtitle files beside the film; a way to accept a server that was set up anew; servers that ask for a code; then FTP. **Not tested yet:** a real server, one far away, and one that wants a real password.
+
 ### D94 · A picture never decides how big its card is
 28 Dec 2026 · Fix, and a new check. The owner's screenshot of 1.6: a card of Continue Watching lay under the sidebar, cut off. "What are more of such bugs and issues you missed?"
 

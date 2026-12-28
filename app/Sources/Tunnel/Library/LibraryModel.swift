@@ -185,7 +185,7 @@ final class LibraryModel {
     /// Films copied into the library's folders, noticed by themselves.
     @ObservationIgnored private var newFiles: [NewFiles] = []
 
-    static var databaseURL: URL {
+    nonisolated static var databaseURL: URL {
         if ProcessInfo.processInfo.environment["TUNNEL_SELFTEST"] != nil {
             return URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("tunnel-library-tests\(ViewerMemory.testSpace).sqlite")
         }

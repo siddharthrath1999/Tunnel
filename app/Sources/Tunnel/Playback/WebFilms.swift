@@ -10,10 +10,40 @@ struct WebProblem: Error, Equatable {
     let words: String
     /// The server wants a name and password first.
     var needsSignIn = false
+    /// A server nobody has met before: the viewer has to say whether this is theirs.
+    var fingerprint: String?
+}
+
+/// Hands the engine the bytes of a film that isn't a file: at the end of a web link, or on a server.
+class FilmReader {
+    /// Fills it whole, and waits until it can: 0, or an error. From one thread at a time.
+    func read(from offset: Int64, into out: UnsafeMutablePointer<UInt8>, _ count: Int) -> Int32 { -EINVAL }
+    /// The film jumped; or, for good, nobody reads it any more, and a read that's waiting returns at once.
+    func leave(forGood: Bool) {}
+
+    static let register: Void = tn_set_link_reader(
+        { link, film, size in
+            guard let link else { return -ENOENT }
+            let name = String(cString: link)
+            if let found = SFTPFilm.known(name) {
+                film?.pointee = Unmanaged<FilmReader>.passRetained(SFTPReader(found)).toOpaque()
+                size?.pointee = found.size
+            } else if let found = WebFilm.known(name) {
+                film?.pointee = Unmanaged<FilmReader>.passRetained(WebReader(found)).toOpaque()
+                size?.pointee = found.knownSize
+            } else { return -ENOENT }
+            return 0
+        },
+        { film, offset, out, count in
+            guard let film, let out else { return -EINVAL }
+            return Unmanaged<FilmReader>.fromOpaque(film).takeUnretainedValue().read(from: offset, into: out, Int(count))
+        },
+        { film, forGood in film.map { Unmanaged<FilmReader>.fromOpaque($0).takeUnretainedValue().leave(forGood: forGood) } },
+        { film in film.map { Unmanaged<FilmReader>.fromOpaque($0).release() } })
 }
 
 enum WebLink {
-    static func isLink(_ path: String) -> Bool { path.hasPrefix("https://") || path.hasPrefix("http://") }
+    static func isLink(_ path: String) -> Bool { path.hasPrefix("https://") || path.hasPrefix("http://") || path.hasPrefix("sftp://") }
 
     /// The link in what the viewer pasted, without the name and password it may carry.
     static func read(_ text: String) throws(WebProblem) -> (url: URL, signIn: URLCredential?) {
@@ -26,7 +56,7 @@ enum WebLink {
             throw WebProblem(words: "That doesn’t look like a link. A link to a film looks like https://example.com/film.mkv.")
         }
         switch scheme {
-        case "https": break
+        case "https", "sftp": break
         case "http": guard isOwnNetwork(host) else { throw unprotected }
         case "smb", "nfs", "afp": throw WebProblem(words: "That’s a shared folder, not a film. Connect to it in Finder (Go > Connect to Server), then add the folder to your library.")
         case "file": throw WebProblem(words: "That’s a file on this Mac. Open it with File > Open.")
@@ -37,6 +67,16 @@ enum WebLink {
         (parts.scheme, parts.user, parts.password, parts.fragment) = (scheme, nil, nil, nil)
         guard let bare = parts.url else { throw WebProblem(words: "That doesn’t look like a link. A link to a film looks like https://example.com/film.mkv.") }
         return (bare, signIn)
+    }
+
+    static let notAServer = WebProblem(words: "That doesn’t look like a server’s address. One looks like sftp://nas.local/Films/film.mkv.")
+
+    /// A film on a server, with the name to sign in with in its address: that's part of where it is.
+    static func onServer(_ url: URL, user: String) throws(WebProblem) -> URL {
+        guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { throw notAServer }
+        (parts.user, parts.query) = (user, nil)
+        guard let url = parts.url, SFTPAddress(url) != nil, url.path().count > 1 else { throw notAServer }
+        return url
     }
 
     static let unprotected = WebProblem(words: "That link isn’t protected: anybody on the way could see or change what it brings. Try it with https:// at the start. (On your own network http:// is fine.)")
@@ -139,20 +179,6 @@ final class WebFilm: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     /// A server that says nothing for this long isn't answering.
     static let silence = 15.0
 
-    private static let register: Void = tn_set_link_reader(
-        { link, film, size in
-            guard let link, let found = WebFilm.known(String(cString: link)) else { return -ENOENT }
-            let reader = WebReader(found)
-            film?.pointee = Unmanaged.passRetained(reader).toOpaque()
-            size?.pointee = found.lock.withLock { found.size }
-            return 0
-        },
-        { film, offset, out, count in
-            guard let film, let out else { return -EINVAL }
-            return Unmanaged<WebReader>.fromOpaque(film).takeUnretainedValue().read(from: offset, into: out, Int(count))
-        },
-        { film, forGood in film.map { Unmanaged<WebReader>.fromOpaque($0).takeUnretainedValue().leave(forGood: forGood) } },
-        { film in film.map { Unmanaged<WebReader>.fromOpaque($0).release() } })
 
     private static let knownLock = NSLock()
     private nonisolated(unsafe) static var allKnown: [String: WebFilm] = [:]
@@ -177,6 +203,7 @@ final class WebFilm: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private init(_ link: URL) { (self.link, leadsTo) = (link, link) }
 
     var name: String? { lock.withLock { learnedName } }
+    fileprivate var knownSize: Int64 { lock.withLock { size } }
     var host: String { link.host() ?? "The server" }
 
     // MARK: Getting to know it
@@ -184,7 +211,6 @@ final class WebFilm: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     /// Asks for the film's beginning, and finds out whether it's a film that can be played from there.
     /// Waits for the server: never on the main thread.
     static func meet(_ path: String) throws -> WebFilm {
-        _ = register
         guard let link = URL(string: path) else { throw WebProblem(words: "That doesn’t look like a link.") }
         let film = make(link)
         film.lock.lock()
@@ -374,7 +400,7 @@ final class WebFilm: NSObject, URLSessionDataDelegate, @unchecked Sendable {
 }
 
 /// Reads a film at the end of a link for one who plays it or looks at it.
-private final class WebReader {
+private final class WebReader: FilmReader {
     private let film: WebFilm
     // Guarded by the film's lock:
     private var stretches: [Stretch]
@@ -385,13 +411,14 @@ private final class WebReader {
     init(_ film: WebFilm) {
         self.film = film
         stretches = film.lock.withLock { film.take().map { [$0] } ?? [] }
+        super.init()
     }
 
     deinit { film.readerGone() }
 
     /// Waits for the bytes. A stretch that breaks off is asked for from there on; one that fails is an error,
     /// and asked again, the server is too, after a rest.
-    func read(from offset: Int64, into out: UnsafeMutablePointer<UInt8>, _ count: Int) -> Int32 {
+    override func read(from offset: Int64, into out: UnsafeMutablePointer<UInt8>, _ count: Int) -> Int32 {
         film.lock.lock()
         defer { film.lock.unlock() }
         let end = offset + Int64(count)
@@ -437,7 +464,7 @@ private final class WebReader {
         stretches = Array(kept.prefix(3)) + [film.ask(offset, min(max(offset + length, end), film.size), has: has)]
     }
 
-    func leave(forGood: Bool) {
+    override func leave(forGood: Bool) {
         film.lock.withLock {
             stretches.forEach { $0.isLeft = true }
             guard forGood else { return }

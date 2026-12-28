@@ -1,16 +1,18 @@
-// File > Open Web Link… (D90): a small window for pasting a link to a film's file. It stays until the film
-// plays, so a link that doesn't work can be put right in its place, and asks for a name and password only
-// when the server does. Neither they nor the link are kept.
+// File > Open Web Link… (D90): a small window for pasting a link to a film's file, on the web or on an SFTP
+// server (D95). It stays until the film plays, so a link that doesn't work can be put right in its place, and asks
+// for a name and password only when the server does. Neither they nor the link are kept.
 import AppKit
 import SwiftUI
 
 @MainActor @Observable
 final class LinkOpener {
-    var text = "" { didSet { if text != oldValue { (problem, asksForSignIn) = (nil, false) } } }
+    var text = "" { didSet { if text != oldValue { (problem, asksForSignIn, fingerprint) = (nil, false, nil) } } }
     var user = ""
     var password = ""
     private(set) var problem: String?
     private(set) var asksForSignIn = false
+    /// Of a server Tunnel hasn't met: pressing Play again says it's the viewer's.
+    private(set) var fingerprint: String?
     /// The server being asked.
     private(set) var asking: String?
     @ObservationIgnored private var url: URL?
@@ -21,10 +23,20 @@ final class LinkOpener {
     func open() {
         guard canOpen else { return }
         do {
-            let (url, signIn) = try WebLink.read(text)
+            var (url, signIn) = try WebLink.read(text)
             let given = asksForSignIn ? URLCredential(user: user, password: password, persistence: .forSession) : signIn
-            WebFilm.signIn(given, to: url)
-            problem = nil
+            if url.scheme == "sftp" {
+                let host = url.host() ?? "The server"
+                guard let given, let name = given.user, !name.isEmpty else {
+                    (problem, asksForSignIn) = ("\(host) asks for a name, and a password unless it knows this Mac’s key.", true)
+                    return
+                }
+                url = try WebLink.onServer(url, user: name)
+                if let address = SFTPAddress(url) {
+                    SFTPServer.at(address).remember(password: given.password.flatMap { $0.isEmpty ? nil : $0 }, trusting: fingerprint)
+                }
+            } else { WebFilm.signIn(given, to: url) }
+            (problem, fingerprint) = (nil, nil)
             asking = url.host() ?? "the server"
             self.url = url
             NetworkOpening.open(url, quietly: true) { [weak self] result in self?.came(result, from: url) }
@@ -42,7 +54,10 @@ final class LinkOpener {
             onOpen(url, film)
         case .failure(let error):
             if case .web(let why)? = error as? PlayerError {
-                (problem, asksForSignIn) = (why.words, why.needsSignIn)
+                // (A server that has to be trusted first is asked again with the same name and password.)
+                (problem, fingerprint) = (why.words, why.fingerprint)
+                asksForSignIn = why.needsSignIn || (asksForSignIn && why.fingerprint != nil)
+                if why.needsSignIn, user.isEmpty, let name = url.user(percentEncoded: false) { user = name }
             } else {
                 problem = (error as? PlayerError)?.forViewer ?? "\(error)"
             }
@@ -103,7 +118,7 @@ private struct OpenLinkView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Play a film from a web link").font(.title3.weight(.semibold))
-            Text("Paste the link to the film’s file, as a Download button has it. Pages like YouTube’s or Netflix’s aren’t files, so Tunnel can’t play them.")
+            Text("Paste the link to the film’s file, as a Download button has it, or its address on an SFTP server. Pages like YouTube’s or Netflix’s aren’t files, so Tunnel can’t play them.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
             TextField("https://example.com/film.mkv", text: $opener.text)
                 .textFieldStyle(.roundedBorder).controlSize(.large).autocorrectionDisabled()
@@ -117,8 +132,8 @@ private struct OpenLinkView: View {
                 .textFieldStyle(.roundedBorder).controlSize(.large).onSubmit(opener.open).padding(.top, 8)
             }
             if let problem = opener.problem {
-                Label { Text(problem).fixedSize(horizontal: false, vertical: true) } icon: {
-                    Image(systemName: opener.asksForSignIn ? "lock" : "exclamationmark.triangle").foregroundStyle(Color.lamp)
+                Label { Text(problem).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) } icon: {
+                    Image(systemName: opener.fingerprint != nil ? "questionmark.circle" : opener.asksForSignIn ? "lock" : "exclamationmark.triangle").foregroundStyle(Color.lamp)
                 }
                 .font(.callout).padding(.top, 12)
             }
@@ -129,13 +144,13 @@ private struct OpenLinkView: View {
                 }
                 Spacer(minLength: 0)
                 Button("Cancel", action: close).keyboardShortcut(.cancelAction)
-                Button("Play", action: opener.open).keyboardShortcut(.defaultAction).disabled(!opener.canOpen)
+                Button(opener.fingerprint == nil ? "Play" : "Trust and Play", action: opener.open).keyboardShortcut(.defaultAction).disabled(!opener.canOpen)
             }
             .controlSize(.large).padding(.top, 20)
         }
         .padding(24)
         .frame(width: 500)
         .onAppear { field = .link }
-        .onChange(of: opener.asksForSignIn) { if opener.asksForSignIn { field = .user } }
+        .onChange(of: opener.asksForSignIn) { if opener.asksForSignIn { field = opener.user.isEmpty ? .user : .password } }
     }
 }

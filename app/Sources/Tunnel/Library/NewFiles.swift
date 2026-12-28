@@ -146,6 +146,12 @@ final class NewFiles {
     /// Coming to the front looks through network drives and cloud folders again after this long, in seconds.
     private static let rest = SelfTest.enabled ? 3.0 : 60
 
+    /// A service that brings files down says so for every piece of them, a few times a second: cloud folders are
+    /// looked at no more often than this, and not at all while a film plays from far away.
+    private static let cloudRest = 10.0
+    /// How often cloud folders were looked at, for self-tests.
+    private(set) static var cloudLooks = 0
+
     /// `found` runs after the library read something again.
     init(box: LibraryBox, kind: Kind, found: @escaping @MainActor () -> Void) {
         self.box = box
@@ -195,6 +201,7 @@ final class NewFiles {
 
     private func look(after seconds: Double) {
         guard timer == nil, !looking else { return }
+        let seconds = kind == .cloud ? max(seconds, Self.cloudRest - Date().timeIntervalSince(lastLook)) : seconds
         let work = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.timer = nil; self?.look() } }
         timer = work
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
@@ -202,6 +209,10 @@ final class NewFiles {
 
     private func look() {
         guard on, !looking else { return }
+        if kind == .cloud {
+            if NetworkReading.isPlaying { return look(after: Self.cloudRest) } // (what changed waits till it's closed)
+            Self.cloudLooks += 1
+        }
         looking = true
         lastLook = Date()
         let places = all ? nil : Array(changed), before = waiting, started = Date(), kind = self.kind

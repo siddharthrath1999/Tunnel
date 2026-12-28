@@ -5,7 +5,9 @@
 # by itself. In a corner of the screen; about a minute and a half.
 #   scripts/check-cloud.sh
 # Needs scripts/fetch-open-films.sh and scripts/make-library-clips.sh, an unlocked screen, and to
-# run outside a sandbox. Nothing leaves this Mac, and no real cloud folder is looked at.
+# run outside a sandbox. Nothing leaves this Mac, and no real cloud folder is looked at, unless
+# TUNNEL_CLOUD_REAL names one: a folder in a real service's folder holding a film that isn't on this
+# Mac. That one is then added, played and jumped in, and nothing in it is changed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build/check-app
@@ -33,6 +35,11 @@ ln -s "$PWD/testdata" "$work/testdata"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier app.tunnel.Tunnel.check4" "$work/a/Tunnel.app/Contents/Info.plist"
 codesign --force --deep --options runtime --entitlements app/Tunnel.entitlements --sign - "$work/a/Tunnel.app" 2> /dev/null
 code=0
+if [[ -n "${TUNNEL_CLOUD_REAL:-}" ]]; then # only a real cloud folder, named by whoever runs this
+  TUNNEL_CLOUD_REAL="$TUNNEL_CLOUD_REAL" TUNNEL_SELFTEST=library TUNNEL_PROBE=cloud TUNNEL_TEST_VOLUME0=1 TUNNEL_TRACE=$log-real.trace \
+    TUNNEL_SLOT=${TUNNEL_SLOT:-0} perl -e 'alarm 400; exec @ARGV' "$work/a/Tunnel.app/Contents/MacOS/Tunnel" > "$log-real.txt" 2>&1 || code=$?
+  grep 'self-test' "$log-real.txt"; exit $code
+fi
 TUNNEL_CLOUD="$work/cloud" TUNNEL_CLOUD_SERVICE="$work/service" TUNNEL_SELFTEST=library TUNNEL_PROBE=cloud TUNNEL_TEST_VOLUME0=1 TUNNEL_TRACE=$log.trace \
   TUNNEL_SLOT=${TUNNEL_SLOT:-0} perl -e 'alarm 180; exec @ARGV' "$work/a/Tunnel.app/Contents/MacOS/Tunnel" > "$log.txt" 2>&1 || code=$?
 passed=$(grep -c 'self-test PASS' "$log.txt" || true) failed=$(grep -c 'self-test FAIL' "$log.txt" || true)

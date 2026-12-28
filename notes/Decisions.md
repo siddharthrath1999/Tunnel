@@ -2,6 +2,15 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D92 · A real Google Drive brings films in piece by piece, and its folder is left alone while one plays
+28 Dec 2026 · Test and design. The owner signed in to their Google Drive for this. Two copies of one of Blender's open films went into a folder "Tunnel Test", and their copies on this Mac were let go before each run.
+
+- **Only part of the film comes down,** in pieces of about 4 MB, wherever it's being watched. A 47 MB film started with 4 to 8 MB of it here, and jumps brought in only what they needed. So nothing has to be built for a service that hands over whole films only, as far as Google Drive goes.
+- **Tunnel brought in nothing by itself:** added, listed and looked at, both films stayed off the Mac.
+- **How long it takes is the connection's to say.** While the owner's own files were uploading, films opened in 4 to 26 s and jumps landed in 4 to 36 s. Plain reads of the same files without Tunnel took 3 to 39 s. Once going, ten seconds of film played in ten seconds each time.
+- **One fault found and put right:** Google's app touches a file for every piece it brings in, and Tunnel took each touch for news and read the folder again every two seconds or so while the film played. Cloud folders are now looked at no more than once in ten seconds, and not while a film plays from a drive on the network, a cloud or a link. What changed meanwhile is looked at once it's closed. The pretend service now touches its files the same way, so the check would notice (36 checks).
+- **Not tested yet:** Google Drive on a quiet connection, a long film in it, its app being closed and opened for real, macOS's question before Tunnel first looks into such a folder, and OneDrive, Dropbox and iCloud Drive at all. `TUNNEL_CLOUD_REAL` runs the same test on any real folder.
+
 ### D91 · A NAS or shared folder is connected from inside Tunnel, by macOS
 28 Dec 2026 · Design. The owner chose "Connect to a NAS or shared folder" for 1.6: no trip to Finder first.
 

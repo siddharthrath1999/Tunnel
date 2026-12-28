@@ -108,6 +108,7 @@ A cloud service's app keeps a folder in `~/Library/CloudStorage` (iCloud Drive h
 2. **Lists of files are fetched too,** the first time each folder is asked for, so a folder is walked once off the library's queue before it's scanned (`LibraryModel.listed`).
 3. **Playing** goes the way of network drives: opened on a thread of its own, read ahead by `read_ahead.rs`, with the session holding the clock. Opening has no 25-second limit while reads merely wait.
 4. **"Is it here?"** means that the folder has a visible file in it. No event says so, so Tunnel looks each second for two minutes after the service's app opens or closes, and once when Tunnel comes to the front.
+5. **A service touches a file for every piece it brings in,** and macOS reports each touch as a change to the folder. `NewFiles` therefore looks at cloud folders no more than once in ten seconds, and not while a film plays from far away (D92).
 
 ### Web links (decision D90)
 

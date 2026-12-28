@@ -65,7 +65,7 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] 1.5 out (28 Dec, D87)
 - [ ] 1.6, films from anywhere, piece by piece:
   - [x] Cloud folders in the library: Google Drive, OneDrive, Dropbox, iCloud Drive (28 Dec, D88)
-  - [ ] The same with a real Google Drive
+  - [x] The same with a real Google Drive (28 Dec, D92)
   - [x] Where a film is: a small icon on its poster, and its name inside (28 Dec, D89)
   - [x] Open a web link: File > Open Web Link… (28 Dec, D90)
   - [x] Connect to a NAS or shared folder from inside Tunnel (28 Dec, D91), tested with a pretend one

@@ -2,7 +2,7 @@
 // scripts/check-cloud.sh makes: "GoogleDrive-anna@example.com/My Drive/Films", whose files say they aren't on
 // this Mac. TUNNEL_CLOUD is where it is; TUNNEL_CLOUD_SERVICE a script that closes the service ("close": its
 // files go away, and reading an open one fails) and opens it again ("open"). macOS notes when a file was last
-// read: that shows that Tunnel reads no film by itself.
+// read: that shows that Tunnel reads no film by itself. With TUNNEL_CLOUD_REAL, a real service's folder (see `real`).
 import AppKit
 
 @MainActor
@@ -37,7 +37,52 @@ enum CloudTest {
             .filter { ["mkv", "mp4"].contains($0.pathExtension) && CloudFile.isAway($0.path) && wasRead($0) }.map(\.lastPathComponent)
     }
 
+    /// TUNNEL_CLOUD_REAL=<a folder in a real cloud folder, with a film that isn't on this Mac>: adds it, sees that
+    /// nothing comes down by itself, plays and jumps, and says how much of the film each step brought to this Mac.
+    /// The service's app is only used as it is: never closed or opened.
+    private static func real(_ folder: URL, _ controller: LibraryWindowController) {
+        let model = controller.model
+        func check(_ passed: Bool, _ message: String) { SelfTest.check(passed, message) }
+        func here(_ file: URL) -> (bytes: Int64, size: Int64) {
+            var info = stat()
+            return stat(file.path, &info) == 0 ? (Int64(info.st_blocks) * 512, info.st_size) : (-1, 0)
+        }
+        func amount(_ file: URL) -> String { let (bytes, size) = here(file); return String(format: "%.1f of %.1f MB on this Mac", Double(bytes) / 1e6, Double(size) / 1e6) }
+        Task { @MainActor in
+            await withCheckedContinuation { done in model.addFolders([folder]) { done.resume() } }
+            let service = model.drives.first(where: \.isCloud)?.name ?? "none"
+            check(!model.films.isEmpty && model.films.allSatisfy { $0.kind == .cloud && $0.source?.words == "In \(service)" }, "added: “\(service)”, \(model.films.count) films, “\(model.films.first?.source?.words ?? "")”")
+            for film in model.films { print("self-test: \(film.title): \(film.isAway ? "not here" : "here"), \(amount(film.url))") }
+            guard let film = model.films.filter(\.isAway).max(by: { here($0.url).size < here($1.url).size }) else { check(false, "one of its films isn't on this Mac"); return SelfTest.finish() }
+            let before = here(film.url).bytes
+            model.choose(.films)
+            model.lookAtFacts(film)
+            model.refresh()
+            await NetworkTest.pause(6)
+            check(CloudFile.isAway(film.url.path) && here(film.url).bytes == before, "looked at for a while, nothing of it came down: \(amount(film.url))")
+            model.play(film)
+            @MainActor func player() -> PlayerModel? { NSApp.windows.filter(\.isVisible).compactMap { $0.windowController as? PlayerWindowController }.first?.model }
+            await NetworkTest.expect("it plays", within: 120) { (player()?.time ?? 0) > 0.5 }
+            print("self-test: as it starts: \(amount(film.url))")
+            guard let playing = player() else { return SelfTest.finish() }
+            for part in [0.8, 0.3] {
+                let place = playing.duration * part
+                playing.seek(to: place)
+                await NetworkTest.expect("a jump to \(Int(place)) s lands", within: 60) { playing.time > place + 0.5 && !playing.loading && playing.notice == nil }
+                print("self-test: then: \(amount(film.url))")
+            }
+            let from = playing.time, looks = NewFiles.cloudLooks
+            await NetworkTest.pause(10)
+            check(NewFiles.cloudLooks == looks, "meanwhile its folder isn't read again (\(NewFiles.cloudLooks - looks) times)")
+            check(playing.time - from > 9 && playing.notice == nil, String(format: "ten seconds of it play in ten seconds (%.1f)", playing.time - from))
+            print("self-test: at the end: \(amount(film.url)), \(CloudFile.isAway(film.url.path) ? "macOS still counts it as not here" : "macOS counts it as here")")
+            NSApp.windows.compactMap { $0.windowController as? PlayerWindowController }.forEach { $0.close() }
+            SelfTest.finish()
+        }
+    }
+
     static func library(_ controller: LibraryWindowController) {
+        if let folder = ProcessInfo.processInfo.environment["TUNNEL_CLOUD_REAL"] { return real(URL(filePath: folder, directoryHint: .isDirectory), controller) }
         let model = controller.model
         func entry(_ name: String) -> LibraryEntry? { model.entries.first { $0.url.lastPathComponent == name } }
         func players() -> [PlayerWindowController] { NSApp.windows.filter(\.isVisible).compactMap { $0.windowController as? PlayerWindowController } }
@@ -108,6 +153,14 @@ enum CloudTest {
             guard let player = players().first?.model else { return SelfTest.finish() }
             check(player.session.drive?.cloud?.name == "Google Drive" && player.session.drive?.readsAhead == true, "read well ahead, from \(player.session.drive?.name ?? "nowhere")")
             await NetworkTest.expect("the library knows its length now", within: 5) { (entry("Tears of Steel (2012).mp4")?.duration ?? 0) > 700 }
+
+            // As it comes down, the service touches it again and again: no reason to read its folder each time.
+            let looks = NewFiles.cloudLooks
+            for turn in 0..<24 {
+                setxattr(film.url.path, "app.tunnel.pretend-piece", "\(turn)", "\(turn)".count, 0, 0)
+                await pause(0.5)
+            }
+            check(NewFiles.cloudLooks == looks, "while it comes down, its folder isn't read over and over (\(NewFiles.cloudLooks - looks) times)")
 
             // The service is closed while it plays, and opened again.
             await service("close")

@@ -8,6 +8,21 @@
     <language>en</language>
     <!-- versions -->
     <item>
+      <title>Tunnel 1.8</title>
+      <pubDate>Mon, 28 Dec 2026 21:21:48 +0000</pubDate>
+      <sparkle:version>24</sparkle:version>
+      <sparkle:shortVersionString>1.8</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p><b>Tunnel 1.8</b> puts every place your films can come from on one page.</p>
+<ul>
+<li>“Add Films and Shows” lists your drives, Google Drive, OneDrive, Dropbox, iCloud Drive, Box, Proton Drive, a NAS, servers and web links, with how to add the ones you don’t have.</li>
+<li>“Needs a Look” gathers the films and shows Tunnel couldn’t place, each with its best guess. One click says yes.</li>
+<li>A film’s page says how good its file really is, and whether your connection is fast enough for it.</li>
+<li>OneDrive only hands over whole films, so Tunnel shows how much is here while you wait.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.8.0/Tunnel-1.8.0.dmg" length="9849640" type="application/x-apple-diskimage" sparkle:edSignature="rxxxqFlAllrzt60Qv5BrVwMd8K15gK07IgN+UWQwlchkrJtl5vWcyFF3nkzanT6Hc0UbXYijDjzv2T9m+SFUCw=="/>
+    </item>
+    <item>
       <title>Tunnel 1.7.1</title>
       <pubDate>Mon, 28 Dec 2026 19:01:43 +0000</pubDate>
       <sparkle:version>23</sparkle:version>

@@ -2,7 +2,7 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
-## 1.8 · not out yet
+## 1.8 · 29 December 2026
 
 - "Needs a Look", new in the sidebar: the films and shows Tunnel couldn't place, each with its best guess. One click says yes, for a whole show at once, and Undo takes it back.
 - A film's page says how good its file really is, from Low to Excellent, not only whether it's 4K or 1080p. The pause screen does too.

@@ -2,6 +2,21 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D104 · Tunnel 1.8 goes out
+29 Dec 2026 · Release. The owner said "Check, then publish".
+
+- **What's in it:** "Needs a Look" and how good a film's file really is (D102), and one page for adding films with every service on it (D103).
+- **Two faults found and fixed on the way out,** neither ever published:
+  - After "Add Films and Shows", a click on the row it was opened from, such as Home, did nothing: the sidebar's list still counted that row as chosen, and says nothing about a row that's chosen already. Nothing is chosen in the list now while that page is open. The check by mouse alone found it, the first time it ran with this page in it.
+  - On "Needs a Look", a row kept its old poster for a moment after "Yes", and could blink away on Undo. The page now hears of an answer once the library has it. Filming the page for What's New showed it.
+- **What's New's picture of the page** shows Google Drive's and iCloud Drive's own icons, as they stand on a Mac with those two. The others are Tunnel's grey cloud, as Microsoft allows none of its logos and Dropbox wants to be asked (D103).
+
+**Checked on the build that went out:** a mouse alone (46), the keyboard (20), What's New (12), every page's layout in four window sizes (140), the library (35), matching (55), titles (23), new files (13), odd files (4), cloud folders with a pretend service (48), the player (107), its clicks in a corner (25), clicks beside a panel (19), loading (3), the pause screen (9), episodes (17), the menu (14) and where subtitles are (10).
+
+**Checked a build or two earlier the same night,** which differs only by the sidebar's line above and the checks themselves: smooth playback (17 of 17 kinds of film, no picture missing, also after a jump), clicks in the player (29), full screen (14), and Tunnel updating itself (10).
+
+**Not tried:** Box, Proton Drive, a film that's only in iCloud, a real NAS or a server with a password, a connection that's really too slow, and the owner's own library with "Needs a Look".
+
 ### D103 · One page for adding films, with every service on it
 29 Dec 2026 · Design. The third of the five phases, and the last piece of 1.8.
 

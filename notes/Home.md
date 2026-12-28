@@ -84,7 +84,7 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] 1.7.1 out, with that (29 Dec, D101)
   - [x] 2. "Needs a Look": the titles Tunnel couldn't place, in one list with its best guess; and each film's real quality shown (29 Dec, D102)
   - [x] 3. Adding cloud services: all of them listed, with how to add the missing ones; OneDrive and Dropbox tried for real (29 Dec, D103)
-  - [ ] 1.8 out, with those two
+  - [x] 1.8 out, with those two (D104)
   - [ ] 4. The website's new design, as pictures first
   - [ ] 5. The website, built and live
 

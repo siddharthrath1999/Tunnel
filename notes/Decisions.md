@@ -2,6 +2,15 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D94 · A picture never decides how big its card is
+28 Dec 2026 · Fix, and a new check. The owner's screenshot of 1.6: a card of Continue Watching lay under the sidebar, cut off. "What are more of such bugs and issues you missed?"
+
+- **The cause:** the film's picture is 2.4 times as wide as it is high, and stretched its 16:9 card to that shape: over its neighbours, where a click could start the wrong film, and under the sidebar. An upright film made its card three times as high. It has been so since the first library; every film in the test libraries is 16:9.
+- **The rule now:** a card's box says how big it is, and the picture fills it and is cut to it.
+- **Also found and fixed, in the same hunt:** on Home and the pages, tall lettering and a long story climbed into the title bar; Home's story and the line above it were printed over each other for a moment as a preview began or ended; a poster that isn't 2:3 was squashed on its page; after "Use No Match" a page kept the old poster; a long show's row of seasons didn't show the one that was chosen; the library's window could be made far too small.
+- **The check:** a small library of awkward films, and every page measured in four window sizes, about 100 looks (`TUNNEL_PROBE=layout`). On 1.6 as published, it finds the owner's fault at once. The owner's own 14 films were measured the same way, only read: all right.
+- **Not tested yet:** dragging the window's edge by hand to its smallest size (macOS asks the window, and the window's answer is checked).
+
 ### D93 · Tunnel 1.6 goes out
 28 Dec 2026 · Release. The owner's words: "Use my screen" for the checks, then "Publish 1.6".
 

@@ -237,6 +237,12 @@ private struct SeasonPicker: View {
     @Binding var season: Int
 
     var body: some View {
+        ScrollViewReader { row in
+            picker.onAppear { row.scrollTo("season-\(season)", anchor: .center) } // (a long show's fourteenth isn't in sight)
+        }
+    }
+
+    private var picker: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 ForEach(seasons, id: \.self) { number in
@@ -527,6 +533,7 @@ private struct Makers: View {
                             .accessibilityHint("Shows their films and shows in your library")
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true)
             }
             .font(.body)
         }

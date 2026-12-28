@@ -1692,6 +1692,7 @@ enum SelfTest {
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "updates" { return UpdatesTest.run(controller) }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "whatsnew" { WhatsNewTest.run() }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "keys" { KeysTest.run(controller) }
+            if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "layout" { LayoutTest.run(controller) }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "previews" { Task { await PreviewTest.run(controller) } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "mouse" { MouseTest.run(controller) }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "posters" { after(1) { Task { await PosterTest.run(controller) } } }

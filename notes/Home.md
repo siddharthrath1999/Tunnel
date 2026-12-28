@@ -71,6 +71,8 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] Connect to a NAS or shared folder from inside Tunnel (28 Dec, D91), tested with a pretend one
   - [x] The checks that need the screen passed, and the build that goes out is made (28 Dec)
   - [x] 1.6 out (28 Dec, D93)
+- [ ] 1.6.1: cards of Continue Watching keep their shape, and six more faults on the library's pages (D94): fixed and checked, waits for the owner's word
+- [ ] 1.7, films from servers: SFTP first, then FTP
 
 ## The notes
 

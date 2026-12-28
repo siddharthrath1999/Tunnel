@@ -8,8 +8,10 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 @MainActor
-final class LibraryWindowController: NSWindowController {
+final class LibraryWindowController: NSWindowController, NSWindowDelegate {
     let model: LibraryModel
+    /// The least its pages need.
+    static let smallest = NSSize(width: 860, height: 560)
 
     init(model: LibraryModel) {
         self.model = model
@@ -20,7 +22,6 @@ final class LibraryWindowController: NSWindowController {
         window.titleVisibility = .hidden // each page has its own title; this one would sit over the pictures
         window.titlebarAppearsTransparent = true
         window.appearance = NSAppearance(named: .darkAqua)
-        window.minSize = NSSize(width: 860, height: 560)
         window.isReleasedWhenClosed = false
         let host = NSHostingController(rootView: LibraryView(model: model))
         host.sizingOptions = [] // the window keeps its size, and SwiftUI fills it
@@ -33,6 +34,7 @@ final class LibraryWindowController: NSWindowController {
             window.setFrameAutosaveName("LibraryWindow") // where the viewer last left it, once they've moved it
         }
         super.init(window: window)
+        window.delegate = self
         model.live.window = window
         // (See KeyboardBrowsing.swift. The library's window lasts as long as Tunnel does.)
         NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .scrollWheel]) { [weak self] event in
@@ -48,6 +50,11 @@ final class LibraryWindowController: NSWindowController {
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
+
+    /// (Not the window's own `minSize`: its pages set that back to nothing whenever they're laid out.)
+    func windowWillResize(_ sender: NSWindow, to size: NSSize) -> NSSize {
+        NSSize(width: max(size.width, Self.smallest.width), height: max(size.height, Self.smallest.height))
+    }
 }
 
 struct LibraryView: View {
@@ -410,6 +417,31 @@ struct HeroHeader<Words: View>: View {
     var body: some View {
         let still = reduceMotion
         ZStack(alignment: .bottomLeading) {
+            // Most of the window's height, and more when the words need it: they never climb into the title bar.
+            Color.clear.frame(width: 1).containerRelativeFrame(.vertical) { height, _ in min(max(height * 0.62, 380), 640) }
+            HStack(alignment: .bottom, spacing: 24) {
+                if let posterArt {
+                    Color.clear.frame(width: 150, height: 225)
+                        .overlay { Image(nsImage: posterArt).resizable().aspectRatio(contentMode: .fill) } // (whatever its own shape)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .shadow(color: .black.opacity(0.5), radius: 18, y: 8)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.flights.isAt(key, wide: false, $0) }
+                        .opacity(model.flights.isComing(key) ? 0 : shown || flewIn ? 1 : 0)
+                        .transition(.opacity)
+                }
+                VStack(alignment: .leading, spacing: 10) { words() }
+                    .opacity(shown ? 1 : 0)
+                    .offset(y: shown || still ? 0 : 14)
+                    .environment(\.previewIsPlaying, previewPlays)
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: 660, alignment: .leading)
+            }
+            .padding(.horizontal, 40)
+            .padding(.top, 62) // the title bar, and a little air
+            .padding(.bottom, 28)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
             // The picture: sharp at rest, with a softened copy fading in over it as the page scrolls. It
             // fills the hero's box without setting its size (a picture's own shape would push the words down).
             Color.clear
@@ -442,27 +474,7 @@ struct HeroHeader<Words: View>: View {
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.flights.isAt(key, wide: true, $0) }
                 // An opened poster's picture spreads over this one, and under the words.
                 .overlay { FlightLayer(flights: model.flights, page: page, wide: true) }
-            HStack(alignment: .bottom, spacing: 24) {
-                if let posterArt {
-                    Image(nsImage: posterArt).resizable().aspectRatio(2 / 3, contentMode: .fill)
-                        .frame(width: 150, height: 225).clipShape(RoundedRectangle(cornerRadius: 12))
-                        .shadow(color: .black.opacity(0.5), radius: 18, y: 8)
-                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.flights.isAt(key, wide: false, $0) }
-                        .opacity(model.flights.isComing(key) ? 0 : shown || flewIn ? 1 : 0)
-                        .transition(.opacity)
-                }
-                VStack(alignment: .leading, spacing: 10) { words() }
-                    .opacity(shown ? 1 : 0)
-                    .offset(y: shown || still ? 0 : 14)
-                    .environment(\.previewIsPlaying, previewPlays)
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: 660, alignment: .leading)
-            }
-            .padding(.horizontal, 40)
-            .padding(.bottom, 28)
         }
-        .containerRelativeFrame(.vertical) { height, _ in min(max(height * 0.62, 380), 640) }
-        .frame(maxWidth: .infinity)
         .onScrollVisibilityChange(threshold: 0.55) { isAway = !$0 }
         .onAppear { withAnimation(.easeOut(duration: still ? 0.25 : 0.55)) { shown = true } }
         .task {
@@ -470,7 +482,7 @@ struct HeroHeader<Words: View>: View {
             softReady = true
         }
         .task(id: key + (poster?.path ?? "")) {
-            guard let poster else { return }
+            guard let poster else { return posterArt = nil } // ("Use No Match" takes it away)
             let image = await model.pictures.art(key + "-poster", from: poster, longestSide: 720)
             withAnimation(.easeOut(duration: 0.25)) { posterArt = image }
         }
@@ -485,7 +497,8 @@ private struct HomePlot: View {
     var body: some View {
         if !previewIsPlaying {
             Text(text).font(.body).foregroundStyle(.white.opacity(0.78)).lineLimit(3).frame(maxWidth: 560, alignment: .leading)
-                .transition(.opacity)
+                // (The lines above move through its place: it's gone before they come, and back once they've left.)
+                .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.35).delay(PreviewView.fade * 0.75)), removal: .opacity.animation(.easeOut(duration: 0.18))))
         }
     }
 }
@@ -832,7 +845,7 @@ struct Backdrop: View {
 
     var body: some View {
         let wanted = key + "|" + (source?.path ?? "")
-        ZStack {
+        Color.clear.overlay {
             // The film's frame only while there's no backdrop (it can mean reading the film itself).
             if let art, artFor == wanted {
                 Image(nsImage: art).resizable().aspectRatio(contentMode: .fill).transition(.opacity)
@@ -840,6 +853,7 @@ struct Backdrop: View {
                 CardPicture(model: model, entry: entry).transition(.opacity)
             }
         }
+        .clipped()
         .task(id: wanted) {
             guard artFor != wanted || art == nil else { return }
             let image = await model.pictures.art(key + "-backdrop", from: source, longestSide: 1800)
@@ -882,14 +896,16 @@ struct CardPicture: View {
     }
 
     var body: some View {
-        ZStack {
-            LinearGradient(colors: [Color(white: 0.16), Color(white: 0.08)], startPoint: .top, endPoint: .bottom)
-            if let image, imageFor == entry.id {
-                Image(nsImage: image).resizable().aspectRatio(contentMode: .fill).transition(.opacity)
-            } else {
-                Image(systemName: entry.episode == nil ? "film" : "tv").font(.system(size: 26)).foregroundStyle(.white.opacity(0.25))
+        // Its box says how big it is. The picture only fills it, and is cut to it: a wide film's (2.39:1) or an upright
+        // one's own shape would make the card as wide or as tall, over its neighbours and under the sidebar.
+        LinearGradient(colors: [Color(white: 0.16), Color(white: 0.08)], startPoint: .top, endPoint: .bottom)
+            .overlay {
+                if let image, imageFor == entry.id {
+                    Image(nsImage: image).resizable().aspectRatio(contentMode: .fill).transition(.opacity)
+                } else {
+                    Image(systemName: entry.episode == nil ? "film" : "tv").font(.system(size: 26)).foregroundStyle(.white.opacity(0.25))
+                }
             }
-        }
         .opacity(entry.connected && !entry.missing ? 1 : 0.45)
         .clipped()
         .task(id: "\(entry.id)-\(entry.connected)-\(entry.isAway)") {

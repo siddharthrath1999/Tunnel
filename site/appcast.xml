@@ -8,6 +8,21 @@
     <language>en</language>
     <!-- versions -->
     <item>
+      <title>Tunnel 1.7.1</title>
+      <pubDate>Mon, 28 Dec 2026 19:01:43 +0000</pubDate>
+      <sparkle:version>23</sparkle:version>
+      <sparkle:shortVersionString>1.7.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p><b>Tunnel 1.7.1</b> finds the films and shows behind untidy file names.</p>
+<ul>
+<li>Episodes called “EP.01” or “S6:E1” join their show instead of showing up as films.</li>
+<li>A small misspelling, somebody’s own numbering or a year that’s one off no longer keeps a film from its poster and story.</li>
+<li>Where an earlier version picked the wrong film, Tunnel looks once more by itself. The matches you made by hand stay.</li>
+<li>A season added to a show later gets its episodes’ titles too, and “Sample” clips stay out of the library.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.7.1/Tunnel-1.7.1.dmg" length="9523870" type="application/x-apple-diskimage" sparkle:edSignature="qFtZ3Ey9tFKj5xrUWCYlW15xGzDyR5XCbP22ql3tlYE7VNv2TpqMfbZGc6QXMP5D533YWxyKf8GuPzSXUk7mAg=="/>
+    </item>
+    <item>
       <title>Tunnel 1.7</title>
       <pubDate>Mon, 28 Dec 2026 17:15:39 +0000</pubDate>
       <sparkle:version>22</sparkle:version>

@@ -2,7 +2,7 @@
 
 A free, open-source video player for Apple silicon Macs: a great player plus your own library, built from folders on your Mac, external drives and network drives.
 
-**Latest: 1.7 · 28 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.7.0), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
+**Latest: 1.7.1 · 29 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.7.1), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
 
 ## Where we are
 
@@ -81,7 +81,7 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] 1.7 out (28 Dec, D99)
 - [ ] Five phases agreed on 28 Dec, one at a time, each shown to the owner before the next:
   - [x] 1. File names as people write them: built and checked (29 Dec, D100)
-  - [ ] 1.7.1 out, with that
+  - [x] 1.7.1 out, with that (29 Dec, D101)
   - [ ] 2. "Needs a Look": the titles Tunnel couldn't place, in one list with its best guess; and each film's real quality shown
   - [ ] 3. Adding cloud services: all of them listed, with how to add the missing ones; OneDrive and Dropbox tried for real; then 1.8
   - [ ] 4. The website's new design, as pictures first

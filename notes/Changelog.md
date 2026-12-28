@@ -2,7 +2,7 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
-## 1.7.1 · not out yet
+## 1.7.1 · 29 December 2026
 
 - Episodes called "EP.01" or "S6:E1" join their show instead of showing up as films, and a folder called "Show Season 1" belongs to Show.
 - A small misspelling, a missing apostrophe, somebody's own numbering or a year that's one off no longer keeps a film from its poster and story.

@@ -2,6 +2,13 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D101 · Tunnel 1.7.1 goes out
+29 Dec 2026 · Release, with the owner's OK. Only how names are read and matched changed since 1.7 (D100), so the checks were chosen to match.
+
+- **On the very build that went out:** fixing a match (41), a mouse alone (31), clicks (29), the keyboard (18), real full screen (14), What's New (12), folders on a server (73), every page's layout in four window sizes (119), smooth playback in full screen (17 of 17), and a copy updating itself.
+- **On a build with one line less** (how a server's address is told from a drive's, checked again above): the player (88), its clicks (25), clicks beside a panel (19), episodes (17), the menu (14), loading (3), the library (35), titles (23), new files (13) and odd files (4).
+- **Not tried:** the owner's own library, and the real cloud services and servers that 1.7 hadn't been tried with either.
+
 ### D100 · File names as people write them
 29 Dec 2026 · Design. The first of five phases the owner agreed on 28 Dec (the Roadmap has them). Read with the names of a real library, 73 films and 159 episodes: 41 episodes showed up as films, ten belonged to a show called "… Season 1", nine films found nothing and two found the wrong one.
 

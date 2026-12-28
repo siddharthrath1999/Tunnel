@@ -2,7 +2,7 @@
 
 A free, open-source video player for Apple silicon Macs: a great player plus your own library, built from folders on your Mac, external drives and network drives.
 
-**Latest: 1.6 · 28 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.6.0), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
+**Latest: 1.6.1 · 28 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.6.1), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
 
 ## Where we are
 
@@ -71,7 +71,7 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] Connect to a NAS or shared folder from inside Tunnel (28 Dec, D91), tested with a pretend one
   - [x] The checks that need the screen passed, and the build that goes out is made (28 Dec)
   - [x] 1.6 out (28 Dec, D93)
-- [ ] 1.6.1: cards of Continue Watching keep their shape, and six more faults on the library's pages (D94): fixed and checked, waits for the owner's word
+- [x] 1.6.1 out: every card in the library keeps its shape and its place (28 Dec, D94, D96)
 - [ ] 1.7, films from servers: SFTP first, then FTP
 
 ## The notes

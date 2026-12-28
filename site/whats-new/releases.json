@@ -2,6 +2,17 @@
   "about": "What each version of Tunnel brought. scripts/make-whats-new.py makes the website's page from this list, and the app shows its own version's stories from it (Help > What's New). In a story's text, [[W]] is a key; clips are in site/assets.",
   "releases": [
     {
+      "version": "1.6.1",
+      "date": "2026-12-28",
+      "summary": "Every card in the library keeps its shape and its place.",
+      "more": [
+        "In Continue Watching, a wide or upright film stretched its card over its neighbours and under the sidebar, and a click could start the wrong film. Every card keeps its shape now.",
+        "On Home, long titles and stories no longer climb into the title bar, and the story no longer shows through the line above it as a preview begins.",
+        "Posters of an unusual shape aren’t squashed on a film’s page any more, and “Use No Match” takes the old poster away.",
+        "On a long show, the season you’re on is always in sight, and the library’s window can’t be made too small to use."
+      ]
+    },
+    {
       "version": "1.6",
       "date": "2026-12-28",
       "summary": "Films from anywhere: your cloud drives, the NAS in the other room, or a link.",

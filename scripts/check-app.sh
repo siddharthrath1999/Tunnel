@@ -100,10 +100,10 @@ windows() {
   run 0 odd-files 120 library odd-files
   run 0 match 90 library match
   run 0 titles 60 library titles
-  TUNNEL_DEMO="$PWD/testdata/demo" TUNNEL_NEWS=new run 0 whatsnew 60 library-demo whatsnew
-  # (Kept behind another app, the library takes no keys, and its sidebar no clicks: these three have to come in front. The
-  # mouse's two clicks on a drive in the sidebar are left out here, with the demo on the startup disk.)
+  # (Kept behind another app, the library takes no keys, its sidebar no clicks, and What's New's picture stands still: these
+  # have to come in front. The mouse's two clicks on a drive in the sidebar are left out here, with the demo on the startup disk.)
   ditto testdata/demo "$copies/demo"
+  FRONT=1 TUNNEL_DEMO="$copies/demo" TUNNEL_NEWS=new run 0 whatsnew 60 library-demo whatsnew
   FRONT=1 TUNNEL_DEMO="$copies/demo" run 0 keys 60 library-demo keys
   TUNNEL_DEMO="$copies/demo" TUNNEL_NEWS=new FRONT=1 run 0 mouse 100 library-demo mouse
   run 0 new-files 150 library new-files

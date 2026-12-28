@@ -2,6 +2,13 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D96 · Tunnel 1.6.1 goes out
+28 Dec 2026 · Release, with the owner's OK. Only the library's pages changed since 1.6 (D94), so the checks were chosen to match.
+
+- **On the very build that went out:** the library (35), a mouse alone (31), the keyboard (18), fixing a match (33), titles (23), What's New (13), posters (33), previews (22), every page's layout in four window sizes (117), smooth playback in full screen (17 of 17), and a copy updating itself.
+- **Two checks got better:** What's New is opened in front, where its picture moves; and smooth playback is no longer judged on a handful of pictures, since a film that stands still misses none. One film's measurement had been cut short that way; measured again three times, it was smooth.
+- D95, the first piece of 1.7, isn't in it. It's on the branch `servers`.
+
 ### D94 · A picture never decides how big its card is
 28 Dec 2026 · Fix, and a new check. The owner's screenshot of 1.6: a card of Continue Watching lay under the sidebar, cut off. "What are more of such bugs and issues you missed?"
 

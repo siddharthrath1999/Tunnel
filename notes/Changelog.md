@@ -2,6 +2,15 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
+## 1.7.1 · not out yet
+
+- Episodes called "EP.01" or "S6:E1" join their show instead of showing up as films, and a folder called "Show Season 1" belongs to Show.
+- A small misspelling, a missing apostrophe, somebody's own numbering or a year that's one off no longer keeps a film from its poster and story.
+- Where an earlier version picked the wrong film, Tunnel looks once more by itself. Matches made by hand stay.
+- Once a film or show is found, it goes by its proper title, in the player too.
+- Fixed: a season added to a show later gets its episodes' titles and stories.
+- Fixed: the short "Sample" clips beside some films stay out of the library.
+
 ## 1.7 · 28 December 2026
 
 - Films from your own server, over SFTP or FTP: sign in, choose a folder, and its films join the library with the subtitles and posters beside them. They play straight from the server, and Tunnel only ever reads there.

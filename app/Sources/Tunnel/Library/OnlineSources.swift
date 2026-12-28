@@ -25,7 +25,10 @@ enum Online {
         var unsure = false
         for backup in backups {
             do {
-                if let details = try await backup() { return .found(details) }
+                if var details = try await backup() {
+                    (details.matcher, details.seasons) = (MediaName.version, seasons.sorted())
+                    return .found(details)
+                }
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
@@ -66,21 +69,12 @@ enum Online {
         return text.replacingOccurrences(of: #"\n{3,}"#, with: "\n\n", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// The closest of a backup's candidates, by the same rules as TMDB's: with a year we know,
-    /// close (0.8) and within a year; without one, the same title or ours with words added (0.9).
+    /// The likeliest of a backup's candidates, by the same rules as TMDB's (TitleMatch).
     static func closest<T>(_ candidates: [T], to title: String, year: Int?, names: (T) -> [String], started: (T) -> Int?) -> T? {
-        let wanted = TMDB.normalized(title)
-        guard !wanted.isEmpty else { return nil }
-        var best: (score: Double, item: T)?
+        var best: (worth: Double, item: T)?
         for item in candidates {
-            let score = names(item).map { TMDB.similarity(wanted, TMDB.normalized($0)) }.max() ?? 0
-            if let year {
-                guard score >= 0.8, let theirs = started(item), abs(theirs - year) <= 1 else { continue }
-            } else {
-                guard score >= 0.9 else { continue }
-            }
-            if let current = best, score <= current.score { continue }
-            best = (score, item)
+            guard let worth = TitleMatch.worth(title, names(item), year: year, theirYear: started(item), votes: nil), worth > best?.worth ?? 0 else { continue }
+            best = (worth, item)
         }
         return best?.item
     }

@@ -62,6 +62,8 @@ struct LibraryShow: Identifiable, Equatable {
     let name: String
     let episodes: [LibraryEntry]
     var id: String { name }
+    /// What its files call it: its name until its details were found.
+    var nameInFiles: String { episodes.first?.lookup.title ?? name }
     /// In order, with the specials (season 0) last.
     var seasons: [Int] { Set(episodes.compactMap { $0.episode?.season }).sorted { ($0 == 0 ? .max : $0) < ($1 == 0 ? .max : $1) } }
 }
@@ -205,8 +207,7 @@ final class LibraryModel {
         box = LibraryBox(path: Self.databaseURL.path)
         PlayerModel.chosenTitle = { [weak self] url in
             guard let entry = self?.entry(at: url), entry.tmdbID != nil else { return nil }
-            if case .chosen = entry.match { return entry.title }
-            return entry.episode == nil ? entry.title : nil
+            return (entry.title, entry.episode == nil ? entry.year.map(String.init) : nil)
         }
         // A drive coming or going changes what can play; a drive of the library's coming back is
         // looked through again (only that drive: other disks, such as disk images, change nothing).
@@ -236,10 +237,18 @@ final class LibraryModel {
         }
         // Nothing from TMDB is kept longer than six months (its terms); then the library shows.
         forgetOldTMDB()
-        // A Tunnel that reads names better (MediaName.version) asks again about every title missed before.
-        if ViewerMemory.defaults.integer(forKey: "onlineMatcher") < MediaName.version {
-            ViewerMemory.defaults.set(MediaName.version, forKey: "onlineMatcher")
-            box.run({ library in try library.forgetMisses() }) { _ in }
+        if ViewerMemory.defaults.integer(forKey: "onlineMatcher") < MediaName.version { readNamesAfresh() }
+    }
+
+    /// A Tunnel that reads names better (MediaName.version) asks again about every title missed before, and
+    /// what the viewer chose by hand follows its title.
+    func readNamesAfresh(then done: (@MainActor () -> Void)? = nil) {
+        box.run({ library in
+            try library.matchesFollowNames()
+            try library.forgetMisses()
+        }) { finished in
+            if finished != nil { ViewerMemory.defaults.set(MediaName.version, forKey: "onlineMatcher") }
+            done?()
         }
     }
 
@@ -435,7 +444,7 @@ final class LibraryModel {
             if let latest, let next = episodes[(latest + 1)...].first(where: { finished[$0.id] == nil && ($0.episode?.season != 0 || inSpecials) }) {
                 nextUp[show.name] = next.id
                 let when = finished[episodes[latest].id] ?? 0
-                if when > setAside[show.name] ?? 0 {
+                if when > max(setAside[show.name] ?? 0, setAside[show.nameInFiles] ?? 0) {
                     upNext.insert(next.id)
                     lastWatched[next.id] = when
                 }
@@ -458,7 +467,8 @@ final class LibraryModel {
         ViewerMemory.key(name: entry.url.lastPathComponent, size: entry.size)
     }
 
-    func show(named name: String) -> LibraryShow? { showsByName[name] }
+    /// A show by its name, or by the one its files have: its name changes once its details are found.
+    func show(named name: String) -> LibraryShow? { showsByName[name] ?? shows.first { $0.episodes.contains { $0.lookup.title == name } } }
     func entry(_ id: Int64) -> LibraryEntry? { entriesByID[id] }
 
     /// How far the viewer got (0 to 1), while it's worth carrying on.
@@ -1098,6 +1108,9 @@ final class LibraryModel {
         var wanted: [String: (kind: TMDB.Kind, title: String, year: Int?, seasons: [Int], anime: Bool)] = [:]
         var again: [String: Int] = [:] // found by an older Tunnel, which asked for less (TMDB.asks): once more
         var chosen: [String: Int] = [:]
+        var unsure: Set<String> = [] // found by older rules, under another title or year: looked for once more
+        var seasons: [String: Set<Int>] = [:] // all that a show has here: what comes replaces what was kept
+        for entry in entries { if let season = entry.episode?.season { seasons[entry.lookup.key, default: []].insert(season) } }
         for entry in entries where !entry.missing && entry.match != .none {
             var needs = entry.episode == nil ? entry.poster == nil || entry.plot == nil : entry.showPoster == nil || entry.showPlot == nil
             if entry.info.cast.isEmpty || entry.info.scores.isEmpty { needs = true }
@@ -1106,19 +1119,19 @@ final class LibraryModel {
                 chosen[key] = id
                 if entry.tmdbID != id { needs = true }
             }
-            guard needs || entry.asksForMore else { continue }
-            if entry.asksForMore { again[key] = entry.tmdbID }
-            var item = wanted[key] ?? (lookup.kind, lookup.title, lookup.year, [], MediaName.parse(entry.url).looksLikeAnime)
-            if let season = entry.episode?.season, !item.seasons.contains(season) { item.seasons.append(season) }
-            wanted[key] = item
+            guard needs || entry.asksForMore || entry.isUnsure else { continue }
+            if entry.isUnsure { unsure.insert(key) } else if entry.asksForMore { again[key] = entry.tmdbID }
+            if wanted[key] == nil {
+                wanted[key] = (lookup.kind, lookup.title, lookup.year, seasons[key, default: []].sorted(), MediaName.parse(entry.url).looksLikeAnime)
+            }
         }
         guard !wanted.isEmpty else { fetchScores(); return countMisses() }
-        let againNow = again, known = again.merging(chosen) { _, chosen in chosen }
+        let againNow = again, unsureNow = unsure, known = again.merging(chosen) { _, chosen in chosen }
         box.run({ library in try library.tmdbAsked() }) { [weak self] asked in
             guard let self, tmdbOn, tmdbTask == nil, let asked else { return }
             let now = Date().timeIntervalSince1970
             let todo = wanted.filter { key, _ in
-                guard let before = asked[key], againNow[key] == nil else { return true }
+                guard let before = asked[key], againNow[key] == nil, !unsureNow.contains(key) else { return true }
                 return now - before.fetched > (before.found ? TMDB.keepFor : TMDB.askAgainAfter)
             }
             guard !todo.isEmpty else { fetchScores(); return countMisses() }
@@ -1403,6 +1416,11 @@ final class LibraryModel {
     /// For the self-test: makes titles found so far look as if a Tunnel before 1.1 had asked.
     func forgetCreditsForTests(then done: @escaping @MainActor () -> Void) {
         box.run({ library in try library.store.run("UPDATE tmdb SET json = json_remove(json, '$.sceneAfterCredits', '$.asked')") }) { _ in done() }
+    }
+
+    /// For the self-test: what an older Tunnel would have kept.
+    func changeForTests(_ changes: [String], then done: @escaping @MainActor () -> Void) {
+        box.run({ library in for change in changes { try library.store.run(change) } }) { _ in done() }
     }
 
     /// For the self-test: (found, not found).

@@ -928,6 +928,8 @@ struct LibraryEntry: Identifiable, Equatable, Sendable {
     var sceneAfterCredits = false
     /// Its details came from TMDB before Tunnel asked it for all it does now (TMDB.asks).
     var asksForMore = false
+    /// Older rules found its details, under another title or year than its own: it's looked for once more.
+    var isUnsure = false
     /// Who made it, its scores, series and title artwork (an episode's are its show's).
     var info = TitleInfo()
     /// The file's picture, sound and subtitles; nil for one that hasn't been looked at since 1.4.
@@ -997,13 +999,13 @@ extension Library {
         func decoded<T: Decodable>(_ type: T.Type, _ value: Any?) -> T? {
             (value as? String).flatMap { $0.isEmpty ? nil : try? decoder.decode(type, from: Data($0.utf8)) }
         }
-        return try store.rows("""
+        let entries = try store.rows("""
             SELECT i.id, i.path, i.duration, i.added, i.missing_since, d.name, d.uuid, d.mount, i.streams,
                    t.title, t.year, t.plot, t.genres, t.certification, t.poster, t.backdrop, t.thumb, t.episode_title,
                    t.show_title, t.show_plot, t.show_poster, t.show_backdrop, i.drive_id, i.size, i.facts, t.extra, d.link
             FROM items i JOIN drives d ON d.id = i.drive_id LEFT JOIN details t ON t.item_id = i.id
             WHERE i.hidden = 0 ORDER BY i.added DESC, i.path
-            """).map { r in
+            """).map { r -> LibraryEntry in
             let path = r[1] as! String
             let volume = mounted[r[6] as! String], server = servers[r[6] as! String]
             let base = volume?.url.path ?? (r[7] as? String ?? "/Volumes/\(r[5] as! String)")
@@ -1035,8 +1037,7 @@ extension Library {
                                 genres: (r[12] as? String)?.components(separatedBy: "\n") ?? [], certification: r[13] as? String,
                                 poster: file(r[14]), backdrop: file(r[15]), thumb: file(r[16]),
                                 showPlot: r[19] as? String, showPoster: file(r[20]), showBackdrop: file(r[21]),
-                                lookup: episode == nil ? TMDB.Lookup(kind: .movie, title: title, year: year.map(Int.init) ?? name.year)
-                                    : TMDB.Lookup(kind: .tv, title: title, year: name.year))
+                                lookup: Self.lookup(name, title: r[9] as? String, year: year.map(Int.init), show: r[18] as? String))
             let key = entry.lookup.key
             entry.match = chosen[key] ?? .automatic
             entry.facts = decoded(FileFacts.self, r[24])
@@ -1044,14 +1045,77 @@ extension Library {
             let tmdb = entry.match == .none ? nil : fromTMDB[key]
             entry.info = Self.info(own, tmdb, pictures: pictures, file: file)
             if let tmdb {
-                // A file's name can't hold every title ("Dune - Part Two"): the same title as it's really written.
-                if episode == nil, r[9] == nil, TMDB.normalized(tmdb.title) == TMDB.normalized(title) { entry.title = tmdb.title }
+                // A file's name can't hold every title ("Dune - Part Two"), and may be misspelt or a year off:
+                // the title as it's really written, and its own year.
+                if (episode == nil ? r[9] : r[18]) == nil { entry.title = TitleMatch.written(title, found: tmdb.title) }
+                if episode == nil, year == nil, let real = tmdb.year {
+                    if entry.detail != nil { entry.detail = String(real) }
+                    entry.year = real
+                }
                 fill(&entry, from: tmdb, pictures: pictures)
             }
             if let id = entry.tmdbID, let others = scores["\(entry.lookup.kind.rawValue)|\(id)"] {
                 entry.info.scores = others.filter { $0.site != .tmdb || entry.info.scores.isEmpty } + entry.info.scores
             }
             return entry
+        }
+        return Self.withoutSamples(entries)
+    }
+
+    /// Without the "Sample.mkv" that comes beside some films: a minute of the film, not another one.
+    static func withoutSamples(_ entries: [LibraryEntry]) -> [LibraryEntry] {
+        func folder(_ path: String) -> String { (path as NSString).deletingLastPathComponent }
+        let samples = entries.filter { entry in
+            guard entry.size < 300_000_000, entry.path.range(of: "sample", options: .caseInsensitive) != nil else { return false }
+            let name = ((entry.path as NSString).lastPathComponent as NSString).deletingPathExtension.lowercased()
+            return isSampleFolder(folder(entry.path)) || name.range(of: #"^sample$|^sample[ ._\-]|[ ._\-]sample$"#, options: .regularExpression) != nil
+        }
+        guard !samples.isEmpty else { return entries }
+        var biggest: [String: Int64] = [:]
+        for entry in entries {
+            let place = "\(entry.driveID)/" + folder(entry.path)
+            biggest[place] = max(biggest[place] ?? 0, entry.size)
+        }
+        let dropped = Set(samples.filter { entry in
+            let own = folder(entry.path), film = isSampleFolder(own) ? folder(own) : own
+            return biggest["\(entry.driveID)/" + film] ?? 0 > entry.size * 8
+        }.map(\.id))
+        return entries.filter { !dropped.contains($0.id) }
+    }
+
+    private static func isSampleFolder(_ path: String) -> Bool { ["sample", "samples"].contains((path as NSString).lastPathComponent.lowercased()) }
+
+    /// What a file is looked up as: by its own NFO's title, or its name's.
+    private static func lookup(_ name: MediaName, title: String?, year: Int?, show: String?) -> TMDB.Lookup {
+        name.episode == nil ? TMDB.Lookup(kind: .movie, title: title ?? name.title, year: year ?? name.year)
+            : TMDB.Lookup(kind: .tv, title: show ?? name.title, year: name.year)
+    }
+
+    /// When Tunnel reads names better than it did, what the viewer chose for a title follows it to its new
+    /// name ("Show Season 1" is "Show" now). A choice made for the new one already stays.
+    func matchesFollowNames() throws {
+        let chosen = try store.rows("SELECT key, id FROM matches").reduce(into: [String: Int64]()) { $0[$1[0] as! String] = $1[1] as? Int64 ?? 0 }
+        guard !chosen.isEmpty else { return }
+        let mounted = Dictionary(Volume.all().map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
+        var moves: [String: [String: Int]] = [:] // new key: old keys, and how many files had each
+        for r in try store.rows("""
+            SELECT i.path, d.name, d.uuid, d.mount, t.title, t.year, t.show_title
+            FROM items i JOIN drives d ON d.id = i.drive_id LEFT JOIN details t ON t.item_id = i.id
+            """) {
+            let uuid = r[2] as! String
+            let base = URL(string: uuid).flatMap(ServerAddress.init) != nil ? "/" : mounted[uuid]?.url.path ?? (r[3] as? String ?? "/Volumes/\(r[1] as! String)")
+            let place = URL(filePath: (base as NSString).appendingPathComponent(r[0] as! String), directoryHint: .notDirectory)
+            func lookup(_ version: Int) -> TMDB.Lookup {
+                Self.lookup(MediaName.parse(place, version: version), title: r[4] as? String, year: (r[5] as? Int64).map(Int.init), show: r[6] as? String)
+            }
+            let before = lookup(2), now = lookup(MediaName.version)
+            guard before.key != now.key, before.kind == now.kind, chosen[before.key] != nil, chosen[now.key] == nil else { continue }
+            moves[now.key, default: [:]][before.key, default: 0] += 1
+        }
+        for (new, olds) in moves {
+            guard let old = olds.max(by: { ($0.value, $1.key) < ($1.value, $0.key) })?.key, let id = chosen[old] else { continue }
+            try store.run("INSERT OR REPLACE INTO matches (key, id) VALUES (?, ?)", new, id)
+            try store.run("INSERT OR REPLACE INTO tmdb (key, found, json, fetched) SELECT ?, found, json, fetched FROM tmdb WHERE key = ?", new, old)
         }
     }
 
@@ -1070,7 +1134,9 @@ extension Library {
             }
         }
         func kept(_ kind: String) -> URL? { pictures.contains(TMDB.pictureName(tmdb, kind)) ? TMDB.picture(tmdb, kind) : nil }
-        entry.asksForMore = tmdb.source == nil && (tmdb.asked ?? 0) < TMDB.asks
+        entry.isUnsure = entry.match == .automatic && (tmdb.matcher ?? 0) < MediaName.version
+            && !TitleMatch.isExact(entry.lookup.title, entry.lookup.year, tmdb.title, tmdb.year)
+        entry.asksForMore = tmdb.source == nil && ((tmdb.asked ?? 0) < TMDB.asks || entry.episode.map { !tmdb.knows(season: $0.season) } ?? false)
         entry.ratingNotes = tmdb.ratingNotes ?? []
         entry.adultsElsewhere = tmdb.forAdults
         if let episode = entry.episode {

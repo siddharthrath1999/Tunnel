@@ -139,6 +139,23 @@ enum SelfTest {
             ("/films/Big Buck Bunny (2008)/bbb_sunflower_1080p_30fps_normal.mkv", "Big Buck Bunny", "2008"),
             ("/tv/Harbour Lights (2019)/Season 2/03 - Night Ferry.mkv", "Harbour Lights", "S2 · E3  Night Ferry"),
             ("/films/Movies 2019/Inception.mkv", "Inception", nil),
+            // As people really name them (D100).
+            ("/tv/Night Ferry Season 6/Night Ferry-S6:E1.mkv", "Night Ferry", "S6 · E1"),
+            ("/tv/The Quiet Orchard/EP.01.1080p.mp4", "The Quiet Orchard", "S1 · E1"),
+            ("/tv/Saltwater Season 1 /S01E09 - Low Tide.mkv", "Saltwater", "S1 · E9  Low Tide"),
+            ("/tv/Harbour Lights Season 3 (2019)/E05.mkv", "Harbour Lights", "S3 · E5"),
+            ("/TV Shows/Naruto/01 - Enter Naruto.mkv", "Naruto", "S1 · E1  Enter Naruto"),
+            ("/tv/The.Wire.S02.E03.Hindi.1080p.mkv", "The Wire", "S2 · E3"),
+            ("/films/Northbound . Netflix . (UHD) . 2017.mkv.mkv", "Northbound", "2017"),
+            ("/films/The Last Lantern full movie in english HD - Family movies - YouTube.mp4", "The Last Lantern", nil),
+            // And films that only look like episodes, or like something from a website.
+            ("/TV Shows/Lost/720p Lost Special.mkv", "720p Lost Special", nil),
+            ("/films/Episode 50 (2011).mkv", "Episode 50", "2011"),
+            ("/films/300.mkv", "300", nil),
+            ("/films/Open Season 2 (2008).mkv", "Open Season 2", "2008"),
+            ("/films/Not Another Teen Movie (2001).mkv", "Not Another Teen Movie", "2001"),
+            ("/films/Full Metal Jacket 1987.mkv", "Full Metal Jacket", "1987"),
+            ("/films/E.T. the Extra-Terrestrial (1982).mkv", "E T the Extra-Terrestrial", "1982"),
         ]
         for (path, title, detail) in paths {
             let got = PlayerModel.titles(for: URL(fileURLWithPath: path))
@@ -151,7 +168,35 @@ enum SelfTest {
                                       ["id": 1, "name": "Frieren: Beyond Journey's End", "first_air_date": "2023-09-29", "vote_count": 900]],
                                      kind: .tv, title: "Frieren", year: nil)
         let aliens = TMDB.bestMatch([["id": 3, "title": "Alien", "release_date": "1979-05-25", "vote_count": 9000]], kind: .movie, title: "Aliens", year: 1986)
-        check(frieren?["id"] as? Int == 1 && aliens == nil, "a title with its subtitle left out finds the show most people know; a year that disagrees finds nothing")
+        check(frieren?.result["id"] as? Int == 1 && aliens == nil, "a title with its subtitle left out finds the show most people know; a year that disagrees finds nothing")
+        // Which of several answers is believed (TitleMatch, D100): (title, year, answers with their year and votes, the right one).
+        let answers: [(String, Int?, [(String, Int, Int)], String?)] = [
+            ("Wonder Woman", 2016, [("Wonder Woman: Grace & Power", 2016, 0), ("Wonder Woman", 2017, 21534), ("Wonder Woman 1984", 2020, 9462)], "Wonder Woman"),
+            ("KGF", nil, [("K.G.F: Chapter 1", 2018, 326), ("K.G.F: Chapter 2", 2022, 900)], "K.G.F: Chapter 1"),
+            ("Furious 6", 2013, [("Fast & Furious 6", 2013, 11581), ("The Fast and the Furious", 2001, 9000)], "Fast & Furious 6"),
+            ("Ford vs Ferrari", 2019, [("Ford v Ferrari", 2019, 9650)], "Ford v Ferrari"),
+            ("My Best Friends Wedding", 1997, [("My Best Friend's Wedding", 1997, 3033)], "My Best Friend's Wedding"),
+            ("Edge Of Tommorrow", nil, [("Edge of Tomorrow", 2014, 15974), ("Edge of Darkness", 2010, 1866)], "Edge of Tomorrow"),
+            ("The Lord of the Rings Fellowship of the Ring", 2001, [("The Lord of the Rings: The Fellowship of the Ring", 2001, 26000)], "The Lord of the Rings: The Fellowship of the Ring"),
+            ("Rocky 2", 1979, [("Rocky II", 1979, 6000), ("Rocky", 1976, 8000)], "Rocky II"),
+            ("Alien 3", 1992, [("Alien³", 1992, 5000)], "Alien³"),
+            ("Avengers 4 Endgame", 2019, [("Avengers: Endgame", 2019, 27000)], "Avengers: Endgame"),
+            ("Dune Part One", 2021, [("Dune", 2021, 14000), ("Dune: Part Two", 2024, 8000)], "Dune"),
+            ("Oceans 11", 2001, [("The Ocean's 11 Story", 2001, 3), ("Ocean's Eleven", 2001, 12000)], "Ocean's Eleven"),
+            ("Nine", 2009, [("9", 2009, 3500), ("Nine", 2009, 700)], "Nine"),
+            // Nothing is better than a wrong one.
+            ("Iron Man 3", nil, [("Iron Man", 2008, 27000)], nil),
+            ("Aliens", 1986, [("Alien", 1979, 9000)], nil),
+            ("Family Videos", nil, [("Family", 1976, 900)], nil),
+            ("Holiday Videos", 2019, [("Holiday", 2019, 30), ("Holiday", 2018, 900)], nil),
+            ("Tide", 2020, [("Tides", 2020, 40)], nil),
+        ]
+        for (title, year, films, right) in answers {
+            let found = TMDB.bestMatch(films.map { ["title": $0.0, "release_date": "\($0.1)-05-05", "vote_count": $0.2] }, kind: .movie, title: title, year: year)?.result["title"] as? String
+            check(found == right, "“\(title)”\(year.map { " (\($0))" } ?? "") is \(found.map { "“\($0)”" } ?? "none of what came")")
+        }
+        check(TitleMatch.written("Edge Of Tommorrow", found: "Edge of Tomorrow") == "Edge of Tomorrow" && TitleMatch.written("Star Wars Episode IV", found: "Star Wars") == "Star Wars Episode IV"
+              && TitleMatch.written("Your Name", found: "Kimi no Na wa") == "Your Name", "a found title is written as it should be, unless the file's says more or another language's")
         let codes = ["eng": "en", "fre": "fr", "spa": "es", "en": "en", "und": nil, "": nil] as [String: String?]
         check(codes.allSatisfy { PlayerModel.languageCode($0.key) == $0.value }, "language tags: eng → en, fre → fr, spa → es, und → none")
         check(!ViewerMemory.isWorthResuming(10, duration: 6000) && ViewerMemory.isWorthResuming(600, duration: 6000)

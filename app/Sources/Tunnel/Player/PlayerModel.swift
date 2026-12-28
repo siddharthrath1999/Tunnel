@@ -62,8 +62,8 @@ enum PlayStart: Sendable { case usual, resume, beginning }
 final class PlayerModel {
     let url: URL
     let title: String
-    /// The title of a film or show the viewer matched themselves in the library ("Fix the Match…").
-    static var chosenTitle: ((URL) -> String?)?
+    /// The title of a film or show whose details the library found, or the viewer matched, and a film's year.
+    static var chosenTitle: ((URL) -> (title: String, year: String?)?)?
     /// "S1 · E2  Low Tide" for an episode, the year for a film, or nil.
     let detail: String?
     private(set) var session: Session
@@ -266,7 +266,8 @@ final class PlayerModel {
         self.session = session
         duration = session.duration
         let named = PlayerModel.titles(for: url)
-        (title, detail) = (Self.chosenTitle?(url) ?? named.0, named.1)
+        let found = Self.chosenTitle?(url)
+        (title, detail) = (found?.title ?? named.0, found?.year ?? named.1)
         nextEpisode = Episodes.next(after: url)
         markers = Markers.from(chapters: session.chapters, duration: session.duration)
         chapters = Chapter.forViewing(session.chapters, duration: session.duration)

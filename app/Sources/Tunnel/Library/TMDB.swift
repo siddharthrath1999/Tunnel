@@ -67,6 +67,14 @@ enum TMDB {
         /// Whether it's for adults only, for previews (1.5, D85). Nil: nobody says.
         var forAdults: Bool? = nil
 
+        /// Which rules found it (`MediaName.version`): an uncertain match by older ones is looked for once more.
+        var matcher: Int? = nil
+        /// For a show: the seasons whose episodes were asked for, so that a new one is asked for too.
+        var seasons: [Int]? = nil
+
+        /// Whether a season's episodes were asked for (before 1.7.1: whether any came).
+        func knows(season: Int) -> Bool { seasons?.contains(season) ?? episodes?.keys.contains { $0.hasPrefix("\(season)x") } ?? false }
+
         /// A score a few people gave says little.
         var trustedScore: Double? { (votes ?? 0) >= 10 ? score.flatMap { $0 > 0 ? $0 : nil } : nil }
         /// Whose photos are kept: the directors' and the best-known of the cast.
@@ -157,27 +165,47 @@ enum TMDB {
     /// Looks a film or show up by its title and year. Nil when nothing clearly
     /// matches: a wrong poster is worse than none.
     static func find(_ kind: Kind, title: String, year: Int?, seasons: [Int] = []) async throws -> Details? {
-        // The viewer's language first, then English (for titles TMDB hasn't translated), then without
-        // the year in the search (a film keeps its year check; a show's year can be a season's), then
-        // without a trailing country ("The Office US").
-        var tries: [(title: String, year: Int?, language: String)] = [(title, year, language)]
-        if language != "en-US" { tries.append((title, year, "en-US")) }
-        if year != nil { tries.append((title, nil, "en-US")) }
-        if let bare = withoutCountry(title) { tries.append((bare, year, "en-US")) }
-        var found: Int?
-        for attempt in tries {
-            var query = [URLQueryItem(name: "query", value: attempt.title), URLQueryItem(name: "include_adult", value: "false"),
-                         URLQueryItem(name: "language", value: attempt.language)]
-            if let year = attempt.year { query.append(URLQueryItem(name: kind == .movie ? "year" : "first_air_date_year", value: String(year))) }
+        var best: (worth: Double, id: Int)?
+        /// The best known of what came: it may go by the file's title elsewhere.
+        var strangers: [[String: Any]] = []
+        /// Asks for `text`, and keeps the answer most like the whole title. An answer to a part of it must be
+        /// that title, or that title misspelt.
+        func ask(_ text: String, year asked: Int?, _ language: String) async throws {
+            var query = [URLQueryItem(name: "query", value: text), URLQueryItem(name: "include_adult", value: "false"),
+                         URLQueryItem(name: "language", value: language)]
+            if let asked { query.append(URLQueryItem(name: kind == .movie ? "year" : "first_air_date_year", value: String(asked))) }
             let results = ((try await get("search/\(kind.rawValue)", query))["results"] as? [[String: Any]]) ?? []
-            let mustAgree = attempt.year ?? (kind == .movie ? year : nil)
-            if let match = bestMatch(results, kind: kind, title: attempt.title, year: mustAgree), let id = match["id"] as? Int {
-                found = id
-                break
+            if text == title { strangers += results.sorted { $0["vote_count"] as? Int ?? 0 > $1["vote_count"] as? Int ?? 0 }.prefix(2) }
+            // (A film keeps its year check; a show's year can be a season's.)
+            if let match = bestMatch(results, kind: kind, title: title, year: asked ?? (kind == .movie ? year : nil)), let id = match.result["id"] as? Int,
+               match.worth > best?.worth ?? 0, text == title || [.same, .misspelt].contains(match.likeness) { best = (match.worth, id) }
+        }
+        // The viewer's language first, then English (for titles TMDB hasn't translated), then without the year
+        // in the search: until nothing better can come.
+        try await ask(title, year: year, language)
+        if best?.worth ?? 0 < TitleMatch.certain, language != "en-US" { try await ask(title, year: year, "en-US") }
+        if best?.worth ?? 0 < TitleMatch.certain, year != nil { try await ask(title, year: nil, "en-US") }
+        // Then without a trailing country ("The Office US") or a place in somebody's list ("01 - Iron Man").
+        for bare in [withoutCountry(title), TitleMatch.withoutListNumber(title)].compactMap({ $0 }) where best == nil {
+            if let details = try await find(kind, title: bare, year: year, seasons: seasons) { return details }
+        }
+        // TMDB looks through every name a title goes by, but doesn't say which it found ("Shingeki no Kyojin" is
+        // "Attack on Titan", "Fast and Furious 8" is "The Fate of the Furious"): for one people know, it's asked.
+        var seen = Set<Int>()
+        for stranger in strangers where best == nil {
+            guard let id = stranger["id"] as? Int, seen.insert(id).inserted, seen.count <= 2, let votes = stranger["vote_count"] as? Int, votes >= 50 else { continue }
+            let others = try await get("\(kind.rawValue)/\(id)/alternative_titles", [])
+            let names = ((others["titles"] ?? others["results"]) as? [[String: Any]] ?? []).compactMap { $0["title"] as? String }
+                .filter { TitleMatch.words($0) == TitleMatch.words(title) }
+            if let worth = TitleMatch.worth(title, names, year: kind == .movie ? year : nil, theirYear: yearOf(stranger[kind == .movie ? "release_date" : "first_air_date"]), votes: votes) {
+                best = (worth, id)
             }
         }
-        guard let id = found else { return nil }
-        return try await details(kind, id: id, title: title, seasons: seasons)
+        for part in TitleMatch.parts(of: title) where best == nil { try await ask(part, year: nil, "en-US") }
+        guard let best else { return nil }
+        var found = try await details(kind, id: best.id, title: title, seasons: seasons)
+        found.matcher = MediaName.version
+        return found
     }
 
     /// Everything Tunnel keeps about one of TMDB's titles.
@@ -210,7 +238,9 @@ enum TMDB {
         if kind == .tv, !seasons.isEmpty {
             var episodes: [String: String] = [:], stories: [String: String] = [:]
             for season in seasons.prefix(20) {
-                guard let page = try? await get("tv/\(id)/season/\(season)", [URLQueryItem(name: "language", value: language)]) else { continue }
+                let page: [String: Any]
+                do { page = try await get("tv/\(id)/season/\(season)", [URLQueryItem(name: "language", value: language)]) }
+                catch let error as URLError where error.code == .badServerResponse { continue } // (TMDB doesn't know this season)
                 for episode in (page["episodes"] as? [[String: Any]]) ?? [] {
                     guard let number = episode["episode_number"] as? Int else { continue }
                     if let name = episode["name"] as? String, !name.isEmpty { episodes["\(season)x\(number)"] = name }
@@ -219,6 +249,7 @@ enum TMDB {
             }
             details.episodes = episodes.isEmpty ? nil : episodes
             details.stories = stories.isEmpty ? nil : stories
+            details.seasons = seasons.sorted()
         }
         return details
     }
@@ -273,7 +304,8 @@ enum TMDB {
 
     // MARK: Matching
 
-    /// Titles compared without case, accents, punctuation or a leading "The".
+    /// Titles without case, accents, punctuation or a leading "The": what's found and chosen is kept under
+    /// them, so this mustn't change. (TitleMatch compares titles, more forgivingly.)
     static func normalized(_ title: String) -> String {
         var text = title.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
         text = text.replacingOccurrences(of: "&", with: " and ")
@@ -283,39 +315,19 @@ enum TMDB {
         return words.joined(separator: " ")
     }
 
-    /// How alike two normalized titles are, from 0 to 1: 1 when the same; 0.9 when one is the
-    /// other with words added at the end (a subtitle left out: "frieren" and "frieren beyond
-    /// journey s end"); otherwise the share of words they have in common.
-    static func similarity(_ a: String, _ b: String) -> Double {
-        if a == b { return 1 }
-        let wa = a.split(separator: " "), wb = b.split(separator: " ")
-        guard !wa.isEmpty, !wb.isEmpty else { return 0 }
-        if wb.starts(with: wa) || wa.starts(with: wb) { return 0.9 }
-        let common = Set(wa).intersection(Set(wb)).count
-        return 2 * Double(common) / Double(wa.count + wb.count)
-    }
-
-    /// The result whose title is closest to ours: with a year we know, it must agree within a year
-    /// and be close (0.8); without one, it must be the same title or ours with words added (0.9).
-    /// The most voted-on wins a tie.
-    static func bestMatch(_ results: [[String: Any]], kind: Kind, title: String, year: Int?) -> [String: Any]? {
-        let wanted = normalized(title)
-        guard !wanted.isEmpty else { return nil }
+    /// The result that's most likely ours (TitleMatch), if any is likely at all.
+    static func bestMatch(_ results: [[String: Any]], kind: Kind, title: String, year: Int?) -> (result: [String: Any], worth: Double, likeness: TitleMatch.Likeness)? {
+        let wanted = TitleMatch.words(title)
         let titleKeys = kind == .movie ? ["title", "original_title"] : ["name", "original_name"]
         let dateKey = kind == .movie ? "release_date" : "first_air_date"
-        var best: (score: Double, votes: Int, result: [String: Any])?
-        for result in results.prefix(12) {
-            let score = titleKeys.compactMap { (result[$0] as? String).map { similarity(wanted, normalized($0)) } }.max() ?? 0
-            if let year {
-                guard score >= 0.8, let theirs = yearOf(result[dateKey]), abs(theirs - year) <= 1 else { continue }
-            } else {
-                guard score >= 0.9 else { continue }
-            }
-            let votes = (result["vote_count"] as? Int) ?? 0
-            if let current = best, score < current.score || (score == current.score && votes <= current.votes) { continue }
-            best = (score, votes, result)
+        var best: (result: [String: Any], worth: Double, likeness: TitleMatch.Likeness)?
+        for result in results {
+            let names = titleKeys.compactMap { result[$0] as? String }
+            guard let worth = TitleMatch.worth(title, names, year: year, theirYear: yearOf(result[dateKey]), votes: result["vote_count"] as? Int ?? 0),
+                  worth > best?.worth ?? 0 else { continue }
+            best = (result, worth, names.map { TitleMatch.likeness(wanted, TitleMatch.words($0)) }.max() ?? .none)
         }
-        return best?.result
+        return best
     }
 
     /// "The Office US" → "The Office", for one more try.

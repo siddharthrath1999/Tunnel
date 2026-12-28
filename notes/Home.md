@@ -79,6 +79,13 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] FTP, protected where the server can, with a warning where it can't (28 Dec, D98)
   - [x] The release's words and pictures; the checks that need the screen passed, and the build that goes out is made (28 Dec)
   - [x] 1.7 out (28 Dec, D99)
+- [ ] Five phases agreed on 28 Dec, one at a time, each shown to the owner before the next:
+  - [x] 1. File names as people write them: built and checked (29 Dec, D100)
+  - [ ] 1.7.1 out, with that
+  - [ ] 2. "Needs a Look": the titles Tunnel couldn't place, in one list with its best guess; and each film's real quality shown
+  - [ ] 3. Adding cloud services: all of them listed, with how to add the missing ones; OneDrive and Dropbox tried for real; then 1.8
+  - [ ] 4. The website's new design, as pictures first
+  - [ ] 5. The website, built and live
 
 ## The notes
 

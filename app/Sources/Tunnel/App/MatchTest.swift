@@ -27,8 +27,10 @@ enum MatchTest {
             ["id": id, "name": name, "first_air_date": date, "overview": "The story of \(name), \(date.prefix(4)).", "vote_count": votes, "poster_path": "/\(id).jpg"]
         }
         let films = [film(348, "Alien", "1979-05-25", 9000), film(8077, "Alien³", "1992-05-22", 5000),
-                     film(1640, "Crash", "2005-05-06", 3000), film(884, "Crash", "1996-07-17", 1000), film(55, "Tide: Part Two", "2020-01-02", 5)]
-        let shows = [show(2316, "The Office", "2005-03-24", 4000), show(2996, "The Office (UK)", "2001-07-09", 900)]
+                     film(1640, "Crash", "2005-05-06", 3000), film(884, "Crash", "1996-07-17", 1000), film(55, "Tide: Part Two", "2020-01-02", 5),
+                     film(61, "Grey Coast: The Making Of", "2016-03-01", 0), film(62, "Grey Coast", "2017-02-01", 9000), film(63, "Harbour Lanterns", "2014-02-01", 800)]
+        let shows = [show(2316, "The Office", "2005-03-24", 4000), show(2996, "The Office (UK)", "2001-07-09", 900),
+                     show(4001, "Long Pier", "2010-01-01", 300), show(4002, "Long Pier Nights", "2014-01-01", 40)]
         let parts = path.split(separator: "/").map(String.init)
         if parts[0] == "search" {
             let wanted = TMDB.normalized(query["query"] ?? "")
@@ -144,7 +146,7 @@ enum MatchTest {
             // 4. Another title altogether: the film takes its name.
             if let alien = film("Alien.mkv") { _ = await model.setMatch(alien, .chosen(8077)) }
             SelfTest.check(film("Alien.mkv")?.title == "Alien³" && film("Alien.mkv")?.detail == "1992"
-                           && film("Alien.mkv").flatMap { PlayerModel.chosenTitle?($0.url) } == "Alien³" && film("Crash.mkv").flatMap { PlayerModel.chosenTitle?($0.url) } == "Crash",
+                           && film("Alien.mkv").flatMap { PlayerModel.chosenTitle?($0.url)?.title } == "Alien³" && film("Crash.mkv").flatMap { PlayerModel.chosenTitle?($0.url)?.title } == "Crash",
                            "a film matched to another title takes that title and year, in the player too")
             before = log.paths.count
             model.reload()
@@ -199,7 +201,54 @@ enum MatchTest {
             await pause(1)
             SelfTest.check(film("Crash.mkv")?.info.scores.map(\.site) == [.tmdb] && MDBList.savedKey() == nil, "removing the key removes the scores that came with it")
 
-            // 8. Switched off: nothing goes out.
+            // 8. Names as people write them (D100), and what an older Tunnel made of them.
+            let untidy = folder.deletingLastPathComponent().appendingPathComponent("tunnel-names-\(UUID().uuidString)")
+            for name in ["Long Pier Season 1 /S01E01.mkv", "Long Pier Season 1 /S01E02.mkv", "Harbour Lantrens.mkv", "Grey Coast (2016)/Grey Coast (2016).mkv"] {
+                let file = untidy.appendingPathComponent(name)
+                try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try? FileManager.default.copyItem(at: testdata.appendingPathComponent("tmdb/Qzxv Lumbering Teapot (2031).mkv"), to: file)
+            }
+            try? Data(count: 900).write(to: untidy.appendingPathComponent("Grey Coast (2016)/Sample.mkv"))
+            await withCheckedContinuation { done in model.addFolders([untidy]) { done.resume() } }
+            await settle()
+            let coast = film("Grey Coast (2016).mkv"), lanterns = film("Harbour Lantrens.mkv")
+            SelfTest.check(lanterns?.title == "Harbour Lanterns" && lanterns?.poster != nil, "a misspelt title finds its film, and is written as it should be (\(lanterns?.title ?? "none"))")
+            SelfTest.check(coast?.year == 2017 && coast?.tmdbID == 62, "a year that's one off finds the film people know, not an unknown one from that year")
+            SelfTest.check(film("Sample.mkv") == nil, "the sample beside a film isn't a film of its own")
+            let pier = model.shows.first { $0.name == "Long Pier" }
+            SelfTest.check(pier?.episodes.count == 2, "a “Season 1” folder isn't part of its show's name (\(model.shows.map(\.name).joined(separator: ", ")))")
+            // The viewer's choice, and a wrong match, as 1.7 kept them.
+            if let episode = pier?.episodes.first { _ = await model.setMatch(episode, .chosen(4002)) }
+            await withCheckedContinuation { done in
+                model.changeForTests(["UPDATE matches SET key = 'tv|long pier season 1|0' WHERE key = 'tv|long pier|0'",
+                                      "UPDATE tmdb SET key = 'tv|long pier season 1|0' WHERE key = 'tv|long pier|0'",
+                                      "UPDATE tmdb SET json = json_set(json_remove(json, '$.matcher'), '$.id', 61, '$.title', 'Grey Coast: The Making Of', '$.year', 2016) WHERE key = 'movie|grey coast|2016'"]) { done.resume() }
+            }
+            log.isAway = true
+            await withCheckedContinuation { done in model.readNamesAfresh { done.resume() } }
+            await withCheckedContinuation { done in model.reload { done.resume() } }
+            let followed = model.shows.first { $0.name == "Long Pier Nights" }
+            SelfTest.check(followed?.episodes.count == 2 && followed?.episodes.first?.match == .chosen(4002) && followed?.episodes.first?.showPoster != nil,
+                           "a match made by hand follows its show to its better name, without the internet")
+            await settle()
+            log.isAway = false
+            // Another season comes later.
+            let second = untidy.appendingPathComponent("Long Pier Season 2/EP.01.mkv")
+            try? FileManager.default.createDirectory(at: second.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? FileManager.default.copyItem(at: testdata.appendingPathComponent("tmdb/Qzxv Lumbering Teapot (2031).mkv"), to: second)
+            before = log.paths.count
+            await scan()
+            model.retryOnline()
+            await settle()
+            SelfTest.check(film("Grey Coast (2016).mkv")?.tmdbID == 62, "a wrong match an older Tunnel made is looked for once more, and put right")
+            let both = model.shows.first { $0.name == "Long Pier Nights" }?.episodes
+            SelfTest.check(both?.map(\.detail) == ["S1 · E1  4002 one", "S1 · E2  4002 two", "S2 · E1  4002 one"], "a new season joins its show with its episodes' titles, and the others keep theirs (\(both?.compactMap(\.detail).joined(separator: ", ") ?? "none"))")
+            before = log.paths.count
+            model.reload()
+            await settle()
+            SelfTest.check(log.paths.count == before, "and nothing is asked about again after that (\(log.paths.count - before) questions)")
+
+            // 9. Switched off: nothing goes out.
             model.tmdbOn = false
             before = log.paths.count
             await scan()
@@ -207,6 +256,7 @@ enum MatchTest {
             await pause(1.5)
             SelfTest.check(log.paths.count == before, "with online details switched off, nothing is asked")
             try? FileManager.default.removeItem(at: folder)
+            try? FileManager.default.removeItem(at: untidy)
             SelfTest.finish()
         }
     }

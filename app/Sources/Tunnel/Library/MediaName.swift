@@ -16,7 +16,7 @@ struct MediaName: Equatable, Sendable {
     var looksLikeAnime = false
 
     /// Bumped whenever reading or matching gets better, so titles missed before are asked about again.
-    static let version = 2
+    static let version = 3
 
     /// What the player's title shows: ("Show Name", "S1 · E2  Low Tide") or ("Film", "2026").
     var titles: (String, String?) {
@@ -26,30 +26,40 @@ struct MediaName: Equatable, Sendable {
         return (title, detail)
     }
 
-    static func parse(_ url: URL) -> MediaName {
-        let name = url.deletingPathExtension().lastPathComponent.replacingOccurrences(of: "_", with: " ")
+    /// `version` 2 reads a name as Tunnel did before 1.7.1, to find what the viewer chose for it then.
+    static func parse(_ url: URL, version: Int = version) -> MediaName {
+        let now = version >= 3
+        var file = url.deletingPathExtension()
+        if now, ["mkv", "mp4", "avi", "m4v", "mov"].contains(file.pathExtension.lowercased()) { file.deletePathExtension() } // "Film.mkv.mkv"
+        let name = file.lastPathComponent.replacingOccurrences(of: "_", with: " ")
         let folder = url.deletingLastPathComponent()
         let anime = name.hasPrefix("[") || matches(hash, name)
 
         // An episode, by the marks in its name, most specific first.
-        if var found = episode(in: name) {
+        if var found = episode(in: name, now) {
             found.looksLikeAnime = found.looksLikeAnime || anime
             if found.title.isEmpty { // "S01E02 - Low Tide.mkv" in "Show/Season 1": the folders name the show
-                let show = showFolder(above: folder)
+                let show = showFolder(above: folder, now)
                 found.title = show.title
                 found.year = found.year ?? show.year
+                // "EP.01.mkv" says no season: its folder may.
+                if found.season == nil { found.season = seasonNumber(folder.lastPathComponent) ?? show.season }
             }
+            found.season = found.season ?? 1
             if !found.title.isEmpty { return found }
         }
-        // A numbered file in a "Season 2" folder ("Show (2019)/Season 2/03 - Night Ferry.mkv").
-        if let season = seasonNumber(folder.lastPathComponent), let g = groups(numberedFile, name), let number = Int(g[0] ?? "") {
-            let show = showFolder(above: folder)
-            if !show.title.isEmpty {
+        // A numbered file in a "Season 2" folder ("Show (2019)/Season 2/03 - Night Ferry.mkv"), in a "Show Season 2"
+        // one, or in a show's own folder among the shows ("TV Shows/Show/03.mkv").
+        if let g = groups(numberedFile, name), let number = Int(g[0] ?? "") {
+            let show = showFolder(above: folder, now)
+            let season = seasonNumber(folder.lastPathComponent) ?? (now && matches(startsWithNumber, name) ? show.season ?? (isAmongShows(folder) ? 1 : nil) : nil)
+            if let season, !show.title.isEmpty, !now || !clean(name).lowercased().hasPrefix(show.title.lowercased()) {
                 return MediaName(title: show.title, year: show.year, season: season, episode: number,
                                  episodeTitle: (g[1].map(clean)).flatMap { $0.isEmpty ? nil : $0 }, looksLikeAnime: anime)
             }
         }
         // A film: the last year in its name ("Blade Runner 2049 (2017)" keeps its 2049).
+        func clean(_ text: String) -> String { now ? withoutWebWords(Self.clean(text)) : Self.clean(text) }
         var film = MediaName(title: clean(name), looksLikeAnime: anime)
         if let g = groups(yearAtEnd, name), let year = Int(g[1] ?? "") {
             let title = clean(g[0] ?? "")
@@ -71,8 +81,9 @@ struct MediaName: Equatable, Sendable {
 
     // MARK: Episodes
 
-    private static func episode(in name: String) -> MediaName? {
-        if let g = groups(seasonEpisode, name), let season = Int(g[1] ?? ""), let number = Int(g[2] ?? "") {
+    /// Its season is nil when the name says none, for its folder to say.
+    private static func episode(in name: String, _ now: Bool) -> MediaName? {
+        if let g = groups(now ? seasonEpisode : seasonEpisodeBefore, name), let season = Int(g[1] ?? ""), let number = Int(g[2] ?? "") {
             return show(g[0], season: season, episode: number, rest: g[3])
         }
         if let g = groups(crossEpisode, name), let season = Int(g[1] ?? ""), let number = Int(g[2] ?? "") {
@@ -86,6 +97,10 @@ struct MediaName: Equatable, Sendable {
         }
         if let g = groups(plainEpisode, name), let number = Int(g[1] ?? ""), !hasYear(g[2]) {
             return show(g[0], season: nil, episode: number, rest: g[2])
+        }
+        // "EP.01.1080p", "Episode 3 - Low Tide": the folder names the show.
+        if now, let g = groups(onlyEpisode, name), let number = Int(g[0] ?? ""), !isYear(g[0]), !hasYear(g[1]) {
+            return show(nil, season: nil, episode: number, rest: g[1])
         }
         return nil
     }
@@ -103,19 +118,32 @@ struct MediaName: Equatable, Sendable {
             title = g[0] ?? title
             year = n
         }
-        let episodeTitle = rest.map(clean).flatMap { $0.isEmpty ? nil : $0 }
-        return MediaName(title: title, year: year, season: season ?? 1, episode: episode, episodeTitle: episodeTitle)
+        // ("S01E04 Hindi 1080p": the language it's in is no title.)
+        let episodeTitle = rest.map(clean).flatMap { $0.isEmpty || matches(onlyLanguages, $0) ? nil : $0 }
+        return MediaName(title: title, year: year, season: season, episode: episode, episodeTitle: episodeTitle)
     }
 
-    /// The show a "Season 1" folder (or an episode's own folder) belongs to, from the folder names.
-    private static func showFolder(above folder: URL) -> (title: String, year: Int?) {
+    /// The show a "Season 1" folder (or an episode's own folder) belongs to, from the folder names. Its folder
+    /// may hold one season of it, or several ("Show Season 2", "Show S01-S03 Complete"), which is no part of its name.
+    private static func showFolder(above folder: URL, _ now: Bool) -> (title: String, year: Int?, season: Int?) {
         let named = seasonNumber(folder.lastPathComponent) != nil ? folder.deletingLastPathComponent() : folder
         let raw = named.lastPathComponent.replacingOccurrences(of: "_", with: " ")
-        if let g = groups(yearAtEnd, raw), let year = Int(g[1] ?? "") {
-            let title = clean(g[0] ?? "")
-            if !title.isEmpty { return (title, year) }
+        var (title, year, season) = (clean(raw), Int?.none, Int?.none)
+        if let g = groups(yearAtEnd, raw), let n = Int(g[1] ?? "") {
+            let before = clean(g[0] ?? "")
+            if !before.isEmpty { (title, year) = (before, n) }
         }
-        return (clean(raw), nil)
+        if now, let g = groups(seasonsInFolder, title), let name = g[0].map(clean), !name.isEmpty {
+            title = name
+            season = g[2] == nil ? Int(g[1] ?? "") : nil
+            if season ?? 1 > 1 { year = nil } // (a later season's own year finds another show)
+        }
+        return (title, year, season)
+    }
+
+    /// Whether a show's folder is in one for shows ("TV Shows/Show").
+    private static func isAmongShows(_ folder: URL) -> Bool {
+        matches(showsFolder, folder.deletingLastPathComponent().lastPathComponent)
     }
 
     private static func seasonNumber(_ folder: String) -> Int? {
@@ -142,23 +170,42 @@ struct MediaName: Equatable, Sendable {
         return words.split(separator: " ").joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: " -–"))
     }
 
+    /// A film's title without what a website or a streaming service added to it ("Film full movie in
+    /// English HD - YouTube", "Film Netflix"), unless nothing would be left.
+    private static func withoutWebWords(_ title: String) -> String {
+        let bare = replace(serviceAtEnd, in: replace(webWords, in: title)).trimmingCharacters(in: CharacterSet(charactersIn: " -–|"))
+        return bare.isEmpty ? title : bare
+    }
+
     // MARK: Patterns (made once: the library reads every file's name with them)
 
     private static func regex(_ pattern: String) -> NSRegularExpression { try! NSRegularExpression(pattern: pattern) }
-    // "Show.Name.S01E02.Title", "Show S1 E2", "Show - S01E02E03 - Title"
-    private static let seasonEpisode = regex(#"(?i)^(.*?)[ .\-\[(]*(?<![a-z0-9])s(\d{1,2})[ .\-]?e(\d{1,4})(?:-?e\d{1,4})*(?![0-9])(.*)$"#)
+    // "Show.Name.S01E02.Title", "Show S1 E2", "Show - S01E02E03 - Title", "Show-S6:E1", "Show S01 - E02"
+    private static let seasonEpisode = regex(#"(?i)^(.*?)[ .\-\[(]*(?<![a-z0-9])s(\d{1,2})[ .\-:]{0,3}e(\d{1,4})(?:-?e\d{1,4})*(?![0-9])(.*)$"#)
+    private static let seasonEpisodeBefore = regex(#"(?i)^(.*?)[ .\-\[(]*(?<![a-z0-9])s(\d{1,2})[ .\-]?e(\d{1,4})(?:-?e\d{1,4})*(?![0-9])(.*)$"#)
     // "Show.Name.1x02.Title"
     private static let crossEpisode = regex(#"(?i)^(.*?)[ .\-\[(]+(\d{1,2})x(\d{2,3})(?![0-9])(.*)$"#)
     // "[Group] Show - 01 (1080p) [1A2B3C4D]", "Show - 12v2"
     private static let dashEpisode = regex(#"^(.*?\S)\s+-\s+(\d{1,4})(?:v\d)?(?=$|[\s\[(.])(.*)$"#)
     // "Show Episode 5", "Show Ep.05", "Show E05"
     private static let plainEpisode = regex(#"(?i)^(.*?\S)[ .\-]+(?:episode|ep|e)[ .]?(\d{1,4})(?![0-9])(.*)$"#)
+    // "EP.01", "Episode 3 - Low Tide", "E03"
+    private static let onlyEpisode = regex(#"(?i)^(?:episode|epi?|e)[ .\-#]{0,3}(\d{1,4})(?:v\d)?(?![0-9a-z])(.*)$"#)
     // "03 - Night Ferry", "E03", "Episode 3"
     private static let numberedFile = regex(#"(?i)^(?:e|ep|episode)?[ .]?(\d{1,3})(?![0-9])[ .\-]*(.*)$"#)
     // "Season 2", "Series 02", "S02", "Staffel 2"
     private static let seasonFolder = regex(#"(?i)^(?:(?:season|series|staffel|saison|temporada|stagione)[ ._\-]*(\d{1,3})|s(\d{1,2}))$"#)
     // "Show S2", "Show Season 2", "Show 2nd Season"
     private static let seasonInName = regex(#"(?i)^(.*?\S)[ \-]+(?:(?:s|season ?)(\d{1,2})|(\d{1,2})(?:st|nd|rd|th) season)$"#)
+    private static let startsWithNumber = regex(#"^\d{1,3}(?=$|[ .\-\[(])"#)
+    // A folder of one season or several: "Show Season 2", "Show S01", "Show S01-S03", "Show Complete Seasons 1-4"
+    private static let seasonsInFolder = regex(#"(?i)^(.*?\S)[ \-(]+(?:the )?(?:complete )?(?:seasons? ?|series ?|s)(\d{1,2})(?!\d)(?:( ?(?:-|–|to|&|and) ?s?\d{1,2}))?(?: complete)?\)?$"#)
+    // What people call the folder their shows are in.
+    private static let showsFolder = regex(#"(?i)^(?:my |all )?(?:tv|tv[ ._\-]?shows?|shows?|(?:tv|web)[ ._\-]?series|series|anime|[ck][ ._\-]?dramas?)$"#)
+    // What a website adds to a film's name.
+    private static let webWords = regex(#"(?i)[ \-|–]+(?:(?:official |hindi |english )?full[ \-](?:hd |length )?(?:movie|film)\b.*|you ?tube)$"#)
+    private static let serviceAtEnd = regex(#"(?i)(?:[ \-|–]+(?:netflix|hulu|hotstar|zee5|sonyliv|jiocinema|crunchyroll|itunes|(?:amazon )?prime video|hbo max|disney ?plus))+$"#)
+    private static let onlyLanguages = regex(#"(?i)^(?:(?:hindi|english|tamil|telugu|malayalam|kannada|bengali|marathi|punjabi|korean|japanese|chinese|spanish|french|german|italian|russian|dual audio|multi audio|dubbed|subbed|esubs?|and|&|-|\+)\s*)+$"#)
     // "Doctor Who 2005", "Doctor Who (2005)"
     private static let yearInShow = regex(#"^(.*?\S)[ \-]+\(?((?:19|20)\d{2})\)?$"#)
     private static let yearAtEnd = regex(#"^(.*\S)[ ._\-\[(]+((?:19|20)\d{2})(?:[ ._\-\])]|$)"#)

@@ -2,6 +2,19 @@
   "about": "What each version of Tunnel brought. scripts/make-whats-new.py makes the website's page from this list, and the app shows its own version's stories from it (Help > What's New). In a story's text, [[W]] is a key; clips are in site/assets.",
   "releases": [
     {
+      "version": "1.7.1",
+      "date": "2026-12-29",
+      "summary": "Untidy file names find their films and shows.",
+      "more": [
+        "Episodes called “EP.01” or “S6:E1” join their show now instead of showing up as films, and a folder called “Harbour Lights Season 1” belongs to Harbour Lights.",
+        "A small misspelling, a missing apostrophe, somebody’s own numbering or a year that’s one off no longer keeps a film from its poster and story.",
+        "Where an earlier version picked the wrong film, Tunnel looks once more by itself. The matches you made by hand stay.",
+        "Once a film or show is found, it goes by its proper title, in the player too.",
+        "Add another season of a show later, and its episodes get their titles and stories as well.",
+        "The short “Sample” clips that come beside some films stay out of the library."
+      ]
+    },
+    {
       "version": "1.7",
       "date": "2026-12-28",
       "summary": "Films from your own server, over SFTP or FTP.",

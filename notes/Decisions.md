@@ -2,6 +2,20 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D100 · File names as people write them
+29 Dec 2026 · Design. The first of five phases the owner agreed on 28 Dec (the Roadmap has them). Read with the names of a real library, 73 films and 159 episodes: 41 episodes showed up as films, ten belonged to a show called "… Season 1", nine films found nothing and two found the wrong one.
+
+- **An episode is known by more marks:** "S6:E1", "S02.E03", and "EP.01" with nothing before it, where the folder names the show. A folder for one season or several ("Show Season 1", "Show S01-S03 Complete") names the show without them. A film keeps its name: an episode is only made of a file when its own name, or a folder for shows, says so.
+- **What a website or a streaming service adds to a title goes,** at its end only ("full movie in English HD", "Netflix").
+- **An answer is judged by three things** (`Library/TitleMatch.swift`): how alike the titles are, how close the year is, and how many people know the film. A famous film a year off beats an unknown one from the right year. Apostrophes, dots, "vs", Roman numerals and a letter or two misspelt no longer count against a title; somebody's own number doesn't either, when the year and all else agree.
+- **When nothing looks alike, TMDB is asked what else its answer is called,** since it searches every name a title has but doesn't say which it found: "Shingeki no Kyojin", "Fast and Furious 8". Still nothing guessed: a wrong poster stays worse than none.
+- **What the viewer chose by hand follows its title** to its better name, with its details, before anything is asked online. The keys everything is kept under stay as they were. A choice made for an episode that was taken for a film can't come along: it was a film's.
+- **Uncertain matches by older versions are looked for once more,** only those under another title or year than the file's.
+- **A found title is written as it should be,** films and shows, in the player too, unless the file says more or it's in another language.
+- **Also put right on the way:** a season added to a show later never got its episodes' titles; and the "Sample.mkv" beside some films became a film of its own.
+- **Checked** on those 232 names with TMDB itself: every title finds its film or show, and those that were right stayed right. Then old rules against new on 128 typical names: 20 better, none worse. And the name rules, and matching with a pretend TMDB, in the self-tests.
+- **Known limits:** TMDB doesn't offer "Se7en" for "Seven", and "Harry Potter 7 Part 2" finds nothing. Such titles are what the next phase's page is for.
+
 ### D99 · Tunnel 1.7 goes out
 28 Dec 2026 · Release, with the owner's OK. Films from SFTP and FTP servers (D95, D97, D98), and one crash fixed.
 

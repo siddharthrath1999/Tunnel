@@ -19,9 +19,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.7.1</string>
+	<string>1.8.0</string>
 	<key>CFBundleVersion</key>
-	<string>23</string>
+	<string>24</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Free and open source under the Mozilla Public License 2.0.</string>
 	<key>NSNetworkVolumesUsageDescription</key>

@@ -5,7 +5,8 @@
 # (scripts/fetch-open-films.sh). Names: shots (stills of Home, a film's page and a show's), keys (with
 # Films), away (a drive that's been unplugged), titles, updates, posters, previews, opening, pause, clouds
 # (films in a pretend Google Drive), nas (connecting to a made-up one), link (Open Web Link), server (adding a
-# folder on a pretend one) and unprotected (an FTP server that can't protect its connections).
+# folder on a pretend one), unprotected (an FTP server that can't protect its connections), sources (the page with
+# every place films can come from) and look (titles that wait for a look).
 #
 #   scripts/build-app.sh && scripts/make-demo-library.sh && scripts/make-library-pictures.sh [name...]
 #
@@ -40,7 +41,8 @@ JOBS=()
 film() { # film <name> <seconds> <page> <tour>: the window, from the tour's start, in $FILMED/<name>.mov
   for _ in 1 2 3; do
     take "$@"
-    [[ " nas link server unprotected " != *" $1 "* ]] || return 0
+    [[ " nas link server unprotected sources " != *" $1 "* ]] || return 0
+    [ -z "${TUNNEL_BEHIND:-}" ] || return 0 # (a rehearsal, behind the other windows)
     grep -q "took the keyboard" "$WORK/$1.log" || return 0
     echo "$1: another window came in front, so it's filmed again" >&2
   done
@@ -154,6 +156,22 @@ if want server || want unprotected; then
   DEMO="$WORK/DemoServer" clip server 14 home 11.6 "wait:0.8 server wait:0.9 address:nas.local wait:0.2 name:anna wait:0.2 word:harbourlights wait:0.5 connect wait:1.6 into:Films wait:1.5 add wait:0.7 section:movies wait:1.8 open:Paper_Moons wait:6"
   DEMO="$WORK/DemoServer" clip unprotected 10 home 5 "server wait:1 address:ftp://nas.local name:anna word:harbourlights | wait:1 connect wait:5 connect wait:5" "1640:1056:360:232"
   unset TUNNEL_SSH TUNNEL_FTP_PLACE
+fi
+# Every place films can come from, on a Mac with a pretend Google Drive and iCloud Drive and no other service.
+if want sources; then
+  rm -rf "${WORK:?}/services" && mkdir -p "$WORK/services/GoogleDrive-anna@example.com/My Drive" "$WORK/services/iCloud"
+  touch "$WORK/services/GoogleDrive-anna@example.com/My Drive/Holiday.txt" "$WORK/services/iCloud/Notes.txt"
+  TUNNEL_CLOUD="$WORK/services" clip sources 12 home 3.6 "app:Google_Drive | wait:1.2 section:add wait:3.6 service:OneDrive wait:4 close wait:4"
+fi
+# Three titles with hopeless names wait for a look, and get their posters.
+if want look; then
+  rm -rf "${WORK:?}/DemoLook"
+  rsync -a --exclude "Northbound (2026)" --exclude "The Glass Garden (2024)" --exclude "The Cartographers" "$WORK/Demo/" "$WORK/DemoLook/"
+  cp "$WORK/Demo/Films/Northbound (2026)/Northbound (2026).mkv" "$WORK/DemoLook/Films/nrthbd_fnl_cut.mkv"
+  cp "$WORK/Demo/Films/The Glass Garden (2024)/The Glass Garden (2024).mkv" "$WORK/DemoLook/Films/garden.made.of.glass.mkv"
+  mkdir -p "$WORK/DemoLook/Shows/cartogrphr sisters"
+  for n in 1 2 3 4; do cp "$WORK/Demo/Shows/The Cartographers/Season 1/The Cartographers S01E0$n.mkv" "$WORK/DemoLook/Shows/cartogrphr sisters/cartogrphr sisters S01E0$n.mkv"; done
+  TUNNEL_DEMO_ART="$ROOT/testdata/demo/art" DEMO="$WORK/DemoLook" clip look 13 home 4.6 "guesses | wait:1.2 section:look wait:3 yes:cartogrphr_sisters wait:1.7 yes:nrthbd_fnl_cut wait:2.6 section:movies wait:5"
 fi
 for job in ${JOBS[@]+"${JOBS[@]}"}; do wait "$job"; done
 rm -f "${FILMED:?}"/*.mov

@@ -26,6 +26,8 @@ enum TMDB {
     /// aren't asked then either). Set once, before the library opens.
     nonisolated(unsafe) static var standIn: (@Sendable (_ path: String, _ query: [String: String]) throws -> [String: Any])?
     nonisolated(unsafe) static var standInPicture: Data?
+    /// Each its own, for What's New's pictures.
+    nonisolated(unsafe) static var standInPictures: (@Sendable (_ path: String) -> Data?)?
 
     enum Kind: String, Sendable { case movie, tv }
 
@@ -91,7 +93,7 @@ enum TMDB {
     static let pictures: URL = {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         let tests = ProcessInfo.processInfo.environment["TUNNEL_SELFTEST"] != nil
-        return caches.appendingPathComponent("app.tunnel.Tunnel/\(tests ? "TMDB (tests)" : "TMDB")", isDirectory: true)
+        return caches.appendingPathComponent("app.tunnel.Tunnel/\(tests ? "TMDB (tests)\(ViewerMemory.testSpace)" : "TMDB")", isDirectory: true)
     }()
 
     static func picture(_ details: Details, _ kind: String) -> URL {
@@ -346,8 +348,8 @@ enum TMDB {
     /// A poster or backdrop, at a width TMDB offers ("w500", "w1280").
     static func image(_ path: String, width: String) async throws -> Data {
         if standIn != nil {
-            guard let standInPicture else { throw URLError(.badServerResponse) }
-            return standInPicture
+            guard let picture = standInPictures?(path) ?? standInPicture else { throw URLError(.badServerResponse) }
+            return picture
         }
         guard let url = URL(string: "https://image.tmdb.org/t/p/\(width)\(path)") else { throw URLError(.badURL) }
         return try await Online.data(from: url)

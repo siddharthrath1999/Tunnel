@@ -13,11 +13,13 @@ enum KeysTest {
 
     /// For pictures: TUNNEL_DEMO_KEYS="right down down" goes that way from the sidebar. Moving pictures
     /// (scripts/make-library-pictures.sh) also use wait:<seconds>, film:<title> and show:<title> (with _ for
-    /// a space), back, scroll:<points>, news (an update is ready), section:<home, movies or shows>, open:<title> (its
+    /// a space), back, scroll:<points>, news (an update is ready), section:<home, movies, shows, look or add>, open:<title> (its
     /// poster opens up), leave and info (that closes, or goes on to its page), preview:<title> (waits until it has one),
     /// play:<title>, seek:<seconds>, card (the opening card) and pause, drive:<name> (its page), nas (the page for
     /// connecting to one, with made-up servers), connect:<server> and link:<address> (typed into Open Web Link); and
     /// server (the page for adding one), address:, name: and word: (typed there), connect, into:<folder> and add.
+    /// For "Needs a Look", guesses (its made-up titles, with artwork from TUNNEL_DEMO_ART) and yes:<what a file calls
+    /// itself>; for the page with every service, app:<name> (this Mac has that one's), service:<name> and close.
     /// What stands before a | happens before the recording. It prints when it starts and ends.
     static func press(_ names: String, _ controller: LibraryWindowController) {
         guard let window = controller.window else { return }
@@ -68,7 +70,7 @@ enum KeysTest {
         let entry = model.films.first { $0.title == what } ?? model.show(named: what)?.episodes.first
         switch parts[0] {
         case "wait": try? await Task.sleep(for: .seconds(Double(what) ?? 1))
-        case "section": model.section = ["movies": .films, "shows": .shows][what] ?? .home
+        case "section": model.section = ["movies": .films, "shows": .shows, "look": .needsALook, "add": .addFilms][what] ?? .home
         case "open": PosterTest.speak(); PosterTest.open(what, controller)
         case "leave": model.live.close()
         case "info": PosterTest.goOn(model)
@@ -108,9 +110,44 @@ enum KeysTest {
             for _ in 0..<100 where model.visiting?.isAsking == true { try? await Task.sleep(for: .seconds(0.05)) }
             if let said = model.visiting?.problem { print("tour: \(said)") }
         case "add": model.visiting?.choose()
+        case "guesses": madeUpGuesses(model)
+        case "yes": if let item = model.lookRows.first(where: { $0.name == what }), let guess = item.guesses.first { model.sayYes(item, to: guess) } else { print("tour: no guess for \(what)") }
+        case "app": // (the others look as they do on a Mac without them)
+            CloudService.standIns = nil
+            CloudService.standIns = [what: CloudService.named(what)?.app].compactMapValues { $0 }
+        case "service": model.addingService = CloudService.named(what)
+        case "close": model.addingService = nil
         default: return false
         }
         return true
+    }
+
+    /// Files of the demo library with names nobody could place, and a TMDB on this Mac alone that knows better.
+    private static func madeUpGuesses(_ model: LibraryModel) {
+        let art = URL(filePath: ProcessInfo.processInfo.environment["TUNNEL_DEMO_ART"] ?? "")
+        let known: [(id: Int, file: String, title: String, year: Int, story: String, kind: TMDB.Kind)] = [
+            (1, "nrthbd fnl cut", "Northbound", 2026, "A retired train driver takes the last sleeper north to return a violin he stole forty years ago.", .movie),
+            (2, "cartogrphr sisters", "The Cartographers", 2024, "Three sisters map a coast that moves a little every night.", .tv),
+            (3, "garden made of glass", "The Glass Garden", 2024, "A botanist finds a garden that only blooms in the dark.", .movie),
+        ]
+        let answers = known.map { item -> [String: Any] in
+            let name = item.kind == .tv ? item.title : "\(item.title) (\(item.year))"
+            return ["id": item.id, "title": item.title, "name": item.title, "release_date": "\(item.year)-02-03", "first_air_date": "\(item.year)-02-03", "overview": item.story,
+                    "vote_count": 900, "poster_path": "/\(name)-poster.jpg", "backdrop_path": "/\(name)-fanart.jpg"]
+        }
+        nonisolated(unsafe) let pages = answers // (never changed)
+        TMDB.standIn = { path, _ in
+            let parts = path.split(separator: "/")
+            guard parts.count == 2, let page = pages.first(where: { $0["id"] as? Int == Int(parts[1]) }) else { return [:] }
+            return page
+        }
+        TMDB.standInPictures = { try? Data(contentsOf: art.appending(path: String($0.dropFirst()))) }
+        model.waitForTests { entries in
+            zip(known, answers).compactMap { item, answer in
+                let files = entries.filter { TMDB.normalized($0.lookup.title) == TMDB.normalized(item.file) && TMDB.normalized($0.title) == TMDB.normalized(item.file) }
+                return files.isEmpty ? nil : Unplaced(id: files[0].lookup.key, entries: files, guesses: [TMDB.Candidate(answer, item.kind)].compactMap { $0 })
+            }
+        }
     }
 
     /// Letter by letter, as somebody types.

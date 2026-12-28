@@ -409,7 +409,7 @@ final class LibraryModel {
         if newFilms != films { films = newFilms }
         if newShows != shows { shows = newShows }
         if recent != recentlyAdded { recentlyAdded = recent }
-        let lost = Self.unplacedForTests?(entries) ?? Unplaced.all(in: entries)
+        let lost = unplacedForTests?(entries) ?? Unplaced.all(in: entries)
         if lost != unplaced { unplaced = lost }
         updateProgress()
     }
@@ -1312,12 +1312,13 @@ final class LibraryModel {
             box.run({ library in try library.choose(match, for: key, kept) }) { [weak self] done in
                 guard let self, done != nil else { self?.answers[key]?.kind = .failed; return resume.resume(returning: false) }
                 Trace.note("online: \(old): the viewer chose \(match)")
-                switch match {
-                case .chosen: answers[key]?.kind = .placed(kept.map { $0.year.map { year in "\(kept!.title) (\(year))" } ?? kept!.title } ?? old)
-                case .none: answers[key]?.kind = .left
-                case .automatic: answers[key] = nil
-                }
                 reload {
+                    // Said once the library has it, so its row shows the new poster and story at once.
+                    switch match {
+                    case .chosen: self.answers[key]?.kind = .placed(kept.map { $0.year.map { year in "\(kept!.title) (\(year))" } ?? kept!.title } ?? old)
+                    case .none: self.answers[key]?.kind = .left
+                    case .automatic: self.answers[key] = nil
+                    }
                     // A show goes by its name: its page follows to the new one.
                     if entry.episode != nil, let new = self.entry(entry.id)?.title, new != old {
                         self.pages = self.pages.map { $0 == .show(old) ? .show(new) : $0 }
@@ -1338,11 +1339,11 @@ final class LibraryModel {
     private(set) var leftTogether: [Unplaced] = []
 
     /// Those that wait for the viewer: none while Tunnel isn't allowed online, as it can't place any then.
-    var needsALook: [Unplaced] { tmdbOn && tmdbAvailable || Self.unplacedForTests != nil ? unplaced : [] }
+    var needsALook: [Unplaced] { tmdbOn && tmdbAvailable || unplacedForTests != nil ? unplaced : [] }
     /// Made-up ones, for the checks and pictures of the page.
-    private static var unplacedForTests: (([LibraryEntry]) -> [Unplaced])?
+    private var unplacedForTests: (([LibraryEntry]) -> [Unplaced])?
     func waitForTests(_ madeUp: (([LibraryEntry]) -> [Unplaced])?) {
-        Self.unplacedForTests = madeUp
+        unplacedForTests = madeUp
         organise()
     }
     /// The page's rows: those, and the ones just answered, each where it was.
@@ -1375,9 +1376,8 @@ final class LibraryModel {
             }
         }) { [weak self] done in
             guard let self, done != nil else { return }
-            for item in items { answers[item.id] = nil }
             leftTogether = []
-            reload()
+            reload { for item in items { self.answers[item.id] = nil } } // (its row never leaves the page)
         }
     }
 

@@ -66,7 +66,9 @@ enum MouseTest {
         }
         /// The first thing that fits, on screen: the page scrolls to it as a viewer would.
         @MainActor func find(_ fits: (Thing) -> Bool) async -> Thing? {
-            guard let there = things(in: window).first(where: fits) else { return nil }
+            var seen = things(in: window).first(where: fits)
+            for _ in 0..<10 where seen == nil { await wait(0.1); seen = things(in: window).first(where: fits) } // (its page may still be coming)
+            guard let there = seen else { return nil }
             if there.frame.midY > 40, there.frame.midY < window.frame.height - 60 { return there }
             bringToMiddle(there.frame.midY)
             await wait(0.5)
@@ -208,6 +210,11 @@ enum MouseTest {
             await wait(0.8)
             LibraryModel.chooserStandIn = chooser
             await check("and the sidebar leaves the page", row("Films")) { model.section == .films }
+            await check("Add Films and Shows again", { $0.label == "Add Films and Shows" && $0.role == "AXButton" }) { model.section == .addFilms }
+            await check("and back to the row it was opened from", row("Films")) { model.section == .films }
+            await check("Home in the sidebar, after it", row("Home")) { model.section == .home }
+            await check("Add Films and Shows, from Home", { $0.label == "Add Films and Shows" && $0.role == "AXButton" }) { model.section == .addFilms }
+            await check("and Home leaves it", row("Home")) { model.section == .home }
 
             // Tunnel's own line, when there's something to say (TUNNEL_NEWS=new).
             if WhatsNew.shared.fresh != nil {
@@ -220,6 +227,7 @@ enum MouseTest {
             // And for real: a click on Play opens the player, and the film moves.
             model.onPlay = real
             model.choose(.films)
+            await wait(0.8) // (Home has a poster of it too, somewhere else)
             if let one = model.films.first {
                 await check("the first film, once more", card(one.title)) { model.pages == [.film(one.id)] }
                 func player() -> PlayerWindowController? { NSApp.windows.lazy.compactMap { $0.windowController as? PlayerWindowController }.first }

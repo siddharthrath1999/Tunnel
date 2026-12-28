@@ -283,7 +283,16 @@ enum MatchTest {
             await settle()
             SelfTest.check(answer("Grand Pier Stories") == .failed && look("Grand Pier Stories") != nil, "without the internet, yes changes nothing and says so")
             log.isAway = false
-            if let item = look("Grand Pier Stories") { model.sayYes(item, to: item.guesses[0]) }
+            // The moment its row says "In its place", the library has the new title: the row looks no second time.
+            var onRow = "nothing"
+            if let item = look("Grand Pier Stories") {
+                model.sayYes(item, to: item.guesses[0])
+                for _ in 0..<400 {
+                    if case .placed = answer("Grand Pier Stories") { onRow = model.entry(item.entry.id)?.title ?? "nothing"; break }
+                    await withCheckedContinuation { done in withObservationTracking { _ = model.answers } onChange: { Task { @MainActor in done.resume() } } }
+                }
+            }
+            SelfTest.check(onRow == "Grand Pier Nights", "its row has the new title as soon as it says so (\(onRow))")
             await settle()
             let nights = model.shows.first { $0.name == "Grand Pier Nights" }
             SelfTest.check(nights?.episodes.count == 2 && nights?.episodes.allSatisfy { $0.match == .chosen(4003) && $0.showPoster != nil } == true && look("Grand Pier Stories") == nil,

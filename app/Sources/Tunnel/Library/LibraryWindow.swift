@@ -115,8 +115,9 @@ private struct LibrarySidebar: View {
         // (a drive's free space is in its tooltip; a drive that's away is dimmed, with its own icon).
         let searching = !model.searchText.isEmpty, chosen = searching ? nil : model.section
         // (The list's selection stays on the section while a page is open: whenever it changes, even to nothing,
-        // macOS closes every page beside it. A click on the section again goes back to it, see `clickedSidebar`.)
-        List(selection: Binding(get: { model.section }, set: { if let section = $0, section != model.section { model.choose(section) } })) {
+        // macOS closes every page beside it. A click on the section again goes back to it, see `clickedSidebar`.
+        // The page for adding films has no row: nothing is chosen then, or a click on the row before it would do nothing.)
+        List(selection: Binding(get: { model.section == .addFilms ? nil : model.section }, set: { if let section = $0, section != model.section { model.choose(section) } })) {
             Section("Library") {
                 SidebarRow(name: "Home", symbol: "house", chosen: chosen == .home).tag(LibraryModel.Section.home)
                 SidebarRow(name: "Films", symbol: "film", count: model.films.count, chosen: chosen == .films).tag(LibraryModel.Section.films)

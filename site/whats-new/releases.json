@@ -2,6 +2,39 @@
   "about": "What each version of Tunnel brought. scripts/make-whats-new.py makes the website's page from this list, and the app shows its own version's stories from it (Help > What's New). In a story's text, [[W]] is a key; clips are in site/assets.",
   "releases": [
     {
+      "version": "1.8",
+      "date": "2026-12-29",
+      "summary": "Every place your films can come from, on one page.",
+      "stories": [
+        {
+          "title": "Add films from wherever they are.",
+          "text": "“Add Films and Shows” in the sidebar opens a page now, with every place Tunnel can play from: this Mac and its drives, Google Drive, OneDrive, Dropbox, iCloud Drive, Box, Proton Drive, a NAS, a server or a web link. Don’t have one of them yet? Click it, and Tunnel shows you how to add it, step by step.",
+          "clip": "library/sources",
+          "still": 3.6,
+          "shape": "1180 / 760",
+          "alt": "A page called Add Films and Shows: tiles for a folder, a drive, Google Drive and iCloud Drive, and grey ones for services this Mac doesn’t have. OneDrive is clicked, and three steps say how to add it",
+          "made": "On a Mac with Google Drive and iCloud Drive"
+        },
+        {
+          "title": "When Tunnel isn’t sure, it asks.",
+          "text": "Some files are named so oddly that no poster turns up. They wait together under “Needs a Look” in the sidebar, each with Tunnel’s best guess. One click says yes, for all the episodes of a show at once, and Undo takes it back.",
+          "clip": "library/look",
+          "still": 4.6,
+          "shape": "1180 / 760",
+          "alt": "A page called Needs a Look with three oddly named files, each with a poster and a question such as Is it Northbound? Two are answered with Yes, and Northbound stands among the other films with its poster",
+          "made": "Our own made-up films"
+        }
+      ],
+      "more": [
+        "A film’s page says how good its file really is, from Low to Excellent. A 4K film squeezed into a small file can look worse than a good 1080p one.",
+        "Once a film has played from the internet or a network, the other films there say whether the connection is fast enough for them.",
+        "If a film keeps stopping because the connection is too slow, Tunnel tells you.",
+        "OneDrive only hands over whole films. Tunnel shows how much is here while you wait, and says so first if a film won’t fit on this Mac.",
+        "Google Drive, OneDrive and Dropbox show their own icons in the sidebar.",
+        "We’ve tried Google Drive, OneDrive and Dropbox with real accounts, but not yet Box, Proton Drive or a film that’s only in iCloud. Tell us if yours gives you trouble."
+      ]
+    },
+    {
       "version": "1.7.1",
       "date": "2026-12-29",
       "summary": "Untidy file names find their films and shows.",

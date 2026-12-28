@@ -2,7 +2,7 @@
 
 A free, open-source video player for Apple silicon Macs: a great player plus your own library, built from folders on your Mac, external drives and network drives.
 
-**Latest: 1.6.1 · 28 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.6.1), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
+**Latest: 1.7 · 28 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.7.0), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
 
 ## Where we are
 
@@ -72,13 +72,13 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] The checks that need the screen passed, and the build that goes out is made (28 Dec)
   - [x] 1.6 out (28 Dec, D93)
 - [x] 1.6.1 out: every card in the library keeps its shape and its place (28 Dec, D94, D96)
-- [ ] 1.7, films from servers, piece by piece (on the branch `servers`):
+- [x] 1.7, films from servers, piece by piece:
   - [x] A film plays from an SFTP server by its address (28 Dec, D95)
   - [x] Folders on an SFTP server in the library, passwords in the keychain, subtitles beside its films (28 Dec, D97)
   - [x] Servers that ask for a code (28 Dec, D98)
   - [x] FTP, protected where the server can, with a warning where it can't (28 Dec, D98)
   - [x] The release's words and pictures; the checks that need the screen passed, and the build that goes out is made (28 Dec)
-  - [ ] 1.7 out, once the owner says so
+  - [x] 1.7 out (28 Dec, D99)
 
 ## The notes
 

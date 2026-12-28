@@ -2,6 +2,14 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D99 · Tunnel 1.7 goes out
+28 Dec 2026 · Release, with the owner's OK. Films from SFTP and FTP servers (D95, D97, D98), and one crash fixed.
+
+- **On the very build that went out**, in one agreed stretch of ten minutes on the owner's screen: What's New (12), the keyboard (18), a mouse alone (31), clicks (29), full screen (14), smooth playback in full screen (17 of 17), every format (33 of 33), disc subtitles (10 of 10), and a copy updating itself.
+- **On the same code just before:** servers (187 checks), web links (53) and the library (108). **Earlier in 1.7, before the last changes to servers:** cloud folders and network drives; the player, every page's layout and the engine on the build of D98.
+- **What's New is filmed against a pretend server.** The tour behind it learned the server's page, and can be rehearsed in a corner behind other windows, so the screen is needed for a minute only.
+- **Said openly in the release notes:** no real NAS, no real server that wants a password or a code, and no real protected FTP server has been tried.
+
 ### D98 · Servers that ask for a code, and FTP with its risk said plainly
 28 Dec 2026 · Design. The third and last piece of 1.7: servers that want a one-time code besides the password, and films and folders on FTP servers.
 

@@ -57,7 +57,7 @@ Tunnel 1.6 is out (28 December 2026): what it does, and what's coming. Bugs and 
 7. **1.5**, the library comes alive: an opening card with the age rating and a few facts, silent previews on Home and on film and show pages, posters that open up, subtitle look and position ([#16](https://github.com/siddharthrath1999/Tunnel/issues/16)), a richer pause screen, and colour from the film's artwork (D84 to D87). Out.
 
 8. **1.6**, films from anywhere: folders in Google Drive, OneDrive, Dropbox and iCloud Drive (D88), a small icon that says where a film is (D89), web links to a film (D90), and connecting to a NAS from inside Tunnel (D91). Tried with a real Google Drive (D92). Out (D93). 1.6.1 puts the library's cards back in their places (D94, D96).
-9. **1.7**: films on SFTP and FTP servers (D95, D97, D98). Built, on the branch `servers`; its release is next.
+9. **1.7**: films on SFTP and FTP servers (D95, D97, D98). Tried with pretend servers and a real open one; not yet with a real NAS. Out (D99).
 
 ## Later in 1.x
 

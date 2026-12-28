@@ -13,13 +13,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.5.0/Tunnel-1.5.0.dmg"><b>Download for Mac</b></a> ·
+  <a href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.6.0/Tunnel-1.6.0.dmg"><b>Download for Mac</b></a> ·
   <a href="https://tunnellabs.online/">Website</a> ·
   <a href="https://tunnellabs.online/install/">How to install</a> ·
   <a href="#build-it-yourself">Build it yourself</a>
 </p>
 
-<p align="center"><sub>Version 1.5 · free and open source · Macs with Apple silicon, macOS 26 or later</sub></p>
+<p align="center"><sub>Version 1.6 · free and open source · Macs with Apple silicon, macOS 26 or later</sub></p>
 
 <p align="center">
   <img src="site/assets/loops/play.gif" alt="Tunnel playing The Last Lighthouse: the glass controls fade in, a preview glides along the timeline, and they fade away again" width="860">
@@ -33,7 +33,7 @@
 
 **Subtitles that keep time.** Tunnel finds the subtitle files beside a film and puts them back in step with the voices when they run early or late. When none are in your language, it makes them on your Mac: it translates the film's own, or listens and writes them. Missed a line? Press W: the last ten seconds again, with subtitles. Pick their font, size, colour and place. Nothing leaves your Mac.
 
-**Your library, as calm as streaming.** Posters, stories, scores and cast from the files you already keep, and from TMDB if you switch it on. Rest the pointer on a poster and it opens with a silent look at the film, made on your Mac from your own file. Go through it all with the arrow keys. New films join by themselves, and each film and show keeps the sound and subtitles you picked. Drives can come and go: their films stay, and Tunnel tells you which drive to plug in. Network drives work too: a NAS, or a folder another computer shares.
+**Your library, as calm as streaming.** Posters, stories, scores and cast from the files you already keep, and from TMDB if you switch it on. Rest the pointer on a poster and it opens with a silent look at the film, made on your Mac from your own file. Go through it all with the arrow keys. New films join by themselves, and each film and show keeps the sound and subtitles you picked. Drives can come and go: their films stay, and Tunnel tells you which drive to plug in. Films can also be on a NAS, connected from inside Tunnel, in a folder of Google Drive, OneDrive, Dropbox or iCloud Drive, or behind a web link; a small icon says where each one is.
 
 **Your best copies, as they were made.** MKV, MP4, MOV, AVI, WebM, TS and WMV files, with HEVC, H.264, VP9, AV1, MPEG-2 or Xvid picture; HDR10 and Dolby Vision; Dolby Atmos, TrueHD and DTS; anime subtitles styled exactly as they were made, and the subtitles of Blu-rays and DVDs. TV recordings and DVDs show without comb-like stripes. Your Mac's own media chips decode HEVC and H.264; Tunnel decodes the rest.
 
@@ -66,7 +66,7 @@
 
 ## Install
 
-1. [Download Tunnel](https://github.com/siddharthrath1999/Tunnel/releases/download/v1.5.0/Tunnel-1.5.0.dmg) and open the disk image.
+1. [Download Tunnel](https://github.com/siddharthrath1999/Tunnel/releases/download/v1.6.0/Tunnel-1.6.0.dmg) and open the disk image.
 2. Drag Tunnel into Applications.
 3. Open it. The first time, macOS asks first: go to **System Settings › Privacy & Security** and click **Open Anyway**.
 
@@ -94,6 +94,7 @@ Why the extra step? Tunnel isn't notarized by Apple: that needs a paid Apple Dev
 - [x] 1.4.2: every picture of a film reaches the screen, so films play smoothly
 - [x] 1.4.3: subtitles stay put through full screen, and a click beside a panel only closes it
 - [x] 1.5: posters that open up with silent previews of your own films, a card with the facts as a film starts, a richer pause screen, and subtitles the way you like
+- [x] 1.6: films from Google Drive, OneDrive, Dropbox and iCloud Drive folders, from a web link, and from a NAS connected inside Tunnel
 
 Found a problem or have an idea? [Open an issue](https://github.com/siddharthrath1999/Tunnel/issues/new/choose). For anything else, write to [hello@tunnellabs.online](mailto:hello@tunnellabs.online).
 

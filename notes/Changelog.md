@@ -2,6 +2,14 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
+## 1.6 · 28 December 2026
+
+- Films from Google Drive, OneDrive, Dropbox and iCloud Drive, through the folder each one's app keeps on your Mac. Tunnel fetches a film only when you play it, and from Google Drive only the parts you watch. The other three haven't been tried with a real account yet.
+- A small icon on posters says where a film is, with the name inside. Settings > Library turns it off.
+- File > Open Web Link… plays a film from a link to its file. Nothing is saved to the Mac, and the link isn't kept.
+- Connect to a NAS or a shared folder from inside Tunnel, from the button for adding films or the File menu. macOS asks for the password, so Tunnel never sees it.
+- Fixed: Skip Intro could come late on a busy drive even for an episode Tunnel had listened to before.
+
 ## 1.5 · 28 December 2026
 
 - Posters open up: rest the pointer on one and it shows a silent preview, Play or Resume, the film's facts and its story, in its place. A click still opens its page, and Settings > Library turns it off.

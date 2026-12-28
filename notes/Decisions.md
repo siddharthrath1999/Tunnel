@@ -2,6 +2,16 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D93 · Tunnel 1.6 goes out
+28 Dec 2026 · Release. The owner's words: "Use my screen" for the checks, then "Publish 1.6".
+
+- **Everything passed:** the library's own checks, the mouse, keys and real full screen; smooth playback (17 of 17 kinds of film, no picture missing); all 33 formats; disc subtitles, TV recordings and updating. The library, the mouse, What's New and smooth playback passed again on the very build that went out. The owner's files were still uploading, and it made no difference.
+- **The player's whole suite,** subtitles and sound ran earlier the same day (D91). Since then only the way cloud folders are looked at has changed, and the version.
+- **What's New says plainly** that OneDrive, Dropbox and iCloud Drive haven't been tried with a real account, and asks people to say if theirs gives trouble.
+- **The website's words changed with it:** a NAS no longer has to be connected in Finder first, and web links are named among the reasons Tunnel goes online.
+- **Next:** 1.7, servers over SFTP, then FTP with a warning that it sends the password unprotected.
+- **Not tested yet:** a real NAS, looking on a real network, and what's listed under D88 to D92.
+
 ### D92 · A real Google Drive brings films in piece by piece, and its folder is left alone while one plays
 28 Dec 2026 · Test and design. The owner signed in to their Google Drive for this. Two copies of one of Blender's open films went into a folder "Tunnel Test", and their copies on this Mac were let go before each run.
 

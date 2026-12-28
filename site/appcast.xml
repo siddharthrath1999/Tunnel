@@ -8,6 +8,22 @@
     <language>en</language>
     <!-- versions -->
     <item>
+      <title>Tunnel 1.6</title>
+      <pubDate>Mon, 28 Dec 2026 12:33:54 +0000</pubDate>
+      <sparkle:version>20</sparkle:version>
+      <sparkle:shortVersionString>1.6</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p><b>Tunnel 1.6</b> plays films from anywhere: your cloud drives, your NAS, or a link.</p>
+<ul>
+<li>Add a folder from Google Drive, OneDrive, Dropbox or iCloud Drive to your library, through the app you already have.</li>
+<li>Connect to a NAS or a shared folder from inside Tunnel.</li>
+<li>File &gt; Open Web Link… plays a film straight from its link.</li>
+<li>A small icon on posters says where a film is, with the name inside.</li>
+<li>Fixed: Skip Intro could come late on a busy drive.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.6.0/Tunnel-1.6.0.dmg" length="9025860" type="application/x-apple-diskimage" sparkle:edSignature="I4vO1hO0Wz2D8qjsFlQfBCv+Nwr7OSr4mzcMurxKk1NR7k2FQzDKmiGqctEy1Mn9V7LAAYC6iOjDBgXhHaiGCA=="/>
+    </item>
+    <item>
       <title>Tunnel 1.5</title>
       <pubDate>Mon, 28 Dec 2026 07:14:07 +0000</pubDate>
       <sparkle:version>19</sparkle:version>

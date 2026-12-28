@@ -2,7 +2,7 @@
 
 A free, open-source video player for Apple silicon Macs: a great player plus your own library, built from folders on your Mac, external drives and network drives.
 
-**Latest: 1.5 · 28 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.5.0), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
+**Latest: 1.6 · 28 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.6.0), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
 
 ## Where we are
 
@@ -63,14 +63,14 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] Posters that come alive, colour from the artwork, and pages that flow (28 Dec, D86)
   - [x] The checks that need the screen passed: the library, the mouse, real full screen, smooth playback (28 Dec)
   - [x] 1.5 out (28 Dec, D87)
-- [ ] 1.6, films from anywhere, piece by piece:
+- [x] 1.6, films from anywhere, piece by piece:
   - [x] Cloud folders in the library: Google Drive, OneDrive, Dropbox, iCloud Drive (28 Dec, D88)
   - [x] The same with a real Google Drive (28 Dec, D92)
   - [x] Where a film is: a small icon on its poster, and its name inside (28 Dec, D89)
   - [x] Open a web link: File > Open Web Link… (28 Dec, D90)
   - [x] Connect to a NAS or shared folder from inside Tunnel (28 Dec, D91), tested with a pretend one
   - [x] The checks that need the screen passed, and the build that goes out is made (28 Dec)
-  - [ ] 1.6 out: waits for the owner's word
+  - [x] 1.6 out (28 Dec, D93)
 
 ## The notes
 

@@ -52,7 +52,7 @@ enum ServerLibraryTest {
             func reads(_ text: String, _ user: String = "anna") -> String { do { return try ServerVisit.read(text, user: user).url.absoluteString } catch { return error.words } }
             check(reads("nas.local") == "sftp://anna@nas.local/~" && reads("nas.local/My Films") == "sftp://anna@nas.local/My%20Films" && reads("SSH://bob@nas:2222/Films", "") == "sftp://bob@nas:2222/Films",
                   "it reads a server's address however it's typed: \(reads("nas.local/My Films"))")
-            check(reads("nas.local", "").contains("who you are") && reads("ftp://nas").contains("ftp servers yet") && reads("smb://nas/x").contains("shared folder") && reads("-oProxyCommand=x").contains("doesn’t look like"),
+            check(reads("nas.local", "").contains("who you are") && reads("ftp://nas", "anna") == "ftp://anna@nas/~" && reads("smb://nas/x").contains("shared folder") && reads("-oProxyCommand=x").contains("doesn’t look like"),
                   "and says what's wrong with others")
 
             // Adding: from the NAS page, or by itself.
@@ -76,7 +76,7 @@ enum ServerLibraryTest {
             await expect("a folder opens, and says how many films are in it", within: 5) { model.visiting?.place?.films == 3 && model.visiting?.place?.path == shelf + "/Films" }
             model.visiting?.goUp()
             await expect("and back up", within: 5) { model.visiting?.place?.path == shelf }
-            let before = SFTPServer.received
+            let before = FilmServer.received
             model.visiting?.choose()
             await expect("the folder is added, with its films and episodes", within: 15) { model.visiting == nil && model.entries.count == 6 && model.activity == nil }
             print_(model)
@@ -91,11 +91,11 @@ enum ServerLibraryTest {
             await pause(2.5)
             await NetworkTest.photograph(controller.window, "server-library")
             if let orchard { model.lookAtFacts(orchard) }
-            let read = SFTPServer.received - before
+            let read = FilmServer.received - before
             check(read < 400_000, "for all that, \(read / 1000) KB were read")
-            let again = SFTPServer.received
+            let again = FilmServer.received
             _ = await CardPictures().art("\(orchard?.id ?? 0)", from: orchard?.poster, longestSide: 400)
-            check(SFTPServer.received == again, "the next time, the poster is here")
+            check(FilmServer.received == again, "the next time, the poster is here")
 
             // Playing.
             guard let sea = entry("Saltwater (2019).mkv") else { check(false, "Saltwater is there"); return SelfTest.finish() }
@@ -172,8 +172,8 @@ enum ServerLibraryTest {
             model.visiting?.choose()
             await expect("its films join too", within: 15) { model.visiting == nil && model.entries.filter { $0.drive == "password.test" }.count == 4 }
             check(Passwords.quietly(for: locked) == .password(word), "the keychain has its password")
-            let there = SFTPAddress(URL(string: locked + "/")!)!
-            SFTPServer.at(there).forgetPassword()
+            let there = ServerAddress(URL(string: locked + "/")!)!
+            FilmServer.at(there).forgetPassword()
             await hangUp()
             if let film = entry("Late Arrival (2021).mkv", on: "password.test") { model.play(film) }
             await expect("opened anew, Tunnel takes it from there and the film plays", within: 15) { (player()?.model.time ?? 0) > 0.3 }
@@ -195,7 +195,7 @@ enum ServerLibraryTest {
 
             // An update of Tunnel's: macOS lets nobody read the password without asking the viewer. (A locked keychain does the same.)
             await shell("security lock-keychain '\(chain)'")
-            SFTPServer.at(there).forgetPassword()
+            FilmServer.at(there).forgetPassword()
             await hangUp()
             check(Passwords.quietly(for: locked) == .behindAQuestion, "a password macOS won't hand over without a question")
             if let other = drive("password.test") { model.lookAgain(other) }
@@ -204,9 +204,47 @@ enum ServerLibraryTest {
             said = await connect()
             await expect("once macOS hands it over, nothing need be typed: \(said ?? "yes")", within: 10) { model.visiting == nil && drive("password.test")?.wants == nil }
 
+            // One that wants a code besides, a new one each time.
+            let codes = wordFile + ".code", knocks = wordFile + ".knocks", guarded = "sftp://anna@code.test"
+            func knocked() -> Int { ((try? String(contentsOfFile: knocks, encoding: .utf8)) ?? "").count }
+            try? "271828".write(toFile: codes, atomically: true, encoding: .utf8)
+            model.addFromServer()
+            await expect("the page opens for one that wants a code", within: 5) { model.visiting?.text == "" && sheet() != nil }
+            model.visiting?.text = "code.test\(shelf)/Shows"
+            model.visiting?.user = "anna"
+            model.visiting?.password = word + "-new"
+            said = await connect()
+            check(said?.contains("“Verification code:”") == true && model.visiting?.asks == "Verification code:" && model.visiting?.canConnect == false, "it asks for it, in the server's words: \(said ?? "nothing")")
+            await NetworkTest.photograph(sheet(), "server-code-page")
+            model.visiting?.code = "000000"
+            said = await connect()
+            check(said?.contains("didn’t take that password or code") == true && model.visiting?.code == "" && model.visiting?.password == word + "-new" && knocked() == 1, "a wrong one, at the same knock: \(said ?? "nothing")")
+            model.visiting?.code = "271828"
+            said = await connect()
+            check(said == nil && model.visiting?.place != nil && knocked() == 2, "a right one opens it: \(said ?? "yes")")
+            model.visiting?.choose()
+            await expect("its films join", within: 15) { model.visiting == nil && model.entries.count { $0.drive == "code.test" } == 2 }
+            check(Passwords.quietly(for: guarded) == .password(word + "-new"), "the keychain has the password, not the code")
+            await hangUp()
+            try? "314159".write(toFile: codes, atomically: true, encoding: .utf8)
+            await comeBack()
+            await expect("its connection gone, it's marked as wanting one", within: 10) { drive("code.test")?.wants?.asks != nil }
+            await pause(2)
+            check(knocked() == 2 && model.visiting == nil, "and Tunnel doesn't knock there by itself")
+            if let one = ServerAddress(URL(string: guarded + "/")!) { check(SFTPServer(one).trouble?.asks == "", "nor when it opens the next time") }
+            if let film = entry("Lighthouse S01E01.mp4", on: "code.test") { model.play(film) }
+            await expect("playing a film knocks once, and asks for the new code", within: 15) { model.visiting?.asks == "Verification code:" && model.visiting?.isAsking == false && sheet() != nil }
+            check(knocked() == 3, "(\(knocked() - 2) knock)")
+            model.visiting?.code = "314159"
+            said = await connect()
+            await expect("with it, the film plays: \(said ?? "yes")", within: 15) { model.visiting == nil && (player()?.model.time ?? 0) > 0.3 && drive("code.test")?.wants == nil && knocked() == 3 }
+            await close()
+            if let gone = drive("code.test") { model.removeDrive(gone.id) }
+            await expect("removed, it's forgotten that it wants one", within: 5) { drive("code.test") == nil && UserDefaults.standard.stringArray(forKey: "serversWithCodes")?.isEmpty != false }
+
             // A great many folders.
             let began = Date()
-            let great = await Task.detached { try? SFTPServer.at(SFTPAddress(URL(string: "sftp://\(user)@nas.local/")!)!).look(in: spare + "/many", deep: true) }.value
+            let great = await Task.detached { try? FilmServer.at(ServerAddress(URL(string: "sftp://\(user)@nas.local/")!)!).look(in: spare + "/many", deep: true) }.value
             let took = Date().timeIntervalSince(began)
             check(great?.films.count == 2000 && great?.folders.count == 421 && took < 5, String(format: "%d films in %d folders are listed in %.1f s", great?.films.count ?? 0, great?.folders.count ?? 0, took))
 

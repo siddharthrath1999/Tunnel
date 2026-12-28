@@ -53,7 +53,7 @@ struct AwayItem: Identifiable {
     /// A cloud service, whose app has to be open.
     var cloud: CloudDrive?
     /// A server Tunnel connects to by itself, and why it couldn't.
-    var server: (address: SFTPAddress, why: String)?
+    var server: (address: ServerAddress, why: String)?
     var id: Int64 { entry.id }
 }
 
@@ -222,7 +222,7 @@ final class LibraryModel {
         newFiles = NewFiles.Kind.allCases.map { NewFiles(box: box, kind: $0) { [weak self] in self?.reload() } }
         watchClouds()
         servers = ServerWatch(box: box) { [weak self] in self?.reload() }
-        serverObserver = NotificationCenter.default.addObserver(forName: SFTPServer.changed, object: nil, queue: .main) { [weak self] _ in
+        serverObserver = NotificationCenter.default.addObserver(forName: FilmServer.changed, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, self.drives.contains(where: \.isServer) else { return }
                 self.servers?.serversChanged()
@@ -247,9 +247,9 @@ final class LibraryModel {
     func entry(at url: URL) -> LibraryEntry? { Self.entry(at: url, in: entries) }
     nonisolated static func entry(at url: URL, in entries: [LibraryEntry]) -> LibraryEntry? {
         guard url.isFileURL else {
-            guard let address = SFTPAddress(url) else { return nil } // (the library knows no films from the web)
-            let path = SFTPAddress.path(url)
-            return entries.first { $0.kind == .server && SFTPAddress.path($0.url) == path && SFTPAddress($0.url) == address }
+            guard let address = ServerAddress(url) else { return nil } // (the library knows no films from the web)
+            let path = ServerAddress.path(url)
+            return entries.first { $0.kind == .server && ServerAddress.path($0.url) == path && ServerAddress($0.url) == address }
         }
         let entries = entries.lazy.filter { $0.kind != .server }
         let path = url.standardizedFileURL.path
@@ -581,9 +581,9 @@ final class LibraryModel {
                                         facts: Self.describe(found?.0, network: false), cloud: cloud)
                         return
                     }
-                    if let address = SFTPAddress(entry.url) {
+                    if let address = ServerAddress(entry.url) {
                         away = AwayItem(entry: entry, headline: "'\(entry.drive)' isn’t answering, so '\(title)' can’t play yet.", facts: Self.describe(found?.0),
-                                        server: (address, SFTPServer.at(address).trouble?.words ?? "Check that it’s switched on, and that this Mac is online."))
+                                        server: (address, FilmServer.at(address).trouble?.words ?? "Check that it’s switched on, and that this Mac is online."))
                         return
                     }
                     away = AwayItem(entry: entry, headline: "Connect \(drive) to play '\(title)'.",
@@ -631,17 +631,17 @@ final class LibraryModel {
 
     // MARK: Servers (D97)
 
-    /// "Server (SFTP)…": films from one the library may not know yet.
+    /// "Server (SFTP or FTP)…": films from one the library may not know yet.
     func addFromServer(_ typed: String = "") { visit(ServerVisit(typed: typed)) }
 
     /// Another folder on a server of the library's, or one in place of `folder`.
-    func chooseFolder(on server: SFTPAddress, insteadOf folder: FolderSummary? = nil) {
+    func chooseFolder(on server: ServerAddress, insteadOf folder: FolderSummary? = nil) {
         guard let folder, let address = folder.address else { return visit(ServerVisit(.add, on: server)) }
         visit(ServerVisit(.change(folder), on: server, from: folder.path.isEmpty ? address : address.deletingLastPathComponent()))
     }
 
     /// Asks for what a server wants the viewer to say, then goes on.
-    func signIn(to server: SFTPAddress, because why: WebProblem?, then: @escaping @MainActor () -> Void = {}) {
+    func signIn(to server: ServerAddress, because why: WebProblem?, then: @escaping @MainActor () -> Void = {}) {
         let page = ServerVisit(.signIn, on: server, because: why)
         page.onSignedIn = { [weak self] in
             self?.visiting = nil
@@ -670,10 +670,10 @@ final class LibraryModel {
     }
 
     /// "Try Again" on the page that says a server isn't answering.
-    private func connect(_ item: AwayItem, to server: SFTPAddress) {
+    private func connect(_ item: AwayItem, to server: ServerAddress) {
         (connecting, connectProblem) = (true, nil)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let result = Result<Void, WebProblem> { () throws(WebProblem) in try SFTPServer.at(server).asViewer { () throws(WebProblem) in try SFTPServer.at(server).meet() } }
+            let result = Result<Void, WebProblem> { () throws(WebProblem) in try FilmServer.at(server).asViewer { () throws(WebProblem) in try FilmServer.at(server).meet() } }
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self else { return }
@@ -769,7 +769,7 @@ final class LibraryModel {
     /// The viewer asked for a server's folder, and it couldn't be looked through.
     private func tell(of troubles: [URL: WebProblem]) {
         guard let (folder, why) = troubles.first else { return }
-        if why.needsViewer, let server = SFTPAddress(folder) {
+        if why.needsViewer, let server = ServerAddress(folder) {
             return signIn(to: server, because: why) { [weak self] in self?.servers?.lookSoon() }
         }
         message = LibraryMessage(title: "“\(FolderSummary.name(of: folder))” couldn’t be looked through", detail: why.words)
@@ -887,7 +887,7 @@ final class LibraryModel {
     static var chooserStandIn: ((URL?) -> [URL])?
 
     func chooseFolders(startingAt folder: URL? = nil, message: String? = nil) {
-        if let server = folder.flatMap(SFTPAddress.init) { return chooseFolder(on: server) }
+        if let server = folder.flatMap(ServerAddress.init) { return chooseFolder(on: server) }
         if let choose = Self.chooserStandIn { return addFolders(choose(folder)) }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
@@ -981,7 +981,7 @@ final class LibraryModel {
 
     /// "Change Folder…": the viewer picks the folder to use instead.
     func chooseNewPlace(for folder: FolderSummary) {
-        if let server = folder.address.flatMap(SFTPAddress.init) { return chooseFolder(on: server, insteadOf: folder) }
+        if let server = folder.address.flatMap(ServerAddress.init) { return chooseFolder(on: server, insteadOf: folder) }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false

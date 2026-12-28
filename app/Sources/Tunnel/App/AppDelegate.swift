@@ -58,7 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private func open(_ url: URL, opened: Result<OpenedFilm, any Error>?, start: PlayStart) {
         if case .success(let film)? = opened { library?.model.learn(film.contents, at: url) }
         // A film on a server that wants to hear something from the viewer first: a password, or that it's theirs.
-        if case .failure(let error)? = opened, case .web(let why)? = error as? PlayerError, why.needsViewer, let server = SFTPAddress(url),
+        if case .failure(let error)? = opened, case .web(let why)? = error as? PlayerError, why.needsViewer, let server = ServerAddress(url),
            library != nil || !SelfTest.enabled {
             showLibrary()
             library?.model.signIn(to: server, because: why) { [weak self] in self?.open(url, start: start) }
@@ -128,7 +128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             player.openingFacts = entry.map { OpeningFacts($0, duration: player.duration) } ?? OpeningFacts(year: year, duration: player.duration)
         }
         if opening { player.opening = .waiting(playingSince: nil) }
-        guard url.isFileURL || SFTPAddress(url) != nil else { return tell(nil) } // (the library doesn't know films from the web)
+        guard url.isFileURL || ServerAddress(url) != nil else { return tell(nil) } // (the library doesn't know films from the web)
         if let library { return tell(library.model.entry(at: url)) }
         // Opened from Finder: the library isn't open, so its records are read once, beside the film.
         let database = LibraryModel.databaseURL.path

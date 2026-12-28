@@ -169,11 +169,11 @@ enum NetworkTest {
             }
             for (text, address) in [("nas.local", "smb://nas.local"), ("\\\\NAS\\My Films", "smb://NAS/My%20Films"), ("192.168.1.20/Films ", "smb://192.168.1.20/Films"),
                                     ("smb://anna:secret@nas/Films", "smb://anna@nas/Films"), ("nfs://nas/volume1", "nfs://nas/volume1"), ("https://nas/film.mkv", nil), ("sftp://nas", nil), ("my nas", nil), ("", nil)] {
-                let read = Result { try ServerAddress.read(text) }
+                let read = Result { try ShareAddress.read(text) }
                 let said = if case .failure(let problem) = read { (problem as? WebProblem)?.words ?? "" } else { "" }
                 SelfTest.check((try? read.get())?.absoluteString == address, "“\(text)” leads to \((try? read.get())?.absoluteString ?? "nothing: " + said)")
             }
-            SelfTest.check(ServerAddress.found("Anna’s NAS")?.absoluteString == "smb://Anna%E2%80%99s%20NAS._smb._tcp.local", "one found by name: \(ServerAddress.found("Anna’s NAS")?.absoluteString ?? "nothing")")
+            SelfTest.check(ShareAddress.found("Anna’s NAS")?.absoluteString == "smb://Anna%E2%80%99s%20NAS._smb._tcp.local", "one found by name: \(ShareAddress.found("Anna’s NAS")?.absoluteString ?? "nothing")")
             await expect("nothing's added yet", within: 5) { model.drives.isEmpty }
             await pause(1)
             picture(of: controller.window, "welcome")

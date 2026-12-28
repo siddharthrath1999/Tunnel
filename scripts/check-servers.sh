@@ -1,9 +1,10 @@
 #!/bin/bash
 # Checks films on an SFTP server (decision D95), and folders on one in the library (D97), with macOS's own SSH
 # server on this Mac: started for this check alone, reachable from this Mac alone (127.0.0.1), with keys made for
-# the occasion, reading only. The Mac's own Remote Login, ~/.ssh and keychain stay as they are: passwords go to a
-# keychain made for the check. Two copies side by side in a corner of the screen; about a minute and a half.
-#   scripts/check-servers.sh [servers] [server-library]
+# the occasion, reading only; and the same on pretend FTP servers (D98, scripts/pretend-ftp.py). The Mac's own Remote
+# Login, ~/.ssh and keychain stay as they are: passwords go to a keychain made for the check. Three copies side by
+# side in a corner of the screen; about a minute and a half.
+#   scripts/check-servers.sh [servers] [server-library] [server-ftp]
 # Needs scripts/fetch-open-films.sh, an unlocked screen, and to run outside a sandbox. TUNNEL_FRESH=1
 # takes the program just built, and TUNNEL_LOOK=<folder> keeps pictures.
 set -euo pipefail
@@ -18,7 +19,7 @@ clean() {
   [[ "$(security list-keychains)" == "$chains" ]] || echo "FAIL  the Mac's list of keychains isn't what it was"
 }
 trap clean EXIT
-parts=("$@"); (( $# )) || parts=(servers server-library)
+parts=("$@"); (( $# )) || parts=(servers server-library server-ftp)
 mkdir -p "$work/films" "$work/shelf/Films/@eaDir" "$work/shelf/Films/.trash" "$work/shelf/Shows/Lighthouse/Season 1" "$work/shelf/Locked" "$work/spare"
 cp "testdata/open-films/Tears of Steel (2012).mp4" "$work/films/"
 # A small library: films with notes, artwork and subtitles beside them, a show, and what a NAS leaves lying about.
@@ -48,6 +49,7 @@ StrictModes no
 DisableForwarding yes
 PermitTTY no
 ForceCommand internal-sftp -R
+PerSourcePenalties no
 Subsystem sftp internal-sftp -R
 END
   /usr/sbin/sshd -D -f "$work/server-$2" -E "$work/server-$2.txt" & servers+=($!)
@@ -73,12 +75,40 @@ END
 cat > "$work/ssh" << END
 #!/bin/bash
 if [[ -e "\${TUNNEL_DOWN:-/nowhere}" ]]; then echo "ssh: connect to host nas.local port 22: Connection refused" >&2; exit 255; fi
+if [[ " \$* " == *" code.test "* ]]; then # it wants a code as well, and says only at the end whether both were right
+  printf x >> "\$TUNNEL_PASS_FILE.knocks"
+  SSH_ASKPASS_PROMPT=none "\$SSH_ASKPASS" "Confirm user presence for key ED25519-SK"
+  said=\$("\$SSH_ASKPASS" "(anna@code.test) Password: ") && code=\$("\$SSH_ASKPASS" "(anna@code.test) Verification code: ") &&
+    [[ "\$said" == "\$(cat "\$TUNNEL_PASS_FILE")" && "\$code" == "\$(cat "\$TUNNEL_PASS_FILE.code")" ]] && exec /usr/libexec/sftp-server -R
+  echo "anna@code.test: Permission denied (keyboard-interactive)." >&2
+  exit 255
+fi
 [[ " \$* " == *" password.test "* ]] || exec /usr/bin/ssh "\$@"
 if said=\$("\$SSH_ASKPASS" "anna@password.test's password: ") && [[ "\$said" == "\$(cat "\$TUNNEL_PASS_FILE")" ]]; then exec /usr/libexec/sftp-server -R; fi
 echo "anna@password.test: Permission denied (publickey,password)." >&2
 exit 255
 END
 chmod +x "$work/ssh"
+
+# FTP servers, for a copy of its own: protected, with a certificate it made itself; open, with only the old lists;
+# one that lets anybody in, one at a time; one that's protected from the first word on; one whose second connection
+# never comes; and another certificate, for a server that isn't the one it was.
+harbour=$work/harbour
+if [[ " ${parts[*]} " == *" server-ftp "* ]]; then
+  cp -Rp "$shelf" "$harbour"
+  mkdir -p "$work/server-ftp/ftp"
+  word=$work/server-ftp/word ftp=$work/server-ftp/ftp
+  printf %s "$(uuidgen)" > "$word"
+  for one in cert new; do openssl req -x509 -newkey rsa:2048 -nodes -keyout "$work/$one.key" -out "$work/$one.pem" -days 30 -subj /CN=nas 2> /dev/null; done
+  float() { local port=$1 log=$2; shift 2; python3 scripts/pretend-ftp.py "$work" "$port" "$ftp/$log" "$@" > /dev/null 2> "$ftp/$log.err" & servers+=($!); disown; }
+  float 2411 safe --same --cert "$work/cert.pem" --key "$work/cert.key" --user anna --word-file "$word"
+  float 2412 plain --list --idle 2 --user anna --word-file "$word"
+  float 2413 anybody --windows --list --most 1 --no-sizes
+  float 2414 early --implicit --cert "$work/cert.pem" --key "$work/cert.key" --user anna --word-file "$word"
+  float 2415 shut --shut-passive --user anna --word-file "$word"
+  float 2417 start --no-rest --user anna --word-file "$word"
+  float 2416 new --cert "$work/new.pem" --key "$work/new.key" --user anna --word-file "$word"
+fi
 
 print() { ssh-keygen -lf "$work/$1.pub" | cut -d' ' -f2; }
 run() { # which of the two, and which slot in the corner
@@ -92,10 +122,11 @@ run() { # which of the two, and which slot in the corner
   [[ -z "${TUNNEL_FRESH:-}" ]] || cp app/Info.plist "$app/Contents/Info.plist"
   /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier app.tunnel.Tunnel.check6$2" "$app/Contents/Info.plist"
   codesign --force --deep --options runtime --entitlements app/Tunnel.entitlements --sign - "$app" 2> /dev/null
-  printf %s "$(uuidgen)" > "$work/$1/word"
+  [[ -e "$work/$1/word" ]] || printf %s "$(uuidgen)" > "$work/$1/word"
   TMPDIR="$work/$1/tmp/" TUNNEL_TEST_SPACE=$1 TUNNEL_SSH="$work/ssh" TUNNEL_SSH_CONFIG="$work/config" TUNNEL_PASS_FILE="$work/$1/word" TUNNEL_FILMS="$work/films" \
     TUNNEL_SERVER="$(id -un)@127.0.0.1:2299$work/films" TUNNEL_PRINT="$(print host)" TUNNEL_OTHER_PRINT="$(print other)" \
     TUNNEL_SHELF=$shelf TUNNEL_SPARE=$work/spare TUNNEL_USER="$(id -un)" TUNNEL_DOWN="$work/$1/down" TUNNEL_KEYCHAIN="$work/$1/test.keychain" \
+    TUNNEL_HARBOUR=$harbour TUNNEL_FTP="$work/$1/ftp" TUNNEL_EARLY_PORT=2414 TUNNEL_FTP_PRINT="$(openssl x509 -in "$work/cert.pem" -noout -fingerprint -sha256 2> /dev/null | cut -d= -f2)" \
     TUNNEL_SELFTEST=library TUNNEL_PROBE=$1 TUNNEL_TRACE=$log.trace TUNNEL_SLOT=$2 \
     perl -e 'alarm 200; exec @ARGV' "$app/Contents/MacOS/Tunnel" > "$log.txt" 2>&1 || code=$?
   passed=$(grep -c 'self-test PASS' "$log.txt" || true) failed=$(grep -c 'self-test FAIL' "$log.txt" || true)

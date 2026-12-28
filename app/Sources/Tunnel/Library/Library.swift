@@ -179,7 +179,7 @@ final class Library {
         for row in try store.rows("SELECT mount FROM drives WHERE uuid LIKE 'cloud:%'") {
             (row[0] as? String).flatMap(CloudDrive.holding).map(CloudDrive.use)
         }
-        for row in try store.rows("SELECT uuid FROM drives WHERE uuid LIKE 'sftp://%'") {
+        for row in try store.rows("SELECT uuid FROM drives WHERE uuid LIKE '%ftp%://%'") where ServerDrive.isServer(row[0] as! String) {
             (row[0] as? String).flatMap(URL.init(string:)).flatMap { ServerDrive($0) }.map(ServerDrive.use)
         }
         // Films an earlier Tunnel followed into the Trash (put back, they're found again).
@@ -830,7 +830,7 @@ final class Library {
     // MARK: Helpers
 
     private func relativePath(_ url: URL, in volume: Volume) -> String {
-        if volume.server != nil { return String(SFTPAddress.path(url).drop { $0 == "/" }) }
+        if volume.server != nil { return String(ServerAddress.path(url).drop { $0 == "/" }) }
         let full = url.standardizedFileURL.path, root = volume.url.path
         return String(full.dropFirst(root == "/" ? 1 : root.count)).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
     }
@@ -949,8 +949,10 @@ struct DriveSummary: Identifiable, Equatable, Sendable {
     /// Where it's mounted, while it's connected.
     let url: URL?
     /// For a server: how to reach it, and what it wants the viewer to say first.
-    var server: SFTPAddress?
+    var server: ServerAddress?
     var wants: WebProblem?
+    /// What it sends can be read by others on the way: the viewer was told so when they added it.
+    var isUnprotected: Bool { server?.kind == .ftp }
     /// The folders added from it.
     let folders: [FolderSummary]
 }
@@ -985,8 +987,8 @@ struct FolderSummary: Identifiable, Equatable, Sendable {
 extension Library {
     func entries() throws -> [LibraryEntry] {
         let mounted = Dictionary(Volume.all().map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
-        let servers = Dictionary(uniqueKeysWithValues: try store.rows("SELECT uuid FROM drives WHERE uuid LIKE 'sftp://%'").compactMap { row in
-            (row[0] as? String).flatMap { uuid in URL(string: uuid).flatMap(SFTPAddress.init).map { (uuid, $0) } }
+        let servers = Dictionary(uniqueKeysWithValues: try store.rows("SELECT uuid FROM drives WHERE uuid LIKE '%ftp%://%'").compactMap { row in
+            (row[0] as? String).flatMap { uuid in URL(string: uuid).flatMap(ServerAddress.init).map { (uuid, $0) } }
         })
         let fromTMDB = try tmdbFound(), chosen = try matches(), scores = try scoresKept().mapValues(\.scores)
         // (Listed once: asking for each picture of each title would be thousands of questions.)
@@ -1240,7 +1242,7 @@ extension Library {
             let id = r[0] as! Int64, name = r[2] as! String
             let volume = mounted[r[1] as! String]
             let kind = SourceKind(uuid: r[1] as! String, mount: volume?.url.path ?? r[5] as? String, link: r[4] as? String)
-            let server = kind == .server ? URL(string: r[1] as! String).flatMap(SFTPAddress.init) : nil
+            let server = kind == .server ? URL(string: r[1] as! String).flatMap(ServerAddress.init) : nil
             let free = kind == .cloud || kind == .server ? nil : volume?.network?.free ?? volume.flatMap { try? $0.url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage }
             let folders = try store.rows("SELECT id, path FROM folders WHERE drive_id = ? ORDER BY path", id).map { row in
                 let folderID = row[0] as! Int64, path = row[1] as! String
@@ -1251,7 +1253,7 @@ extension Library {
                                      name: path.isEmpty ? name : (path as NSString).lastPathComponent,
                                      url: volume?.place(path, isFolder: true), address: server?.url("/" + path), count: Int(count))
             }
-            let trouble = server.flatMap { SFTPServer.at($0).trouble }
+            let trouble = server.flatMap { FilmServer.at($0).trouble }
             return DriveSummary(id: id, name: name, connected: volume != nil, free: free, capacity: r[3] as? Int64 ?? 0,
                                 kind: kind, url: volume?.url, server: server, wants: trouble?.needsViewer == true ? trouble : nil, folders: folders)
         }

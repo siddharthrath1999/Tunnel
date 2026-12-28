@@ -2,6 +2,20 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D98 · Servers that ask for a code, and FTP with its risk said plainly
+28 Dec 2026 · Design. The third and last piece of 1.7: servers that want a one-time code besides the password, and films and folders on FTP servers.
+
+- **A code is asked for in the server's own words,** in a field that appears when it's wanted, and used once: Tunnel never keeps one. As each connection may want a new code, Tunnel leaves such a server alone until the viewer opens something from it, and keeps the connection while it can.
+- **FTP goes through the curl that macOS already has,** as SFTP goes through its ssh: no new package, no new licence, no encryption of our own. The address says how Tunnel talks to the server, and it never quietly becomes less protected than that.
+- **Protected first, always.** Whoever types `ftp://` gets a protected connection (TLS) if the server can. If it can't, Tunnel says that the name, the password and the films could be read by others on the way, and goes on only after "Connect Anyway"; until then nothing has been sent. Return doesn't agree to it. The sidebar says so too, when the pointer is on such a server.
+- **A certificate the server made itself,** as most NAS boxes do, is asked about once, by its fingerprint. A changed one is refused until the viewer accepts it.
+- **FTP hands over a file from one place to its end,** one per connection. So a film keeps two places open, as much as the server allows; one that lets in a single connection works too, and the film and its subtitles take turns.
+- **A server that can't begin a film in the middle** is turned down with the reason, as web links to such places are: every jump would have waited for good.
+- **Faults the checks found on the way:** a refused connection was asked for again thousands of times a second (now after a while, and longer each time); a shortcut that saved a question made curl start every film from its beginning (taken out, and bytes from the wrong place can't be taken for right ones now); a server with "code" in its own name was asked the wrong thing; a server that had hung up on an idle connection counted as gone. Test copies of Tunnel no longer answer the Mac's play key.
+- **Checked** on this Mac with pretend servers of both kinds (187 checks, `scripts/check-servers.sh`), which write down every order: no password went out unasked, and Tunnel only ever asked for reading. Then with a real FTP server in Germany that lets anybody in, about 270 ms away; it offers only the open kind, and so Tunnel asked first. A film of about 1 Mbit/s opened in 15 to 20 s, played, and each jump took 5 to 10. That's slow because FTP needs a dozen questions one after another, and each takes a trip there and back. A film of about 32 Mbit/s kept stopping to load: the line gave about 13.
+- **Then what lies beside it:** web links (53), cloud folders (36), network drives (68), the library (108), the player (142), and every page's layout in four window sizes. The web check still expected FTP links to be turned down; put right. The checks that need the whole screen wait for 1.7's release.
+- **Not tested yet:** a real server with a password or a code, a real protected FTP server, one of a NAS. **Known limit:** when a server that wants codes breaks off in the middle of a film, the film has to be opened again to type a new one.
+
 ### D97 · A server in the library, its password in the Mac's keychain
 28 Dec 2026 · Design. The second piece of 1.7: folders on an SFTP server join the library, and subtitle files beside their films are found.
 

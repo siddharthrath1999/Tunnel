@@ -1,5 +1,5 @@
-//! Films at the end of a web link, or on an SFTP server. The app does the talking, with macOS's
-//! own networking and ssh: FFmpeg is built without any. It hands over its functions once, and the
+//! Films at the end of a web link, or on an SFTP or FTP server. The app does the talking, with macOS's
+//! own networking, ssh and curl: FFmpeg is built without any. It hands over its functions once, and the
 //! read-ahead thread goes through them where it would read a file.
 
 use std::ffi::{CString, c_char, c_int, c_void};
@@ -31,7 +31,7 @@ pub fn set_reader(reader: LinkReader) {
 
 pub(crate) fn is_link(path: &Path) -> bool {
     let bytes = path.as_os_str().as_encoded_bytes();
-    [&b"https://"[..], b"http://", b"sftp://"]
+    [&b"https://"[..], b"http://", b"sftp://", b"ftp://", b"ftps://"]
         .iter()
         .any(|kind| bytes.starts_with(kind))
 }

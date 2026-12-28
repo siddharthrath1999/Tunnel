@@ -6,44 +6,54 @@ import SwiftUI
 
 @MainActor @Observable
 final class LinkOpener {
-    var text = "" { didSet { if text != oldValue { (problem, asksForSignIn, fingerprint, isAnother) = (nil, false, nil, false) } } }
+    var text = "" { didSet { if text != oldValue { (why, asksForSignIn, goesUnprotected) = (nil, false, false) } } }
     var user = ""
     var password = ""
-    private(set) var problem: String?
+    var code = ""
+    private var why: WebProblem?
+    var problem: String? { why?.words }
     private(set) var asksForSignIn = false
     /// Of a server Tunnel hasn't met: pressing Play again says it's the viewer's.
-    private(set) var fingerprint: String?
+    var fingerprint: String? { why?.fingerprint }
     /// The server had another last time.
-    private(set) var isAnother = false
+    var isAnother: Bool { why?.isAnother ?? false }
+    /// It wants a code besides.
+    var asks: String? { why?.asks }
+    /// Pressing Play again says that's all right.
+    var isUnprotected: Bool { why?.isUnprotected ?? false }
+    @ObservationIgnored private var goesUnprotected = false
     /// The server being asked.
     private(set) var asking: String?
     @ObservationIgnored private var url: URL?
     @ObservationIgnored var onOpen: (URL, OpenedFilm) -> Void = { _, _ in }
 
-    var canOpen: Bool { asking == nil && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !(asksForSignIn && user.isEmpty) }
+    var canOpen: Bool { asking == nil && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !(asksForSignIn && user.isEmpty) && !(code.isEmpty && ServerVisit.wantsText(asks)) }
 
     func open() {
         guard canOpen else { return }
         do {
             var (url, signIn) = try WebLink.read(text)
             let given = asksForSignIn ? URLCredential(user: user, password: password, persistence: .forSession) : signIn
-            if url.scheme == "sftp" {
+            if let kind = url.scheme.flatMap(ServerAddress.Kind.init) {
                 let host = url.host() ?? "The server"
-                guard let given, let name = given.user, !name.isEmpty else {
-                    (problem, asksForSignIn) = ("\(host) asks for a name, and a password unless it knows this Mac’s key.", true)
+                // (Many FTP servers let anybody in, by this name.)
+                guard let name = given?.user.flatMap({ $0.isEmpty ? nil : $0 }) ?? (kind == .sftp ? nil : "anonymous") else {
+                    (why, asksForSignIn) = (WebProblem(words: "\(host) asks for a name, and a password unless it knows this Mac’s key."), true)
                     return
                 }
                 url = try WebLink.onServer(url, user: name)
-                if let address = SFTPAddress(url) {
-                    SFTPServer.at(address).remember(password: given.password.flatMap { $0.isEmpty ? nil : $0 }, trusting: fingerprint, anew: isAnother)
+                if isUnprotected { goesUnprotected = true }
+                if let address = ServerAddress(url)?.choices(unprotected: goesUnprotected).first {
+                    url = address.url(url.path(percentEncoded: false))
+                    FilmServer.at(address).remember(password: given?.password.flatMap { $0.isEmpty ? nil : $0 }, trusting: fingerprint, anew: isAnother, code: why?.answer(code))
                 }
             } else { WebFilm.signIn(given, to: url) }
-            (problem, fingerprint, isAnother) = (nil, nil, false)
+            (why, code) = (nil, "")
             asking = url.host() ?? "the server"
             self.url = url
             NetworkOpening.open(url, quietly: true) { [weak self] result in self?.came(result, from: url) }
         } catch {
-            problem = error.words
+            why = error
         }
     }
 
@@ -52,16 +62,16 @@ final class LinkOpener {
         (self.url, asking) = (nil, nil)
         switch result {
         case .success(let film):
-            password = ""
+            (password, code) = ("", "")
             onOpen(url, film)
         case .failure(let error):
             if case .web(let why)? = error as? PlayerError {
                 // (A server that has to be trusted first is asked again with the same name and password.)
-                (problem, fingerprint, isAnother) = (why.words, why.fingerprint, why.isAnother)
-                asksForSignIn = why.needsSignIn || (asksForSignIn && why.fingerprint != nil)
-                if why.needsSignIn, user.isEmpty, let name = url.user(percentEncoded: false) { user = name }
+                self.why = why
+                asksForSignIn = why.needsSignIn || (asksForSignIn && (why.fingerprint != nil || why.asks != nil || why.isUnprotected))
+                if why.needsSignIn, user.isEmpty, let name = url.user(percentEncoded: false), name != "anonymous" { user = name }
             } else {
-                problem = (error as? PlayerError)?.forViewer ?? "\(error)"
+                why = WebProblem(words: (error as? PlayerError)?.forViewer ?? "\(error)")
             }
         }
     }
@@ -100,7 +110,7 @@ final class OpenLinkWindowController: NSWindowController, NSWindowDelegate {
 
     override func showWindow(_ sender: Any?) {
         if window?.isVisible != true {
-            (opener.text, opener.user, opener.password) = ("", "", "")
+            (opener.text, opener.user, opener.password, opener.code) = ("", "", "", "")
             window?.center()
         }
         if SelfTest.inCorner, let window { return SelfTest.takeCorner(window, size: window.frame.size) }
@@ -114,28 +124,32 @@ final class OpenLinkWindowController: NSWindowController, NSWindowDelegate {
 private struct OpenLinkView: View {
     @Bindable var opener: LinkOpener
     let close: () -> Void
-    private enum Field { case link, user, password }
+    private enum Field { case link, user, password, code }
     @FocusState private var field: Field?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Play a film from a web link").font(.title3.weight(.semibold))
-            Text("Paste the link to the film’s file, as a Download button has it, or its address on an SFTP server. Pages like YouTube’s or Netflix’s aren’t files, so Tunnel can’t play them.")
+            Text("Paste the link to the film’s file, as a Download button has it, or its address on an SFTP or FTP server. Pages like YouTube’s or Netflix’s aren’t files, so Tunnel can’t play them.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
             TextField("https://example.com/film.mkv", text: $opener.text)
                 .textFieldStyle(.roundedBorder).controlSize(.large).autocorrectionDisabled()
-                .focused($field, equals: .link).onSubmit { if !opener.isAnother { opener.open() } }.padding(.top, 16)
+                .focused($field, equals: .link).onSubmit(submit).padding(.top, 16)
                 .accessibilityLabel("Link to the film")
             if opener.asksForSignIn {
                 HStack(spacing: 8) {
                     TextField("Name", text: $opener.user).focused($field, equals: .user)
                     SecureField("Password", text: $opener.password).focused($field, equals: .password)
                 }
-                .textFieldStyle(.roundedBorder).controlSize(.large).onSubmit { if !opener.isAnother { opener.open() } }.padding(.top, 8)
+                .textFieldStyle(.roundedBorder).controlSize(.large).onSubmit(submit).padding(.top, 8)
+            }
+            if opener.asks != nil {
+                TextField("Code", text: $opener.code).textContentType(.oneTimeCode).focused($field, equals: .code)
+                    .textFieldStyle(.roundedBorder).controlSize(.large).autocorrectionDisabled().onSubmit(submit).padding(.top, 8)
             }
             if let problem = opener.problem {
                 Label { Text(problem).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) } icon: {
-                    Image(systemName: opener.isAnother ? "exclamationmark.triangle" : opener.fingerprint != nil ? "questionmark.circle" : opener.asksForSignIn ? "lock" : "exclamationmark.triangle").foregroundStyle(Color.lamp)
+                    Image(systemName: opener.isAnother ? "exclamationmark.triangle" : opener.isUnprotected ? "lock.open" : opener.fingerprint != nil ? "questionmark.circle" : opener.asksForSignIn || opener.asks != nil ? "lock" : "exclamationmark.triangle").foregroundStyle(Color.lamp)
                 }
                 .font(.callout).padding(.top, 12)
             }
@@ -146,8 +160,9 @@ private struct OpenLinkView: View {
                 }
                 Spacer(minLength: 0)
                 Button("Cancel", action: close).keyboardShortcut(.cancelAction)
-                // (A changed fingerprint is never accepted by pressing Return out of habit.)
-                Button(opener.fingerprint == nil ? "Play" : "Trust and Play", action: opener.open).keyboardShortcut(opener.isAnother ? nil : .defaultAction).disabled(!opener.canOpen)
+                // (Neither a changed fingerprint nor an open connection is ever accepted by pressing Return out of habit.)
+                Button(opener.isUnprotected ? "Play Anyway" : opener.fingerprint == nil ? "Play" : "Trust and Play", action: opener.open)
+                    .keyboardShortcut(opener.isAnother || opener.isUnprotected ? nil : .defaultAction).disabled(!opener.canOpen)
             }
             .controlSize(.large).padding(.top, 20)
         }
@@ -155,5 +170,8 @@ private struct OpenLinkView: View {
         .frame(width: 500)
         .onAppear { field = .link }
         .onChange(of: opener.asksForSignIn) { if opener.asksForSignIn { field = opener.user.isEmpty ? .user : .password } }
+        .onChange(of: opener.asks) { if opener.asks != nil { field = .code } }
     }
+
+    private func submit() { if !opener.isAnother, !opener.isUnprotected { opener.open() } }
 }

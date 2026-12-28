@@ -9,27 +9,28 @@ import os
 
 /// A server with folders in the library.
 struct ServerDrive: Equatable, Sendable {
-    let address: SFTPAddress
+    let address: ServerAddress
 
-    init(_ address: SFTPAddress) { self.address = address }
+    init(_ address: ServerAddress) { self.address = address }
 
     /// The one a place is on, or that the library knows by this address.
     init?(_ url: URL) {
-        guard let address = SFTPAddress(url) else { return nil }
+        guard let address = ServerAddress(url) else { return nil }
         self.address = address
     }
 
-    static func isServer(_ uuid: String) -> Bool { uuid.hasPrefix("sftp://") }
+    static func isServer(_ uuid: String) -> Bool { ServerAddress.isOne(uuid) }
 
-    var server: SFTPServer { .at(address) }
+    var server: FilmServer { .at(address) }
     var volume: Volume {
-        Volume(uuid: address.link, name: name, format: "SFTP server", capacity: 0, url: address.url("/"), network: nil, server: self)
+        Volume(uuid: address.link, name: name, format: "\(address.kind.name) server", capacity: 0, url: address.url("/"), network: nil, server: self)
     }
 
-    /// "nas.local"; with the name the viewer goes by there when the library has it twice.
+    /// "nas.local"; with the name the viewer goes by there, or how it's reached, when the library has it twice.
     var name: String {
-        let twins = Self.lock.withLock { Self.used.contains { $0.host == address.host && $0 != address } }
-        return twins ? "\(address.host) (\(address.user))" : address.host
+        let twins = Self.lock.withLock { Self.used.filter { $0.host == address.host && $0 != address } }
+        if twins.isEmpty { return address.host }
+        return "\(address.host) (\(twins.contains { $0.user == address.user } ? address.kind.name : address.user))"
     }
 
     /// Whether it answered last time. (One nobody has tried yet is taken to be there, and so is one that wants a
@@ -39,23 +40,23 @@ struct ServerDrive: Equatable, Sendable {
     // MARK: The library's own
 
     private static let lock = NSLock()
-    private nonisolated(unsafe) static var used = Set<SFTPAddress>()
+    private nonisolated(unsafe) static var used = Set<ServerAddress>()
     /// What's in each folder of the library's, as last seen, and whether the library has read it since.
     private nonisolated(unsafe) static var looks: [URL: (tree: ServerTree, isRead: Bool)] = [:]
     /// What's beside a film that was opened, for one outside those folders.
     private nonisolated(unsafe) static var beside: [URL: [String: ServerTree.Item]] = [:]
 
     static func use(_ drive: ServerDrive) { _ = lock.withLock { used.insert(drive.address) } }
-    static func isUsed(_ address: SFTPAddress) -> Bool { lock.withLock { used.contains(address) } }
+    static func isUsed(_ address: ServerAddress) -> Bool { lock.withLock { used.contains(address) } }
     /// Those that answer, or that nobody has tried yet.
     static func inUse() -> [ServerDrive] { lock.withLock { Array(used) }.map(ServerDrive.init).filter(\.isHere) }
 
     /// It left the library: its password and the copies go too.
     static func forget(_ uuid: String) {
-        guard let address = URL(string: uuid).flatMap(SFTPAddress.init), lock.withLock({ used.remove(address) }) != nil else { return }
-        lock.withLock { looks = looks.filter { SFTPAddress($0.key) != address } }
+        guard let address = URL(string: uuid).flatMap(ServerAddress.init), lock.withLock({ used.remove(address) }) != nil else { return }
+        lock.withLock { looks = looks.filter { ServerAddress($0.key) != address } }
         Passwords.forget(address.link)
-        SFTPServer.at(address).forgetPassword()
+        FilmServer.at(address).forgetPassword()
         ServerFiles.forget(address)
     }
 
@@ -70,7 +71,7 @@ struct ServerDrive: Equatable, Sendable {
         guard joining || isUsed(drive.address) else { return nil }
         let started = Date(), isNew = joining && lock.withLock { used.insert(drive.address).inserted }
         do {
-            let tree = try drive.server.look(in: SFTPAddress.path(folder), deep: true)
+            let tree = try drive.server.look(in: ServerAddress.path(folder), deep: true)
             let notes = tree.files(ending: ["nfo"]).filter { ServerFiles.isNote($0.path, in: tree) && !ServerFiles.has($0.path, $0.item, from: drive.address) }
             let came = OSAllocatedUnfairLock(initialState: 0)
             // (Several at once: each takes a few questions, and each answer its time.)
@@ -83,7 +84,7 @@ struct ServerDrive: Equatable, Sendable {
             let isStillUsed = lock.withLock {
                 guard used.contains(drive.address) else { return false }
                 looks[folder] = (tree, looks[folder].map { isOld && $0.isRead && $0.tree == tree } ?? false)
-                beside = beside.filter { SFTPAddress($0.key) != drive.address } // (older than this)
+                beside = beside.filter { ServerAddress($0.key) != drive.address } // (older than this)
                 return true
             }
             guard isStillUsed else { ServerFiles.forget(drive.address); return nil }
@@ -107,22 +108,22 @@ struct ServerDrive: Equatable, Sendable {
     /// Kept for next time: it was looked at, but some of it has to wait.
     static func readAgain(_ folder: URL) { lock.withLock { looks[folder]?.isRead = false } }
     /// Whether every look at the server says that something isn't there any more.
-    static func isGone(_ path: String, on address: SFTPAddress) -> Bool {
-        let trees = lock.withLock { looks.filter { SFTPAddress($0.key) == address }.map(\.value.tree) }.filter { $0.root == "/" || path.hasPrefix($0.root + "/") }
+    static func isGone(_ path: String, on address: ServerAddress) -> Bool {
+        let trees = lock.withLock { looks.filter { ServerAddress($0.key) == address }.map(\.value.tree) }.filter { $0.root == "/" || path.hasPrefix($0.root + "/") }
         return !trees.isEmpty && trees.allSatisfy { $0.isGone(path) }
     }
 
     /// What's in a folder on a server, by name, as far as it has been seen.
     static func names(in folder: URL) -> [String: ServerTree.Item] {
-        guard let address = SFTPAddress(folder) else { return [:] }
-        let path = SFTPAddress.path(folder)
+        guard let address = ServerAddress(folder) else { return [:] }
+        let path = ServerAddress.path(folder)
         return lock.withLock {
-            beside[address.url(path)] ?? looks.lazy.filter { SFTPAddress($0.key) == address }.compactMap { $0.value.tree.folders[path] }.first
+            beside[address.url(path)] ?? looks.lazy.filter { ServerAddress($0.key) == address }.compactMap { $0.value.tree.folders[path] }.first
         } ?? [:]
     }
 
     static func remember(_ names: [String: ServerTree.Item], in folder: URL) {
-        guard let place = SFTPAddress(folder)?.url(SFTPAddress.path(folder)) else { return }
+        guard let place = ServerAddress(folder)?.url(ServerAddress.path(folder)) else { return }
         lock.withLock { beside[place] = names }
     }
 
@@ -155,20 +156,20 @@ enum ServerFiles {
 
     static func name(of text: String) -> String { SHA256.hash(data: Data(text.utf8)).prefix(16).map { String(format: "%02x", $0) }.joined() }
 
-    static func forget(_ address: SFTPAddress) { try? FileManager.default.removeItem(at: kept.appendingPathComponent(name(of: address.link))) }
+    static func forget(_ address: ServerAddress) { try? FileManager.default.removeItem(at: kept.appendingPathComponent(name(of: address.link))) }
 
     /// Where the copies of a folder's files are, each under its own name.
     static func copies(of folder: URL) -> URL? {
-        guard let address = SFTPAddress(folder) else { return nil }
-        return (ServerDrive.isUsed(address) ? kept : passing).appendingPathComponent(name(of: address.link)).appendingPathComponent(name(of: SFTPAddress.path(folder)), isDirectory: true)
+        guard let address = ServerAddress(folder) else { return nil }
+        return (ServerDrive.isUsed(address) ? kept : passing).appendingPathComponent(name(of: address.link)).appendingPathComponent(name(of: ServerAddress.path(folder)), isDirectory: true)
     }
 
-    static func copy(of path: String, from address: SFTPAddress) -> URL? {
+    static func copy(of path: String, from address: ServerAddress) -> URL? {
         let url = address.url(path)
         return copies(of: url.deletingLastPathComponent())?.appendingPathComponent(url.lastPathComponent, isDirectory: false)
     }
 
-    static func has(_ path: String, _ item: ServerTree.Item, from address: SFTPAddress) -> Bool { copy(of: path, from: address).map { isCurrent($0, item) } ?? false }
+    static func has(_ path: String, _ item: ServerTree.Item, from address: ServerAddress) -> Bool { copy(of: path, from: address).map { isCurrent($0, item) } ?? false }
 
     /// Whether a copy is of the file as it is now: it carries the file's own date.
     private static func isCurrent(_ copy: URL, _ item: ServerTree.Item) -> Bool {
@@ -186,10 +187,10 @@ enum ServerFiles {
 
     /// Copies a small file here, unless its copy is still right: nil when it's too big or can't be had.
     @discardableResult
-    static func bring(_ path: String, _ item: ServerTree.Item, from address: SFTPAddress, atMost: Int64 = 2 << 20) -> URL? {
+    static func bring(_ path: String, _ item: ServerTree.Item, from address: ServerAddress, atMost: Int64 = 2 << 20) -> URL? {
         guard item.size > 0, item.size <= atMost, let copy = copy(of: path, from: address) else { return nil }
         if isCurrent(copy, item) { return copy }
-        guard let data = SFTPServer.at(address).read(path, item) else { return nil }
+        guard let data = FilmServer.at(address).read(path, item) else { return nil }
         do {
             try FileManager.default.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
             try data.write(to: copy, options: .atomic)
@@ -220,7 +221,7 @@ enum ServerFiles {
         await withCheckedContinuation { continuation in
             pictures.addOperation {
                 guard let drive = ServerDrive(url), drive.server.trouble == nil else { return continuation.resume(returning: nil) }
-                let path = SFTPAddress.path(url)
+                let path = ServerAddress.path(url)
                 guard let item = ServerDrive.item(at: url) ?? drive.server.facts(of: path), item.size <= 20 << 20 else { return continuation.resume(returning: nil) }
                 continuation.resume(returning: drive.server.read(path, item))
             }
@@ -238,10 +239,10 @@ enum ServerFiles {
         private let ready = DispatchSemaphore(value: 0)
 
         init(_ film: URL) {
-            guard let address = SFTPAddress(film) else { ready.signal(); return }
+            guard let address = ServerAddress(film) else { ready.signal(); return }
             Thread.detachNewThread { [ready] in
                 let folder = film.deletingLastPathComponent(), base = film.deletingPathExtension().lastPathComponent.lowercased() + "."
-                guard let tree = try? SFTPServer.at(address).look(in: SFTPAddress.path(folder), deep: false) else { ready.signal(); return }
+                guard let tree = try? FilmServer.at(address).look(in: ServerAddress.path(folder), deep: false) else { ready.signal(); return }
                 let names = tree.folders[tree.root] ?? [:]
                 ServerDrive.remember(names, in: folder)
                 func kind(_ name: String) -> String { (name as NSString).pathExtension.lowercased() }
@@ -256,7 +257,7 @@ enum ServerFiles {
                         try? FileManager.default.removeItem(at: copies.appendingPathComponent(copy))
                     }
                 }
-                let path = SFTPAddress.path(folder)
+                let path = ServerAddress.path(folder)
                 DispatchQueue.concurrentPerform(iterations: small.count) { at in ServerFiles.bring(ServerTree.path(small[at].0, in: path), small[at].1, from: address, atMost: 20 << 20) }
                 let isAllHere = big.allSatisfy { ServerFiles.has(ServerTree.path($0.0, in: path), $0.1, from: address) }
                 ready.signal()

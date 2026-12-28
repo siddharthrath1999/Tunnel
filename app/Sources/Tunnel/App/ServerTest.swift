@@ -54,10 +54,10 @@ enum ServerTest {
         Task { @MainActor in
             try? FileManager.default.removeItem(at: SFTPServer.known) // (another run's, in the folder for temporary files)
             // Addresses.
-            func reads(_ text: String) -> SFTPAddress? { (try? WebLink.read(text)).flatMap { try? WebLink.onServer($0.url, user: "anna") }.flatMap(SFTPAddress.init) }
+            func reads(_ text: String) -> ServerAddress? { (try? WebLink.read(text)).flatMap { try? WebLink.onServer($0.url, user: "anna") }.flatMap(ServerAddress.init) }
             check(reads("sftp://nas.local/a.mkv")?.host == "nas.local" && reads("sftp://nas:2222/a.mkv")?.port == 2222, "it reads a server's address")
             check(["sftp://-oProxyCommand=x/a.mkv", "sftp://a;b/a.mkv", "sftp://a%20b/a.mkv", "sftp://$(x)/a.mkv", "sftp://nas"].allSatisfy { reads($0) == nil }, "nothing in an address can be taken for an order to ssh")
-            check(URL(string: "sftp://a@b/~/Films/x.mkv").map(SFTPAddress.path) == "Films/x.mkv" && URL(string: "sftp://a@b/Films/a%20b.mkv").map(SFTPAddress.path) == "/Films/a b.mkv", "it reads a film's path")
+            check(URL(string: "sftp://a@b/~/Films/x.mkv").map(ServerAddress.path) == "Films/x.mkv" && URL(string: "sftp://a@b/Films/a%20b.mkv").map(ServerAddress.path) == "/Films/a b.mkv", "it reads a film's path")
 
             let film = "Tears%20of%20Steel%20(2012).mp4", link = "sftp://\(server)/\(film)"
             let bare = link.replacing(#/\/\/[^@\/]*@/#, with: "//")
@@ -107,7 +107,7 @@ enum ServerTest {
             // What it reads is what's there, wherever it looks.
             let same = await Task.detached { () -> (Bool, String) in
                 do {
-                    let found = try SFTPFilm.meet(link), reader = SFTPReader(found), file = try FileHandle(forReadingFrom: URL(filePath: folder + "/" + film.removingPercentEncoding!))
+                    let found = try ServerFilm.meet(link), reader = found.server.reader(of: found), file = try FileHandle(forReadingFrom: URL(filePath: folder + "/" + film.removingPercentEncoding!))
                     var there = [UInt8](repeating: 0, count: 300_000), places: [Int64] = [0, 1, 32_767, 32_768, found.size - 300_000]
                     for _ in 0..<40 { places.append(Int64.random(in: 0...(found.size - 300_000))) }
                     for place in places {
@@ -156,10 +156,27 @@ enum ServerTest {
             check(!seen, "the password is on no command line and in no program's surroundings")
             check(app.openLink?.opener.password.isEmpty == true, "and the window forgets it")
             await close()
+
+            // A code besides, which only the viewer has.
+            let guarded = link.replacing("127.0.0.1:2299", with: "code.test"), fresh_ = given["TUNNEL_PASS_FILE"]! + ".code"
+            try? "271828".write(toFile: fresh_, atomically: true, encoding: .utf8)
+            said = await paste(guarded, user: "anna", password: password)
+            check(said?.contains("asks for a password") == true, "a server that wants a code too asks for the password first: \(said ?? "it played")")
+            said = await paste(user: "anna", password: password)
+            check(said?.contains("“Verification code:”") == true && opener?.asks == "Verification code:" && opener?.canOpen == false, "then for the code, in its own words: \(said ?? "it played")")
+            await NetworkTest.photograph(app.openLink?.window, "server-code")
+            opener?.code = "271828"
+            said = await paste()
+            check(said == nil && player() != nil, "with it, the film plays: \(said ?? "yes")")
+            check(app.openLink?.opener.code.isEmpty == true, "and the window forgets it")
+            await close()
             let left = ((try? FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory())) ?? []).filter { $0.hasPrefix("tunnel.\(getpid()).") }
             await pause(21)
             let after = ((try? FileManager.default.contentsOfDirectory(atPath: NSTemporaryDirectory())) ?? []).filter { left.contains($0) }
-            check(after.isEmpty, "a while after the film, it hangs up and tidies away its folders (\(left.count) before, \(after.count) now)")
+            check(left.count > 1 && after.count == 1, "a while after the film, it hangs up and tidies away its folders, but for the one that would want another code (\(left.count) before, \(after.count) now)")
+            said = await paste(guarded.replacing(#/\/\/.*?@/#, with: "//anna@", maxReplacements: 1))
+            check(said == nil && player() != nil, "from which the next film plays without one: \(said ?? "yes")")
+            await close()
             SelfTest.finish()
         }
     }

@@ -126,7 +126,7 @@ private struct LibrarySidebar: View {
                 Section("Drives") {
                     ForEach(external) { drive in
                         SidebarRow(name: drive.name, symbol: drive.symbol, dimmed: !drive.connected, chosen: chosen == .drive(drive.id))
-                        .help(drive.wants?.words ?? (drive.connected ? drive.free.map { "\(drive.name): \(sizeText($0)) free" } ?? drive.name
+                        .help(drive.wants?.words ?? (drive.connected ? drive.free.map { "\(drive.name): \(sizeText($0)) free" } ?? drive.name + (drive.isUnprotected ? ", over a connection that isn’t protected" : "")
                             : drive.isCloud || drive.isServer ? drive.notHere : "\(drive.name): not connected"))
                         .tag(LibraryModel.Section.drive(drive.id))
                         .contextMenu { DriveMenu(model: model, drive: drive) }

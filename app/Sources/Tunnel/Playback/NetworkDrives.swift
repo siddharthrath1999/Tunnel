@@ -152,11 +152,11 @@ final class OpenedFilm: @unchecked Sendable {
         if WebLink.isLink(path) {
             _ = FilmReader.register
             let host: String, size: Int64
-            var beside: ServerFiles.Beside?
+            var beside: ServerFiles.Beside?, server: FilmServer?
             do {
-                if path.hasPrefix("sftp:") {
-                    let film = try SFTPFilm.meet(path)
-                    (host, size) = (film.server.address.host, film.size)
+                if ServerAddress.isOne(path) {
+                    let film = try ServerFilm.meet(path)
+                    (host, size, server) = (film.server.address.host, film.size, film.server)
                     beside = URL(string: path).map(ServerFiles.Beside.init) // (while the film's beginning comes in)
                 } else {
                     let film = try WebFilm.meet(path)
@@ -165,7 +165,7 @@ final class OpenedFilm: @unchecked Sendable {
             } catch let problem as WebProblem { throw PlayerError.web(problem) }
             let rc = tn_demuxer_open_ahead(path, Self.firstAhead, 25, &handle)
             guard rc == 0, handle != nil else {
-                throw rc == -ETIMEDOUT ? PlayerError.web(WebProblem(words: "\(host) isn’t answering any more. Try again in a while.")) : PlayerError.open(rc)
+                throw rc == -ETIMEDOUT ? PlayerError.web(server?.trouble ?? WebProblem(words: "\(host) isn’t answering any more. Try again in a while.")) : PlayerError.open(rc)
             }
             contents = Library.contents(of: handle!)
             FilmSizes.remember(Int(size), of: path)

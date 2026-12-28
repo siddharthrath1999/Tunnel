@@ -38,7 +38,12 @@ enum WebTest {
         // TUNNEL_WEB_LINK: a real link to a film, played and jumped in for a few seconds.
         if let link = ProcessInfo.processInfo.environment["TUNNEL_WEB_LINK"] {
             Task { @MainActor in
-                let started = Date(), said = await paste(link)
+                var started = Date(), said = await paste(link)
+                if app.openLink?.opener.isUnprotected == true { // (a real FTP server that lets anybody in)
+                    check(player() == nil, "it's asked about first: \(said ?? "")")
+                    started = Date()
+                    said = await paste(link)
+                }
                 check(said == nil, String(format: "it opens in %.1f s: ", Date().timeIntervalSince(started)) + (said ?? "“\(player()?.window?.title ?? "")”"))
                 if let model = player()?.model {
                     await expect("it plays", within: 10) { model.time > 0.5 }
@@ -49,6 +54,10 @@ enum WebTest {
                     }
                 }
                 await close()
+                if link.hasPrefix("ftp://"), let film = URL(string: link), let url = try? WebLink.onServer(film.deletingLastPathComponent(), user: "anonymous"), let address = ServerAddress(url) {
+                    let began = Date(), tree = await Task.detached { try? FilmServer.at(address).look(in: ServerAddress.path(url), deep: true) }.value
+                    check((tree?.films.count ?? 0) > 0, String(format: "its folder has %d films in %d folders, listed in %.1f s", tree?.films.count ?? 0, tree?.folders.count ?? 0, Date().timeIntervalSince(began)))
+                }
                 SelfTest.finish()
             }
             return
@@ -64,7 +73,7 @@ enum WebTest {
             let wrong = leads.filter { WebLink.mayLead(from: URL(string: $0.0)!, to: URL(string: $0.1)!) != $0.2 }
             check(wrong.isEmpty, "a link isn't followed off the web into the viewer's network, or to a server that isn't protected\(wrong.map { " (\($0.0) to \($0.1))" }.joined())")
             for (text, words) in [("hello there", "doesn’t look like a link"), ("http://example.com/film.mkv", "isn’t protected"), ("smb://nas/Films", "shared folder"),
-                                  ("ftp://nas/film.mkv", "can’t open ftp links"), ("file:///Users/x/film.mkv", "on this Mac"), ("https://", "doesn’t look like a link")] {
+                                  ("rtsp://nas/film.mkv", "can’t open rtsp links"), ("file:///Users/x/film.mkv", "on this Mac"), ("https://", "doesn’t look like a link")] {
                 let said = await paste(text)
                 check(said?.contains(words) == true, "“\(text)”: \(said ?? "nothing")")
             }

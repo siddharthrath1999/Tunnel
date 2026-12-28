@@ -14,8 +14,12 @@ struct WebProblem: Error, Equatable {
     var fingerprint: String?
     /// It has another fingerprint than the server that was there last time.
     var isAnother = false
+    /// It wants something else too, such as a code, and asks for it in these words; empty when they aren't known yet.
+    var asks: String?
+    /// The way there isn't protected: the viewer has to say whether that's all right, before a password goes out.
+    var isUnprotected = false
     /// Trying again by itself can't help: the viewer has to say something first.
-    var needsViewer: Bool { needsSignIn || fingerprint != nil }
+    var needsViewer: Bool { needsSignIn || fingerprint != nil || asks != nil }
 }
 
 /// Hands the engine the bytes of a film that isn't a file: at the end of a web link, or on a server.
@@ -29,8 +33,8 @@ class FilmReader {
         { link, film, size in
             guard let link else { return -ENOENT }
             let name = String(cString: link)
-            if let found = SFTPFilm.known(name) {
-                film?.pointee = Unmanaged<FilmReader>.passRetained(SFTPReader(found)).toOpaque()
+            if let found = ServerFilm.known(name) {
+                film?.pointee = Unmanaged<FilmReader>.passRetained(found.server.reader(of: found)).toOpaque()
                 size?.pointee = found.size
             } else if let found = WebFilm.known(name) {
                 film?.pointee = Unmanaged<FilmReader>.passRetained(WebReader(found)).toOpaque()
@@ -47,7 +51,7 @@ class FilmReader {
 }
 
 enum WebLink {
-    static func isLink(_ path: String) -> Bool { path.hasPrefix("https://") || path.hasPrefix("http://") || path.hasPrefix("sftp://") }
+    static func isLink(_ path: String) -> Bool { path.hasPrefix("https://") || path.hasPrefix("http://") || ServerAddress.isOne(path) }
 
     /// The link in what the viewer pasted, without the name and password it may carry.
     static func read(_ text: String) throws(WebProblem) -> (url: URL, signIn: URLCredential?) {
@@ -60,7 +64,7 @@ enum WebLink {
             throw WebProblem(words: "That doesn’t look like a link. A link to a film looks like https://example.com/film.mkv.")
         }
         switch scheme {
-        case "https", "sftp": break
+        case "https", "sftp", "ftp", "ftps": break
         case "http": guard isOwnNetwork(host) else { throw unprotected }
         case "smb", "nfs", "afp": throw WebProblem(words: "That’s a shared folder, not a film. Connect to it in Finder (Go > Connect to Server), then add the folder to your library.")
         case "file": throw WebProblem(words: "That’s a file on this Mac. Open it with File > Open.")
@@ -79,7 +83,7 @@ enum WebLink {
     static func onServer(_ url: URL, user: String) throws(WebProblem) -> URL {
         guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { throw notAServer }
         (parts.user, parts.query) = (user, nil)
-        guard let url = parts.url, SFTPAddress(url) != nil, url.path().count > 1 else { throw notAServer }
+        guard let url = parts.url, ServerAddress(url) != nil, url.path().count > 1 else { throw notAServer }
         return url
     }
 

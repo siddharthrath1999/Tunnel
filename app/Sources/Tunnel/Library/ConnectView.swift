@@ -6,7 +6,7 @@ import AppKit
 import Network
 import SwiftUI
 
-enum ServerAddress {
+enum ShareAddress {
     /// The address in what the viewer typed: "nas.local", "nas/Films", "\\nas\Films" or "smb://192.168.1.20/Films".
     static func read(_ text: String) throws(WebProblem) -> URL {
         let nothing = WebProblem(words: "That doesn’t look like an address. It’s something like nas.local, 192.168.1.20 or smb://nas/Films.")
@@ -17,7 +17,7 @@ enum ServerAddress {
         case "smb", "cifs": parts.scheme = "smb"
         case "nfs", "afp": break
         case "http", "https": throw WebProblem(words: "That’s a web link. To play a film from it, use File > Open Web Link.")
-        case "ftp", "ftps", "sftp", "ssh": throw WebProblem(words: "That isn’t a shared folder. Add its films with Server (SFTP) instead.") // (`connectToTyped` leads there)
+        case "ftp", "ftps", "sftp", "ssh": throw WebProblem(words: "That isn’t a shared folder. Add its films with Server (SFTP or FTP) instead.") // (`connectToTyped` leads there)
         default: throw nothing
         }
         // (macOS asks for the password itself.)
@@ -51,7 +51,7 @@ final class ServerConnector {
     @ObservationIgnored private var attempt = 0
     /// Where macOS put the shared folders on this Mac.
     @ObservationIgnored var onConnected: ([String]) -> Void = { _ in }
-    /// It's an SFTP server's address, which has a page of its own.
+    /// It's an SFTP or FTP server's address, which has a page of its own.
     @ObservationIgnored var onServer: (String) -> Void = { _ in }
 
     func look() {
@@ -83,15 +83,15 @@ final class ServerConnector {
     }
 
     func connect(to name: String) {
-        guard let address = ServerAddress.found(name) else { return }
+        guard let address = ShareAddress.found(name) else { return }
         connect(to: address, name: name)
     }
 
     func connectToTyped() {
         let typed = text.trimmingCharacters(in: .whitespaces)
-        if ["sftp://", "ssh://"].contains(where: typed.lowercased().hasPrefix) { return onServer(typed) }
+        if ["sftp://", "ssh://", "ftp://", "ftps://", "ftpes://"].contains(where: typed.lowercased().hasPrefix) { return onServer(typed) }
         do {
-            let address = try ServerAddress.read(text)
+            let address = try ShareAddress.read(text)
             connect(to: address, name: address.path().count > 1 ? address.lastPathComponent : address.host() ?? text)
         } catch { problem = error.words }
     }
@@ -137,8 +137,8 @@ struct ConnectView: View {
                     ProgressView().controlSize(.small)
                     Text("Connecting to “\(name)”…").font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                 } else {
-                    Button("Use SFTP Instead…") { connector.onServer(connector.text) }.buttonStyle(.plain).font(.system(size: 13)).foregroundStyle(Color.lamp)
-                        .help("For a server that offers SFTP rather than shared folders")
+                    Button("Use SFTP or FTP Instead…") { connector.onServer(connector.text) }.buttonStyle(.plain).font(.system(size: 13)).foregroundStyle(Color.lamp)
+                        .help("For a server that offers SFTP or FTP rather than shared folders")
                 }
                 Spacer(minLength: 0)
                 Button("Cancel") { model.askingForServer = false }.keyboardShortcut(.cancelAction)
@@ -209,6 +209,6 @@ struct AddMenuItems: View {
         Button("NAS or Shared Folder…", systemImage: "externaldrive.connected.to.line.below") {
             (NSApp.delegate as? AppDelegate)?.connectToServer(nil) // (also from Settings, with the library closed)
         }
-        Button("Server (SFTP)…", systemImage: "server.rack") { (NSApp.delegate as? AppDelegate)?.addFromServer(nil) }
+        Button("Server (SFTP or FTP)…", systemImage: "server.rack") { (NSApp.delegate as? AppDelegate)?.addFromServer(nil) }
     }
 }

@@ -33,6 +33,7 @@ let package = Package(
                 .linkedLibrary("c++"),     // HarfBuzz, inside libtunnel_capi (libass)
                 .linkedLibrary("iconv"),   // libass
                 .linkedLibrary("sqlite3"), // the library
+                .linkedLibrary("curl"),    // films on FTP servers
                 .linkedFramework("CoreText"),
                 .linkedFramework("CoreGraphics"),
                 .linkedFramework("AppKit"),

@@ -75,8 +75,9 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
 - [ ] 1.7, films from servers, piece by piece (on the branch `servers`):
   - [x] A film plays from an SFTP server by its address (28 Dec, D95)
   - [x] Folders on an SFTP server in the library, passwords in the keychain, subtitles beside its films (28 Dec, D97)
-  - [ ] Servers that ask for a code
-  - [ ] FTP, with a warning that it isn't protected
+  - [x] Servers that ask for a code (28 Dec, D98)
+  - [x] FTP, protected where the server can, with a warning where it can't (28 Dec, D98)
+  - [ ] The release: version, What's New, the website's words, and the checks that need the whole screen
 
 ## The notes
 

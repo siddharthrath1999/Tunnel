@@ -37,7 +37,7 @@ enum MainMenu {
         let add = file.addItem(withTitle: "Add Folder to Library…", action: #selector(AppDelegate.addFolderToLibrary(_:)), keyEquivalent: "o")
         add.keyEquivalentModifierMask = [.command, .shift]
         file.addItem(withTitle: "Connect to a NAS or Shared Folder…", action: #selector(AppDelegate.connectToServer(_:)), keyEquivalent: "k")
-        file.addItem(withTitle: "Add Films from a Server (SFTP)…", action: #selector(AppDelegate.addFromServer(_:)), keyEquivalent: "")
+        file.addItem(withTitle: "Add Films from a Server (SFTP or FTP)…", action: #selector(AppDelegate.addFromServer(_:)), keyEquivalent: "")
         file.addItem(.separator())
         file.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
 

@@ -58,7 +58,7 @@ final class NowPlaying {
     }
 
     private func prepareCommands() {
-        guard !commandsReady else { return }
+        guard !commandsReady, !SelfTest.inCorner else { return } // (a check beside somebody at work leaves them their keys)
         commandsReady = true
         let commands = MPRemoteCommandCenter.shared()
         func on(_ command: MPRemoteCommand, _ action: @escaping @MainActor (PlayerModel, MPRemoteCommandEvent) -> Void) {

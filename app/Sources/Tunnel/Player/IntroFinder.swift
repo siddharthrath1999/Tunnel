@@ -33,7 +33,8 @@ enum IntroFinder {
         let episodes = names.compactMap { name -> (url: URL, episode: Int)? in
             let candidate = folder.appendingPathComponent(name)
             guard Episodes.videoExtensions.contains(candidate.pathExtension.lowercased()), !name.hasPrefix("."),
-                  let number = EpisodeNumber.parse(candidate), number.show == this.show, number.season == this.season else { return nil }
+                  let number = EpisodeNumber.parse(candidate), number.show == this.show, number.season == this.season,
+                  !CloudFile.isAway(candidate.path) else { return nil } // (listening to it would bring it down)
             return (candidate, number.episode)
         }
         .sorted { $0.episode < $1.episode }

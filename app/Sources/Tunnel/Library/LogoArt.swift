@@ -9,6 +9,10 @@ import UniformTypeIdentifiers
 enum LogoArt {
     /// Reads and prepares one, off the main thread. `kept`: a copy for when the viewer's drive is away.
     static func read(_ source: URL, kept: URL?) async -> NSImage? {
+        if CloudFile.isAway(source.path) { // (the kept copy is as good; else it's brought in)
+            if let kept, let picture = load(kept) { return NSImage(cgImage: picture, size: .zero) }
+            guard await CloudFile.bring(source.path) else { return nil }
+        }
         if let picture = load(source).flatMap(prepare) {
             if let kept, !FileManager.default.fileExists(atPath: kept.path) {
                 try? FileManager.default.createDirectory(at: kept.deletingLastPathComponent(), withIntermediateDirectories: true)

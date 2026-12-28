@@ -95,9 +95,10 @@ typedef struct TNPacket {
 
 /* Returns 0 on success, a negative error code otherwise. */
 int32_t tn_demuxer_open(const char *path, TNDemuxer **out);
-/* The same for a file on a network drive: a thread of its own keeps `bytes` of it read ahead, and
-   tries again for as long as reads fail. Close it with tn_demuxer_close. */
-int32_t tn_demuxer_open_ahead(const char *path, int64_t bytes, TNDemuxer **out);
+/* The same for a file on a network drive or in the cloud: a thread of its own keeps `bytes` of it
+   read ahead, and tries again for as long as reads fail. Opening waits up to `patience` seconds for
+   bytes that are slow to come (25 at most once reads fail). Close it with tn_demuxer_close. */
+int32_t tn_demuxer_open_ahead(const char *path, int64_t bytes, double patience, TNDemuxer **out);
 void tn_demuxer_set_ahead(const TNDemuxer *demuxer, int64_t bytes);
 typedef struct {
     int64_t bytes;    /* in memory from where the player reads next */

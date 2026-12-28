@@ -116,9 +116,8 @@ private struct LibrarySidebar: View {
             if !external.isEmpty {
                 Section("Drives") {
                     ForEach(external) { drive in
-                        SidebarRow(name: drive.name, symbol: !drive.connected ? "externaldrive.badge.xmark" : drive.isNetwork ? "externaldrive.connected.to.line.below" : "externaldrive",
-                                   dimmed: !drive.connected, chosen: chosen == .drive(drive.id))
-                        .help(drive.connected ? drive.free.map { "\(drive.name): \(sizeText($0)) free" } ?? drive.name : "\(drive.name): not connected")
+                        SidebarRow(name: drive.name, symbol: drive.symbol, dimmed: !drive.connected, chosen: chosen == .drive(drive.id))
+                        .help(drive.connected ? drive.free.map { "\(drive.name): \(sizeText($0)) free" } ?? drive.name : drive.isCloud ? drive.notHere : "\(drive.name): not connected")
                         .tag(LibraryModel.Section.drive(drive.id))
                         .contextMenu { DriveMenu(model: model, drive: drive) }
                     }
@@ -619,7 +618,7 @@ private struct EntryCard: View {
                 Group {
                     Text(entry.title).font(.cardTitle).lineLimit(1)
                     Text(line).font(.body).foregroundStyle(.secondary).lineLimit(1)
-                    if !entry.connected { NotConnected(drive: entry.drive) }
+                    if !entry.connected { NotConnected(entry: entry) }
                 }
                 .stepsAside(for: entry, .still, model)
             }
@@ -710,7 +709,7 @@ struct PosterCard: View {
     private var showLabel: String {
         var parts = [entry.title, subtitle ?? "show"]
         if ticked(isShow: true) { parts.append("all watched") }
-        if !entry.connected { parts.append("on “\(entry.drive)”, not connected") }
+        if !entry.connected { parts.append(entry.kind == .cloud ? entry.notHere : "on “\(entry.drive)”, not connected") }
         return parts.joined(separator: ", ")
     }
 
@@ -746,7 +745,7 @@ struct PosterCard: View {
             Group {
                 Text(entry.title).font(.cardTitle).lineLimit(1)
                 Text(subtitle ?? (isShow ? "Show" : facts(entry, progress: model.progress(entry)) ?? " ")).font(.callout).foregroundStyle(.secondary).lineLimit(1)
-                if !entry.connected { NotConnected(drive: entry.drive) }
+                if !entry.connected { NotConnected(entry: entry) }
             }
             .stepsAside(for: entry, .poster, model)
         }
@@ -888,7 +887,7 @@ struct CardPicture: View {
         }
         .opacity(entry.connected && !entry.missing ? 1 : 0.45)
         .clipped()
-        .task(id: "\(entry.id)-\(entry.connected)") {
+        .task(id: "\(entry.id)-\(entry.connected)-\(entry.isAway)") {
             guard imageFor != entry.id || image == nil else { return }
             let made = await model.pictures.frame(for: entry)
             withAnimation(.easeOut(duration: 0.25)) {
@@ -916,10 +915,10 @@ struct ProgressLine: View {
 }
 
 struct NotConnected: View {
-    let drive: String
+    let entry: LibraryEntry
 
     var body: some View {
-        Label("“\(drive)” not connected", systemImage: "externaldrive.badge.xmark")
+        Label(entry.notHere, systemImage: entry.kind == .cloud ? CloudDrive.symbol(entry.drive) : "externaldrive.badge.xmark")
             .font(.callout.weight(.medium))
             .foregroundStyle(.secondary)
             .lineLimit(1)
@@ -948,7 +947,7 @@ func facts(_ entry: LibraryEntry, short: Bool = false, progress: Double? = nil) 
         parts.append("watched")
     }
     if entry.missing { parts.append("missing") }
-    if !entry.connected { parts.append("on “\(entry.drive)”, not connected") }
+    if !entry.connected { parts.append(entry.kind == .cloud ? entry.notHere : "on “\(entry.drive)”, not connected") }
     return parts.joined(separator: ", ")
 }
 
@@ -1109,14 +1108,16 @@ private struct AwayView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 14) {
-                Image(systemName: "externaldrive.badge.xmark").font(.system(size: 30)).foregroundStyle(Color.lamp)
+                Image(systemName: item.cloud?.symbol ?? "externaldrive.badge.xmark").font(.system(size: 30)).foregroundStyle(Color.lamp)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(item.headline).font(.system(size: 19, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
                     if !item.facts.isEmpty { Text(item.facts).font(.system(size: 13)).foregroundStyle(.secondary) }
                 }
             }
-            Text("Your place, artwork and history stay here while the drive is away.")
-                .font(.system(size: 14)).foregroundStyle(.secondary)
+            Text(item.cloud.map { cloud in cloud.app == nil ? "Its files aren’t on this Mac at the moment. Your place, artwork and history stay here."
+                    : "\(cloud.service) shows its files only while it’s running. Your place, artwork and history stay here." }
+                ?? "Your place, artwork and history stay here while the drive is away.")
+                .font(.system(size: 14)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let problem = model.connectProblem {
                 Label(problem, systemImage: "exclamationmark.triangle").font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
             }
@@ -1130,8 +1131,11 @@ private struct AwayView: View {
                 if item.network != nil {
                     Button("Connect") { model.connect(item) }.disabled(model.connecting)
                         .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).tint(Color.lamp)
+                } else if let cloud = item.cloud, cloud.app != nil {
+                    Button("Open \(cloud.service)") { model.openCloud(item) }
+                        .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).tint(Color.lamp)
                 } else {
-                    Button("Play when it’s connected") { model.playWhenConnected(item.entry) }
+                    Button(item.cloud == nil ? "Play when it’s connected" : "Play when they’re back") { model.playWhenConnected(item.entry) }
                         .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).tint(Color.lamp)
                 }
             }

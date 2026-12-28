@@ -246,7 +246,7 @@ final class PlayerModel {
     @ObservationIgnored private var autoSkipped = Set<Double>()
     @ObservationIgnored private var preferencesObserver: NSObjectProtocol?
 
-    /// `opened`: a film on a network drive, opened already (`NetworkOpening`).
+    /// `opened`: a film on a network drive or in the cloud, opened already (`NetworkOpening`).
     init(url: URL, opened: OpenedFilm? = nil) throws {
         self.url = url
         let session = try Session(path: url.path, opened: opened, audioPick: { PlayerModel.keptSound(for: url, in: $0) }, audioLanguage: Preferences.shared.audioLanguage)
@@ -484,6 +484,8 @@ final class PlayerModel {
     /// its sound is compared with its neighbours' in the background, and what's found shows up
     /// as soon as it arrives (the Skip Intro button, the timeline, Up Next at the credits).
     private func listenForIntroAndCredits() {
+        // (What a cloud folder brings in is the film being watched, never another episode or its last minutes.)
+        guard session.drive?.cloud == nil else { return }
         guard EpisodeNumber.parse(url) != nil, markers?.intro == nil || markers?.credits == nil else { return lookForCredits() }
         let url = self.url, started = Date()
         listening = true
@@ -717,7 +719,7 @@ final class PlayerModel {
     /// Switching tracks opens the file again at the same moment: simple and
     /// robust; a later version can switch inside one session.
     private func replaceSession(audio: Int32?, subtitle: Int32?) {
-        guard session.drive?.isNetwork == true else { return replaceSession(audio: audio, subtitle: subtitle, opened: nil) }
+        guard session.drive?.readsAhead == true else { return replaceSession(audio: audio, subtitle: subtitle, opened: nil) }
         NetworkOpening.open(url, quietly: true) { [weak self] result in
             guard let self, box.session != nil else { return } // closed meanwhile
             replaceSession(audio: audio, subtitle: subtitle, opened: result)

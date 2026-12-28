@@ -6,6 +6,7 @@ use std::ffi::{CStr, CString, c_char, c_int};
 use std::fmt;
 use std::path::Path;
 use std::ptr;
+use std::time::Duration;
 
 use tunnel_ffmpeg_sys as ff;
 
@@ -460,9 +461,11 @@ impl Demuxer {
         Self::open_from(path, None)
     }
 
-    /// The same for a file on a network drive: a thread of its own keeps `bytes` of it read ahead.
-    pub fn open_ahead(path: &Path, bytes: u64) -> Result<Self, Error> {
-        let reader = ReadAhead::open(path, bytes)
+    /// The same for a file on a network drive or in the cloud: a thread of its own keeps `bytes` of
+    /// it read ahead. Opening waits this long for a file that comes slowly (but not for one that
+    /// can't be read).
+    pub fn open_ahead(path: &Path, bytes: u64, patience: Duration) -> Result<Self, Error> {
+        let reader = ReadAhead::open(path, bytes, patience)
             .map_err(|e| Error::from_av(-e.raw_os_error().unwrap_or(5)))?;
         let gave_up = reader.given_up();
         let demuxer = Self::open_from(path, Some(AheadInput::new(reader)?));

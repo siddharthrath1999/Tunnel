@@ -592,7 +592,7 @@ final class Session: @unchecked Sendable {
     /// session replaces the old one to switch tracks), playing or paused.
     func start(at seconds: Double? = nil, playing: Bool = true) {
         queue.async { [self] in
-            if drive?.isNetwork == true { watchNetworkDrive() }
+            if drive?.readsAhead == true { watchNetworkDrive() }
             waitForPicture()
             if #available(macOS 27, *), usesReceivers {
                 synchronizer.delaysRateChangeUntilHasSufficientMediaData = true
@@ -975,7 +975,7 @@ final class Session: @unchecked Sendable {
         caughtUpAt = target
         guard let info = subtitle, subtitles != nil, target > 0 else { return }
         let path = currentPath, clocks = [video, audio].compactMap { $0 }, asked = CACurrentMediaTime()
-        let onNetwork = drive?.isNetwork == true // (its size is known, and asking could take a while)
+        let onNetwork = drive?.readsAhead == true // (its size is known, and asking could take a while)
         let size = onNetwork ? bytesPerSecond * duration : (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Double) ?? .infinity
         let light = duration > 0 && size / duration * Self.catchUpWindow < Self.lightCatchUp
         let begin = max(0, target - Self.catchUpWindow)
@@ -1039,7 +1039,7 @@ final class Session: @unchecked Sendable {
             catchUpReader = nil
         }
         // (On a network drive it may be waiting for an answer that never comes.)
-        if drive?.isNetwork == true { catchUpQueue.async(execute: close) } else { catchUpQueue.sync(execute: close) }
+        if drive?.readsAhead == true { catchUpQueue.async(execute: close) } else { catchUpQueue.sync(execute: close) }
     }
 
     // MARK: Picture in picture
@@ -1157,9 +1157,10 @@ final class Session: @unchecked Sendable {
         hold(false)
         NetworkReading.film(self, open: false, behind: false)
         let name = drive?.name ?? "the drive"
+        if let cloud = drive?.cloud { return cloudClosed(cloud, at: time) }
         log("drive '\(name)' was \(ejected ? "ejected" : "disconnected") at \(clockText(time)); connect '\(name)' to keep watching")
         let link = drive?.network?.link
-        let next = drive?.isNetwork != true ? "Plug the drive back in and it carries on from there."
+        let next = drive?.network == nil ? "Plug the drive back in and it carries on from there."
             : link != nil && !ejected ? "Tunnel keeps trying to connect to it, and carries on from there."
             : "Connect to it again and it carries on from there."
         onNotice?(PlaybackNotice(
@@ -1167,6 +1168,23 @@ final class Session: @unchecked Sendable {
             message: "Stopped at \(clockText(time)). \(next)",
             detail: ejected ? "Ejected it on purpose? Nothing is lost: your place is saved." : nil))
         if let link, !ejected { reconnect(to: link, name: name, after: 2) }
+    }
+
+    /// The cloud service's app was closed, and its files went with it: the film carries on once they're back.
+    private func cloudClosed(_ cloud: CloudDrive, at time: Double) {
+        log("\(cloud.name) was closed at \(clockText(time))")
+        onNotice?(PlaybackNotice(title: "\(cloud.name) was closed",
+                                 message: "Stopped at \(clockText(time)). Open \(cloud.name) again and it carries on from there.",
+                                 detail: nil, symbol: cloud.symbol))
+        lookForCloud(cloud)
+    }
+
+    private func lookForCloud(_ cloud: CloudDrive) {
+        queue.asyncAfter(deadline: .now() + 2) { [weak self] in
+            guard let self, away != nil else { return }
+            if cloud.isHere { driveMounted(drive?.volumeURL ?? cloud.url) }
+            lookForCloud(cloud)
+        }
     }
 
     /// Connects to the film's network drive again, quietly, every ten seconds until it's back.
@@ -1240,7 +1258,7 @@ final class Session: @unchecked Sendable {
     /// Opens a film's file. On a network drive the engine reads it well ahead, on a thread of its
     /// own, so that a pause in the Wi-Fi isn't a pause in the film.
     private static func open(_ path: String, on drive: Drive?, _ handle: inout OpaquePointer?) -> Int32 {
-        drive?.isNetwork == true ? tn_demuxer_open_ahead(path, OpenedFilm.firstAhead, &handle) : tn_demuxer_open(path, &handle)
+        drive?.readsAhead == true ? tn_demuxer_open_ahead(path, OpenedFilm.firstAhead, OpenedFilm.patience(for: path), &handle) : tn_demuxer_open(path, &handle)
     }
 
     /// Once the film's length is known: reads about 40 seconds of it ahead, in 64 to 256 MB. Gives
@@ -1278,7 +1296,7 @@ final class Session: @unchecked Sendable {
     private var toldNotAnswering = false
 
     private func buffered() -> TNBuffered? {
-        guard let demuxer, drive?.isNetwork == true else { return nil }
+        guard let demuxer, drive?.readsAhead == true else { return nil }
         var there = TNBuffered()
         return tn_demuxer_buffered(demuxer, &there) == 0 ? there : nil
     }
@@ -1343,9 +1361,11 @@ final class Session: @unchecked Sendable {
         guard there.to_the_end || there.bytes >= 1_000_000 + Int64(min(bytesPerSecond * seconds, 47_000_000)) else {
             if !toldNotAnswering, now - arrived.at > 10 {
                 toldNotAnswering = true
-                onNotice?(PlaybackNotice(title: "“\(drive?.name ?? "The drive")” isn’t answering",
-                                         message: "The film carries on by itself when it does. Check that the drive is switched on, and the network it’s on.",
-                                         detail: nil, symbol: "externaldrive.badge.exclamationmark"))
+                let cloud = drive?.cloud?.name
+                onNotice?(PlaybackNotice(title: cloud.map { "\($0) isn’t answering" } ?? "“\(drive?.name ?? "The drive")” isn’t answering",
+                                         message: "The film carries on by itself when it does. " + (cloud.map { "Check that \($0) is open, and that this Mac is online." }
+                                             ?? "Check that the drive is switched on, and the network it’s on."),
+                                         detail: nil, symbol: cloud == nil ? "externaldrive.badge.exclamationmark" : "wifi.exclamationmark"))
             }
             return
         }
@@ -1406,7 +1426,7 @@ final class Session: @unchecked Sendable {
         let until = (sample.presentationTimeStamp + (sample.duration.isValid ? sample.duration : .zero)).seconds
         if until.isFinite, isVideo { handedOverTo.video = max(handedOverTo.video, until) }
         if until.isFinite, !isVideo { handedOverTo.audio = max(handedOverTo.audio, until) }
-        if drive?.isNetwork == true {
+        if drive?.readsAhead == true {
             if isVideo { starved.video = false } else { starved.audio = false }
             jumpedTo = nil
         }

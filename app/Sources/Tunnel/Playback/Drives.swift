@@ -18,7 +18,10 @@ struct Drive {
     let bookmark: Data?
     /// Set for a network drive.
     let network: NetworkDrive?
-    var isNetwork: Bool { network != nil }
+    /// Set for a film in a cloud folder that isn't on this Mac: it comes in as it plays.
+    var cloud: CloudDrive?
+    /// Its bytes come over a network, and may keep the film waiting: it's read well ahead.
+    var readsAhead: Bool { network != nil || cloud != nil }
 }
 
 extension Drive {
@@ -27,6 +30,12 @@ extension Drive {
         if let network = NetworkDrive.holding(path) { self.init(path: path, on: network); return }
         let url = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath()
         if let network = NetworkDrive.holding(url.path) { self.init(path: url.path, on: network); return } // through a shortcut
+        if let cloud = CloudFile.cloud(of: url.path) {
+            let path = NetworkDrive.plain(url.path), inside = path.hasPrefix(cloud.path + "/") ? String(path.dropFirst(cloud.path.count + 1)) : nil
+            self.init(uuid: cloud.address, name: cloud.name, volumeURL: inside == nil ? URL(filePath: "/") : cloud.url,
+                      relativePath: inside ?? String(path.dropFirst()), bookmark: nil, network: nil, cloud: cloud)
+            return
+        }
         guard let values = try? url.resourceValues(forKeys: [.volumeUUIDStringKey, .volumeNameKey, .volumeURLKey, .volumeIsInternalKey]),
               values.volumeIsInternal != true,
               let uuid = values.volumeUUIDString, let volume = values.volume else { return nil }
@@ -44,13 +53,15 @@ extension Drive {
     /// Whether a drive with this ID is mounted right now.
     var isConnected: Bool {
         if let network { return network.isConnected }
+        if let cloud { return cloud.isHere }
         return (FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: []) ?? []).contains(where: isSameDrive)
     }
 
     /// Whether `volume` is this drive.
     func isSameDrive(as volume: URL) -> Bool {
         if let other = NetworkDrive.holding(volume.path) { return other.address == uuid } // (never asked: it may not answer)
-        return !isNetwork && (try? volume.resourceValues(forKeys: [.volumeUUIDStringKey]))?.volumeUUIDString == uuid
+        if cloud != nil { return volumeURL.path == volume.path }
+        return network == nil && (try? volume.resourceValues(forKeys: [.volumeUUIDStringKey]))?.volumeUUIDString == uuid
     }
 
     /// Where the file is now that its drive is mounted at `volume`: found by

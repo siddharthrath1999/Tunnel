@@ -1,0 +1,158 @@
+// TUNNEL_SELFTEST=library TUNNEL_PROBE=cloud: films in a cloud service's folder (D88), a pretend one that
+// scripts/check-cloud.sh makes: "GoogleDrive-anna@example.com/My Drive/Films", whose files say they aren't on
+// this Mac. TUNNEL_CLOUD is where it is; TUNNEL_CLOUD_SERVICE a script that closes the service ("close": its
+// files go away, and reading an open one fails) and opens it again ("open"). macOS notes when a file was last
+// read: that shows that Tunnel reads no film by itself.
+import AppKit
+
+@MainActor
+enum CloudTest {
+    private static let drive = URL(filePath: CloudDrive.storage, directoryHint: .isDirectory).appending(path: "GoogleDrive-anna@example.com", directoryHint: .isDirectory)
+    private static let folder = drive.appending(path: "My Drive/Films", directoryHint: .isDirectory)
+
+    @discardableResult private static func shell(_ command: String, _ arguments: String...) async -> Int32 {
+        await Task.detached {
+            let process = Process()
+            process.executableURL = URL(filePath: command)
+            process.arguments = arguments
+            (process.standardOutput, process.standardError) = (FileHandle.nullDevice, FileHandle.nullDevice)
+            guard (try? process.run()) != nil else { return -1 }
+            process.waitUntilExit()
+            return process.terminationStatus
+        }.value
+    }
+    private nonisolated static func service(_ word: String) async { await shell(ProcessInfo.processInfo.environment["TUNNEL_CLOUD_SERVICE"] ?? "/usr/bin/false", word) }
+
+    /// Whether anything has read a file since it was last forgotten.
+    private static func wasRead(_ file: URL) -> Bool {
+        var info = stat()
+        return stat(file.path, &info) == 0 && info.st_atimespec.tv_sec > 1_600_000_000
+    }
+    private static func forgetReading(_ file: URL) { _ = utimes(file.path, [timeval(tv_sec: 1_500_000_000, tv_usec: 0), timeval(tv_sec: 1_550_000_000, tv_usec: 0)]) }
+    private static func setAway(_ file: URL, _ away: Bool) {
+        if away { setxattr(file.path, "app.tunnel.pretend-away", "1", 1, 0, 0) } else { removexattr(file.path, "app.tunnel.pretend-away", 0) }
+    }
+    private static func filmsRead() -> [String] {
+        ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
+            .filter { ["mkv", "mp4"].contains($0.pathExtension) && CloudFile.isAway($0.path) && wasRead($0) }.map(\.lastPathComponent)
+    }
+
+    static func library(_ controller: LibraryWindowController) {
+        let model = controller.model
+        func entry(_ name: String) -> LibraryEntry? { model.entries.first { $0.url.lastPathComponent == name } }
+        func players() -> [PlayerWindowController] { NSApp.windows.filter(\.isVisible).compactMap { $0.windowController as? PlayerWindowController } }
+        func check(_ passed: Bool, _ message: String) { SelfTest.check(passed, message) }
+        let pause = NetworkTest.pause
+        /// A picture of a window as it is on screen, for whoever wants to look at it: TUNNEL_LOOK is a folder.
+        func picture(_ window: NSWindow?, _ name: String) async {
+            guard let look = ProcessInfo.processInfo.environment["TUNNEL_LOOK"], let window else { return }
+            await shell("/usr/sbin/screencapture", "-x", "-o", "-l", "\(window.windowNumber)", "\(look)/\(name).png")
+        }
+        Task { @MainActor in
+            for (path, name, account) in [("OneDrive-Personal", "OneDrive", nil), ("OneDrive-Contoso", "OneDrive", "Contoso"), ("Dropbox", "Dropbox", nil), ("Box-Box", "Box", nil),
+                                          ("GoogleDrive-anna@example.com", "Google Drive", "anna"), ("pCloud-Anna", "pCloud", "Anna")] as [(String, String, String?)] {
+                let read = CloudDrive.holding(CloudDrive.storage + "/" + path + "/Films/x.mkv")
+                check(read?.service == name && read?.account == account, "“\(path)” is \(read?.service ?? "nothing")\(read?.account.map { ", " + $0 + "'s" } ?? "")")
+            }
+            check(CloudDrive.holding(CloudDrive.iCloud + "/Films")?.name == "iCloud Drive" && CloudDrive.holding(NSHomeDirectory() + "/Movies") == nil, "iCloud Drive is known, and Movies isn't in the cloud")
+            check(CloudDrive.onThisMac().map(\.service) == ["Google Drive"], "the cloud folders on this Mac: \(CloudDrive.onThisMac().map(\.service))")
+
+            // Added, and nothing brought down.
+            await withCheckedContinuation { done in model.addFolders([folder]) { done.resume() } }
+            let cloud = model.drives.first(where: \.isCloud)
+            check(cloud?.name == "Google Drive" && cloud?.connected == true && cloud?.free == nil && model.films.count == 4, "a cloud folder is added: “\(cloud?.name ?? "none")”, \(model.films.count) films")
+            check(model.films.allSatisfy { $0.isAway && $0.kind == .cloud && $0.duration == nil && $0.facts == nil }, "its films are known by name and size, and not on this Mac")
+            await NetworkTest.expect("the viewer's own notes are small: they come in", within: 8) { entry("The Quiet Orchard (2026).mkv")?.plot != nil }
+            model.choose(.films)
+            await pause(3)
+            for film in model.films { model.lookAtFacts(film) }
+            model.refresh()
+            NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApp)
+            await pause(4)
+            await picture(controller.window, "films")
+            if let orchard = entry("The Quiet Orchard (2026).mkv") {
+                model.open(.film(orchard.id))
+                await pause(2)
+                await picture(controller.window, "page")
+                check(orchard.place == "In Google Drive, not on this Mac yet", "its page says where it is: \(orchard.place)")
+                let art = await model.pictures.art("\(orchard.id)", from: orchard.poster, longestSide: 400)
+                check(art != nil, "its poster came in too")
+            }
+            check(filmsRead().isEmpty, "Tunnel read none of the films by itself: \(filmsRead())")
+            try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).forEach { if $0.pathExtension == "mkv" { print("self-test: \($0.lastPathComponent) read: \(wasRead($0))") } }
+
+            // Someone adds a film, and moves one.
+            let late = drive.appending(path: "My Drive/Late Arrival (2021).mkv")
+            try? FileManager.default.moveItem(at: late, to: folder.appending(path: "Late Arrival (2021).mkv"))
+            await NetworkTest.expect("a film added to it is found by itself", within: 20) { entry("Late Arrival (2021).mkv") != nil }
+            if let film = entry("Saltwater (2019).mkv") {
+                model.setWatched([film], true)
+                await pause(0.5)
+                try? FileManager.default.createDirectory(at: folder.appending(path: "Sea"), withIntermediateDirectories: false)
+                try? FileManager.default.moveItem(at: film.url, to: folder.appending(path: "Sea/Saltwater (2019).mkv"))
+                await NetworkTest.expect("a film moved inside it keeps its history", within: 20) { entry("Saltwater (2019).mkv").map { $0.path.contains("Sea/") && $0.id == film.id && model.isWatched($0) } == true }
+            }
+            check(filmsRead().isEmpty, "still none was read: \(filmsRead())")
+
+            // One comes to this Mac (the viewer had the service download it).
+            let near = folder.appending(path: "Long Way Home (2024).mp4")
+            setAway(near, false)
+            model.refresh()
+            await NetworkTest.expect("a film that has come to this Mac is looked at like any other", within: 20) { entry("Long Way Home (2024).mp4").map { $0.duration != nil && !$0.isAway } == true }
+
+            // Playing one that hasn't.
+            guard let film = entry("Tears of Steel (2012).mp4") else { check(false, "the long film is there"); return SelfTest.finish() }
+            model.play(film)
+            await NetworkTest.expect("a film that isn't on this Mac plays", within: 20) { players().first?.model.isPlaying == true && (players().first?.model.time ?? 0) > 1 }
+            guard let player = players().first?.model else { return SelfTest.finish() }
+            check(player.session.drive?.cloud?.name == "Google Drive" && player.session.drive?.readsAhead == true, "read well ahead, from \(player.session.drive?.name ?? "nowhere")")
+            await NetworkTest.expect("the library knows its length now", within: 5) { (entry("Tears of Steel (2012).mp4")?.duration ?? 0) > 700 }
+
+            // The service is closed while it plays, and opened again.
+            await service("close")
+            model.lookForClouds()
+            await NetworkTest.expect("closed, its films stay and say so: \(film.notHere)", within: 8) { entry("Late Arrival (2021).mkv")?.connected == false }
+            await pause(2)
+            check(player.isPlaying && player.notice == nil, "the film goes on with what was read ahead")
+            player.seek(to: 600)
+            await NetworkTest.expect("further on it stops, and says why", within: 40) { player.notice?.title == "Google Drive was closed" }
+            print("self-test: “\(player.notice?.title ?? "")”, “\(player.notice?.message ?? "")”")
+            await picture(players().first?.window, "closed")
+            if let other = entry("Late Arrival (2021).mkv") { model.play(other) }
+            await NetworkTest.expect("playing another offers to open the service", within: 5) { model.away?.cloud?.name == "Google Drive" }
+            print("self-test: the page says “\(model.away?.headline ?? "")” and “\(model.away?.facts ?? "")”")
+            nonisolated(unsafe) var opened = false
+            CloudDrive.standIn = { opened = true; Task.detached { try? await Task.sleep(for: .seconds(2)); await service("open") } }
+            await pause(0.5)
+            await picture(controller.window?.attachedSheet, "away")
+            await picture(controller.window, "library-closed")
+            if let away = model.away { model.openCloud(away) }
+            check(opened && model.activity == "Waiting for Google Drive…" && model.away == nil, "its button opens it: \(model.activity ?? "nothing")")
+            await NetworkTest.expect("open again, the film it stopped goes on", within: 20) { player.notice == nil && player.isPlaying && player.time > 600 }
+            await NetworkTest.expect("and the other plays", within: 20) { players().count == 2 }
+            check(model.activity == nil, "nothing is waited for any more")
+            await pause(1)
+            players().forEach { $0.close() }
+
+            // A library from before 1.6 has such a folder on the Mac's own disk.
+            let before = Dictionary(uniqueKeysWithValues: model.entries.filter { $0.kind == .cloud }.map { ($0.id, $0.url.path) })
+            let old = String(drive.path(percentEncoded: false).dropFirst()).trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/"
+            do {
+                let library = try Library(path: LibraryModel.databaseURL.path)
+                _ = try library.addFolder(URL(filePath: CloudDrive.storage).deletingLastPathComponent().appending(path: "Local"))
+                try library.store.run("UPDATE folders SET drive_id = (SELECT id FROM drives WHERE mount = '/'), path = ? || path WHERE drive_id IN (SELECT id FROM drives WHERE uuid LIKE 'cloud:%')", old)
+                try library.store.run("UPDATE items SET drive_id = (SELECT id FROM drives WHERE mount = '/'), path = ? || path WHERE drive_id IN (SELECT id FROM drives WHERE uuid LIKE 'cloud:%')", old)
+            } catch { check(false, "the library is made an old one: \(error)") }
+            await withCheckedContinuation { done in model.reload { done.resume() } }
+            check(!model.entries.contains { $0.kind == .cloud } && model.entries.count == before.count + 1, "an old library has them on this Mac")
+            await withCheckedContinuation { done in model.refresh { done.resume() } }
+            let after = Dictionary(uniqueKeysWithValues: model.entries.filter { $0.kind == .cloud }.map { ($0.id, $0.url.path) })
+            check(after == before && !before.isEmpty, "its films move to Google Drive, and stay the same films (\(after.count) of \(before.count))")
+            check(Set(filmsRead()).isSubset(of: ["Tears of Steel (2012).mp4", "Late Arrival (2021).mkv"]), "to the end, only the two films that were played were read: \(filmsRead())")
+            if let cloud = model.drives.first(where: \.isCloud) { model.removeDrive(cloud.id) }
+            await NetworkTest.expect("removed, they leave the library and nothing else", within: 5) { !model.entries.contains { $0.kind == .cloud } && CloudDrive.inUse().isEmpty }
+            check(FileManager.default.fileExists(atPath: film.url.path), "the files are where they were")
+            SelfTest.finish()
+        }
+    }
+}

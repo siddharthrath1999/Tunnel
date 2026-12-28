@@ -56,13 +56,16 @@ Tunnel 1.5 is out (28 December 2026): what it does, and what's coming. Bugs and 
 6. **1.4**, the polish release: updates that look after themselves, What's New in pictures, Home and film pages with scores and cast, the library by keyboard, and every screen of the app and website polished (D73 to D77). Out, and 1.4.1 after it, which opens films with a click again (D78, D79), and 1.4.2, which gets every picture of a film on screen (D80, D81). 1.4.3 keeps subtitles in place through full screen, and a click beside a panel only closes it (D83).
 7. **1.5**, the library comes alive: an opening card with the age rating and a few facts, silent previews on Home and on film and show pages, posters that open up, subtitle look and position ([#16](https://github.com/siddharthrath1999/Tunnel/issues/16)), a richer pause screen, and colour from the film's artwork (D84 to D87). Out.
 
+8. **1.6**, films from anywhere: folders in Google Drive, OneDrive, Dropbox and iCloud Drive (D88), a small icon that says where a film is, web links to a film, and connecting to a NAS from inside Tunnel. In progress.
+9. **1.7**: films on SFTP and FTP servers.
+
 ## Later in 1.x
 
 Homebrew · Screenshots · Default player for video files · Stats for nerds · Buy us a coffee · Quick Look and Finder thumbnails · Shortcuts and Spotlight · AI upscaling for old files · Optional smoother motion · Dialogue Boost · Night Mode · Smart crop and fill · Ambient glow · Dolby Atmos and spatial audio on AirPods (started)
 
 ## Later
 
-iPad, iPhone, Apple TV and Vision Pro · Plex, Jellyfin and Emby · Blu-ray and DVD folders · Sync progress across devices · Web links and streams
+iPad, iPhone, Apple TV and Vision Pro · Plex, Jellyfin and Emby · Blu-ray and DVD folders · Sync progress across devices · Live streams
 
 ## Dropped
 

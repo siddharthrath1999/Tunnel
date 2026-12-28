@@ -36,6 +36,8 @@ Tunnel prefers Apple's system decoders (VideoToolbox and AudioToolbox), which Ap
 
 Dolby, Dolby Vision, Dolby Atmos, Dolby TrueHD, DTS, HDR10+ and other format names are trademarks of their owners. The app names formats in plain text only, uses no format logos, and does not claim certification.
 
+Google Drive, OneDrive, Dropbox, Box, Proton Drive and iCloud Drive are trademarks of their owners. The app names them in plain text to say where a film is, with plain icons of its own and none of their logos, and isn't affiliated with any of them (decision D88).
+
 The website names formats in plain text too, since 1.4 (decision D73; from 15 to 26 Dec 2026 it showed the formats' own logos, D38). Its Download buttons show Apple's logo, by the owner's choice (D38). Apple licenses its logo to its partners, and Tunnel isn't one, so the footer says Tunnel isn't affiliated with, certified or endorsed by any of the companies named. If a trademark owner asks, the logo comes down. GitHub's mark appears only as a link to Tunnel's GitHub page, unchanged and smaller than Tunnel's own, as GitHub's logo policy allows.
 
 ## Data services

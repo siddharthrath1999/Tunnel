@@ -167,7 +167,7 @@ final class Previews {
     }
 
     private func canMake(_ entry: LibraryEntry) -> Bool {
-        entry.connected && !entry.missing && allowed(entry) && current(entry) == nil && failures[entry.id, default: 0] < 2 && (entry.duration ?? 0) > 0
+        entry.connected && !entry.missing && !entry.isAway && allowed(entry) && current(entry) == nil && failures[entry.id, default: 0] < 2 && (entry.duration ?? 0) > 0
     }
 
     /// Looks for something to make, a little later. Each film is followed by a pause, so the Mac is never kept busy.
@@ -194,7 +194,7 @@ final class Previews {
         making = entry.id
         makingAhead = ahead
         let id = entry.id, output = Self.file(id), name = entry.url.lastPathComponent, size = entry.size
-        guard Self.hasRoom else { making = nil; return }
+        guard Self.hasRoom, !CloudFile.isAway(entry.url.path) else { making = nil; return }
         run += 1
         let run = run
         work.start(entry.url.path, duration: entry.duration ?? 0, at: output, gently: ahead) { preview in

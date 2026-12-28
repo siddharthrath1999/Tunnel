@@ -53,6 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     private func open(_ url: URL, opened: Result<OpenedFilm, any Error>?, start: PlayStart) {
+        if case .success(let film)? = opened { library?.model.learn(film.contents, at: url) }
         do {
             let player = try PlayerWindowController(url: url, opened: opened?.get(), start: start)
             player.onClose = { [weak self, weak player] in
@@ -75,7 +76,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             NSDocumentController.shared.noteNewRecentDocumentURL(url)
         } catch {
             var message = (error as? PlayerError)?.forViewer ?? "\(error)"
-            if case PlayerError.notAnswering = error {} else { message = Episodes.cantPlayYet(url) ?? message }
+            switch error as? PlayerError {
+            case .notAnswering, .cloudNotAnswering: break
+            case .open(-ENOENT) where CloudDrive.holding(url.path)?.isHere == false:
+                message = "\(CloudDrive.holding(url.path)?.service ?? "Its cloud service") isn't open. Open it, wait a moment, then try again."
+            default: message = Episodes.cantPlayYet(url) ?? message
+            }
             // A test copy says so and quits, instead of waiting on an alert nobody will see.
             if SelfTest.enabled {
                 print("self-test: can't play “\(url.lastPathComponent)”: \(message)")

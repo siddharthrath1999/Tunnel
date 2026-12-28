@@ -6,6 +6,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::ptr;
 use std::sync::Mutex;
+use std::time::Duration;
 
 use tunnel_media::audio::AudioDecoder;
 use tunnel_media::captions::{Captions, milliseconds};
@@ -258,7 +259,8 @@ pub unsafe extern "C" fn tn_demuxer_open(path: *const c_char, out: *mut *mut TND
     })
 }
 
-/// `tn_demuxer_open` for a file on a network drive: `bytes` of it are kept read ahead.
+/// `tn_demuxer_open` for a file on a network drive or in the cloud: `bytes` of it are kept read
+/// ahead, and opening it waits up to `patience` seconds for bytes that are slow to come.
 ///
 /// # Safety
 /// As `tn_demuxer_open`.
@@ -266,6 +268,7 @@ pub unsafe extern "C" fn tn_demuxer_open(path: *const c_char, out: *mut *mut TND
 pub unsafe extern "C" fn tn_demuxer_open_ahead(
     path: *const c_char,
     bytes: i64,
+    patience: f64,
     out: *mut *mut TNDemuxer,
 ) -> i32 {
     guarded(ERR_ENGINE_FAULT, || {
@@ -275,7 +278,8 @@ pub unsafe extern "C" fn tn_demuxer_open_ahead(
         // SAFETY: checked non-null; the caller guarantees NUL termination.
         let path = unsafe { CStr::from_ptr(path) };
         let path = Path::new(OsStr::from_bytes(path.to_bytes()));
-        match Demuxer::open_ahead(path, bytes as u64) {
+        let patience = Duration::try_from_secs_f64(patience).unwrap_or(Duration::from_secs(25));
+        match Demuxer::open_ahead(path, bytes as u64, patience) {
             Ok(inner) => {
                 // SAFETY: `out` is a valid pointer (checked above).
                 unsafe { *out = Box::into_raw(Box::new(TNDemuxer { inner })) };

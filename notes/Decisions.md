@@ -2,6 +2,17 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D88 · Films in the cloud, through the companies' own Mac apps
+28 Dec 2026 · Design. The owner asked for films from Google Drive, OneDrive, a NAS and web links, "and you must not break anything". The first piece of 1.6.
+
+- **Through the folder each company's app keeps on the Mac,** not through its API. No key, no account in Tunnel, no server and no cost at any number of viewers. Google's API would give all of Tunnel's viewers one shared allowance: 1 TB of downloads a day from April 2027, about 137 films of 8 GB.
+- **A cloud folder is a drive of its own** in the library, known by its place on the Mac: Google Drive, OneDrive, Dropbox, Box, Proton Drive, iCloud Drive, and any other macOS keeps in the same spot. A folder of one added before 1.6 moves there by itself, and its films keep their history.
+- **Tunnel never brings a film down by itself.** A film that isn't on this Mac is known by name and size only: no length, no frame for its card, no preview, no listening for intros and credits, until it's played or has come to this Mac. The viewer's own small files beside it (NFO, posters) are brought in, four at a time.
+- **Played, it's read well ahead,** as on a network drive (D69), and opening it may take as long as the service needs, with Cancel. After fifteen seconds the small window says that the service is still bringing it in.
+- **When the service's app is closed,** its files leave the Mac (Google Drive does this). The films stay in the library and say "Google Drive isn't open"; playing one offers to open the app, and plays the film once its files are back. A film that's playing goes on with what was read ahead, then stops, says why, and carries on.
+- **Only folders the viewer added are looked into:** macOS asks the viewer before an app first does.
+- **Checked** with a pretend service on this Mac (34 checks, `scripts/check-cloud.sh`), going by macOS's own note of when each file was last read. **Not tested yet:** the real Google Drive, and OneDrive, Dropbox and iCloud Drive at all; whether each can bring in part of a film or only all of it is theirs to decide.
+
 ### D87 · Tunnel 1.5 goes out
 28 Dec 2026 · Release. The owner's words: "Check, then publish": one run of about half an hour on their screen, and out only if everything passed.
 

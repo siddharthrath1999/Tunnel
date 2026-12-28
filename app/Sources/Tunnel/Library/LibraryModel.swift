@@ -50,6 +50,8 @@ struct AwayItem: Identifiable {
     let facts: String
     /// A network drive, which Tunnel can connect to: its address and its name.
     var network: (link: String, drive: String)?
+    /// A cloud service, whose app has to be open.
+    var cloud: CloudDrive?
     var id: Int64 { entry.id }
 }
 
@@ -211,7 +213,8 @@ final class LibraryModel {
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.reload() } }
         })
         previews.candidates = { [weak self] in self?.previewCandidates() ?? [] }
-        newFiles = [NewFiles(box: box, network: false) { [weak self] in self?.reload() }, NewFiles(box: box, network: true) { [weak self] in self?.reload() }]
+        newFiles = NewFiles.Kind.allCases.map { NewFiles(box: box, kind: $0) { [weak self] in self?.reload() } }
+        watchClouds()
         box.run({ library in try library.refreshDrives() }) { [weak self] _ in self?.reload() }
         // Where the viewer stopped changes as they watch: Continue Watching follows, a moment later.
         placesObserver = NotificationCenter.default.addObserver(forName: ViewerMemory.placesChanged, object: nil, queue: .main) { [weak self] _ in
@@ -266,9 +269,11 @@ final class LibraryModel {
                     guard let self, let id = found ?? nil else { return }
                     reload() // its films can play now ("Play when it's connected" too)
                     guard scan else { return }
-                    box.run({ library in try library.refresh(drive: id).map(\.description) }) { [weak self] reports in
-                        reports?.forEach { Trace.note("library: \($0)") }
-                        self?.reload()
+                    listed(CloudDrive.holding(url.path) == nil ? [] : drives.first { $0.id == id }?.folders.compactMap(\.url) ?? []) { [weak self] in
+                        self?.box.run({ library in try library.refresh(drive: id).map(\.description) }) { [weak self] reports in
+                            reports?.forEach { Trace.note("library: \($0)") }
+                            self?.reload()
+                        }
                     }
                 }
             }
@@ -293,7 +298,7 @@ final class LibraryModel {
             if !loaded { loaded = true }
             leaveSectionIfGone()
             for looker in newFiles {
-                looker.follow(drives.filter { $0.isNetwork == looker.network }.flatMap(\.folders).compactMap(\.url?.path))
+                looker.follow(drives.filter { NewFiles.Kind.of($0) == looker.kind }.flatMap(\.folders).compactMap(\.url?.path))
             }
             // "Play when it's connected": its drive is back.
             if let id = playWhenBack {
@@ -308,6 +313,7 @@ final class LibraryModel {
                 }
             }
             done?()
+            bringNotes()
             fetchFromTMDB()
             previews.goOn(after: 6)
         }
@@ -315,22 +321,25 @@ final class LibraryModel {
 
     /// Every folder looked through again (drives that are away are left as they are).
     func refresh(then done: (@MainActor () -> Void)? = nil) {
-        box.run({ library in try library.refresh().count }) { [weak self] _ in
-            self?.reload(then: done)
-            self?.lookAtOldFiles()
+        listed(drives.flatMap(\.folders).compactMap(\.url)) { [weak self] in
+            self?.box.run({ library in try library.refresh().count }) { [weak self] _ in
+                self?.reload(then: done)
+                self?.lookAtOldFiles()
+            }
         }
     }
 
     @ObservationIgnored private var oldFilesTask: Task<Void, Never>?
 
     /// A library from before 1.4 learns what each file holds: one file at a time, with a rest between
-    /// them, so nothing waits. Files on a network drive are left until their page opens.
+    /// them, so nothing waits. Files on a network drive are left until their page opens, and those only in the
+    /// cloud until they play.
     private func lookAtOldFiles() {
         guard oldFilesTask == nil else { return }
         box.run({ library in try library.withoutFacts() }) { [weak self] ids in
             guard let self, let ids, !ids.isEmpty, oldFilesTask == nil else { return }
             let network = Set(drives.filter(\.isNetwork).map(\.id))
-            let todo = entries.filter { ids.contains($0.id) && $0.connected && !network.contains($0.driveID) }.map(\.id)
+            let todo = entries.filter { ids.contains($0.id) && $0.connected && !$0.isAway && !network.contains($0.driveID) }.map(\.id)
             guard !todo.isEmpty else { return }
             oldFilesTask = Task { [weak self] in
                 for id in todo {
@@ -485,7 +494,7 @@ final class LibraryModel {
 
     /// A page is open: its file's picture and sound are read now, if they never were.
     func lookAtFacts(_ entry: LibraryEntry) {
-        guard entry.facts == nil, entry.connected, !entry.missing else { return }
+        guard entry.facts == nil, entry.connected, !entry.missing, !entry.isAway else { return }
         box.run({ library in try library.lookAtFacts(entry.id) }) { [weak self] new in if new == true { self?.reload() } }
     }
 
@@ -546,6 +555,11 @@ final class LibraryModel {
                 box.run({ library in (try library.driveFacts(for: entry.id), try library.link(for: entry.id)) }) { [weak self] found in
                     guard let self else { return }
                     connectProblem = nil
+                    if entry.kind == .cloud, let cloud = CloudDrive.holding(entry.url.path) {
+                        away = AwayItem(entry: entry, headline: "\(cloud.service == "iCloud Drive" ? "Turn on" : "Open") \(cloud.name) to play '\(title)'.",
+                                        facts: Self.describe(found?.0, network: false), cloud: cloud)
+                        return
+                    }
                     away = AwayItem(entry: entry, headline: "Connect \(drive) to play '\(title)'.",
                                     facts: Self.describe(found?.0, network: found?.1 != nil), network: found?.1)
                 }
@@ -610,13 +624,132 @@ final class LibraryModel {
 
     func addFolders(_ urls: [URL], then done: (@MainActor () -> Void)? = nil) {
         guard !urls.isEmpty else { return }
-        activity = urls.count == 1 ? "Adding “\(urls[0].lastPathComponent)”…" : "Adding \(urls.count) folders…"
-        box.run({ library in urls.map { url in (try? library.addFolder(url))?.description ?? "couldn't add \(url.path)" } }) { [weak self] reports in
-            guard let self else { return }
-            reports?.forEach { Trace.note("library: \($0)") }
-            activity = nil
-            reload(then: done)
+        activity = urls.count == 1 ? "Adding “\(FolderSummary.name(of: urls[0].path))”…" : "Adding \(urls.count) folders…"
+        listed(urls) { [weak self] in
+            self?.box.run({ library in urls.map { url in (try? library.addFolder(url))?.description ?? "couldn't add \(url.path)" } }) { [weak self] reports in
+                guard let self else { return }
+                reports?.forEach { Trace.note("library: \($0)") }
+                activity = nil
+                reload(then: done)
+            }
         }
+    }
+
+    // MARK: Cloud folders (D88)
+
+    /// Runs `then` once the folders among these that are in the cloud have been gone through: a service brings in
+    /// each list of files the first time it's asked for, and the library's queue mustn't wait for that.
+    private func listed(_ folders: [URL], then: @escaping @MainActor () -> Void) {
+        let clouds = folders.map { $0.resolvingSymlinksInPath() }.filter { CloudDrive.holding($0.path) != nil }
+        guard !clouds.isEmpty else { return then() }
+        DispatchQueue.global(qos: .userInitiated).async {
+            clouds.forEach(CloudDrive.list)
+            DispatchQueue.main.async { MainActor.assumeIsolated { then() } }
+        }
+    }
+
+    /// The viewer opened a film that was only in the cloud: what's in it is known now.
+    func learn(_ contents: Library.Contents, at url: URL) {
+        guard let entry = entry(at: url), entry.facts == nil else { return }
+        box.run({ library in try library.learn(contents, of: entry.id) }) { [weak self] new in if new == true { self?.reload() } }
+    }
+
+    /// The viewer's own NFO files that are only in the cloud are brought in (they're small), and read then.
+    private func bringNotes() {
+        guard drives.contains(where: \.isCloud) else { return }
+        box.run({ library in library.takeNotesAway() }) { [weak self] files in
+            guard let self else { return }
+            let files = (files ?? []).filter { self.notesTried.insert($0).inserted }
+            guard !files.isEmpty else { return }
+            Task { [weak self] in
+                let here = await withTaskGroup(of: String?.self) { group in
+                    for file in files { group.addTask { await CloudFile.bring(file) ? file : nil } }
+                    return await group.reduce(into: [String]()) { if let file = $1 { $0.append(file) } }
+                }
+                Trace.note("library: \(here.count) of \(files.count) NFO files brought in from the cloud")
+                guard !here.isEmpty else { return }
+                self?.box.run({ library in try library.lookBeside(here) }) { [weak self] _ in self?.reload() }
+            }
+        }
+    }
+    @ObservationIgnored private var notesTried = Set<String>()
+
+    /// The cloud folders whose files could be seen at the last look.
+    @ObservationIgnored private var cloudsHere: Set<String>?
+    /// Set while a look is under way: one service that doesn't answer mustn't pile them up.
+    @ObservationIgnored private var lookingAtClouds = false
+    @ObservationIgnored private var cloudClock: Timer?
+    @ObservationIgnored private var cloudsUntil = Date.distantPast
+    @ObservationIgnored private var cloudObservers: [NSObjectProtocol] = []
+
+    /// A cloud service's app opening or closing brings its files, or takes them away, a few seconds later.
+    private func watchClouds() {
+        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
+            cloudObservers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                let app = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
+                guard CloudDrive.isServiceApp(app) else { return }
+                MainActor.assumeIsolated { self?.lookForClouds() }
+            })
+        }
+        cloudObservers.append(NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.lookForClouds(for: 1) }
+        })
+    }
+
+    /// Looks every second, for so long, whether a cloud folder's files have come or gone.
+    func lookForClouds(for seconds: Double = 120) {
+        guard drives.contains(where: { $0.isCloud && !$0.folders.isEmpty }) else { return }
+        cloudsUntil = max(cloudsUntil, Date().addingTimeInterval(seconds))
+        seeClouds()
+        guard cloudClock == nil else { return }
+        cloudClock = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.seeClouds()
+                guard Date() > self.cloudsUntil else { return }
+                self.cloudClock?.invalidate()
+                self.cloudClock = nil
+                self.stopWaitingForCloud()
+            }
+        }
+    }
+
+    private func stopWaitingForCloud() {
+        guard waitingForCloud != nil else { return }
+        waitingForCloud = nil
+        activity = nil
+    }
+
+    private func seeClouds() {
+        guard !lookingAtClouds else { return }
+        lookingAtClouds = true
+        let before = cloudsHere ?? Set(drives.filter { $0.isCloud && $0.connected }.compactMap(\.url?.path))
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in // (one that's just opening may be slow to answer)
+            let here = Set(CloudDrive.inUse().map(\.path))
+            DispatchQueue.main.async { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.lookingAtClouds = false
+                    self.cloudsHere = here
+                    guard here != before else { return }
+                    Trace.note("library: cloud folders here now: \(here.count), before: \(before.count)")
+                    if let waiting = self.waitingForCloud, here.contains(waiting) { self.stopWaitingForCloud() }
+                    here.subtracting(before).forEach { self.driveAppeared(URL(filePath: $0, directoryHint: .isDirectory)) }
+                    if !before.isSubset(of: here) { self.reload() }
+                }
+            }
+        }
+    }
+
+    /// "Open Google Drive" on the away page: opens the service's app, and plays the film once its files are there.
+    @ObservationIgnored private var waitingForCloud: String?
+    func openCloud(_ item: AwayItem) {
+        guard let cloud = item.cloud else { return }
+        cloud.openApp()
+        playWhenConnected(item.entry)
+        waitingForCloud = cloud.path
+        activity = "Waiting for \(cloud.name)…"
+        lookForClouds()
     }
 
     func chooseFolders(startingAt folder: URL? = nil) {
@@ -642,22 +775,26 @@ final class LibraryModel {
     /// Looks through a drive's folders again.
     func lookAgain(_ drive: DriveSummary, then done: (@MainActor () -> Void)? = nil) {
         activity = "Looking through “\(drive.name)”…"
-        box.run({ library in try library.refresh(drive: drive.id).map(\.description) }) { [weak self] reports in
-            guard let self else { return }
-            reports?.forEach { Trace.note("library: \($0)") }
-            activity = nil
-            reload(then: done)
+        listed(drive.folders.compactMap(\.url)) { [weak self] in
+            self?.box.run({ library in try library.refresh(drive: drive.id).map(\.description) }) { [weak self] reports in
+                guard let self else { return }
+                reports?.forEach { Trace.note("library: \($0)") }
+                activity = nil
+                reload(then: done)
+            }
         }
     }
 
     /// Looks through one folder again.
     func lookAgain(_ folder: FolderSummary, then done: (@MainActor () -> Void)? = nil) {
         activity = "Looking through “\(folder.name)”…"
-        box.run({ library in try library.scan(folder: folder.id).description }) { [weak self] report in
-            guard let self else { return }
-            if let report { Trace.note("library: \(report)") }
-            activity = nil
-            reload(then: done)
+        listed([folder.url].compactMap { $0 }) { [weak self] in
+            self?.box.run({ library in try library.scan(folder: folder.id).description }) { [weak self] report in
+                guard let self else { return }
+                if let report { Trace.note("library: \(report)") }
+                activity = nil
+                reload(then: done)
+            }
         }
     }
 
@@ -667,7 +804,7 @@ final class LibraryModel {
         let what = Self.describe(entries(inFolder: folder.id))
         confirm("Remove “\(folder.name)” from your library?",
                 (what.isEmpty ? "Nothing from it is in your library yet." : "\(what) from it will leave Tunnel.")
-                + " The files stay on \(drive?.isThisMac == true ? "your Mac" : "“\(drive?.name ?? "the drive")”"). Tunnel never deletes anything.",
+                + " The files stay \(drive?.isThisMac == true ? "on your Mac" : drive?.isCloud == true ? "in \(drive!.name)" : "on “\(drive?.name ?? "the drive")”"). Tunnel never deletes anything.",
                 button: "Remove") { [weak self] in self?.removeFolder(folder.id) }
     }
 
@@ -676,7 +813,7 @@ final class LibraryModel {
         let what = Self.describe(entries(on: drive.id))
         confirm("Remove “\(drive.name)” from your library?",
                 (what.isEmpty ? "Its folders will leave Tunnel." : "Its folders and the \(what) from them will leave Tunnel.")
-                + " Nothing on the drive is deleted. If you add it again, Tunnel remembers where you stopped.",
+                + " Nothing \(drive.isCloud ? "in \(drive.name)" : "on the drive") is deleted. If you add it again, Tunnel remembers where you stopped.",
                 button: "Remove") { [weak self] in self?.removeDrive(drive.id) }
     }
 
@@ -718,15 +855,17 @@ final class LibraryModel {
     }
 
     func changeFolder(_ id: Int64, to url: URL, then done: (@MainActor () -> Void)? = nil) {
-        activity = "Adding “\(url.lastPathComponent)”…"
-        box.run({ library in try library.changeFolder(id, to: url) }) { [weak self] result in
-            guard let self else { return }
-            if let result {
-                Trace.note("library: \(result.report); \(result.gone.count) items left with the old folder")
-                forgetPictures(result.gone)
+        activity = "Adding “\(FolderSummary.name(of: url.path))”…"
+        listed([url]) { [weak self] in
+            self?.box.run({ library in try library.changeFolder(id, to: url) }) { [weak self] result in
+                guard let self else { return }
+                if let result {
+                    Trace.note("library: \(result.report); \(result.gone.count) items left with the old folder")
+                    forgetPictures(result.gone)
+                }
+                activity = nil
+                reload(then: done)
             }
-            activity = nil
-            reload(then: done)
         }
     }
 
@@ -1181,7 +1320,7 @@ final class CardPictures {
             return image
         }
         if let image = cachedFrame(entry.id) { return image } // made meanwhile, for another card
-        guard entry.connected, !entry.missing, !cantMake.contains(entry.id) else { return nil }
+        guard entry.connected, !entry.missing, !entry.isAway, !cantMake.contains(entry.id) else { return nil }
         return await withCheckedContinuation { continuation in
             waiting[entry.id, default: []].append(continuation)
             guard waiting[entry.id]?.count == 1 else { return }
@@ -1262,7 +1401,10 @@ final class CardPictures {
 
     private nonisolated static func readArt(_ source: URL?, kept: URL, keepCopy: Bool, longestSide: Int) async -> NSImage? {
         var picture: CGImage?
-        if let source, FileManager.default.fileExists(atPath: source.path), let made = CGImageSourceCreateWithURL(source as CFURL, nil) {
+        // (Only in the cloud: the kept copy is as good; without one it's brought in, being small.)
+        var away = source.map { CloudFile.isAway($0.path) } ?? false
+        if away, let source, !FileManager.default.fileExists(atPath: kept.path) { away = await !CloudFile.bring(source.path) }
+        if let source, !away, FileManager.default.fileExists(atPath: source.path), let made = CGImageSourceCreateWithURL(source as CFURL, nil) {
             picture = CGImageSourceCreateThumbnailAtIndex(made, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true,
                                                                     kCGImageSourceThumbnailMaxPixelSize: longestSide,
                                                                     kCGImageSourceCreateThumbnailWithTransform: true,
@@ -1286,6 +1428,10 @@ final class CardPictures {
     private func next() {
         guard reader == nil, !queued.isEmpty else { return }
         let entry = queued.removeFirst()
+        guard !CloudFile.isAway(entry.url.path) else { // it left this Mac meanwhile
+            waiting.removeValue(forKey: entry.id)?.forEach { $0.resume(returning: nil) }
+            return next()
+        }
         let reader = Thumbnails(path: entry.url.path)
         self.reader = reader
         reader.picture(at: (entry.duration ?? 600) * 0.15) { [weak self] picture in

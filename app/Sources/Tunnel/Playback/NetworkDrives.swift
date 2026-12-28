@@ -128,20 +128,29 @@ enum FilmSizes {
 /// A film's file, opened and its headers read.
 final class OpenedFilm: @unchecked Sendable {
     private var handle: OpaquePointer?
+    /// What's in it: news to the library when the film was only in the cloud.
+    let contents: Library.Contents
 
     /// Reads on a network drive are far apart, so a good start is read at once.
     static let firstAhead: Int64 = 48 << 20
+
+    /// How long opening a film may take: a network drive that was asleep needs ten seconds or so; a cloud
+    /// service may have to bring down a good part of it first, or all of it. (The viewer can press Cancel.)
+    static func patience(for path: String) -> Double { CloudFile.isAway(path) ? 12 * 3600 : 25 }
 
     init(path: String) throws {
         // (A pipe named like a film would never answer.)
         guard Library.isFile(URL(filePath: path, directoryHint: .notDirectory)) else {
             throw PlayerError.open(access(path, F_OK) == 0 ? -0x4144_4E49 : -ENOENT) // AVERROR_INVALIDDATA
         }
-        let rc = tn_demuxer_open_ahead(path, Self.firstAhead, &handle)
+        let away = CloudFile.isAway(path)
+        let rc = tn_demuxer_open_ahead(path, Self.firstAhead, Self.patience(for: path), &handle)
         guard rc == 0, handle != nil else {
+            if rc == -ETIMEDOUT, away { throw PlayerError.cloudNotAnswering(CloudFile.cloud(of: path)?.name ?? "The cloud") }
             if rc == -ETIMEDOUT { throw PlayerError.notAnswering(NetworkDrive.holding(path)?.name ?? "The drive") }
             throw PlayerError.open(rc)
         }
+        contents = Library.contents(of: handle!)
         var there = TNBuffered()
         if tn_demuxer_buffered(handle, &there) == 0 { FilmSizes.remember(Int(there.file_size), of: path) }
         // The player reads the subtitles beside it, and looks for the next episode: macOS keeps
@@ -163,22 +172,22 @@ final class OpenedFilm: @unchecked Sendable {
     }
 }
 
-/// Opens films on network drives while the app carries on.
+/// Opens films on network drives, and those a cloud folder has to bring in, while the app carries on.
 @MainActor
 enum NetworkOpening {
-    /// A drive that was asleep takes ten seconds or so to answer.
-    private static let patience = 25.0
     private static var waiting: [URL: NSPanel] = [:]
     private static var under: Set<URL> = []
 
     static var isBusy: Bool { !under.isEmpty }
-    static func isNeeded(_ url: URL) -> Bool { NetworkDrive.holding(url.path) != nil }
+    static func isNeeded(_ url: URL) -> Bool { NetworkDrive.holding(url.path) != nil || CloudFile.isAway(url.path) }
 
     /// Calls back once: with the film, or why it can't be opened. After a second a small window
     /// says what Tunnel is waiting for; closed, nothing more happens.
     static func open(_ url: URL, quietly: Bool = false, then done: @escaping @MainActor (Result<OpenedFilm, any Error>) -> Void) {
         guard under.insert(url).inserted else { return } // asked again while it's opening
-        let path = url.path, name = NetworkDrive.holding(path)?.name ?? "The drive"
+        let path = url.path, cloud = CloudFile.cloud(of: path)
+        let name = cloud?.name ?? NetworkDrive.holding(path)?.name ?? "The drive"
+        let words = OpeningWords(cloud == nil ? "Waiting for “\(name)” to answer…" : "Getting the film from \(name)…")
         let finish: @MainActor (Result<OpenedFilm, any Error>?) -> Void = { result in
             guard under.remove(url) != nil else { return } // too late, or called off
             waiting.removeValue(forKey: url)?.close()
@@ -188,30 +197,61 @@ enum NetworkOpening {
             let result = Result<OpenedFilm, any Error> { try OpenedFilm(path: path) }
             DispatchQueue.main.async { finish(result) }
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + patience) { finish(.failure(PlayerError.notAnswering(name))) }
+        if cloud == nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 25) { finish(.failure(PlayerError.notAnswering(name))) }
+        } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 15) {
+                words.text = "\(name) is still bringing the film to this Mac.\nIt plays as soon as enough of it is here."
+                waiting[url].map(fit)
+            }
+        }
         guard !quietly else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
             guard under.contains(url) else { return }
-            waiting[url] = panel(for: name) { finish(nil) }
+            waiting[url] = panel(words) { finish(nil) }
         }
     }
 
-    private static func panel(for name: String, cancel: @escaping @MainActor () -> Void) -> NSPanel {
+    private static func panel(_ words: OpeningWords, cancel: @escaping @MainActor () -> Void) -> NSPanel {
         let panel = NSPanel(contentRect: .zero, styleMask: [.titled, .fullSizeContentView, .utilityWindow], backing: .buffered, defer: false)
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
         panel.isReleasedWhenClosed = false
-        let content = NSHostingView(rootView: HStack(spacing: 14) {
-            ProgressView().controlSize(.small)
-            Text("Waiting for “\(name)” to answer…").font(.system(size: 14))
-            Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
-        }.padding(.horizontal, 22).padding(.vertical, 20).fixedSize())
+        let content = NSHostingView(rootView: OpeningView(words: words, cancel: cancel))
         content.safeAreaRegions = [] // (no room kept for a title bar that doesn't show)
         panel.contentView = content
-        panel.setContentSize(content.fittingSize)
-        panel.center()
+        fit(panel)
         panel.orderFront(nil)
         return panel
+    }
+
+    /// As big as its words, in the middle of the screen.
+    private static func fit(_ panel: NSPanel) {
+        guard let content = panel.contentView else { return }
+        content.layoutSubtreeIfNeeded()
+        panel.setContentSize(content.fittingSize)
+        panel.center()
+    }
+}
+
+/// What the small window says while a film is being opened.
+@MainActor @Observable
+private final class OpeningWords {
+    var text: String
+    init(_ text: String) { self.text = text }
+}
+
+private struct OpeningView: View {
+    let words: OpeningWords
+    let cancel: @MainActor () -> Void
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ProgressView().controlSize(.small)
+            Text(words.text).font(.system(size: 14))
+            Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
+        }
+        .padding(.horizontal, 22).padding(.vertical, 20).fixedSize()
     }
 }
 

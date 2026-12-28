@@ -100,6 +100,15 @@ macOS mounts them; Tunnel never speaks SMB or NFS itself. Three rules follow fro
 
 A network drive is known by its address (`smb://nas/films`), as most have no volume ID. `NetFSMountURLAsync` connects to it again: quietly while a film waits for it, with macOS's own window from the library. What reads other files on one (listening for intros, looking for credits, looking for new films) gives way while the film playing has less than 15 seconds ahead (`NetworkReading`).
 
+### Cloud folders (decision D88)
+
+A cloud service's app keeps a folder in `~/Library/CloudStorage` (iCloud Drive has its own place) that shows every file, though most aren't on the Mac: macOS marks those "dataless", and has the app bring one in when something reads it. `CloudDrives.swift` knows such a folder by its path and treats it as a drive with the address `cloud:<folder's name>`; `CloudFile.isAway` asks `stat` for the mark, which brings nothing in.
+
+1. **Nothing reads a film that is away** except the player. The library's scan runs with macOS told not to bring files in for its thread (`CloudFile.leavingAway`), so a file that leaves the Mac between the question and the read fails instead of being fetched; its row has no hash, length or facts until the film is opened (`Library.learn`) or has come to the Mac. A moved film is found again by its size.
+2. **Lists of files are fetched too,** the first time each folder is asked for, so a folder is walked once off the library's queue before it's scanned (`LibraryModel.listed`).
+3. **Playing** goes the way of network drives: opened on a thread of its own, read ahead by `read_ahead.rs`, with the session holding the clock. Opening has no 25-second limit while reads merely wait.
+4. **"Is it here?"** means that the folder has a visible file in it. No event says so, so Tunnel looks each second for two minutes after the service's app opens or closes, and once when Tunnel comes to the front.
+
 ## Signature features (prototype 7)
 
 The heavy work is engine code in `tunnel-analysis`; the render layer decodes the audio and runs Apple's speech engine.

@@ -63,6 +63,13 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] Posters that come alive, colour from the artwork, and pages that flow (28 Dec, D86)
   - [x] The checks that need the screen passed: the library, the mouse, real full screen, smooth playback (28 Dec)
   - [x] 1.5 out (28 Dec, D87)
+- [ ] 1.6, films from anywhere, piece by piece:
+  - [x] Cloud folders in the library: Google Drive, OneDrive, Dropbox, iCloud Drive (28 Dec, D88)
+  - [ ] The same with a real Google Drive
+  - [ ] Where a film is: a small icon on its poster, and its name inside
+  - [ ] Open a web link
+  - [ ] Connect to a NAS or shared folder from inside Tunnel
+  - [ ] The checks that need the screen, and 1.6 out
 
 ## The notes
 

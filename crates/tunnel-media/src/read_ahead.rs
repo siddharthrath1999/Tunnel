@@ -27,7 +27,7 @@ const BEHIND: u64 = 32;
 /// How long FFmpeg waits for bytes that aren't here before it's told they can't be read. Opening a
 /// film has to have them, and a drive that was asleep takes its time; once it's open the player
 /// would rather know at once, show that it's waiting, and ask again when they're here.
-const PATIENCE_OPENING: Duration = Duration::from_secs(25);
+pub(crate) const PATIENCE_OPENING: Duration = Duration::from_secs(25);
 const PATIENCE: Duration = Duration::from_millis(500);
 /// Between two tries at a read that fails.
 const REST: Duration = Duration::from_millis(500);
@@ -101,6 +101,9 @@ struct Shared {
     ahead: AtomicU64,
     /// The film is still being opened.
     opening: AtomicBool,
+    /// How long opening it may take while its reads don't fail: a cloud service may bring down a
+    /// good part of a film before it hands over the first byte.
+    patience: Duration,
     state: Mutex<State>,
     changed: Condvar,
 }
@@ -224,14 +227,16 @@ pub(crate) struct ReadAhead {
 }
 
 impl ReadAhead {
-    /// `ahead`: how many bytes to keep read ahead of the player.
-    pub(crate) fn open(path: &Path, ahead: u64) -> io::Result<Self> {
+    /// `ahead`: how many bytes to keep read ahead of the player. `patience`: how long opening may
+    /// wait for bytes that don't come, though nothing fails.
+    pub(crate) fn open(path: &Path, ahead: u64, patience: Duration) -> io::Result<Self> {
         let file = File::open(path)?;
         let shared = Arc::new(Shared {
             path: path.to_owned(),
             size: file.metadata()?.len(),
             ahead: AtomicU64::new(ahead.div_ceil(PIECE).max(2)),
             opening: AtomicBool::new(true),
+            patience,
             state: Mutex::new(State {
                 pieces: BTreeMap::new(),
                 places: vec![Place {
@@ -315,20 +320,22 @@ impl ReadAhead {
         state.touch(index);
         self.shared.changed.notify_all();
         let asked = Instant::now();
-        let patience = if self.shared.opening.load(Ordering::Relaxed) {
-            PATIENCE_OPENING
-        } else {
-            PATIENCE
-        };
+        let opening = self.shared.opening.load(Ordering::Relaxed);
         let piece = loop {
             if let Some(piece) = state.pieces.get(&index) {
                 break Arc::clone(piece);
             }
+            let patience = match (opening, state.failing) {
+                (true, true) => PATIENCE_OPENING.min(self.shared.patience),
+                (true, false) => self.shared.patience,
+                (false, _) => PATIENCE,
+            };
             let Some(left) = patience.checked_sub(asked.elapsed()) else {
                 state.gave_up = true;
                 return Err(TIMED_OUT);
             };
-            let woken = self.shared.changed.wait_timeout(state, left);
+            // (Whether reads fail is looked at again now and then.)
+            let woken = (self.shared.changed).wait_timeout(state, left.min(PATIENCE_OPENING));
             state = woken.unwrap_or_else(PoisonError::into_inner).0;
         };
         drop(state);
@@ -467,7 +474,7 @@ mod tests {
     #[test]
     fn reads_what_the_file_holds() {
         let (path, what) = film(5 * PIECE as usize + 1234);
-        let mut reader = ReadAhead::open(&path, 3 * PIECE).unwrap();
+        let mut reader = ReadAhead::open(&path, 3 * PIECE, PATIENCE_OPENING).unwrap();
         let mut out = vec![0; 100_000];
         for place in [
             0,
@@ -496,7 +503,7 @@ mod tests {
     #[test]
     fn reads_ahead_and_stops() {
         let (path, what) = film(100 * PIECE as usize);
-        let mut reader = ReadAhead::open(&path, 4 * PIECE).unwrap();
+        let mut reader = ReadAhead::open(&path, 4 * PIECE, PATIENCE_OPENING).unwrap();
         reader.read(&mut [0; 16]).unwrap();
         let soon = Instant::now() + Duration::from_secs(5);
         while reader.buffered().bytes < 4 * PIECE - 16 && Instant::now() < soon {
@@ -518,7 +525,7 @@ mod tests {
     #[test]
     fn reads_ahead_in_two_places() {
         let (path, _) = film(90 * PIECE as usize);
-        let mut reader = ReadAhead::open(&path, 16 * PIECE).unwrap();
+        let mut reader = ReadAhead::open(&path, 16 * PIECE, PATIENCE_OPENING).unwrap();
         let far = 60 * PIECE as i64;
         for step in 0..40 {
             for from in [0, far] {
@@ -537,7 +544,7 @@ mod tests {
     fn carries_on_when_the_file_is_back() {
         let (path, what) = film(3 * PIECE as usize);
         let away = path.with_extension("away");
-        let mut reader = ReadAhead::open(&path, 2 * PIECE).unwrap();
+        let mut reader = ReadAhead::open(&path, 2 * PIECE, PATIENCE_OPENING).unwrap();
         reader.read(&mut [0; 16]).unwrap();
         // Cut short, it reads as a drive that fails partway.
         std::fs::copy(&path, &away).unwrap();
@@ -566,7 +573,7 @@ mod tests {
         let (path, what) = film(4 * PIECE as usize + 1);
         let away = path.with_extension("whole");
         std::fs::copy(&path, &away).unwrap();
-        let mut reader = ReadAhead::open(&path, 2 * PIECE).unwrap();
+        let mut reader = ReadAhead::open(&path, 2 * PIECE, PATIENCE_OPENING).unwrap();
         reader.opened();
         (File::options().write(true).open(&path).unwrap())
             .set_len(PIECE)

@@ -153,9 +153,9 @@ struct FilmView: View {
             PeopleShelf(model: model, title: "Cast", people: entry.info.cast)
             if !series.isEmpty, let name = entry.info.series { PosterShelf(model: model, title: "More from \(name)", entries: series) }
         } foot: {
-            Text("On “\(entry.drive)” · \(entry.path)\(entry.size > 0 ? " · \(sizeText(entry.size))" : "")")
+            Text("\(entry.place) · \(entry.path)\(entry.size > 0 ? " · \(sizeText(entry.size))" : "")")
                 .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
-            if !entry.connected { NotConnected(drive: entry.drive) }
+            if !entry.connected { NotConnected(entry: entry) }
             FixMatchButton(model: model, entry: entry).padding(.top, 6)
         }
         .toned(model, by: entry)
@@ -279,7 +279,7 @@ private struct EpisodeRow: View {
                             .frame(maxWidth: 640, alignment: .leading)
                             .help(plot)
                     }
-                    if !entry.connected { NotConnected(drive: entry.drive) }
+                    if !entry.connected { NotConnected(entry: entry) }
                 }
                 Spacer(minLength: 0)
             }

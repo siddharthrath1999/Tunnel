@@ -49,8 +49,8 @@ final class SoundTrace: @unchecked Sendable {
 
 @MainActor
 enum SelfTest {
-    static var mode: String? { ProcessInfo.processInfo.environment["TUNNEL_SELFTEST"] }
-    static var enabled: Bool { mode != nil }
+    nonisolated static var mode: String? { ProcessInfo.processInfo.environment["TUNNEL_SELFTEST"] }
+    nonisolated static let enabled = mode != nil
     static let trace = SoundTrace()
     private(set) static var failures = 0
     /// This test's window goes in a corner of the screen (`takeCorner`), over whatever is there. Only
@@ -1214,6 +1214,7 @@ enum SelfTest {
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "titles" { return TitleTest.run() }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "new-files" { return NewFilesTest.run(controller) }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "network-library" { return NetworkTest.library(controller) }
+        if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "cloud" { return CloudTest.library(controller) }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "smooth" { return librarySmooth(controller) }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "odd-files" { return libraryOddFiles(controller) }
         let model = controller.model

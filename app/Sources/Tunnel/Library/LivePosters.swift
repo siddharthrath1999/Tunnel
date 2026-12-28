@@ -286,7 +286,7 @@ private struct LiveCard: View {
             VStack(alignment: .leading, spacing: 10) {
                 buttons(playing, progress)
                 line(playing, progress)
-                if !playing.connected { NotConnected(drive: playing.drive) }
+                if !playing.connected { NotConnected(entry: playing) }
                 else if let plot = entry.episode == nil ? entry.plot : card.kind == .still ? entry.plot ?? entry.showPlot : entry.showPlot {
                     Text(plot).font(.callout).foregroundStyle(.white.opacity(0.74)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
                 }

@@ -66,8 +66,8 @@ enum NetworkTest {
     }
     private static func stoodStill() -> Double { defer { longestStop = 0 }; return longestStop }
 
-    private static func pause(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
-    @discardableResult private static func expect(_ message: String, within limit: Double, _ happened: () -> Bool) async -> Double {
+    static func pause(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
+    @discardableResult static func expect(_ message: String, within limit: Double, _ happened: () -> Bool) async -> Double {
         let started = Date()
         while !happened(), Date().timeIntervalSince(started) < limit { await pause(0.05) }
         let took = Date().timeIntervalSince(started)
@@ -76,7 +76,7 @@ enum NetworkTest {
     }
 
     /// A picture of a window, for whoever wants to look at it: TUNNEL_LOOK is a folder.
-    private static func picture(of window: NSWindow?, _ name: String) {
+    static func picture(of window: NSWindow?, _ name: String) {
         guard let folder = ProcessInfo.processInfo.environment["TUNNEL_LOOK"], let view = window?.contentView,
               let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
         view.cacheDisplay(in: view.bounds, to: bitmap)
@@ -91,7 +91,7 @@ enum NetworkTest {
         func isGoingOn(from time: Double) -> Bool { model.isPlaying && !model.loading && model.notice == nil && model.time > time + 1 && model.time < time + 15 }
         NetworkConnection.standIn = { _ in nas.connect() }
         watchMainThread()
-        SelfTest.check(model.session.drive?.isNetwork == true, "the film is on a network drive, “\(model.session.drive?.name ?? "")”, \(model.session.drive?.uuid ?? "")")
+        SelfTest.check(model.session.drive?.network != nil, "the film is on a network drive, “\(model.session.drive?.name ?? "")”, \(model.session.drive?.uuid ?? "")")
         if !model.isPlaying { model.togglePlay() }
         await pause(4)
         _ = stoodStill() // (opening its window)

@@ -39,6 +39,14 @@ struct LocalDetails: Equatable, Sendable {
     /// name a poster could have, for every film, is slow on a big folder and slower over a network.
     final class Listings {
         private var folders: [String: [String: String]] = [:]
+        /// NFO files that aren't on this Mac, only in a cloud folder: they're read once they've been brought in.
+        private(set) var away = Set<String>()
+
+        func nfo(_ name: String, in folder: URL) -> NFO? {
+            guard let file = file(name, in: folder) else { return nil }
+            if CloudFile.isAway(file.path) { away.insert(file.path); return nil }
+            return NFO.read(file)
+        }
 
         /// A folder's names, by their lowercase selves (drives don't mind capitals).
         func names(in folder: URL) -> [String: String] {
@@ -57,7 +65,7 @@ struct LocalDetails: Equatable, Sendable {
 
     /// What's beside a film or an episode (and, for an episode, in its show's folder).
     static func read(for file: URL, isEpisode: Bool, in listings: Listings = Listings()) -> LocalDetails {
-        func nfoFile(_ name: String, in folder: URL) -> NFO? { listings.file(name, in: folder).flatMap(NFO.read) }
+        func nfoFile(_ name: String, in folder: URL) -> NFO? { listings.nfo(name, in: folder) }
         func picture(in folder: URL, named names: [String]) -> URL? {
             for name in names {
                 for type in pictureTypes { if let found = listings.file(name + "." + type, in: folder) { return found } }

@@ -5,6 +5,7 @@
 //! `scripts/check-formats.sh` checks the same films on screen.
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use tunnel_media::video::{Chroma, VideoDecoder, VideoFrame};
 use tunnel_media::{Demuxer, MediaKind, NO_TIMESTAMP};
@@ -439,7 +440,7 @@ fn reading_ahead_changes_nothing() {
     let names = FILMS.iter().map(|f| f.0).chain(DECODED.iter().map(|f| f.0));
     for path in names.filter_map(film) {
         let mut plain = Demuxer::open(&path).unwrap();
-        let mut ahead = Demuxer::open_ahead(&path, 4 << 20).unwrap();
+        let mut ahead = Demuxer::open_ahead(&path, 4 << 20, Duration::from_secs(5)).unwrap();
         for jump in [None, Some(7.0), Some(3.0), Some(0.0)] {
             if let Some(to) = jump {
                 assert_eq!(plain.seek(to).is_ok(), ahead.seek(to).is_ok());

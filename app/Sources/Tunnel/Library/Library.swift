@@ -10,7 +10,7 @@ import Foundation
 
 /// A mounted drive.
 struct Volume {
-    /// Its ID, or a network drive's address.
+    /// Its ID, or a network drive's or a cloud folder's address.
     let uuid: String
     let name: String
     let format: String
@@ -18,6 +18,17 @@ struct Volume {
     let url: URL
     /// Set for a network drive.
     let network: NetworkDrive?
+    /// Set for a cloud service's folder: a drive of its own, though it's on the Mac's disk.
+    var cloud: CloudDrive?
+}
+
+/// Where a film is, as far as the viewer cares.
+enum SourceKind: Equatable, Sendable {
+    case thisMac, drive, network, cloud
+
+    init(uuid: String, mount: String?, link: String?) {
+        self = uuid.hasPrefix("cloud:") ? .cloud : link != nil || uuid.contains("://") ? .network : mount == "/" ? .thisMac : .drive
+    }
 }
 
 extension Volume {
@@ -28,10 +39,18 @@ extension Volume {
                   url: network.url, network: network)
     }
 
+    init(cloud: CloudDrive) {
+        self.init(uuid: cloud.address, name: cloud.name, format: "cloud folder", capacity: 0, url: cloud.url, network: nil, cloud: cloud)
+    }
+
     init?(url: URL) {
         if let drive = NetworkDrive.holding(url.path) {
             guard drive.path == NetworkDrive.plain(url.path) else { return nil }
             self.init(network: drive)
+            return
+        }
+        if let cloud = CloudDrive.holding(url.path), cloud.path == NetworkDrive.plain(url.path) {
+            self.init(cloud: cloud)
             return
         }
         guard let v = try? url.resourceValues(forKeys: Set(Volume.keys)), let uuid = v.volumeUUIDString else { return nil }
@@ -39,23 +58,24 @@ extension Volume {
                   capacity: Int64(v.volumeTotalCapacity ?? 0), url: url.standardizedFileURL, network: nil)
     }
 
-    /// Every drive connected now. (Network drives are never asked: one may not answer.)
+    /// Every drive connected now, and the library's cloud folders. (Network drives are never asked: one may not answer.)
     static func all() -> [Volume] {
         // (Foundation's own list can be a moment behind: a drive just connected may not be on it.)
         let network = NetworkDrive.all(), paths = Set(network.map(\.path))
         let local = (FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: []) ?? [])
             .filter { !paths.contains(NetworkDrive.plain($0.path)) }
-        return local.compactMap(Volume.init(url:)) + network.map(Volume.init(network:))
+        return local.compactMap(Volume.init(url:)) + network.map(Volume.init(network:)) + CloudDrive.inUse().map(Volume.init(cloud:))
     }
 
     /// The drive holding `url`.
     static func containing(_ url: URL) -> Volume? {
         if let drive = NetworkDrive.holding(url.path) { return Volume(network: drive) }
+        if let cloud = CloudDrive.holding(url.path) { return Volume(cloud: cloud) }
         guard let volume = try? url.resourceValues(forKeys: [.volumeURLKey]).volume else { return nil }
         return Volume(url: volume)
     }
 
-    var isConnected: Bool { network?.isConnected ?? Volume.all().contains { $0.uuid == uuid } }
+    var isConnected: Bool { network?.isConnected ?? cloud?.isHere ?? Volume.all().contains { $0.uuid == uuid } }
 }
 
 /// Where an item can be played from, or what to tell the viewer.
@@ -89,6 +109,8 @@ final class Library {
     let store: Store
     /// What the library noticed, in plain words (the app would show these).
     private(set) var events: [String] = []
+    /// The viewer's NFO files that a cloud folder shows and doesn't have here: to be brought in, and read then.
+    private var notesAway = Set<String>()
     static var mediaExtensions: Set<String> { Episodes.videoExtensions }
 
     /// Whether `url` is a file, or a link to one. A folder or a pipe named like a film isn't one,
@@ -141,6 +163,9 @@ final class Library {
         if !(try store.rows("PRAGMA table_info(items)").contains { $0[1] as? String == "facts" }) {
             try store.exec("ALTER TABLE items ADD COLUMN facts TEXT; ALTER TABLE details ADD COLUMN extra TEXT")
         }
+        for row in try store.rows("SELECT mount FROM drives WHERE uuid LIKE 'cloud:%'") {
+            (row[0] as? String).flatMap(CloudDrive.holding).map(CloudDrive.use)
+        }
         // Films an earlier Tunnel followed into the Trash (put back, they're found again).
         for row in try store.rows("SELECT id, path FROM items WHERE missing_since IS NULL AND path LIKE '%.Trash%'") where Library.isInTrash(row[1] as! String) {
             try store.run("UPDATE items SET missing_since = ? WHERE id = ?", now, row[0] as! Int64)
@@ -175,6 +200,7 @@ final class Library {
     /// Records a mounted drive by its ID, noticing a new name. Returns its row id.
     @discardableResult
     func remember(_ volume: Volume) throws -> Int64 {
+        if let cloud = volume.cloud { CloudDrive.use(cloud) }
         defer { if let link = volume.network?.link { _ = try? store.run("UPDATE drives SET link = ? WHERE uuid = ?", link, volume.uuid) } }
         if let row = try store.rows("SELECT id, name FROM drives WHERE uuid = ?", volume.uuid).first {
             let id = row[0] as! Int64, old = row[1] as! String
@@ -189,7 +215,7 @@ final class Library {
         let id = try store.run("INSERT INTO drives (uuid, name, format, capacity, first_seen, last_seen, mount) VALUES (?, ?, ?, ?, ?, ?, ?)",
                                volume.uuid, volume.name, volume.format, volume.capacity, now, now, volume.url.path)
         try store.run("INSERT INTO drive_names (drive_id, name, since) VALUES (?, ?, ?)", id, volume.name, now)
-        note("New drive: '\(volume.name)' (\(volume.format), \(sizeText(volume.capacity))).")
+        note("New drive: '\(volume.name)' (\(volume.format)\(volume.capacity > 0 ? ", " + sizeText(volume.capacity) : "")).")
         return id
     }
 
@@ -211,6 +237,27 @@ final class Library {
                 known.insert(volume.uuid)
             }
             if known.contains(volume.uuid) { try remember(volume) }
+        }
+        try moveCloudFolders()
+    }
+
+    /// Before 1.6 a cloud service's folder counted as one on this Mac: it gets a drive of its own, and its
+    /// films keep their history.
+    private func moveCloudFolders() throws {
+        for row in try store.rows("SELECT f.id, f.path, f.drive_id FROM folders f JOIN drives d ON d.id = f.drive_id WHERE d.mount = '/'") {
+            let id = row[0] as! Int64, path = row[1] as! String, driveID = row[2] as! Int64
+            guard let cloud = CloudDrive.holding("/" + path) else { continue }
+            let root = String(cloud.path.dropFirst())
+            let inside = String(path.dropFirst(root.count)).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            try store.transaction {
+                let new = try remember(Volume(cloud: cloud))
+                guard try store.rows("SELECT id FROM folders WHERE drive_id = ? AND path = ?", new, inside).isEmpty else { return }
+                try store.run("UPDATE folders SET drive_id = ?, path = ? WHERE id = ?", new, inside, id)
+                try store.run("UPDATE OR IGNORE items SET drive_id = ?, path = substr(path, ?) WHERE drive_id = ? AND substr(path, 1, ?) = ?",
+                              new, Int64(root.count + 2), driveID, Int64(root.count + 1), root + "/")
+                note("The library's '\(inside)' is in \(cloud.name).")
+            }
+            if cloud.isHere { _ = try scan(folder: id) } // (where its pictures are is read again)
         }
     }
 
@@ -306,6 +353,7 @@ final class Library {
         try store.run("DELETE FROM scans WHERE folder_id IN (SELECT id FROM folders WHERE drive_id = ?)", driveID)
         try store.run("DELETE FROM folders WHERE drive_id = ?", driveID)
         try store.run("DELETE FROM drive_names WHERE drive_id = ?", driveID)
+        if let uuid = try store.rows("SELECT uuid FROM drives WHERE id = ?", driveID).first?[0] as? String { CloudDrive.forget(uuid) }
         try store.run("DELETE FROM drives WHERE id = ?", driveID)
         return ids
     }
@@ -371,6 +419,7 @@ final class Library {
             nextFile = { walker?.nextObject() as? URL }
         }
         let listings = LocalDetails.Listings()
+        defer { notesAway.formUnion(listings.away) }
         while let url = nextFile() {
             guard Library.mediaExtensions.contains(url.pathExtension.lowercased()), Library.isFile(url) else { continue }
             if unfinished.contains(relativePath(url, in: volume)) { continue }
@@ -378,7 +427,7 @@ final class Library {
             if volume.network != nil { NetworkReading.giveWay() } // the film playing comes first
             guard pausePerFile > 0 ? volume.isConnected : stillConnected() else { problem = "the drive was disconnected"; break }
             do {
-                let (id, change) = try file(url, on: volume, driveID: driveID)
+                let (id, change) = try CloudFile.leavingAway { try file(url, on: volume, driveID: driveID) }
                 seen.insert(id)
                 try keep(LocalDetails.read(for: url, isEpisode: EpisodeNumber.parse(url) != nil, in: listings), for: id, on: volume)
                 switch change {
@@ -450,11 +499,20 @@ final class Library {
     private func file(_ url: URL, on volume: Volume, driveID: Int64) throws -> (Int64, Change) {
         let inside = relativePath(url, in: volume)
         let size = Int64(try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0)
+        // (In a cloud folder, but not on this Mac: its name and size have to do.)
+        let away = CloudFile.isAway(url.path)
         if let row = try store.rows("SELECT id, size, missing_since FROM items WHERE drive_id = ? AND path = ?", driveID, inside).first {
             let id = row[0] as! Int64
             if row[1] as? Int64 == size {
                 try store.run("UPDATE items SET last_seen = ?, missing_since = NULL WHERE id = ?", now, id)
                 return (id, row[2] == nil ? .unchanged : .back)
+            }
+            if away {
+                try store.run("""
+                    UPDATE items SET size = ?, quick_hash = NULL, bookmark = ?, duration = NULL, streams = NULL, facts = NULL, last_seen = ?, missing_since = NULL
+                    WHERE id = ?
+                    """, size, bookmark(url), now, id)
+                return (id, .updated)
             }
             let hash = try quickHash(url, size: size)
             let probe = self.probe(url)
@@ -465,9 +523,11 @@ final class Library {
             try keepFacts(probe.facts, for: id)
             return (id, .updated)
         }
-        let hash = try quickHash(url, size: size)
-        // The same file elsewhere on this drive (moved or renamed): keep its history.
-        for row in try store.rows("SELECT id, path FROM items WHERE drive_id = ? AND size = ? AND quick_hash = ?", driveID, size, hash) {
+        let hash = away ? nil : try quickHash(url, size: size)
+        // The same file elsewhere on this drive (moved or renamed): keep its history. (Of one that's in
+        // the cloud only its size is known; no two films share one to the byte.)
+        for row in try store.rows("SELECT id, path FROM items WHERE drive_id = ? AND size = ? AND (? IS NULL OR quick_hash IS NULL OR quick_hash = ?)",
+                                  driveID, size, hash, hash) {
             let id = row[0] as! Int64, oldPath = row[1] as! String
             if oldPath == inside { return (id, .unchanged) } // the same name, its accents stored another way
             if !FileManager.default.fileExists(atPath: volume.url.appendingPathComponent(oldPath).path) {
@@ -475,12 +535,12 @@ final class Library {
                 return (id, .relinked)
             }
         }
-        let probe = self.probe(url)
+        let probe = away ? nil : self.probe(url)
         let id = try store.run("""
             INSERT INTO items (drive_id, path, size, quick_hash, bookmark, duration, streams, added, last_seen)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, driveID, inside, size, hash, bookmark(url), probe.duration, probe.streams, now, now)
-        try keepFacts(probe.facts, for: id)
+            """, driveID, inside, size, hash, bookmark(url), probe?.duration, probe?.streams, now, now)
+        if let probe { try keepFacts(probe.facts, for: id) }
         return (id, .added)
     }
 
@@ -519,18 +579,59 @@ final class Library {
     /// Looks at one file's picture and sound now: true when there's something new.
     func lookAtFacts(_ id: Int64) throws -> Bool {
         guard let row = try store.rows("SELECT facts FROM items WHERE id = ?", id).first, row[0] == nil,
-              case .ready(let url) = try locate(id) else { return false }
-        try keepFacts(probe(url).facts, for: id)
+              case .ready(let url) = try locate(id), !CloudFile.isAway(url.path) else { return false }
+        try keep(CloudFile.leavingAway { probe(url) }, for: id)
         return true
+    }
+
+    /// What a film's file holds: its length, its streams in a few words, its picture and sound.
+    struct Contents: Sendable {
+        var duration: Double?
+        var streams: String
+        var facts: FileFacts?
+    }
+
+    private func keep(_ contents: Contents, for id: Int64) throws {
+        try keepFacts(contents.facts, for: id)
+        try store.run("UPDATE items SET duration = coalesce(duration, ?), streams = coalesce(streams, ?) WHERE id = ?", contents.duration, contents.streams, id)
+    }
+
+    /// The viewer opened a film from the cloud: the player has read what the library left alone. True when that's new.
+    func learn(_ contents: Contents, of id: Int64) throws -> Bool {
+        guard let row = try store.rows("SELECT facts FROM items WHERE id = ?", id).first, row[0] == nil else { return false }
+        try keep(contents, for: id)
+        return true
+    }
+
+    /// The notes to bring in since this was last asked.
+    func takeNotesAway() -> [String] {
+        defer { notesAway = [] }
+        return notesAway.sorted()
+    }
+
+    /// Reads the folders these files are in again, and those inside them (a show's note is a folder above its seasons).
+    func lookBeside(_ files: [String]) throws {
+        let beside = Set(files.map { (NetworkDrive.plain($0) as NSString).deletingLastPathComponent })
+        for folder in try knownFolders() {
+            let places = Set(folder.files.keys.map { ($0 as NSString).deletingLastPathComponent }).filter { inside in
+                let place = folder.place(inside)
+                return beside.contains { $0 == place || place.hasPrefix($0 + "/") }
+            }
+            if !places.isEmpty { _ = try scan(folder: folder.id, only: places) }
+        }
     }
 
     /// The engine's view of a file: length, streams, and its picture and sound in words. A file it can't read is
     /// still listed.
-    private func probe(_ url: URL) -> (duration: Double?, streams: String, facts: FileFacts?) {
+    private func probe(_ url: URL) -> Contents {
         var handle: OpaquePointer?
         let rc = tn_demuxer_open(url.path, &handle)
-        guard rc == 0, let handle else { return (nil, "can't be read yet (\(engineErrorText(rc)))", nil) }
+        guard rc == 0, let handle else { return Contents(duration: nil, streams: "can't be read yet (\(engineErrorText(rc)))", facts: nil) }
         defer { tn_demuxer_close(handle) }
+        return Self.contents(of: handle)
+    }
+
+    static func contents(of handle: OpaquePointer) -> Contents {
         var kinds: [String] = []
         for index in 0..<tn_demuxer_stream_count(handle) {
             var info = TNStreamInfo()
@@ -542,7 +643,7 @@ final class Library {
             default: break
             }
         }
-        return (tn_demuxer_duration(handle), kinds.joined(separator: ", "), FileFacts(handle))
+        return Contents(duration: tn_demuxer_duration(handle), streams: kinds.joined(separator: ", "), facts: FileFacts(handle))
     }
 
     // MARK: Playing and showing
@@ -698,6 +799,10 @@ struct LibraryEntry: Identifiable, Equatable, Sendable {
     let size: Int64
     let connected: Bool
     let missing: Bool
+    /// What kind of place it's in.
+    let kind: SourceKind
+    /// In a cloud folder and not on this Mac: reading it would bring it down.
+    let isAway: Bool
     /// "video 3840x2160, audio 6 ch, subtitles", from the engine.
     let streams: String?
     // From the viewer's own NFO files and artwork.
@@ -740,8 +845,10 @@ struct DriveSummary: Identifiable, Equatable, Sendable {
     let connected: Bool
     let free: Int64?
     let capacity: Int64
-    let isThisMac: Bool
-    let isNetwork: Bool
+    let kind: SourceKind
+    var isThisMac: Bool { kind == .thisMac }
+    var isNetwork: Bool { kind == .network }
+    var isCloud: Bool { kind == .cloud }
     /// Where it's mounted, while it's connected.
     let url: URL?
     /// The folders added from it.
@@ -761,6 +868,12 @@ struct FolderSummary: Identifiable, Equatable, Sendable {
     /// Films and episodes from it in the library (not the ones the viewer removed).
     let count: Int
 
+    /// What to call a place the viewer chose: iCloud Drive's own folder has a name nobody knows.
+    static func name(of path: String) -> String {
+        if let cloud = CloudDrive.holding(path), cloud.path == NetworkDrive.plain(path) { return cloud.name }
+        return (path as NSString).lastPathComponent
+    }
+
     /// Whether an item at `path` inside the same drive comes from this folder.
     func holds(_ itemPath: String) -> Bool { path.isEmpty || itemPath.hasPrefix(path + "/") }
 }
@@ -778,7 +891,7 @@ extension Library {
         return try store.rows("""
             SELECT i.id, i.path, i.duration, i.added, i.missing_since, d.name, d.uuid, d.mount, i.streams,
                    t.title, t.year, t.plot, t.genres, t.certification, t.poster, t.backdrop, t.thumb, t.episode_title,
-                   t.show_title, t.show_plot, t.show_poster, t.show_backdrop, i.drive_id, i.size, i.facts, t.extra
+                   t.show_title, t.show_plot, t.show_poster, t.show_backdrop, i.drive_id, i.size, i.facts, t.extra, d.link
             FROM items i JOIN drives d ON d.id = i.drive_id LEFT JOIN details t ON t.item_id = i.id
             WHERE i.hidden = 0 ORDER BY i.added DESC, i.path
             """).map { r in
@@ -802,10 +915,12 @@ extension Library {
                 if let own = r[9] as? String { title = own }
                 if let year { detail = String(year) }
             }
+            let kind = SourceKind(uuid: r[6] as! String, mount: base, link: r[26] as? String)
             var entry = LibraryEntry(id: r[0] as! Int64, url: url, path: path, title: title, detail: detail, episode: episode,
                                 duration: r[2] as? Double, added: r[3] as? Double ?? 0, drive: r[5] as! String,
                                 driveID: r[22] as! Int64, size: r[23] as? Int64 ?? 0,
-                                connected: volume != nil, missing: r[4] != nil, streams: r[8] as? String,
+                                connected: volume != nil, missing: r[4] != nil, kind: kind,
+                                isAway: volume != nil && [.cloud, .thisMac].contains(kind) && CloudFile.isAwayHere(url.path), streams: r[8] as? String,
                                 plot: r[11] as? String, year: year.map(Int.init) ?? (episode == nil ? name.year : nil),
                                 genres: (r[12] as? String)?.components(separatedBy: "\n") ?? [], certification: r[13] as? String,
                                 poster: file(r[14]), backdrop: file(r[15]), thumb: file(r[16]),
@@ -1013,10 +1128,11 @@ extension Library {
 
     func drives() throws -> [DriveSummary] {
         let mounted = Dictionary(Volume.all().map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
-        return try store.rows("SELECT id, uuid, name, capacity, link FROM drives ORDER BY name").map { r in
+        return try store.rows("SELECT id, uuid, name, capacity, link, mount FROM drives ORDER BY name").map { r in
             let id = r[0] as! Int64, name = r[2] as! String
             let volume = mounted[r[1] as! String]
-            let free = volume?.network?.free ?? volume.flatMap { try? $0.url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage }
+            let kind = SourceKind(uuid: r[1] as! String, mount: volume?.url.path ?? r[5] as? String, link: r[4] as? String)
+            let free = kind == .cloud ? nil : volume?.network?.free ?? volume.flatMap { try? $0.url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage }
             let folders = try store.rows("SELECT id, path FROM folders WHERE drive_id = ? ORDER BY path", id).map { row in
                 let folderID = row[0] as! Int64, path = row[1] as! String
                 let count = try store.rows("""
@@ -1027,7 +1143,7 @@ extension Library {
                                      url: volume.map { path.isEmpty ? $0.url : $0.url.appending(path: path, directoryHint: .isDirectory) }, count: Int(count))
             }
             return DriveSummary(id: id, name: name, connected: volume != nil, free: free, capacity: r[3] as? Int64 ?? 0,
-                                isThisMac: volume?.url.path == "/", isNetwork: r[4] != nil || (r[1] as! String).contains("://"), url: volume?.url, folders: folders)
+                                kind: kind, url: volume?.url, folders: folders)
         }
     }
 }

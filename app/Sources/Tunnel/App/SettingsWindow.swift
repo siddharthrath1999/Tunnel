@@ -331,7 +331,7 @@ private struct FolderRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: folder.path.isEmpty ? (drive.isThisMac ? "internaldrive" : "externaldrive") : "folder")
+            Image(systemName: drive.isCloud ? drive.symbol : folder.path.isEmpty ? (drive.isThisMac ? "internaldrive" : "externaldrive") : "folder")
                 .font(.system(size: 17))
                 .foregroundStyle(.secondary)
                 .frame(width: 22)
@@ -368,6 +368,7 @@ private struct FolderRow: View {
     private var place: String {
         if drive.isThisMac { return "On this Mac · " + (folder.url?.path ?? "/" + folder.path) }
         let inside = folder.path.isEmpty ? "the whole drive" : folder.path
+        if drive.isCloud { return drive.connected ? "In \(drive.name) · \(inside)" : "In \(drive.name) · \(drive.notHere) · \(inside)" }
         return drive.connected ? "On “\(drive.name)” · \(inside)" : "On “\(drive.name)”, not connected · \(inside)"
     }
 }

@@ -13,6 +13,8 @@ enum PlayerError: Error, CustomStringConvertible {
     case coreMedia(String, OSStatus)
     /// The network drive it's on, by name.
     case notAnswering(String)
+    /// The cloud service whose folder it's in, by name.
+    case cloudNotAnswering(String)
 
     var description: String {
         switch self {
@@ -20,7 +22,7 @@ enum PlayerError: Error, CustomStringConvertible {
         case .unsupported(let what): return "unsupported \(what)"
         case .unplayable(let formats): return "nothing in it can play yet (\(formats.joined(separator: ", ")))"
         case .coreMedia(let call, let status): return "\(call) failed (\(status))"
-        case .notAnswering(let drive): return "“\(drive)” isn't answering"
+        case .notAnswering(let drive), .cloudNotAnswering(let drive): return "“\(drive)” isn't answering"
         }
     }
 
@@ -44,6 +46,8 @@ enum PlayerError: Error, CustomStringConvertible {
                 : "Tunnel can't play \(formats.formatted(.list(type: .and))) yet, and there's nothing else in it to play."
         case .notAnswering(let drive):
             return "“\(drive)” isn't answering. Check that it's switched on, and that this Mac is on the same network, then try again."
+        case .cloudNotAnswering(let service):
+            return "\(service) isn't answering. Check that it's open, and that this Mac is online, then try again."
         case .coreMedia: return "macOS couldn't set up playback for it (\(description))."
         }
     }

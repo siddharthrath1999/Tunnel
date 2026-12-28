@@ -56,6 +56,7 @@ struct PauseScreen: View {
                 LinearGradient(stops: [.init(color: .black.opacity(0.88), location: 0), .init(color: .black.opacity(0.74), location: 0.42),
                                        .init(color: .black.opacity(0.34), location: 0.78), .init(color: .black.opacity(0.26), location: 1)],
                                startPoint: .leading, endPoint: .trailing)
+                    .padding(.top, -window.safeAreaInsets.top) // up to the window's very edge, under its title bar
                 VStack(alignment: .leading, spacing: 0) {
                     words(story, size: size, roomy: roomy)
                     if roomy, !story.cast.isEmpty { Cast(story: story, size: size).padding(.top, 30 * size).modifier(Arrives(shown: shown, order: 3)) }

@@ -104,7 +104,8 @@ private struct GlassBarControls: View {
     @Bindable var model: PlayerModel
     let active: Bool
     /// The bar's width. In a small window the timeline comes first: the speed button goes, then
-    /// picture in picture's (the menu bar and the keys still have both).
+    /// picture in picture's, then the two that skip (the menu bar and the keys still have them all),
+    /// and in the smallest the time left, which "Ends at" says too.
     @State private var width: CGFloat = 1040
 
     var body: some View {
@@ -117,11 +118,11 @@ private struct GlassBarControls: View {
                     EndsAtLabel(model: model, showsSpeed: width < WindowButtons.speedNeeds)
                 }
                 HStack(spacing: 4) {
-                    PlaybackButtons(model: model)
+                    PlaybackButtons(model: model, skips: width >= 600)
                     ElapsedLabel(model: model)
                     Scrubber(model: model, bubbleLift: 30)
                         .padding(.horizontal, 10)
-                    RemainingLabel(model: model)
+                    if width >= 470 { RemainingLabel(model: model) }
                     VolumeControl(model: model, active: active)
                     WindowButtons(model: model, barWidth: width)
                 }
@@ -207,16 +208,19 @@ private struct RemainingLabel: View {
 
 private struct PlaybackButtons: View {
     @Bindable var model: PlayerModel
+    let skips: Bool
 
     var body: some View {
         ControlButton(symbol: model.isPlaying ? "pause.fill" : "play.fill", label: model.isPlaying ? "Pause" : "Play",
                       size: 30, diameter: 58) { model.togglePlay(from: "the play button") }
-        let seconds = Int(model.skipSeconds)
-        ControlButton(symbol: "gobackward.\(seconds)", label: "Back \(seconds) seconds", size: 26, diameter: 52, spin: .counterClockwise) {
-            model.skip(-model.skipSeconds)
-        }
-        ControlButton(symbol: "goforward.\(seconds)", label: "Forward \(seconds) seconds", size: 26, diameter: 52, spin: .clockwise) {
-            model.skip(model.skipSeconds)
+        if skips {
+            let seconds = Int(model.skipSeconds)
+            ControlButton(symbol: "gobackward.\(seconds)", label: "Back \(seconds) seconds", size: 26, diameter: 52, spin: .counterClockwise) {
+                model.skip(-model.skipSeconds)
+            }
+            ControlButton(symbol: "goforward.\(seconds)", label: "Forward \(seconds) seconds", size: 26, diameter: 52, spin: .clockwise) {
+                model.skip(model.skipSeconds)
+            }
         }
     }
 }
@@ -369,7 +373,7 @@ private struct EndScreen: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.62)
+            Color.black.opacity(0.62).ignoresSafeArea() // up to the window's very edge
             VStack(spacing: 10) {
                 Text(model.title).font(.system(size: 36, weight: .bold))
                 if let detail = model.detail {

@@ -53,6 +53,7 @@ struct OpeningCard: View {
     var body: some View {
         GeometryReader { window in
             let size = min(1.2, max(0.6, window.size.height / 860)) // a small window's card is small
+            let bar = window.safeAreaInsets.top // the window's title bar
             HStack(spacing: 0) {
                 RoundedRectangle(cornerRadius: 3 * size)
                     .fill(LinearGradient(colors: [.lamp, Color(rgb: 0xFF6B2C)], startPoint: .top, endPoint: .bottom))
@@ -85,11 +86,12 @@ struct OpeningCard: View {
             .accessibilityLabel(facts.lines.joined(separator: ". "))
             .accessibilityHidden(!shown)
             .padding(.leading, max(26, window.size.width * 0.034))
-            .padding(.top, max(46, window.size.height * 0.075)) // clear of the window's buttons
+            .padding(.top, max(46, (window.size.height + bar) * 0.075) - bar) // clear of the window's buttons
             .background(alignment: .topLeading) {
                 // A soft darkness, so it reads over a bright picture.
                 RadialGradient(colors: [.black.opacity(0.62), .black.opacity(0.3), .clear], center: .topLeading, startRadius: 0, endRadius: 620 * size)
                     .frame(width: 760 * size, height: 620 * size)
+                    .offset(y: -bar) // from the window's very corner
                     .opacity(shown ? 1 : 0)
                     .animation(.easeInOut(duration: 0.6), value: shown)
             }

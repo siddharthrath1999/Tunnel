@@ -10,6 +10,18 @@ import AppKit
 import SwiftUI
 
 extension SelfTest {
+    /// How dark the player makes the picture at the window's very top left and top right, under its title bar (0: not at all).
+    private static func shade(_ player: PlayerWindowController) -> (left: Double, right: Double, inset: Double) {
+        guard let overlay = player.window?.contentView?.subviews.compactMap({ $0 as? OverlayHostingView<PlayerOverlay> }).first else { return (-1, -1, 0) }
+        func dark(_ x: Double) -> Double {
+            let spot = NSRect(x: x, y: overlay.isFlipped ? 3 : overlay.bounds.height - 7, width: 4, height: 4)
+            guard let bitmap = overlay.bitmapImageRepForCachingDisplay(in: spot) else { return -1 }
+            overlay.cacheDisplay(in: spot, to: bitmap)
+            return (bitmap.colorAt(x: 2, y: 2)?.alphaComponent).map(Double.init) ?? -1
+        }
+        return (dark(20), dark(overlay.bounds.width - 40), overlay.safeAreaInsets.top)
+    }
+
     static func probeOpening(_ player: PlayerWindowController) async {
         let model = player.model
         guard let delegate = NSApp.delegate as? AppDelegate else { return finish() }
@@ -29,6 +41,7 @@ extension SelfTest {
             }
             return count
         }
+        var edge = (left: 0.0, right: 0.0, inset: 0.0)
         /// Waits for the card: how long until it came (nil: it didn't), and how long it stayed.
         func watch(_ player: PlayerWindowController, for seconds: Double) async -> (came: Double, stayed: Double, lines: [String], amber: Int)? {
             let model = player.model
@@ -39,6 +52,7 @@ extension SelfTest {
             // (AppKit's own picture of the overlay leaves parts out while "Carrying on from…" shows its glass; on screen both are there.)
             if model.resumedFrom != nil { model.dismissResume(); await pause(1) }
             let seen = amber(player)
+            edge = shade(player)
             while model.showsOpeningCard, Date().timeIntervalSince(came) < 12 { await pause(0.05) }
             return (came.timeIntervalSince(started), Date().timeIntervalSince(came), lines, seen)
         }
@@ -49,6 +63,7 @@ extension SelfTest {
         // Opened by itself, with nothing in the library: its name still says the year.
         let bare = await watch(player, for: 6)
         check(bare?.lines == ["2026"] && (bare?.amber ?? 0) > 40 && (5.5...8).contains(bare?.stayed ?? 0), "a film the library doesn't know: \(told(bare))")
+        check(edge.left > 0.35, String(format: "its soft darkness reaches the window's top edge (%.2f there, %.0f points of title bar)", edge.left, edge.inset))
         await pause(1.2)
         check(amber(player) == 0 && model.openingFacts == nil, "then it's gone (\(amber(player)) amber pixels)")
         model.togglePlay()
@@ -152,6 +167,9 @@ extension SelfTest {
         check((5.5...7.5).contains(came), String(format: "%.1f s after a pause it comes", came))
         await pause(0.5)
         check(!player.model.controlsVisible, "and the controls make way")
+        await pause(0.7)
+        let edge = shade(player)
+        check(edge.left > 0.6 && edge.right > 0.15, String(format: "the picture is dimmed up to the window's top edge (%.2f, %.2f; %.0f points of title bar)", edge.left, edge.right, edge.inset))
         player.model.touch()
         check(!player.model.showPauseScreen && player.model.controlsVisible, "a touch brings them back")
         let again = await comes(within: 9)
@@ -162,7 +180,34 @@ extension SelfTest {
         await pause(2)
         check(player.model.story?.episode == "S1 · E2" && player.model.story?.plot?.isEmpty == false, "the next episode has its own: \(told())")
         for folder in folders { _ = try? library.removeFolder(folder) }
+
+        // The controls fit every window: nothing white in its outermost 16 points, where a bar too wide for it would be cut off.
+        if let window = player.window {
+            var cut: [Int] = []
+            for width in [480.0, 520, 566, 640, 760, 1000] {
+                window.setContentSize(NSSize(width: width, height: width * 9 / 16))
+                player.model.touch()
+                await pause(0.6)
+                if edges(player) > 0 { cut.append(Int(width)) }
+            }
+            check(cut.isEmpty, "the controls fit in windows from 480 points wide\(cut.isEmpty ? "" : ", but not in \(cut)")")
+        }
         finish()
+    }
+
+    /// How many white pixels the player's controls have in the window's outermost 16 points, left and right.
+    private static func edges(_ player: PlayerWindowController) -> Int {
+        guard let overlay = player.window?.contentView?.subviews.compactMap({ $0 as? OverlayHostingView<PlayerOverlay> }).first else { return -1 }
+        return [0, overlay.bounds.width - 16].reduce(0) { sum, x in
+            let strip = NSRect(x: x, y: 40, width: 16, height: overlay.bounds.height - 40)
+            guard let bitmap = overlay.bitmapImageRepForCachingDisplay(in: strip) else { return sum }
+            overlay.cacheDisplay(in: strip, to: bitmap)
+            var count = 0
+            for y in 0..<bitmap.pixelsHigh {
+                for x in 0..<bitmap.pixelsWide where (bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB)).map({ $0.alphaComponent > 0.7 && $0.greenComponent > 0.7 }) == true { count += 1 }
+            }
+            return sum + count
+        }
     }
 
     static func probeSubtitleLook(_ player: PlayerWindowController) async {

@@ -67,6 +67,21 @@ enum CloudTest {
                 }
             }
             check(CloudFile.isAway(film.url.path) && here(film.url).bytes == before, "looked at for a while, nothing of it came down: \(amount(film.url))")
+            // With a yes, a page that's opened gets its preview from small pieces (D113), over the real network.
+            // (TUNNEL_PREVIEW_SHORTEST=60 for the short films a test folder may hold.)
+            if brings == .pieces, let looked = model.films.filter(\.isAway).min(by: { here($0.url).bytes < here($1.url).bytes }) {
+                Preferences.shared.cloudPreviews = nil
+                model.open(.film(looked.id))
+                await NetworkTest.pause(3)
+                let untouched = here(looked.url).bytes
+                check(model.previews.asksAboutCloud(looked) && model.previews.making == nil, "\(looked.title)'s page asks about previews, and waits: \(amount(looked.url))")
+                let opened = Date()
+                model.previews.answerAboutCloud(true, for: looked)
+                await NetworkTest.expect("after a yes, the page has its preview", within: 90) { model.previewClip(looked) != nil }
+                print(String(format: "self-test: in %.1f s, %.1f MB fetched: ", Date().timeIntervalSince(opened), Double(here(looked.url).bytes - untouched) / 1e6) + model.previews.work.lastReport)
+                Preferences.shared.cloudPreviews = false
+                model.choose(.films)
+            }
             model.play(film)
             if brings == .wholeFilms { // the small window says how far the film is
                 var said: [Double] = [], opening = Date()
@@ -147,6 +162,59 @@ enum CloudTest {
         SelfTest.check(filmsRead().isEmpty, "without reading any of the films: \(filmsRead())")
         ViewerMemory.forgetAllPlaces()
         await withCheckedContinuation { done in model.reload { done.resume() } }
+        model.choose(.films)
+    }
+
+    // MARK: Previews (D113)
+
+    private static let long = "Tears of Steel (2012).mp4"
+
+    /// Nothing is fetched for a preview before the viewer says yes, and "No Thanks" is taken for an answer.
+    private static func question(_ controller: LibraryWindowController, _ picture: (NSWindow?, String) async -> Void) async {
+        let model = controller.model, prefs = Preferences.shared
+        guard let window = controller.window, let film = model.entries.first(where: { $0.url.lastPathComponent == long }) else { return SelfTest.check(false, "the long film is there") }
+        PosterTest.speak()
+        prefs.cloudPreviews = nil
+        func button(_ label: String) -> MouseTest.Thing? { MouseTest.things(in: window).first { $0.label == label } }
+        model.open(.film(film.id))
+        await NetworkTest.pause(3)
+        await picture(window, "question")
+        SelfTest.check(button("Show Previews") != nil && button("No Thanks") != nil, "its page asks about previews of films in the cloud, once")
+        SelfTest.check(filmsRead().isEmpty && model.previews.making == nil, "and reads nothing until there's an answer: \(filmsRead())")
+        if let no = button("No Thanks") { await MouseTest.click(NSPoint(x: no.frame.midX, y: no.frame.midY), in: window) }
+        await NetworkTest.pause(2)
+        SelfTest.check(prefs.cloudPreviews == false && button("Show Previews") == nil && !model.previews.asksAboutCloud(film), "“No Thanks” is kept, and the question is gone")
+        SelfTest.check(filmsRead().isEmpty && model.previews.kept[film.id] == nil, "nothing was read: \(filmsRead())")
+        model.back()
+    }
+
+    /// After a yes, only the film being looked at is read, and only pieces of it.
+    private static func afterYes(_ controller: LibraryWindowController) async {
+        let model = controller.model, previews = model.previews, prefs = Preferences.shared
+        func film() -> LibraryEntry? { model.entries.first { $0.url.lastPathComponent == long } }
+        guard let first = film() else { return }
+        prefs.cloudPreviews = true
+        model.choose(.films)
+        await NetworkTest.pause(3)
+        SelfTest.check(filmsRead().isEmpty, "a yes alone fetches nothing: \(filmsRead())")
+        model.open(.film(first.id))
+        await NetworkTest.expect("a film whose page is open gets its preview", within: 45) { film().map { model.previewClip($0) != nil } == true }
+        SelfTest.check(filmsRead() == [long], "no other film was read: \(filmsRead())")
+        print("self-test: \(previews.work.lastReport)")
+        await NetworkTest.expect("and what was read says how good the film is", within: 5) { film()?.facts != nil && film()?.duration ?? 0 > 700 }
+        previews.forget([first.id])
+        prefs.cloudPreviews = false
+        model.choose(.films)
+    }
+
+    /// With a no, one that was played gets a preview from what that left on this Mac: of what the viewer has seen.
+    private static func afterPlaying(_ controller: LibraryWindowController) async {
+        let model = controller.model
+        guard let film = model.entries.first(where: { $0.url.lastPathComponent == long }), let place = model.progress(film).map({ $0 * (film.duration ?? 0) }) else { return SelfTest.check(false, "the long film was begun") }
+        model.open(.film(film.id))
+        await NetworkTest.expect("one that was played gets its preview from what's here already, with nothing fetched", within: 45) { model.previewClip(film) != nil }
+        let scenes = model.previews.kept[film.id]?.preview.scenes ?? []
+        SelfTest.check(scenes.count >= 2 && scenes.filter { $0.until > place }.isEmpty && !model.previews.asksAboutCloud(film), "of what the viewer has seen (\(scenes.count) scenes before \(Int(place)) s)")
         model.choose(.films)
     }
 
@@ -238,6 +306,7 @@ enum CloudTest {
                 let art = await model.pictures.art("\(orchard.id)", from: orchard.poster, longestSide: 400)
                 check(art != nil, "its poster came in too")
             }
+            await question(controller, picture)
             await cards(controller, picture)
             check(filmsRead().isEmpty, "Tunnel read none of the films by itself: \(filmsRead())")
             try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).forEach { if $0.pathExtension == "mkv" { print("self-test: \($0.lastPathComponent) read: \(wasRead($0))") } }
@@ -261,6 +330,8 @@ enum CloudTest {
             setAway(near, false)
             model.refresh()
             await NetworkTest.expect("a film that has come to this Mac is looked at like any other", within: 20) { entry("Long Way Home (2024).mp4").map { $0.duration != nil && !$0.isAway } == true }
+
+            await afterYes(controller)
 
             // Playing one that hasn't.
             guard let film = entry("Tears of Steel (2012).mp4") else { check(false, "the long film is there"); return SelfTest.finish() }
@@ -305,6 +376,8 @@ enum CloudTest {
             check(model.activity == nil, "nothing is waited for any more")
             await pause(1)
             players().forEach { $0.close() }
+            await pause(1)
+            await afterPlaying(controller)
 
             // A library from before 1.6 has such a folder on the Mac's own disk.
             let before = Dictionary(uniqueKeysWithValues: model.entries.filter { $0.kind == .cloud }.map { ($0.id, $0.url.path) })

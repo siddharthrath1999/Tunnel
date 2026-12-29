@@ -2,6 +2,26 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D113 · More tags in plain words, and previews for films in the cloud
+30 Dec 2026 · App, for 1.9, part 4, the last of the library. The owner agreed to tags in plain words without logos, and to previews that ask once before anything is fetched.
+
+**Tags**
+
+- **On a film's and a show's page, one short row under the facts,** never on the artwork: 4K, Dolby Vision, Dolby Atmos, "Subtitles in 6 languages", Audio description, Subtitles for the deaf, and which version it is ("Director’s cut", "Extended version", "IMAX"). A lone "1080p" isn't shown: the details below say it.
+- **What a track is for** comes from the mark in the file, or from the track's own name in several languages (`Playback/TrackMarks.swift`). The details say it in full ("Audio description in English · Commentary"), and the Quality filter has both.
+- **Spatial Audio isn't a tag:** it's what the Mac and headphones do with any surround sound, not something a file has.
+- What older versions learned about files is read again once, only for files on this Mac or a drive.
+
+**Films in the cloud**
+
+- **Asked once, on the first such film's page,** with the usual size: "Show Previews" or "No Thanks". Settings > Library has the answer after that.
+- **After a yes, small pieces are fetched,** only for the film the viewer is looking at, never ahead of time, beside a playing film, over a phone's hotspot or in Low Data Mode, and never more than about 120 MB. Seventeen real films needed 6 to 66 MB of reading; Google Drive brought about twice what was read.
+- **Only from Google Drive and Dropbox,** which hand over the parts that are read. OneDrive brings the whole film, and others are untried: there a preview is made once a film was played, from what that left on this Mac. So it is after a no, with nothing fetched. Films on servers have none.
+- **The artwork drifts a little closer** where there's no preview to play, once, and not with Reduce Motion.
+- **Episodes in the cloud or on a server get TMDB's picture** until they have one of their own, under the same switch as the rest of TMDB.
+
+**Checked:** the pretend cloud (67 checks: nothing is read before a yes or after a no), the real Google Drive test folder (a preview 5.8 s after the yes, 4.3 MB fetched), a real Dropbox film with nothing fetched, tags and tracks on films made for it, episode pictures with a stand-in for TMDB, every page's layout in four window sizes, lists, shelves, cards, previews and the library by mouse. Not yet: the question in the smallest window looked at, the drift's cost on the processor measured, episode pictures from the real TMDB, the library by keyboard in front, VoiceOver by ear, and the owner's own library.
+
 ### D112 · My List, Genres, and rows Home thinks of
 30 Dec 2026 · App, for 1.9, part 3. The owner chose My List as the only thing saved by hand, and Genres in the sidebar (D110); this is how they work.
 

@@ -285,13 +285,13 @@ private struct LiveCard: View {
     }
 
     private func content(_ tone: ArtTone) -> some View {
-        let art = Backdrop.art(for: entry), playing = playing, progress = model.progress(playing), tags = playing.tags
+        let art = Backdrop.art(for: entry), playing = playing, progress = model.progress(playing), tags = playing.fewTags
         return VStack(alignment: .leading, spacing: 0) {
             // The picture does what the card under it does: a title's opens its page, one of Continue Watching carries on.
             Button { if card.kind == .still { play(.resume) } else { openPage() } } label: {
                 Color.clear.aspectRatio(16 / 9, contentMode: .fit)
                     .overlay {
-                        Backdrop(model: model, entry: entry, key: art.key, source: art.source)
+                        Backdrop(model: model, entry: entry, key: art.key, source: art.source).modifier(Drift(model: model, entry: model.previewed(playing), rest: 0.6))
                         PreviewView(model: model, entry: model.previewed(playing), isPlaying: $plays, isAway: false, rest: 0.3, byPointer: true)
                     }
                     .overlay { tone.card.mask(LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white.opacity(0.62), location: 0.16), .init(color: .clear, location: 0.58)], startPoint: .bottom, endPoint: .top)) }

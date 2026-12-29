@@ -31,6 +31,19 @@ enum TitleTest {
         SelfTest.check(several.soundText == "English (Dolby Atmos), French (Stereo), Stereo" && several.subtitleText == "English, Spanish, Unnamed",
                        "each language once, by its fullest track: \(several.soundText ?? "") / \(several.subtitleText ?? "")")
 
+        // What tracks are for (D113), whether the file marks it or only their names say so.
+        if let marked = facts("choices/Marked Tracks (2023) Director's Cut.mkv"), let named = facts("choices/Named Tracks (2023).mkv") {
+            SelfTest.check(marked.isDescribed && marked.hasCommentary && marked.isForDeaf && named.isDescribed && named.hasCommentary && named.isForDeaf, "audio description, a commentary and subtitles for the deaf are known, by marks and by names")
+            SelfTest.check(marked.soundText == "English (Mono), French (Mono) · Audio description in English · Commentary" && marked.subtitleText == "English, French (only for lines in other languages) · For the deaf and hard of hearing",
+                           "in words: \(marked.soundText ?? "nothing") / \(marked.subtitleText ?? "nothing")")
+            SelfTest.check(marked.languageTag == "Sound in 2 languages" && marked.subtitleTag == "English subtitles" && named.languageTag == nil && named.soundTag == nil, "\(marked.languageTag ?? "nothing"), \(marked.subtitleTag ?? "nothing")")
+        } else { SelfTest.check(false, "scripts/make-track-clips.sh made its films") }
+        for (name, described, commentary, deaf) in [("English AD", true, false, false), ("Descriptive Audio", true, false, false), ("Audiodescription", true, false, false), ("Commentary with the director", false, true, false),
+                                                    ("Commentaire", false, true, false), ("English SDH", false, false, true), ("CC", false, false, true), ("Radio play", false, false, false), ("Adagio", false, false, false)] {
+            let name = name.lowercased()
+            SelfTest.check(TrackMarks.isDescribed(name) == described && TrackMarks.isCommentary(name) == commentary && TrackMarks.isForDeaf(name) == deaf, "a track named “\(name)”")
+        }
+
         // 2. An NFO file, as Kodi and others write them.
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tunnel-titles-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -90,6 +103,11 @@ enum TitleTest {
             _ = try waiting.map { try now.lookAtFacts($0) }
             let looked = try now.entries().first?.facts?.sounds.first?.text, left = try now.withoutFacts()
             SelfTest.check(looked == "Dolby Digital Plus 5.1" && left.isEmpty, "and learns what its files hold (\(looked ?? "nothing")), once")
+            // One from 1.4 to 1.8 knew less about them.
+            try now.store.run(#"UPDATE items SET facts = '{"version":1,"sounds":[],"subtitles":[]}'"#)
+            let older = try now.withoutFacts()
+            _ = try older.map { try now.lookAtFacts($0) }
+            SelfTest.check(try older == waiting && now.withoutFacts().isEmpty && now.entries().first?.facts?.version == FileFacts.version, "what an older Tunnel learned is read again, once")
         } catch { SelfTest.check(false, "a library from Tunnel 1.3: \(error)") }
         SelfTest.finish()
     }

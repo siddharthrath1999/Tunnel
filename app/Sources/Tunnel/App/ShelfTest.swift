@@ -100,12 +100,14 @@ enum ShelfTest {
         // Thousands of titles don't hold Home up.
         let many = (0..<5000).map { ListedTitle(film: film(Int64($0), "Film \($0)", [genres[$0 % 5], genres[$0 / 5 % 5]], year: 1950 + $0 % 75, by: "Director \($0 % 900)", with: (0..<8).map { "Actor \($0)" })) }
         let finished = Dictionary(uniqueKeysWithValues: (0..<400).map { (Int64($0), now - Double($0) * day) })
-        var began = Date()
+        // (Its own work alone: other checks may be running beside this one.)
+        func worked() -> Double { Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1e9 }
+        var began = worked()
         let shown = Suggestions.rows(many.map { Suggestions.Title($0, finished: finished) }, onShow: [], day: 5, now: now)
-        let took = Date().timeIntervalSince(began)
-        began = Date()
+        let took = worked() - began
+        began = worked()
         _ = GenreShelf.all(in: many)
-        let sorted = Date().timeIntervalSince(began)
+        let sorted = worked() - began
         check(!shown.isEmpty && took < 0.25 && sorted < 0.15, String(format: "5,000 films: %.0f ms for Home's rows, %.0f ms for the genres", took * 1000, sorted * 1000))
     }
 

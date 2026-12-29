@@ -2,6 +2,7 @@
 // the Mac, and keeping them within bounds. PreviewMaker makes one; PreviewView plays it.
 import AppKit
 import IOKit.ps
+import Network
 import Observation
 
 /// The one preview being made. Its film's file can be let go of from any thread.
@@ -9,10 +10,13 @@ final class PreviewWork: @unchecked Sendable {
     private let lock = NSLock()
     private var current: (maker: PreviewMaker, path: String)?
     private let queue = DispatchQueue(label: "app.tunnel.previews", qos: .utility)
+    private var report = ""
+    /// For the self-test: what the last one was made of.
+    var lastReport: String { lock.withLock { report } }
 
     /// `gently`: whatever else reads the drive goes first.
-    func start(_ path: String, duration: Double, at output: URL, gently: Bool, done: @escaping @Sendable (Preview?) -> Void) {
-        let maker = PreviewMaker(path: path, duration: duration)
+    func start(_ path: String, duration: Double, reading: PreviewMaker.Reading, at output: URL, gently: Bool, done: @escaping @Sendable (Preview?, Library.Contents?) -> Void) {
+        let maker = PreviewMaker(path: path, duration: duration, reading: reading)
         lock.withLock { current = (maker, path) }
         queue.async { [self] in
             if gently { setiopolicy_np(IOPOL_TYPE_DISK, IOPOL_SCOPE_THREAD, IOPOL_THROTTLE) }
@@ -20,8 +24,11 @@ final class PreviewWork: @unchecked Sendable {
             try? FileManager.default.createDirectory(at: output.deletingLastPathComponent(), withIntermediateDirectories: true)
             let preview = maker.make(at: output)
             if !maker.report.isEmpty { Trace.note("preview: \(URL(fileURLWithPath: path).lastPathComponent): \(maker.report)") }
-            lock.withLock { if current?.maker === maker { current = nil } }
-            done(preview)
+            lock.withLock {
+                if current?.maker === maker { current = nil }
+                report = maker.report
+            }
+            done(preview, maker.contents)
         }
     }
 
@@ -68,11 +75,23 @@ final class Previews {
     @ObservationIgnored let work = PreviewWork()
     /// The titles that would get one while there's nothing else to do, the first ones first.
     @ObservationIgnored var candidates: () -> [LibraryEntry] = { [] }
+    /// The viewer stopped partway through it.
+    @ObservationIgnored var isUnderWay: (LibraryEntry) -> Bool = { _ in false }
+    /// Reading one from the cloud said what's in it.
+    @ObservationIgnored var learned: (Library.Contents, LibraryEntry) -> Void = { _, _ in }
     @ObservationIgnored private var wanted: LibraryEntry?
     @ObservationIgnored private var wantedNext: LibraryEntry?
     @ObservationIgnored private(set) var making: Int64?
     /// Nobody asked for the one being made.
     @ObservationIgnored private var makingAhead = false
+    /// The one being made brings pieces of its film down.
+    @ObservationIgnored private(set) var isFetching = false
+    /// How much of a film in the cloud was on this Mac when it didn't do for a preview: it's tried again with more.
+    @ObservationIgnored private var tooLittle: [Int64: Int64] = [:]
+    /// Tells whether the Mac is online over a connection that may be used freely; nil until it's known. Made only once
+    /// it's needed.
+    @ObservationIgnored private var network: NWPathMonitor?
+    @ObservationIgnored private var networkIsFree: Bool?
     /// Counts them, so that one stopped to be forgotten isn't taken for the next of the same film.
     @ObservationIgnored private var run = 0
     /// Films that gave none (this time the app runs), and those stopped midway a few times.
@@ -86,6 +105,8 @@ final class Previews {
     nonisolated static let most = 1_000_000_000, mostAhead = 800_000_000
     /// None is made when the Mac's disk has less room than this.
     nonisolated static let roomLeft: Int64 = 5_000_000_000
+    /// The most that's fetched of a film in the cloud, and how much of one has to be here for one without fetching.
+    nonisolated static let mostFetched = 120_000_000, leastHere: Int64 = 15_000_000
 
     nonisolated static let folder = CardPictures.folder.deletingLastPathComponent()
         .appendingPathComponent(CardPictures.folder.lastPathComponent.replacingOccurrences(of: "Pictures", with: "Previews"), isDirectory: true)
@@ -156,7 +177,7 @@ final class Previews {
     /// only when its own page is opened, not for Home's banner or an opened poster.
     /// One the pointer only rests on (`byPointer`) waits for the page's own.
     func want(_ entry: LibraryEntry, onHome: Bool = false, byPointer: Bool = false) {
-        guard Preferences.shared.previews, canMake(entry), !onHome || NetworkDrive.holding(entry.url.path) == nil else { return }
+        guard Preferences.shared.previews, reading(entry, isWanted: true) != nil, !onHome || NetworkDrive.holding(entry.url.path) == nil else { return }
         if byPointer, wanted != nil || (making != nil && !makingAhead) {
             wantedNext = entry
             return
@@ -166,8 +187,53 @@ final class Previews {
         goOn(after: 0)
     }
 
-    private func canMake(_ entry: LibraryEntry) -> Bool {
-        entry.connected && !entry.missing && !entry.isFar && allowed(entry) && current(entry) == nil && failures[entry.id, default: 0] < 2 && (entry.duration ?? 0) > 0
+    /// How a film may be read to make its preview now; nil: there's none to make. One in the cloud is made from what
+    /// playing it left on this Mac; or, when the viewer is looking at it and has said yes, from small pieces that are
+    /// fetched. Never of one that's under way: what they have seen is here, and the rest isn't shown.
+    private func reading(_ entry: LibraryEntry, isWanted: Bool) -> PreviewMaker.Reading? {
+        guard entry.connected, !entry.missing, entry.kind != .server, allowed(entry), current(entry) == nil, failures[entry.id, default: 0] < 2 else { return nil }
+        guard entry.isAway else { return (entry.duration ?? 0) > 0 ? .freely : nil }
+        if isWanted, Preferences.shared.cloudPreviews == true, bringsPieces(entry), !isUnderWay(entry) { return .sparingly(most: Self.mostFetched) }
+        let here = entry.facts == nil ? 0 : CloudFile.here(entry.url.path)
+        return here > Self.leastHere && here > tooLittle[entry.id, default: 0] + Self.leastHere / 2 ? .whatIsHere : nil
+    }
+
+    /// Whether its service hands over only the parts that are read (one that brings whole films isn't asked for any).
+    private func bringsPieces(_ entry: LibraryEntry) -> Bool { entry.kind == .cloud && CloudDrive.holding(entry.url.path).flatMap { CloudService.named($0.service) }?.brings == .pieces }
+
+    // MARK: Films in the cloud (D113)
+
+    /// Whether a film's page asks the viewer about previews of films in the cloud: once, until they answer.
+    func asksAboutCloud(_ entry: LibraryEntry) -> Bool {
+        // (Nor where no preview would ever play.)
+        let mac = NSWorkspace.shared
+        return Preferences.shared.previews && Preferences.shared.cloudPreviews == nil && !mac.accessibilityDisplayShouldReduceMotion && !mac.isVoiceOverEnabled
+            && entry.isAway && entry.connected && !entry.missing && bringsPieces(entry) && allowed(entry) && !isUnderWay(entry) && current(entry) == nil
+    }
+
+    /// What they answered; yes begins with the film they're looking at.
+    func answerAboutCloud(_ yes: Bool, for entry: LibraryEntry) {
+        Preferences.shared.cloudPreviews = yes
+        if yes { want(entry) }
+    }
+
+    /// A title whose picture may move a little, as it has no preview to play.
+    func mayDrift(_ entry: LibraryEntry) -> Bool { mayPlay && allowed(entry) && current(entry)?.preview.scenes.isEmpty != false }
+
+    private func watchNetwork() {
+        guard network == nil else { return }
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { [weak self] path in
+            // (Not over a phone's hotspot, nor in Low Data Mode.)
+            let isFree = path.status == .satisfied && !path.isExpensive && !path.isConstrained
+            MainActor.assumeIsolated {
+                guard let self, self.networkIsFree != isFree else { return }
+                self.networkIsFree = isFree
+                if !isFree, self.isFetching { self.work.stop() } else { self.goOn(after: 0) }
+            }
+        }
+        monitor.start(queue: .main)
+        network = monitor
     }
 
     /// Looks for something to make, a little later. Each film is followed by a pause, so the Mac is never kept busy.
@@ -181,36 +247,47 @@ final class Previews {
     private func makeNext() {
         guard loaded, making == nil, mayPlay else { return }
         if let entry = wanted ?? wantedNext {
+            var reading = reading(entry, isWanted: true)
+            if case .sparingly = reading, !CloudDrive.isPretend {
+                guard let networkIsFree else { return watchNetwork() } // (known in a moment, and it goes on)
+                if !networkIsFree { reading = nil } // (not kept for later: the viewer may have moved on by then)
+            }
             if wanted == nil { wantedNext = nil } else { wanted = nil }
-            if canMake(entry) { return make(entry, ahead: false) }
+            if let reading { return make(entry, reading, ahead: false) }
         }
         // Ahead of being asked for: only from drives of the Mac's own, and only on mains power.
         guard Self.onMainsPower, kept.values.reduce(0, { $0 + $1.bytes }) < Self.mostAhead else { return }
-        guard let entry = candidates().first(where: { canMake($0) && NetworkDrive.holding($0.url.path) == nil }) else { return }
-        make(entry, ahead: true)
+        for entry in candidates() where NetworkDrive.holding(entry.url.path) == nil {
+            if let reading = reading(entry, isWanted: false) { return make(entry, reading, ahead: true) }
+        }
     }
 
-    private func make(_ entry: LibraryEntry, ahead: Bool) {
+    private func make(_ entry: LibraryEntry, _ reading: PreviewMaker.Reading, ahead: Bool) {
         making = entry.id
         makingAhead = ahead
         let id = entry.id, output = Self.file(id), name = entry.url.lastPathComponent, size = entry.size
-        guard Self.hasRoom, !CloudFile.isAway(entry.url.path) else { making = nil; return }
+        guard Self.hasRoom, reading != .freely || !CloudFile.isAway(entry.url.path) else { making = nil; return }
+        isFetching = if case .sparingly = reading { true } else { false }
+        let here = reading == .whatIsHere ? CloudFile.here(entry.url.path) : 0
         run += 1
         let run = run
-        work.start(entry.url.path, duration: entry.duration ?? 0, at: output, gently: ahead) { preview in
+        work.start(entry.url.path, duration: entry.duration ?? 0, reading: reading, at: output, gently: ahead) { preview, contents in
             let bytes = (try? FileManager.default.attributesOfItem(atPath: output.path)[.size] as? Int) ?? 0
             DispatchQueue.main.async { [weak self] in
                 MainActor.assumeIsolated {
                     guard let self else { return }
                     let forgotten = self.making != id || self.run != run // it left the library meanwhile, or previews were switched off
-                    if !forgotten { self.making = nil }
+                    if !forgotten { (self.making, self.isFetching) = (nil, false) }
+                    if let contents, !forgotten { self.learned(contents, entry) }
                     if let preview, !forgotten {
                         self.kept[id] = Kept(preview: preview, name: name, size: size, bytes: preview.scenes.isEmpty ? 0 : bytes, used: Date())
                         self.keepWithinBounds()
                         self.save()
                     } else {
                         if self.making != id { try? FileManager.default.removeItem(at: output) }
-                        if !self.filmOpen, self.wanted == nil, !forgotten { self.failures[id, default: 0] += 1 }
+                        if !self.filmOpen, self.wanted == nil, !forgotten {
+                            if reading == .whatIsHere { self.tooLittle[id] = here } else { self.failures[id, default: 0] += 1 }
+                        }
                     }
                     self.goOn(after: self.wanted == nil && self.wantedNext == nil ? 4 : 0)
                 }
@@ -235,8 +312,8 @@ final class Previews {
         guard !ids.isEmpty else { return }
         for id in ids {
             kept[id] = nil
-            if andFailures { failures[id] = nil }
-            if making == id { making = nil; work.stop() }
+            if andFailures { (failures[id], tooLittle[id]) = (nil, nil) }
+            if making == id { (making, isFetching) = (nil, false); work.stop() }
             if wanted?.id == id { wanted = nil }
             if wantedNext?.id == id { wantedNext = nil }
             try? FileManager.default.removeItem(at: Self.file(id))
@@ -265,6 +342,7 @@ final class Previews {
             forget(candidates().filter { $0.forAdults == true && (kept[$0.id] != nil || making == $0.id) }.map(\.id))
         }
         wasOn = on
+        if Preferences.shared.cloudPreviews != true, isFetching { work.stop() }
         if on { goOn(after: 2) }
     }
 

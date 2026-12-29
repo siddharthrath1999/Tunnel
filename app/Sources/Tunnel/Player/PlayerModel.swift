@@ -935,10 +935,7 @@ final class PlayerModel {
         ["ass", "ssa", "subrip", "webvtt", "mov_text", "text"].contains(cString(info.codec_name))
     }
 
-    static func isSDH(_ info: TNStreamInfo) -> Bool {
-        let title = cString(info.title).lowercased()
-        return title.contains("sdh") || title.contains("hearing") || title.hasPrefix("cc")
-    }
+    static func isSDH(_ info: TNStreamInfo) -> Bool { info.isForDeaf }
 
     /// Subtitles Tunnel can draw: the engine knows their kind (teletext and closed captions it doesn't).
     static func canDraw(_ info: TNStreamInfo) -> Bool { info.codec != 0 }
@@ -1014,7 +1011,10 @@ final class PlayerModel {
         case 8: "7.1"
         default: "\(info.channels) channels"
         }
-        let detail = "\(soundName(cString(info.codec_name))) · \(channels)"
+        // (What the file marks but its name leaves out.)
+        let mark = info.isDescribed && !TrackMarks.isDescribed(cString(info.title).lowercased()) ? "Audio description · "
+            : info.isCommentary && !TrackMarks.isCommentary(cString(info.title).lowercased()) ? "Commentary · " : ""
+        let detail = "\(mark)\(soundName(cString(info.codec_name))) · \(channels)"
         return canPlaySound(info) ? detail : detail + " · can’t play yet"
     }
 
@@ -1028,6 +1028,7 @@ final class PlayerModel {
         case "xsub": parts.append("Pictures")
         default: if !canDraw(info) { parts.append("Can’t show yet") }
         }
+        if info.isForDeaf, !TrackMarks.isForDeaf(cString(info.title).lowercased()) { parts.append("SDH") }
         if info.is_forced { parts.append("Forced") }
         return parts.joined(separator: " · ")
     }

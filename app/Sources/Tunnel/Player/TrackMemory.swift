@@ -11,6 +11,8 @@ struct KeptTrack: Codable, Equatable {
     var title: String
     var channels: Int32 = 0
     var sdh = false, forced = false, pictures = false
+    /// The file marks it as a commentary or an audio description, whatever its name says.
+    var extra: Bool?
 
     init(index: Int32, language: String?, title: String = "", channels: Int32 = 0, sdh: Bool = false, forced: Bool = false, pictures: Bool = false) {
         (self.index, self.language, self.title, self.channels) = (index, language, title, channels)
@@ -20,10 +22,11 @@ struct KeptTrack: Codable, Equatable {
     @MainActor init(_ info: TNStreamInfo) {
         self.init(index: info.index, language: PlayerModel.languageCode(cString(info.language)), title: cString(info.title), channels: info.channels,
                   sdh: PlayerModel.isSDH(info), forced: info.is_forced, pictures: PlayerModel.isPictures(info))
+        if info.isDescribed || info.isCommentary { extra = true }
     }
 
     /// Someone talking over the film, not the film's own sound or words.
-    private var isExtra: Bool { ["comment", "descri"].contains { title.localizedCaseInsensitiveContains($0) } }
+    private var isExtra: Bool { extra == true || ["comment", "descri"].contains { title.localizedCaseInsensitiveContains($0) } }
     /// Only the signs and songs, as anime often has beside the full subtitles.
     private var isSigns: Bool { ["sign", "song"].contains { title.localizedCaseInsensitiveContains($0) } }
 

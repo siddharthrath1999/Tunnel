@@ -13,6 +13,16 @@ final class SceneReader {
     private let apple: AppleDecoder?
     private let decoder: FrameSource
     let whole: WholePictures?
+    /// How much of the film it has read, sound and all.
+    private(set) var bytes = 0
+    /// A part of the file couldn't be read (one in the cloud that isn't on this Mac, say). The engine keeps to that:
+    /// for what comes after it, the film has to be opened again.
+    private(set) var isBroken = false
+
+    /// What's in the film, for the library. (Before any picture is read: it moves the place in the film.)
+    var contents: Library.Contents { Library.contents(of: demuxer) }
+    /// Dolby Vision 5 has no standard picture underneath: it would come out in the wrong colours.
+    var hasStandardPicture: Bool { !(info.has_dolby_vision && info.dv_bl_signal_compatibility_id == 0) }
 
     /// `raw`: a TV recording's pictures just as they were stored, not made whole.
     init?(_ path: String, raw: Bool = false) {
@@ -37,7 +47,8 @@ final class SceneReader {
     /// Goes to the full picture at a time, or the last one before it.
     func jump(to seconds: Double) -> Bool {
         decoder.flush()
-        return tn_demuxer_seek(demuxer, max(0, seconds)) >= 0
+        guard tn_demuxer_seek(demuxer, max(0, seconds)) >= 0 else { isBroken = true; return false }
+        return true
     }
 
     /// The next picture, passing over those that end before `from`. Nil at the film's end, or where the
@@ -50,7 +61,9 @@ final class SceneReader {
             case .wantsPackets: if decoder.isOver { return nil }
             }
             var packet = TNPacket()
-            guard tn_demuxer_read(demuxer, &packet) == 0 else { decoder.finish(); continue }
+            let read = tn_demuxer_read(demuxer, &packet)
+            guard read == 0 else { if read < 0 { isBroken = true }; decoder.finish(); continue }
+            bytes += Int(packet.size)
             guard packet.stream_index == info.index else { continue }
             if packet.new_setup {
                 var now = TNStreamInfo()

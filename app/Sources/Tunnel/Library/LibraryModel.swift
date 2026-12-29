@@ -242,6 +242,8 @@ final class LibraryModel {
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.reload() } }
         })
         previews.candidates = { [weak self] in self?.previewCandidates() ?? [] }
+        previews.isUnderWay = { [weak self] entry in self?.progress(entry) != nil }
+        previews.learned = { [weak self] contents, entry in self?.learn(contents, at: entry.url) }
         newFiles = NewFiles.Kind.allCases.map { NewFiles(box: box, kind: $0) { [weak self] in self?.reload() } }
         watchClouds()
         servers = ServerWatch(box: box) { [weak self] in self?.reload() }
@@ -617,7 +619,7 @@ final class LibraryModel {
 
     /// A page is open: its file's picture and sound are read now, if they never were.
     func lookAtFacts(_ entry: LibraryEntry) {
-        guard entry.facts == nil, entry.connected, !entry.missing, !entry.isFar else { return }
+        guard entry.facts?.version != FileFacts.version, entry.connected, !entry.missing, !entry.isFar else { return }
         box.run({ library in try library.lookAtFacts(entry.id) }) { [weak self] new in if new == true { self?.reload() } }
     }
 
@@ -875,7 +877,7 @@ final class LibraryModel {
 
     /// The viewer opened a film that was only in the cloud: what's in it is known now.
     func learn(_ contents: Library.Contents, at url: URL) {
-        guard let entry = entry(at: url), entry.facts == nil else { return }
+        guard let entry = entry(at: url), entry.facts?.version != FileFacts.version else { return }
         box.run({ library in try library.learn(contents, of: entry.id) }) { [weak self] new in if new == true { self?.reload() } }
     }
 
@@ -1213,7 +1215,7 @@ final class LibraryModel {
                 wanted[key] = (lookup.kind, lookup.title, lookup.year, seasons[key, default: []].sorted(), MediaName.parse(entry.url).looksLikeAnime)
             }
         }
-        guard !wanted.isEmpty else { return fetchScores() }
+        guard !wanted.isEmpty else { return fetchTheRest() }
         let againNow = again, unsureNow = unsure, known = again.merging(chosen) { _, chosen in chosen }
         box.run({ library in try library.tmdbAsked() }) { [weak self] asked in
             guard let self, tmdbOn, tmdbTask == nil, let asked else { return }
@@ -1223,7 +1225,7 @@ final class LibraryModel {
                 guard let before = asked[key], againNow[key] == nil, !unsureNow.contains(key), before.found || before.guessed else { return true }
                 return now - before.fetched > (before.found ? TMDB.keepFor : TMDB.askAgainAfter)
             }
-            guard !todo.isEmpty else { return fetchScores() }
+            guard !todo.isEmpty else { return fetchTheRest() }
             tmdbRun += 1
             let run = tmdbRun
             tmdbActivity = "Looking up posters and details…"
@@ -1275,8 +1277,47 @@ final class LibraryModel {
                 tmdbActivity = nil
                 if later { askLater() }
                 reload()
-                if !later { fetchScores() }
+                if !later { fetchTheRest() }
             }
+        }
+    }
+
+    private func fetchTheRest() {
+        fetchStills()
+        fetchScores()
+    }
+
+    @ObservationIgnored private var stillsTask: Task<Void, Never>?
+    /// The ones that didn't come, this time the app runs.
+    @ObservationIgnored private var stillsMissed: Set<LibraryEntry.Still> = []
+
+    /// Pictures for episodes that can't have a frame of their own yet, as they're in the cloud or on a server (D113):
+    /// TMDB's, kept with its posters, four at a time.
+    private func fetchStills() {
+        guard tmdbOn, tmdbAvailable, stillsTask == nil else { return }
+        let todo = Set(entries.filter { $0.connected && !$0.missing }.compactMap(\.still)).subtracting(stillsMissed)
+        guard !todo.isEmpty else { return }
+        stillsTask = Task { [weak self] in
+            try? FileManager.default.createDirectory(at: TMDB.pictures, withIntermediateDirectories: true)
+            var left = todo.sorted { $0.name < $1.name }.makeIterator(), missed: Set<LibraryEntry.Still> = []
+            await withTaskGroup(of: LibraryEntry.Still?.self) { group in
+                func fetchNext() {
+                    guard !Task.isCancelled, let still = left.next() else { return }
+                    group.addTask {
+                        guard let data = try? await TMDB.image(still.path, width: "w780"), !Task.isCancelled else { return still }
+                        return (try? data.write(to: TMDB.pictures.appendingPathComponent(still.name), options: .atomic)) == nil ? still : nil
+                    }
+                }
+                for _ in 0..<4 { fetchNext() }
+                while let one = await group.next() {
+                    if let one { missed.insert(one) }
+                    fetchNext()
+                }
+            }
+            guard let self, !Task.isCancelled else { return }
+            stillsTask = nil
+            stillsMissed.formUnion(missed)
+            if missed.count < todo.count { reload() }
         }
     }
 
@@ -1537,6 +1578,8 @@ final class LibraryModel {
         tmdbTask?.cancel()
         tmdbTask = nil
         tmdbActivity = nil
+        stillsTask?.cancel()
+        stillsTask = nil
         scoresTask?.cancel()
         scoresTask = nil
         box.run({ library in try library.forgetTMDB(before: nil); try library.forgetScores() }) { [weak self] _ in

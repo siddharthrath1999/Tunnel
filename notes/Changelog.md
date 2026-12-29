@@ -13,6 +13,10 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 - Their posters are larger, with each film's year and quality under them.
 - New: My List. The bookmark on any film or show keeps it for later, on a page of its own and on Home.
 - New: Genres, a page of large pictures. Each opens its films and shows together, and so do the genres on a film's page.
+- A film's page says what's good about its file in a few plain words, now with audio description, subtitles for the deaf and which version it is ("Director’s cut"). Films and Shows can be filtered by the first two.
+- Films in Google Drive and Dropbox can have silent previews. Tunnel asks once before it fetches anything for them; in any cloud, a film you've played gets one without fetching.
+- Episodes in the cloud show TMDB's picture of them, if you use TMDB.
+- Fixed: a film's details wrapped at half the room they had.
 - Home has more rows once there's enough for them: Because You Watched…, two genres, films with someone you have several of, and Watch It Again.
 
 ## Not out yet

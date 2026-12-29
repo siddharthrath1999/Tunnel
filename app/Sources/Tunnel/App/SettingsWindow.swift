@@ -302,8 +302,13 @@ private struct LibrarySettings: View {
                 Toggle("Open a poster when the pointer rests on it", isOn: $prefs.livePosters)
                 Toggle("Play silent previews", isOn: $prefs.previews)
                 Toggle("Also for films and shows rated for adults", isOn: $prefs.adultPreviews).disabled(!prefs.previews)
+                Toggle(isOn: Binding(get: { prefs.cloudPreviews ?? false }, set: { prefs.cloudPreviews = $0 })) {
+                    Text("Also for films in Google Drive and Dropbox")
+                    Text("Fetches small pieces of a film when you stop at it, usually less than 100 MB")
+                }
+                .disabled(!prefs.previews)
             } footer: {
-                Note("A few moments from early in a film play without sound on Home, on its page and in its opened poster. Tunnel makes them on this Mac from your own file, never shows what you haven’t reached yet once you’ve started it, and keeps at most 1 GB of them.")
+                Note("A few moments from early in a film play without sound on Home, on its page and in its opened poster. Tunnel makes them on this Mac from your own file, never shows what you haven’t reached yet once you’ve started it, and keeps at most 1 GB of them. For other clouds, a film gets its preview once you’ve played it. Nothing is fetched over a phone’s hotspot or in Low Data Mode.")
             }
             Section {
                 LabeledContent {
@@ -323,7 +328,7 @@ private struct LibrarySettings: View {
         }
         .formStyle(.grouped)
         // As tall as its folders need, up to a point: then the list scrolls.
-        .frame(width: 600, height: min(780, 616 + 52 * CGFloat(max(1, folders.count))))
+        .frame(width: 600, height: min(800, 690 + 52 * CGFloat(max(1, folders.count))))
     }
 }
 

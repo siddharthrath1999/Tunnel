@@ -64,6 +64,8 @@ enum TMDB {
         var logoPaths: [String]? = nil
         /// For a show: what happens in each episode, by "season×episode".
         var stories: [String: String]? = nil
+        /// For a show: the path of each episode's picture, by "season×episode" (1.9, D113).
+        var stills: [String: String]? = nil
         /// What age ratings warn about in it ("violence"), where TMDB knows (1.5, D84).
         var ratingNotes: [String]? = nil
         /// Whether it's for adults only, for previews (1.5, D85). Nil: nobody says.
@@ -87,7 +89,7 @@ enum TMDB {
     }
 
     /// Raised when Tunnel asks TMDB for more than before.
-    static let asks = 3
+    static func asks(_ kind: Kind) -> Int { kind == .movie ? 3 : 4 }
 
     /// Where fetched posters and backdrops are kept (the tests keep their own).
     static let pictures: URL = {
@@ -106,6 +108,13 @@ enum TMDB {
 
     /// The pictures kept for a title; people's photos are shared between titles.
     static let kinds = ["poster", "backdrop", "logo"]
+    static func stillName(_ details: Details, _ episode: String) -> String { pictureName(details, "still-" + episode) }
+
+    static func removePictures(of details: Details) {
+        for name in kinds.map({ pictureName(details, $0) }) + (details.stills ?? [:]).keys.map({ stillName(details, $0) }) {
+            try? FileManager.default.removeItem(at: pictures.appendingPathComponent(name))
+        }
+    }
 
     static func photoName(_ person: Int) -> String { "person-\(person).jpg" }
 
@@ -283,13 +292,13 @@ enum TMDB {
             details.sceneAfterCredits = sceneAfterCredits(info)
             details.runtime = (info["runtime"] as? Int).flatMap { $0 > 0 ? $0 : nil }
         }
-        details.asked = asks
+        details.asked = asks(kind)
         (details.score, details.votes) = (info["vote_average"] as? Double, info["vote_count"] as? Int)
         (details.directors, details.cast) = people(info, kind: kind)
         details.collection = (info["belongs_to_collection"] as? [String: Any])?["name"] as? String
         details.logoPaths = logos(info, kind: kind, own: own)
         if kind == .tv, !seasons.isEmpty {
-            var episodes: [String: String] = [:], stories: [String: String] = [:]
+            var episodes: [String: String] = [:], stories: [String: String] = [:], stills: [String: String] = [:]
             for season in seasons.prefix(20) {
                 let page: [String: Any]
                 do { page = try await get("tv/\(id)/season/\(season)", [URLQueryItem(name: "language", value: language)]) }
@@ -298,10 +307,12 @@ enum TMDB {
                     guard let number = episode["episode_number"] as? Int else { continue }
                     if let name = episode["name"] as? String, !name.isEmpty { episodes["\(season)x\(number)"] = name }
                     if let story = episode["overview"] as? String, !story.isEmpty { stories["\(season)x\(number)"] = story }
+                    if let still = episode["still_path"] as? String, !still.isEmpty { stills["\(season)x\(number)"] = still }
                 }
             }
             details.episodes = episodes.isEmpty ? nil : episodes
             details.stories = stories.isEmpty ? nil : stories
+            details.stills = stills.isEmpty ? nil : stills
             details.seasons = seasons.sorted()
         }
         return details

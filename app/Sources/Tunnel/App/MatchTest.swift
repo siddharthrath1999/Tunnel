@@ -48,7 +48,8 @@ enum MatchTest {
             return ["results": (parts[1] == "movie" ? films : shows).filter { (($0["release_date"] ?? $0["first_air_date"]) as! String).hasPrefix(year) }
                 .sorted { $0["vote_count"] as! Int > $1["vote_count"] as! Int }]
         }
-        if parts.count == 4 { return ["episodes": [["episode_number": 1, "name": "\(parts[1]) one", "overview": "What happens in \(parts[1]) one."], ["episode_number": 2, "name": "\(parts[1]) two"]]] }
+        if parts.count == 4 { return ["episodes": [["episode_number": 1, "name": "\(parts[1]) one", "overview": "What happens in \(parts[1]) one.", "still_path": "/still1.jpg"],
+                                                       ["episode_number": 2, "name": "\(parts[1]) two", "still_path": "/still2.jpg"]]] }
         guard let item = (parts[0] == "movie" ? films : shows).first(where: { $0["id"] as? Int == Int(parts[1]) }) else { throw URLError(.badServerResponse) }
         return item.merging(["genres": [["name": "Drama"]]]) { a, _ in a }
     }
@@ -69,6 +70,8 @@ enum MatchTest {
             try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? FileManager.default.copyItem(at: testdata.appendingPathComponent("tmdb/Qzxv Lumbering Teapot (2031).mkv"), to: file)
         }
+        // (The second episode is in the cloud.)
+        setxattr(folder.appendingPathComponent("The Office/The.Office.S01E02.mkv").path, "app.tunnel.pretend-away", "1", 1, 0, 0)
         func film(_ file: String) -> LibraryEntry? { model.films.first { $0.url.lastPathComponent == file } }
         func episodes() -> [LibraryEntry] { model.entries.filter { $0.episode != nil } }
         func kept(_ id: Int) -> Bool { FileManager.default.fileExists(atPath: TMDB.pictures.appendingPathComponent("\(id)-poster.jpg").path) }
@@ -89,6 +92,11 @@ enum MatchTest {
                            "films and a show find their details by name; “Crash” gets the better known of the two")
             let asked = log.paths
             SelfTest.check(Set(asked).count == asked.count, "each title is asked about once (\(asked.count) questions)")
+
+            for _ in 0..<30 where episodes().allSatisfy({ $0.thumb == nil }) { await pause(0.1) }
+            let near = episodes().first { !$0.isFar }, far = episodes().first(where: \.isFar)
+            SelfTest.check(far?.thumb.map { $0.path.hasPrefix(TMDB.pictures.path) && FileManager.default.fileExists(atPath: $0.path) } == true && near?.thumb == nil && near?.still == nil,
+                           "an episode in the cloud gets TMDB's picture of it (\(far?.thumb?.lastPathComponent ?? "none")); one on this Mac needs none")
 
             // What the pages say about them (D75).
             let alien = film("Alien.mkv"), tide = film("Tide - Part Two.mkv")

@@ -136,6 +136,12 @@ enum CloudFile {
         return info.st_flags & UInt32(SF_DATALESS) != 0
     }
 
+    /// How much of a file is on this Mac, in bytes. A film played from the cloud leaves what was played.
+    static func here(_ path: String) -> Int64 {
+        var info = stat()
+        return stat(path, &info) == 0 ? Int64(info.st_blocks) * 512 : 0
+    }
+
     /// Why a service that brings whole films can't bring this one: it doesn't fit, with a little left for the Mac.
     /// `free` is what macOS can make room for (copies of cloud files it may let go of count as free).
     static func trouble(bringing size: Int64, with service: CloudService?, free: Int64? = nil) -> PlayerError? {

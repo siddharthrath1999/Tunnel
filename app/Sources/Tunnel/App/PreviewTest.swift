@@ -1,6 +1,7 @@
 // Checks of the silent previews (D85). `TUNNEL_SELFTEST=previews TUNNEL_PREVIEW_DIR=<folder> Tunnel <films…>` makes
 // one for each film named, without any window, and says what it chose and how long it took. TUNNEL_PROBE=previews with
 // TUNNEL_SELFTEST=library-demo TUNNEL_DEMO=testdata/previews (scripts/make-preview-clips.sh) checks them in the library.
+// TUNNEL_PREVIEW_READ=sparingly makes them as for a film in the cloud (D113), "here" only from what's on this Mac.
 import AVFoundation
 import CTunnel
 
@@ -13,7 +14,10 @@ enum PreviewTest {
             for path in films {
                 let name = URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent
                 let output = folder.appendingPathComponent(name + ".mp4")
-                let maker = PreviewMaker(path: path, duration: length(of: path)), began = Date()
+                // (As it would be made from the cloud: with a yes, or only of what's on this Mac.)
+                let how = ProcessInfo.processInfo.environment["TUNNEL_PREVIEW_READ"]
+                let reading: PreviewMaker.Reading = how == "sparingly" ? .sparingly(most: Previews.mostFetched) : how == "here" ? .whatIsHere : .freely
+                let maker = PreviewMaker(path: path, duration: reading == .freely ? length(of: path) : 0, reading: reading), began = Date()
                 let preview = maker.make(at: output)
                 let size = (try? FileManager.default.attributesOfItem(atPath: output.path)[.size] as? Int) ?? nil
                 print(String(format: "qa: %@: %@ in %.1f s, %d scenes, %.1f s long, %.1f MB\nqa:   %@", name, preview == nil ? "nothing" : "made", Date().timeIntervalSince(began),

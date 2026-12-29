@@ -70,6 +70,8 @@ final class Preferences {
     var previews = true { didSet { save("previews", previews) } }
     /// Also for films and shows rated for adults (AgeRating.isForAdults).
     var adultPreviews = false { didSet { save("adultPreviews", adultPreviews) } }
+    /// Whether small pieces of a film in the cloud may be fetched for its preview (D113). Nil: not asked yet.
+    var cloudPreviews: Bool? { didSet { save("cloudPreviews", cloudPreviews) } }
 
     /// A poster the pointer rests on opens up (LivePosters.swift).
     var livePosters = true { didSet { save("livePosters", livePosters) } }
@@ -80,7 +82,7 @@ final class Preferences {
     static let keys = ["resume", "skipIntros", "playNextEpisode", "upNextCountdown", "skipSeconds", "openFullScreen",
                        "openingCard", "subtitleLanguage", "subtitleSDH", "subtitleSize", "subtitleFont", "subtitleBold",
                        "subtitleColour", "subtitleEdge", "subtitleBox", "subtitleHeight", "audioLanguage", "lookWhenConnected",
-                       "previews", "adultPreviews", "livePosters", "sourceIcons"]
+                       "previews", "adultPreviews", "cloudPreviews", "livePosters", "sourceIcons"]
 
     @ObservationIgnored private var loading = false
 
@@ -113,6 +115,7 @@ final class Preferences {
         lookWhenConnected = d.object(forKey: "lookWhenConnected") as? Bool ?? true
         previews = d.object(forKey: "previews") as? Bool ?? true
         adultPreviews = d.bool(forKey: "adultPreviews")
+        cloudPreviews = d.object(forKey: "cloudPreviews") as? Bool
         livePosters = d.object(forKey: "livePosters") as? Bool ?? true
         sourceIcons = d.object(forKey: "sourceIcons") as? Bool ?? true
     }

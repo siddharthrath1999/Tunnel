@@ -45,6 +45,9 @@ typedef struct TNStreamInfo {
     bool has_dolby_vision;
     bool is_default;
     bool is_forced;
+    bool is_described;            /* the file marks it: someone says what can be seen */
+    bool is_for_deaf;             /* subtitles that say what can be heard too */
+    bool is_commentary;           /* someone talks over the film */
     uint8_t dv_profile;
     uint8_t dv_level;
     uint8_t dv_bl_signal_compatibility_id;

@@ -1,31 +1,60 @@
-// What's good about a film's file in a few plain words (decision D110): "4K", "Dolby Vision", "Dolby Atmos",
-// "Subtitles in 6 languages". Only what the file itself says, or its name until it has been read; never a logo (D73),
-// and never on a picture.
+// What's good about a film's file in a few plain words (decisions D110, D113): "4K", "Dolby Vision", "Dolby Atmos",
+// "Subtitles in 6 languages", "Audio description". Only what the file itself says, or its name until it has been read;
+// never a logo (D73), and never on a picture.
 import SwiftUI
 
 extension LibraryEntry {
+    /// All there is to say of it.
     var tags: [String] {
-        [quality?.resolution, quality?.hdr, facts?.soundTag, facts?.subtitleTag].compactMap { $0 }
+        [quality?.resolution, quality?.hdr, facts?.soundTag, facts?.languageTag, facts?.subtitleTag, facts?.isDescribed == true ? FileFacts.described : nil,
+         facts?.isForDeaf == true ? FileFacts.forDeaf : nil, facts?.hasCommentary == true ? "Commentary" : nil, edition].compactMap { $0 }
     }
+    /// For an opened card, or its page: two short lines at most. (The page's details say the rest in full.)
+    var fewTags: [String] { tags.count > 6 ? tags.filter { $0 != "Commentary" && $0 != facts?.languageTag } : tags }
+
+    /// "Director’s cut", "Extended version": which version of a film it is, as people write it after the year in a file's
+    /// name. (Before the year it's the film's title: "Uncut Gems".)
+    var edition: String? {
+        guard episode == nil, let year = path.range(of: #"(?:19|20)\d\d(?!.*/)(?=[^/]*$)"#, options: .regularExpression) else { return nil }
+        let rest = path[year.upperBound...].lowercased().replacingOccurrences(of: "[._]", with: " ", options: .regularExpression).replacingOccurrences(of: "’", with: "'")
+        return Self.editions.first { rest.range(of: "(?<![a-z])" + $0.words + "(?![a-z])", options: .regularExpression) != nil }?.name
+    }
+    private static let editions: [(words: String, name: String)] = [
+        ("director'?s'? cut", "Director’s cut"), ("(?:final|ultimate) cut", "Final cut"), ("extended(?: (?:cut|edition|version))?", "Extended version"),
+        ("(?:unrated|uncut|uncensored)", "Uncut version"), ("theatrical(?: (?:cut|version))?", "Theatrical version"), ("imax", "IMAX"), ("(?:remastered|restored)", "Remastered"),
+    ]
 }
 
 extension FileFacts {
+    static let described = "Audio description", forDeaf = "Subtitles for the deaf"
+
     /// The best of its sound tracks, when that's more than stereo.
     var soundTag: String? {
-        for name in ["Dolby Atmos", "DTS:X"] where sounds.contains(where: { $0.name == name }) { return name }
-        guard let fullest = sounds.max(by: { $0.channels < $1.channels }), fullest.channels >= 6, fullest.channels <= 8 else { return nil }
+        for name in ["Dolby Atmos", "DTS:X"] where films.contains(where: { $0.name == name }) { return name }
+        guard let fullest = films.max(by: { $0.channels < $1.channels }), fullest.channels >= 6, fullest.channels <= 8 else { return nil }
         return fullest.layout + " sound"
     }
 
+    var languageTag: String? {
+        let languages = Set(films.compactMap { Self.languageName($0.language) })
+        return languages.count > 1 ? "Sound in \(languages.count) languages" : nil
+    }
+
     var subtitleTag: String? {
-        let languages = Set(subtitles.compactMap(Self.languageName))
+        let whole = texts.filter { $0.kind == .full || $0.kind == .forDeaf }, languages = Set(whole.compactMap { Self.languageName($0.language) })
         if languages.count > 1 { return "Subtitles in \(languages.count) languages" }
-        return languages.first.map { "\($0) subtitles" } ?? (subtitles.isEmpty ? nil : "Subtitles")
+        return languages.first.map { "\($0) subtitles" } ?? (whole.isEmpty ? nil : "Subtitles")
     }
 }
 
 struct TagRow: View {
     let tags: [String]
+    /// For a film's or a show's page. ("1080p" and nothing else says no more than the details below it.)
+    init(tags: [String]) { self.tags = tags }
+    init?(of entry: LibraryEntry) {
+        tags = entry.fewTags
+        guard tags.count > 1 || tags == ["4K"] else { return nil }
+    }
 
     var body: some View {
         Flow(spacing: 6) {

@@ -5,7 +5,7 @@ import Foundation
 import Observation
 
 enum TitleFilter: Hashable, CaseIterable {
-    case kind, genre, picture, light, sound, year, length, place
+    case kind, genre, picture, light, sound, help, year, length, place
 }
 
 /// The menus on the line at the top of those pages.
@@ -27,7 +27,7 @@ enum ListMenu: String, CaseIterable {
         switch self {
         case .kind: [.kind]
         case .genre: [.genre]
-        case .quality: [.picture, .light, .sound]
+        case .quality: [.picture, .light, .sound, .help]
         case .year: [.year]
         case .length: [.length]
         case .place: [.place]
@@ -89,9 +89,10 @@ struct ListedTitle {
         let qualities = files.compactMap { Self.quality(of: $0) }
         values[.picture] = Set(qualities.compactMap(\.resolution).map { Self.pictures.contains($0) ? $0 : Self.lowest })
         values[.light] = Set(qualities.compactMap(\.hdr).flatMap { $0 == "Dolby Vision" ? [$0, "HDR"] : ["HDR"] }) // (Dolby Vision is HDR too)
-        values[.sound] = Set(files.compactMap(\.facts).flatMap(\.sounds).flatMap { sound in
+        values[.sound] = Set(files.compactMap(\.facts).flatMap(\.films).flatMap { sound in
             (["Dolby Atmos", "DTS:X"].contains(sound.name) ? [sound.name!] : []) + (sound.channels >= 6 || sound.name == "Dolby Atmos" ? ["Surround sound"] : [])
         })
+        values[.help] = Set(files.compactMap(\.facts).flatMap { [$0.isDescribed ? FileFacts.described : nil, $0.isForDeaf ? FileFacts.forDeaf : nil].compactMap { $0 } })
         if let length { values[.length] = [Self.lengths[length < 90 * 60 ? 0 : length <= 120 * 60 ? 1 : 2]] }
         self.values = values
     }
@@ -100,7 +101,7 @@ struct ListedTitle {
     static let pictures = ["8K", "4K", "1440p", "1080p", "720p"], lowest = "Below 720p"
     static let lengths = ["Under 90 min", "90 min to 2 h", "Over 2 h"]
     /// As their menus have them; the others go by how many titles they have.
-    static let known: [TitleFilter: [String]] = [.kind: kinds, .picture: pictures + [lowest], .light: ["Dolby Vision", "HDR"], .sound: ["Dolby Atmos", "DTS:X", "Surround sound"], .length: lengths]
+    static let known: [TitleFilter: [String]] = [.kind: kinds, .picture: pictures + [lowest], .light: ["Dolby Vision", "HDR"], .sound: ["Dolby Atmos", "DTS:X", "Surround sound"], .help: [FileFacts.described, FileFacts.forDeaf], .length: lengths]
 
     /// NFO files put several in one ("Action / Drama"), and write one in several ways.
     static func genres(_ written: String) -> [String] {

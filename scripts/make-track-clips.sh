@@ -50,5 +50,10 @@ printf '1\n00:00:27,000 --> 00:00:29,000\nThe foreign line.\n' > foreign.srt
 for i in $(seq 1 13); do printf '%d\n00:00:%02d,000 --> 00:00:%02d,000\nLine %d.\n\n' "$i" $((i * 3)) $((i * 3 + 2)) "$i"; done > full.srt
 LENGTH=60 make "Foreign Lines (2022)" "a|eng|" "s|eng|Foreign lines|forced|foreign.srt" "s|eng||0|full.srt"
 rm foreign.srt full.srt
+# What tracks are for (D113): marked in the file, or only said in their names; and lines for another language alone.
+make "Marked Tracks (2023) Director's Cut" "a|eng|" "a|eng|" "a|fre|" "a|eng|" "s|eng|" "s|eng||hearing_impaired" "s|fre||forced"
+"$FFMPEG" -nostdin -v error -y -i "Marked Tracks (2023) Director's Cut.mkv" -map 0 -c copy -disposition:a:1 visual_impaired -disposition:a:3 comment marked.mkv
+mv marked.mkv "Marked Tracks (2023) Director's Cut.mkv"
+make "Named Tracks (2023)" "a|eng|" "a|eng|English Audio Description" "a|eng|Director's Commentary" "s|eng|English (SDH)" "s|eng|Commentary"
 mkdir -p Downloads && mv lines.srt "Downloads/From Elsewhere.fr.srt"
-echo "made $OUT: a show of four episodes and three films"
+echo "made $OUT: a show of four episodes and five films"

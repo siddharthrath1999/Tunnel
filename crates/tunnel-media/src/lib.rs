@@ -36,8 +36,12 @@ pub const NO_TIMESTAMP: i64 = i64::MIN;
 
 const AV_PKT_FLAG_KEY: c_int = 0x0001;
 const AV_DISPOSITION_DEFAULT: c_int = 1 << 0;
+const AV_DISPOSITION_COMMENT: c_int = 1 << 3;
 const AV_DISPOSITION_FORCED: c_int = 1 << 6;
+const AV_DISPOSITION_HEARING_IMPAIRED: c_int = 1 << 7;
+const AV_DISPOSITION_VISUAL_IMPAIRED: c_int = 1 << 8;
 const AV_DISPOSITION_ATTACHED_PIC: c_int = 1 << 10;
+const AV_DISPOSITION_DESCRIPTIONS: c_int = 1 << 17;
 const AV_TIME_BASE: f64 = 1_000_000.0;
 /// How far before a jump's target a broadcast stream is searched for a full picture, in
 /// microseconds: they come every half second to two seconds in most, ten at the outside.
@@ -343,6 +347,12 @@ pub struct StreamInfo {
     pub frame_size: i32,
     pub is_default: bool,
     pub is_forced: bool,
+    /// Someone says what can be seen, for viewers who can't.
+    pub is_described: bool,
+    /// Subtitles that say what can be heard too, for viewers who can't.
+    pub is_for_deaf: bool,
+    /// Someone talks over the film: a director, say.
+    pub is_commentary: bool,
     pub language: Option<String>,
     pub title: Option<String>,
     /// For attachments: the file's name and MIME type, with its bytes in `extradata`.
@@ -1492,6 +1502,11 @@ unsafe fn stream_info(st: &ff::AVStream, index: usize) -> StreamInfo {
             frame_size: par.frame_size,
             is_default: st.disposition & AV_DISPOSITION_DEFAULT != 0,
             is_forced: st.disposition & AV_DISPOSITION_FORCED != 0,
+            is_described: st.disposition
+                & (AV_DISPOSITION_VISUAL_IMPAIRED | AV_DISPOSITION_DESCRIPTIONS)
+                != 0,
+            is_for_deaf: st.disposition & AV_DISPOSITION_HEARING_IMPAIRED != 0,
+            is_commentary: st.disposition & AV_DISPOSITION_COMMENT != 0,
             language: dict_value(st.metadata, c"language"),
             title: dict_value(st.metadata, c"title"),
             filename: dict_value(st.metadata, c"filename"),

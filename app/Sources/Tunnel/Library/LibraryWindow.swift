@@ -448,6 +448,7 @@ struct HeroHeader<Words: View>: View {
                     ZStack {
                         // (It comes up out of the page's colour, under the picture flying in.)
                         Backdrop(model: model, entry: entry, key: key, source: source)
+                            .modifier(Drift(model: model, entry: model.previewed(entry), isAway: isAway || model.live.open != nil))
                             .opacity(model.flights.isSpreading(key, on: page) ? 0 : shown || still ? 1 : 0)
                         PreviewView(model: model, entry: model.previewed(entry), isPlaying: $previewPlays, isAway: isAway || model.live.open != nil)
                         if !still, softReady {

@@ -23,7 +23,7 @@ enum ListTest {
         let check = SelfTest.check
         ViewerMemory.defaults.removeObject(forKey: "order-films")
         let atmos = #"{"version":1,"width":3840,"height":2160,"hdr":"Dolby Vision","sounds":[{"language":"en","name":"Dolby Atmos","channels":8}],"subtitles":[]}"#
-        let stereo = #"{"version":1,"width":1920,"height":1080,"sounds":[{"language":"en","channels":2}],"subtitles":[]}"#
+        let stereo = #"{"version":2,"width":1920,"height":1080,"sounds":[{"language":"en","channels":2},{"language":"fr","channels":2},{"language":"en","channels":6,"extra":"described"}],"subtitles":["en","fr"],"subtitleKinds":["forDeaf","forced"]}"#
         let titles = [film(1, "Anchor", 2024, ["Drama", "Thriller"], minutes: 80, score: 71, added: 5, sounds: atmos),
                       film(2, "Beacon", 2019, ["Comedy"], minutes: 100, score: 88, added: 9, sounds: stereo),
                       film(3, "Causeway", nil, ["drama"], file: "2160p HDR10", added: 1, kind: .cloud),
@@ -65,6 +65,17 @@ enum ListTest {
         list.toggle("Dolby Atmos", in: .sound)
         check(names() == "A" && count("Surround sound", .quality) == 1, "Dolby Atmos: \(names())")
         list.clear()
+        for name in [FileFacts.described, FileFacts.forDeaf] {
+            list.toggle(name, in: .help)
+            check(names() == "B" && count(name, .quality) == 1, "\(name): \(names())")
+            list.clear()
+        }
+        check(titles[0].tags == ["4K", "Dolby Vision", "Dolby Atmos"] && titles[1].tags == ["1080p", "Sound in 2 languages", "English subtitles", "Audio description", "Subtitles for the deaf"],
+              "what their pages say, the described sound not taken for the film's own: \(titles[0].tags), \(titles[1].tags)")
+        for (name, wanted) in [("Harbour 1982 Final Cut 1080p", "Final cut"), ("Harbour (2024) Director's.Cut", "Director’s cut"), ("Harbour.2003.EXTENDED.2160p", "Extended version"), ("1917 (2019) IMAX", "IMAX"),
+                               ("Uncut Stones 2019 1080p", nil), ("Extended Family (2023) 720p", nil), ("Harbour 2020", nil)] {
+            check(film(9, name, nil, []).edition == wanted, "“\(name)” is \(film(9, name, nil, []).edition ?? "no special version")")
+        }
         for (name, wanted) in [("Under 90 min", "A"), ("90 min to 2 h", "BE"), ("Over 2 h", "D")] {
             list.toggle(name, in: .length)
             check(names() == wanted, "\(name): \(names())")

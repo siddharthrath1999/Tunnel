@@ -280,7 +280,8 @@ final class Session: @unchecked Sendable {
         }
         // The chosen audio stream first, then the others if it can't be played.
         let inLanguage = audioLanguage.flatMap { language in
-            audioTracks.first { PlayerModel.languageCode(cString($0.language)) == language && canPlaySound($0) }
+            let spoken = audioTracks.filter { PlayerModel.languageCode(cString($0.language)) == language && canPlaySound($0) }
+            return spoken.first { !$0.isDescribed && !$0.isCommentary } ?? spoken.first
         }
         let picked = audioChoice ?? audioPick?(audioTracks)
         let preferred = audioTracks.first { $0.index == picked } ?? inLanguage

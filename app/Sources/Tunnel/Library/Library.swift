@@ -659,16 +659,20 @@ final class Library {
         try store.run("UPDATE items SET facts = ? WHERE id = ?", try facts.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) } ?? "", id)
     }
 
-    /// Files that joined before Tunnel kept what's in them (1.4).
+    /// What was read of a file is missing (it joined before 1.4), or an older Tunnel read it, which looked at less.
+    private static let isOld = "(facts IS NULL OR (facts != '' AND facts NOT LIKE '%\"version\":\(FileFacts.version)%'))"
+
     func withoutFacts() throws -> Set<Int64> {
-        Set(try store.rows("SELECT id FROM items WHERE facts IS NULL AND hidden = 0 AND missing_since IS NULL").compactMap { $0[0] as? Int64 })
+        Set(try store.rows("SELECT id FROM items WHERE \(Self.isOld) AND hidden = 0 AND missing_since IS NULL").compactMap { $0[0] as? Int64 })
     }
 
     /// Looks at one file's picture and sound now: true when there's something new.
     func lookAtFacts(_ id: Int64) throws -> Bool {
-        guard let row = try store.rows("SELECT facts FROM items WHERE id = ?", id).first, row[0] == nil,
+        guard let row = try store.rows("SELECT facts FROM items WHERE id = ? AND \(Self.isOld)", id).first,
               case .ready(let url) = try locate(id), url.isFileURL, !CloudFile.isAway(url.path) else { return false }
-        try keep(CloudFile.leavingAway { probe(url) }, for: id)
+        let contents = CloudFile.leavingAway { probe(url) }
+        guard contents.facts != nil || row[0] == nil else { return false } // (what was known stays)
+        try keep(contents, for: id)
         return true
     }
 
@@ -686,7 +690,7 @@ final class Library {
 
     /// The viewer opened a film from the cloud: the player has read what the library left alone. True when that's new.
     func learn(_ contents: Contents, of id: Int64) throws -> Bool {
-        guard let row = try store.rows("SELECT facts FROM items WHERE id = ?", id).first, row[0] == nil else { return false }
+        guard contents.facts != nil, try !store.rows("SELECT id FROM items WHERE id = ? AND \(Self.isOld)", id).isEmpty else { return false }
         try keep(contents, for: id)
         return true
     }
@@ -917,6 +921,9 @@ struct LibraryEntry: Identifiable, Equatable, Sendable {
     var poster: URL?
     var backdrop: URL?
     var thumb: URL?
+    /// TMDB's picture for it, still to be fetched: only for an episode that can't have one of its own yet.
+    var still: Still?
+    struct Still: Hashable, Sendable { let path, name: String }
     var showPlot: String?
     var showPoster: URL?
     var showBackdrop: URL?
@@ -1145,7 +1152,7 @@ extension Library {
         func kept(_ kind: String) -> URL? { pictures.contains(TMDB.pictureName(tmdb, kind)) ? TMDB.picture(tmdb, kind) : nil }
         entry.isUnsure = entry.match == .automatic && (tmdb.matcher ?? 0) < MediaName.version
             && !TitleMatch.isExact(entry.lookup.title, entry.lookup.year, tmdb.title, tmdb.year)
-        entry.asksForMore = tmdb.source == nil && ((tmdb.asked ?? 0) < TMDB.asks || entry.episode.map { !tmdb.knows(season: $0.season) } ?? false)
+        entry.asksForMore = tmdb.source == nil && ((tmdb.asked ?? 0) < TMDB.asks(entry.episode == nil ? .movie : .tv) || entry.episode.map { !tmdb.knows(season: $0.season) } ?? false)
         entry.ratingNotes = tmdb.ratingNotes ?? []
         entry.adultsElsewhere = tmdb.forAdults
         if let episode = entry.episode {
@@ -1155,7 +1162,13 @@ extension Library {
             if entry.year == nil { entry.year = tmdb.year }
             if entry.genres.isEmpty { entry.genres = tmdb.genres }
             if entry.certification == nil { entry.certification = tmdb.certification }
-            if entry.plot == nil { entry.plot = tmdb.stories?["\(episode.season)x\(episode.episode)"] }
+            let number = "\(episode.season)x\(episode.episode)"
+            if entry.plot == nil { entry.plot = tmdb.stories?[number] }
+            // (One that's on this Mac shows a frame of its own.)
+            if entry.thumb == nil, entry.isFar, let path = tmdb.stills?[number] {
+                entry.thumb = kept("still-" + number)
+                if entry.thumb == nil { entry.still = .init(path: path, name: TMDB.stillName(tmdb, number)) }
+            }
             let named = entry.detail.map { $0.contains("  ") } ?? false
             if !named, let name = tmdb.episodes?["\(episode.season)x\(episode.episode)"] {
                 entry.detail = "\(episode.code)  \(name)"
@@ -1275,7 +1288,7 @@ extension Library {
         let all = try tmdbFound()
         if let old = all[key] {
             let stillUsed = ([new].compactMap { $0 } + all.filter { $0.key != key }.values).contains { $0.id == old.id && $0.source == old.source }
-            if !stillUsed { for kind in TMDB.kinds { try? FileManager.default.removeItem(at: TMDB.picture(old, kind)) } }
+            if !stillUsed { TMDB.removePictures(of: old) }
         }
         try store.run("DELETE FROM tmdb WHERE key = ?", key)
     }
@@ -1286,7 +1299,7 @@ extension Library {
         let rows = try store.rows("SELECT json FROM tmdb WHERE found = 1 AND fetched < ?", before ?? Double.greatestFiniteMagnitude)
         for row in rows {
             if let json = (row[0] as? String)?.data(using: .utf8), let details = try? JSONDecoder().decode(TMDB.Details.self, from: json) {
-                for kind in TMDB.kinds { try? FileManager.default.removeItem(at: TMDB.picture(details, kind)) }
+                TMDB.removePictures(of: details)
             }
         }
         // People's photos belong to no one title: they go by their own age (each new title they're in renews them).

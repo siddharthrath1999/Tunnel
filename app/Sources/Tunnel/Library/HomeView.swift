@@ -146,7 +146,9 @@ private struct HomeBanner: View {
             Color.clear
                 .overlay {
                     ZStack {
-                        Backdrop(model: model, entry: entry, key: art.key, source: art.source).id(entry.id).transition(.opacity)
+                        Backdrop(model: model, entry: entry, key: art.key, source: art.source)
+                            .modifier(Drift(model: model, entry: model.previewed(entry), isAway: isAway || model.live.open != nil))
+                            .id(entry.id).transition(.opacity)
                         PreviewView(model: model, entry: model.previewed(entry), isPlaying: $previewPlays, isAway: isAway || model.live.open != nil)
                     }
                     // (The picture lies a little deeper than its frame: it moves more slowly as the page scrolls.)

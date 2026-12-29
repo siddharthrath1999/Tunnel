@@ -193,15 +193,19 @@ final class Thumbnails: @unchecked Sendable {
     }
 
     private func render(_ picture: CVImageBuffer, _ info: TNStreamInfo) -> CGImage? {
-        let image = Self.standardRange(picture)
-        let pixelAspect = info.sar_num > 0 && info.sar_den > 0 ? Double(info.sar_num) / Double(info.sar_den) : 1
+        Self.render(picture, width: width, pixelAspect: info.sar_num > 0 && info.sar_den > 0 ? Double(info.sar_num) / Double(info.sar_den) : 1)
+    }
+
+    /// A small copy of a picture, in standard range.
+    static func render(_ picture: CVImageBuffer, width: CGFloat, pixelAspect: Double) -> CGImage? {
+        let image = standardRange(picture)
         let scale = width / (image.extent.width * pixelAspect)
         let resize = CIFilter.lanczosScaleTransform()
         resize.inputImage = image
         resize.scale = Float(scale)
         resize.aspectRatio = Float(pixelAspect)
         guard let small = resize.outputImage, let sRGB = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
-        return Self.context.createCGImage(small, from: small.extent.integral, format: .RGBA8, colorSpace: sRGB)
+        return context.createCGImage(small, from: small.extent.integral, format: .RGBA8, colorSpace: sRGB)
     }
 
     private func scheduleClose() {

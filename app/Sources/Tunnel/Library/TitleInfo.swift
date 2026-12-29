@@ -96,6 +96,9 @@ struct FileFacts: Codable, Equatable, Sendable {
         var channels: Int
         /// "en", "fra"… as the file says.
         var language: String?
+        /// Not the film's own sound: someone describes the picture, or talks over it.
+        var extra: Extra?
+        enum Extra: String, Codable, Sendable { case described, commentary }
 
         var layout: String {
             switch channels {
@@ -113,7 +116,7 @@ struct FileFacts: Codable, Equatable, Sendable {
     }
 
     /// Raised when there's more to say: files read before are read once more.
-    static let version = 1
+    static let version = 2
     var version = Self.version
     var width = 0, height = 0
     /// "Dolby Vision", "HDR10" or "HLG".
@@ -122,6 +125,9 @@ struct FileFacts: Codable, Equatable, Sendable {
     var codec: String?
     var sounds: [Sound] = []
     var subtitles: [String] = []
+    /// What each of those is for, where it isn't simply the film's words (2, D113).
+    var subtitleKinds: [SubtitleKind]?
+    enum SubtitleKind: String, Codable, Sendable { case full, forDeaf, forced, commentary }
 
     /// "4K · Dolby Vision".
     var quality: FilmQuality? { FilmQuality(width: width, height: height, hdr: hdr) }
@@ -129,7 +135,7 @@ struct FileFacts: Codable, Equatable, Sendable {
     /// "English (Dolby Atmos), French (Stereo)": each language once, by its fullest track.
     var soundText: String? {
         var best: [(language: String?, sound: Sound)] = []
-        for sound in sounds {
+        for sound in films {
             let language = Self.languageName(sound.language)
             if let i = best.firstIndex(where: { $0.language == language }) {
                 if Self.weight(sound) > Self.weight(best[i].sound) { best[i].sound = sound }
@@ -139,16 +145,32 @@ struct FileFacts: Codable, Equatable, Sendable {
         }
         guard !best.isEmpty else { return nil }
         let words = best.map { item in item.language.map { "\($0) (\(item.sound.text))" } ?? item.sound.text }
-        return Self.list(words, most: 4)
+        let described = Self.names(sounds.filter { $0.extra == .described }.map(\.language)).filter { $0 != "Unnamed" }
+        return [Self.list(words, most: 4),
+                isDescribed ? "Audio description" + (described.isEmpty ? "" : " in " + Self.list(described, most: 3)) : nil,
+                hasCommentary ? "Commentary" : nil].compactMap { $0 }.joined(separator: " · ")
     }
 
     var subtitleText: String? {
-        var names: [String] = []
-        for code in subtitles {
-            let name = Self.languageName(code) ?? "Unnamed"
-            if !names.contains(name) { names.append(name) }
-        }
-        return names.isEmpty ? nil : Self.list(names, most: 6)
+        let names = Self.names(texts.filter { $0.kind == .full || $0.kind == .forDeaf }.map(\.language)), forDeaf = Self.names(texts.filter { $0.kind == .forDeaf }.map(\.language))
+        // A language with only the odd line in another one's place has no subtitles for the whole film.
+        let few = Self.names(texts.filter { $0.kind == .forced }.map(\.language)).filter { !names.contains($0) }.map { "\($0) (only for lines in other languages)" }
+        let all = names + few
+        guard !all.isEmpty else { return nil }
+        return Self.list(all, most: 6) + (isForDeaf ? " · For the deaf and hard of hearing" + (forDeaf == ["Unnamed"] || names.count == 1 ? "" : " in " + Self.list(forDeaf, most: 3)) : "")
+    }
+
+    /// The film's own sound; or whatever there is, if that's all.
+    var films: [Sound] { sounds.contains { $0.extra == nil } ? sounds.filter { $0.extra == nil } : sounds }
+    /// Its subtitles, and what each is for.
+    var texts: [(language: String, kind: SubtitleKind)] { subtitles.enumerated().map { place, language in (language, subtitleKinds.flatMap { $0.indices.contains(place) ? $0[place] : nil } ?? .full) } }
+    var isDescribed: Bool { sounds.contains { $0.extra == .described } }
+    var hasCommentary: Bool { sounds.contains { $0.extra == .commentary } }
+    var isForDeaf: Bool { subtitleKinds?.contains(.forDeaf) == true }
+
+    /// Each language once, as the file has them.
+    static func names(_ codes: [String?]) -> [String] {
+        codes.map { languageName($0) ?? "Unnamed" }.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
     }
 
     private static func weight(_ sound: Sound) -> Int { (sound.name == "Dolby Atmos" ? 100 : 0) + sound.channels }
@@ -177,9 +199,11 @@ struct FileFacts: Codable, Equatable, Sendable {
             case 2:
                 let format = cString(info.codec_name)
                 if format == "eac3" || (format == "truehd" && info.channels > 6) { dolby[info.index] = (sounds.count, format == "truehd") }
-                sounds.append(Sound(name: Self.soundName(info), channels: Int(info.channels), language: Self.code(cString(info.language))))
+                sounds.append(Sound(name: Self.soundName(info), channels: Int(info.channels), language: Self.code(cString(info.language)),
+                                    extra: info.isDescribed ? .described : info.isCommentary ? .commentary : nil))
             case 3:
                 subtitles.append(Self.code(cString(info.language)) ?? "")
+                subtitleKinds = (subtitleKinds ?? []) + [info.is_forced ? .forced : info.isCommentary ? .commentary : info.isForDeaf ? .forDeaf : .full]
             default: break
             }
         }

@@ -8,6 +8,9 @@
 //   4. Make: one small film without sound or black bars, in standard range, which Apple's player plays.
 //
 // It only reads the film. Nothing leaves the Mac.
+//
+// A film in the cloud (D113) is read sparingly: a few places, spread over the same part, each only until it has given
+// an unbroken shot worth showing. Four of those are enough.
 import AVFoundation
 import CoreImage
 import CoreImage.CIFilterBuiltins
@@ -38,8 +41,21 @@ struct Preview: Codable, Equatable, Sendable {
 }
 
 final class PreviewMaker: @unchecked Sendable {
+    /// How it may read the film.
+    enum Reading: Equatable, Sendable {
+        /// It's on a disk.
+        case freely
+        /// It's in the cloud, and the viewer said yes: a few small pieces come down, this many bytes at the most.
+        case sparingly(most: Int)
+        /// It's in the cloud: only what's on this Mac already, from when it was played. Nothing comes down.
+        case whatIsHere
+    }
+
     private let path: String
     private let duration: Double
+    private let reading: Reading
+    /// What's in the film, when it was read sparingly: the library didn't know yet.
+    private(set) var contents: Library.Contents?
     private let lock = NSLock()
     private var stopped = false
     /// Only while it works, so that `stop(andWait:)` returns with the film's file closed.
@@ -48,7 +64,7 @@ final class PreviewMaker: @unchecked Sendable {
     /// For the self-test: what it did, and how long each part took.
     private(set) var report = ""
 
-    init(path: String, duration: Double) { (self.path, self.duration) = (path, duration) }
+    init(path: String, duration: Double, reading: Reading = .freely) { (self.path, self.duration, self.reading) = (path, duration, reading) }
 
     /// Stops soon: a film is about to play, or its drive is on its way out (`andWait`: not before the file is closed).
     func stop(andWait: Bool = false) {
@@ -72,7 +88,11 @@ final class PreviewMaker: @unchecked Sendable {
     /// went wrong. Takes some seconds: call it away from the main thread.
     func make(at output: URL) -> Preview? {
         working.lock(); isWorking = true; working.unlock()
-        let preview = work(at: output) // (when it returns, the film's file is closed)
+        let preview = switch reading { // (when it returns, the film's file is closed)
+        case .freely: work(at: output)
+        case .sparingly(let most): workSparingly(at: output, most: most)
+        case .whatIsHere: CloudFile.leavingAway { workSparingly(at: output, most: .max) }
+        }
         working.lock(); isWorking = false; working.broadcast(); working.unlock()
         return preview
     }
@@ -102,6 +122,110 @@ final class PreviewMaker: @unchecked Sendable {
             + shots.map { String(format: "%@ for %.1f s", clockText($0.at), $0.until - $0.at) }.joined(separator: ", ")
         guard let scenes, !isStopped else { try? FileManager.default.removeItem(at: output); return nil }
         return Preview(scenes: scenes)
+    }
+
+    // MARK: A film in the cloud
+
+    /// Enough scenes for one; and how long it may take to find them, in seconds.
+    private static let fewScenes = 4, patience = 60.0
+    /// The shortest film that gets one. (A self-test has a short film in a real cloud.)
+    private static let shortestFilm = SelfTest.enabled ? ProcessInfo.processInfo.environment["TUNNEL_PREVIEW_SHORTEST"].flatMap(Double.init) ?? 120 : 120
+
+    /// Places from 0 to 1, each as far as can be from those before it: the first few already cover all of it.
+    static func spread(_ count: Int) -> [Double] {
+        (1...count).map { n in
+            var (rest, part, place) = (n, 0.5, 0.0)
+            while rest > 0 { (place, part, rest) = (place + part * Double(rest % 2), part / 2, rest / 2) }
+            return place
+        }
+    }
+
+    private func workSparingly(at output: URL, most: Int) -> Preview? {
+        let began = Date(), before = CloudFile.here(path)
+        guard var reader = SceneReader(path) else { return nil }
+        let contents = reader.contents
+        self.contents = contents
+        let duration = duration > 0 ? duration : contents.duration ?? 0
+        guard !isStopped else { return nil }
+        guard duration >= Self.shortestFilm, reader.hasStandardPicture else { return Preview() }
+        /// What came down for it. (Where the service doesn't say, everything that was read.)
+        func fetched() -> Int {
+            let grown = Int(CloudFile.here(path) - before)
+            return grown > 0 ? grown : read + reader.bytes
+        }
+        var read = 0
+        /// Past a part that couldn't be read.
+        func openAgain() -> Bool {
+            guard reader.isBroken else { return true }
+            guard let another = SceneReader(path) else { return false }
+            read += reader.bytes
+            reader = another
+            return true
+        }
+        let from = duration * Self.part.lowerBound, to = duration * Self.part.upperBound, onlyHere = reading == .whatIsHere
+        var shots: [(at: Double, until: Double)] = [], stills: [Still] = [], looks = 0
+        for place in Self.spread(onlyHere ? 31 : 15) {
+            guard !isStopped else { return nil }
+            guard shots.count < Self.fewScenes, fetched() < most, Date().timeIntervalSince(began) < Self.patience else { break }
+            let time = from + (to - from) * place
+            guard !shots.contains(where: { abs($0.at - time) < 12 }) else { continue }
+            guard openAgain() else { return nil }
+            looks += 1
+            guard let shot = moment(near: time, reader, &stills, until: { fetched() >= most }), !shots.contains(where: { abs($0.at - shot.at) < 5 }) else { continue }
+            shots.append(shot)
+        }
+        shots.sort { $0.at < $1.at }
+        let found = Date()
+        guard !isStopped else { return nil }
+        // (Nothing would do in all it looked at. With only a part of the film here, or a slow connection, it's no verdict.)
+        guard shots.count >= 2 else { return !onlyHere && !stills.isEmpty && (looks >= 10 || fetched() >= most) ? Preview() : nil }
+        guard openAgain() else { return nil }
+        let scenes = write(shots, from: reader, crop: Self.bars(stills), to: output)
+        report = String(format: "%d scenes in %d places in %.1f s, %.1f MB read, %.1f MB fetched, made in %.1f s: ", shots.count, looks, found.timeIntervalSince(began),
+                        Double(read + reader.bytes) / 1e6, Double(CloudFile.here(path) - before) / 1e6, Date().timeIntervalSince(found))
+            + shots.map { String(format: "%@ for %.1f s", clockText($0.at), $0.until - $0.at) }.joined(separator: ", ")
+        guard let scenes, !isStopped else { try? FileManager.default.removeItem(at: output); return nil }
+        return Preview(scenes: scenes)
+    }
+
+    /// The first unbroken shot worth showing from the full picture at `time` on. It's given up soon where the picture
+    /// is dark or plain, and after nine seconds anyway.
+    private func moment(near time: Double, _ reader: SceneReader, _ stills: inout [Still], until isEnough: () -> Bool) -> (at: Double, until: Double)? {
+        guard reader.jump(to: time) else { return nil }
+        var first: Double?, start = 0.0, last = 0.0, before: [Float]?, changes: [Float] = [], good: Bool?, dark = false
+        func shot() -> (at: Double, until: Double)? {
+            let shot = (at: start + 0.06, until: min(last - 0.1, start + 0.06 + Self.longest))
+            return good == true && !dark && shot.until - shot.at >= Self.shortest ? shot : nil
+        }
+        while let frame = autoreleasepool(invoking: { reader.next() }) {
+            guard !isStopped else { return nil }
+            let now = frame.pts.seconds
+            guard now.isFinite else { break }
+            let (look, light) = Self.sketch(frame.image)
+            if let before {
+                let change = zip(look, before).reduce(0) { $0 + abs($1.0 - $1.1) } / Float(look.count)
+                let usual = changes.suffix(12).sorted()[safe: min(12, changes.count) / 2] ?? 0
+                if change > 0.3, change > usual * 3.5 {
+                    if let shot = shot() { return shot }
+                    (start, good, dark) = (now, nil, false)
+                    changes.removeAll()
+                } else {
+                    changes.append(change)
+                }
+            } else {
+                (first, start) = (now, now)
+            }
+            if light < 0.03 { dark = true }
+            (before, last) = (look, now)
+            if good == nil, now - start >= 0.8 {
+                let still = autoreleasepool { Thumbnails.render(frame.image, width: 640, pixelAspect: Thumbnails.pixelShape(frame.image)).map { Self.judge($0, at: now) } }
+                still.map { stills.append($0) }
+                good = (still?.worth ?? -1) > 0.15
+            }
+            let looked = now - (first ?? now)
+            if now - start > Self.longest + 0.2 || looked > 9 || (good == false && looked > 4) || isEnough() { return shot() }
+        }
+        return shot()
     }
 
     // MARK: Looking

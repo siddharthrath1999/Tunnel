@@ -36,8 +36,7 @@ struct PreviewView: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .onAppear { ask() }
-        .onChange(of: entry.id) { ask() }
+        .task(id: entry.id) { await ask() }
         .onChange(of: isAway) { player?.isAway = isAway }
         .task(id: clip) { await play(clip) }
         .onDisappear {
@@ -46,8 +45,11 @@ struct PreviewView: View {
         }
     }
 
-    private func ask() {
+    private func ask() async {
         guard !reduceMotion, !voiceOver, playsPictures else { return }
+        // (Something may be fetched for a film in the cloud: only when the viewer stays with it, not in passing.)
+        if entry.isAway, byPointer || model.pages.isEmpty { try? await Task.sleep(for: .seconds(1.5)) }
+        guard !Task.isCancelled else { return }
         model.previews.want(entry, onHome: byPointer || model.pages.isEmpty, byPointer: byPointer)
     }
 
@@ -81,6 +83,35 @@ struct PreviewView: View {
         player?.stop()
         player = nil
         isPlaying = false
+    }
+}
+
+/// The picture of a title that has no preview (D113): it comes a little closer, slowly and once, so that a page, an
+/// opened poster and Home's banner are never quite still. Not with Reduce Motion, on a Mac that's saving its battery,
+/// or where previews are switched off.
+struct Drift: ViewModifier {
+    let model: LibraryModel
+    /// The film or episode whose preview would play there.
+    let entry: LibraryEntry
+    /// The page is scrolled away from it, or something lies over it: it waits.
+    var isAway = false
+    var rest = 0.9
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityPlayAnimatedImages) private var playsPictures
+    @State private var closer = false
+
+    static let closest = 1.07, takes = 12.0
+
+    func body(content: Content) -> some View {
+        let may = !reduceMotion && playsPictures && model.previews.mayDrift(entry)
+        content
+            .scaleEffect(closer && !reduceMotion ? Self.closest : 1, anchor: UnitPoint(x: 0.56, y: 0.42))
+            .task(id: may && !isAway) {
+                guard may, !isAway, !closer else { return }
+                try? await Task.sleep(for: .seconds(rest))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeInOut(duration: Self.takes)) { closer = true }
+            }
     }
 }
 

@@ -56,8 +56,9 @@ h3 { margin: 0; font-family: var(--head); font-weight: 600; font-size: 25px; let
 .js .reveal.in { opacity: 1; transform: none; }
 .reveal.d1 { transition-delay: 0.12s; } .reveal.d2 { transition-delay: 0.24s; } .reveal.d3 { transition-delay: 0.36s; } .reveal.d4 { transition-delay: 0.48s; }
 
-.js .hero .reveal { opacity: 1; transform: none; transition: none; animation: rise 0.8s var(--ease) both; } /* the first words wait for nothing */
+.js :is(.hero, .guide > .head, .news-page > .head) .reveal, .js .guide-steps > li:first-child { opacity: 1; transform: none; transition: none; animation: rise 0.8s var(--ease) both; } /* the first words wait for nothing */
 .hero .d1 { animation-delay: 0.08s; } .hero .d2 { animation-delay: 0.16s; } .hero .d3 { animation-delay: 0.24s; }
+.js :is(.guide, .news-page) .reveal { transition-duration: 0.45s; transition-delay: 0s; } /* pages to read: quicker */
 @keyframes rise { from { opacity: 0; transform: translateY(20px); } }
 
 /* ---------- The bar at the top ---------- */

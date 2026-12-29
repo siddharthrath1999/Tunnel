@@ -1,7 +1,7 @@
 // Draws the website's opening picture: a tunnel whose walls are scenes from Blender Studio's open films, with a
 // warm light at its end. Every pixel follows a line of sight to the wall it meets, so the same program makes the
 // still picture and the slowly drifting film of it.
-//   swiftc -O tunnel-art.swift -o tunnel-art
+//   swiftc -O scripts/tunnel-art.swift -o build/home/tunnel-art
 //   tunnel-art <scenes folder> <width> <height> <centre x> <centre y> <lens> still <out.png> [how far in]
 //   tunnel-art <scenes folder> <width> <height> <centre x> <centre y> <lens> film <pictures> <how far in> | ffmpeg -f rawvideo …
 // With TUNNEL_END=1.7 the tunnel ends that far in, in an arch of light (the picture round the last Download button).

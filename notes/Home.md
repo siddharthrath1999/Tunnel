@@ -87,9 +87,8 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] 1.8 out, with those two (D104)
   - [x] Quality as one plain line, and nothing about the network, as the owner asked after 1.8 (29 Dec, D105)
   - [x] 1.8.1 out, with that (D106)
-- [x] The new website drawn, for a computer and a phone (29 Dec); not built yet
-  - [ ] 4. The website's new design, as pictures first
-  - [ ] 5. The website, built and live
+  - [x] 4. The website's new design, as pictures first (29 Dec)
+  - [x] 5. The website, built and live (29 Dec, D107)
 
 ## The notes
 

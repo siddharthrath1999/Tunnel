@@ -2,6 +2,24 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D107 · The website, made new
+29 Dec 2026 · Website. The owner asked for a thorough overhaul, saw it drawn (`design/round-4`) and said "Yes, build it".
+
+**Why:** the old page didn't do Tunnel justice, and its list of formats was poor. The new one says three things in balance: all your films in one place, a beautiful player, and streaming's comforts for films you own.
+
+- **One idea carries it:** you walk into a tunnel made of films, and out into the light at its end, where the download is. The tunnel is made from about fifty scenes of the open films (`scripts/tunnel-art.swift`).
+- **"Where do you keep your films?"** comes first: three steps beside the app's own page of services, then every place by name, each with what to expect of it. Services' logos are only inside that picture of the app; the page itself uses plain names (D103), and says Box and Proton Drive are new.
+- **Formats are large plain words** in four lines, with every detail one click away. No logos (D73).
+- **The reel of films stays,** larger and calmer. It turns by itself until someone picks a film.
+- **The comforts sit along one film's timeline,** from Skip Intro to the scene after the credits.
+- **Type:** Bricolage Grotesque for headings (Open Font License), served from our own site. Nothing is loaded from anywhere else, still.
+- **What's New and the install guide** have the same look.
+- **Films loop without a blink:** each one's end melts into its beginning. Phones get closer cuts, so the words in them can be read.
+
+**Checked:** Safari's engine and Chromium, windows from 390 to 2560 points wide, every film playing (also from a server that only sends whole files, as Cloudflare does), the reel, the phone menu, the questions, every link, contrast, less motion, and the page without script.
+
+**Not tried:** a real iPhone or Android phone, a swipe on a real touch screen, and Firefox.
+
 ### D106 · Tunnel 1.8.1 goes out
 29 Dec 2026 · Release. The owner said "Check, then publish".
 

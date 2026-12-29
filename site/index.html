@@ -6,296 +6,261 @@
   <link rel="canonical" href="https://tunnellabs.online/">
   <!-- The old address, on GitHub Pages, sends people here. Its list of versions stays put: Tunnel reads it there (D55). -->
   <script>if (location.hostname.endsWith(".github.io")) location.replace("https://tunnellabs.online/" + location.search + location.hash);</script>
-  <title>Tunnel: the video player your films deserve</title>
-  <meta name="description" content="Tunnel is a free video player for your Mac. It plays your films in 4K and HDR, skips the intro for you, and turns your folders and drives into a calm library. No account, no tracking.">
-  <meta name="theme-color" content="#0a0a0c">
+  <title>Tunnel: a free video player for Mac</title>
+  <meta name="description" content="Tunnel is a free video player for Mac. It gathers the films and shows on your drives, in your cloud and on your network, and plays them beautifully. No account, no ads, no tracking.">
+  <meta name="theme-color" content="#0b090b">
   <link rel="icon" href="assets/icon.png">
   <link rel="apple-touch-icon" href="assets/icon.png">
-  <meta property="og:title" content="Tunnel: the video player your films deserve">
-  <meta property="og:description" content="A free video player for your Mac. Plays your films in 4K and HDR, skips the intro, and turns your folders and drives into a calm library.">
-  <meta property="og:image" content="https://tunnellabs.online/assets/social.png">
+  <meta property="og:title" content="Tunnel: every film you own, in one beautiful place">
+  <meta property="og:description" content="A free video player for Mac. It gathers the films on your drives, in your cloud and on your network, and plays them beautifully.">
+  <meta property="og:image" content="https://tunnellabs.online/assets/share.jpg">
   <meta property="og:url" content="https://tunnellabs.online/">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="assets/style.css?v=11">
+  <link rel="preload" href="assets/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/style.css?v=12">
   <script>document.documentElement.classList.add("js"); setTimeout(() => { if (!window.tunnelReady) document.documentElement.classList.remove("js"); }, 2500);</script>
-  <script src="assets/main.js?v=11" defer></script>
+  <script src="assets/main.js?v=12" defer></script>
 </head>
-<body>
+<body id="top">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <symbol id="i-download" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12.1 3.7c-.1 3.5.1 7.2-.1 11"/><path d="M7.5 10.5c1.6 1.5 3.1 3 4.6 4.5 1.5-1.5 3-3 4.5-4.4"/><path d="M4.7 15.9c-.1 1.5.1 3 .4 4.1 4.6.3 9.4.3 14-.1.3-1.3.4-2.7.3-4.1"/></g></symbol>
     <symbol id="i-apple" viewBox="0 0 24 24"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
     <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></symbol>
-    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8.2 5.3c3.6 2 6.9 4.2 10.3 6.6-3.4 2.4-6.8 4.6-10.4 6.7-.2-4.4-.2-8.9.1-13.3Z"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="up" d="M4 8.5h16"/><path class="down" d="M4 15.5h16"/></g></symbol>
   </svg>
 
   <header class="top">
     <div class="wrap">
-      <a class="brand" href="./" aria-label="Tunnel"><img src="assets/tunnel-small.svg" alt="Tunnel" width="110" height="32"></a>
-      <nav aria-label="Main">
-        <a href="#player">Player</a>
-        <a href="#films">Films</a>
-        <a href="#library">Library</a>
-        <a href="#private">Privacy</a>
-        <a href="whats-new/">What’s New</a>
-        <a href="install/">Install</a>
+      <a class="brand" href="#top" aria-label="Tunnel"><img src="assets/tunnel-small.svg" alt="Tunnel" width="130" height="38"></a>
+      <nav id="menu" aria-label="Main">
+        <a href="#places">Your films</a>
+        <a href="#player">The player</a>
+        <a href="#evening">Comforts</a>
+        <a href="whats-new/">What’s new</a>
         <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>GitHub</a>
-        <a class="download small" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.8.1/Tunnel-1.8.1.dmg"><svg aria-hidden="true"><use href="#i-apple"/></svg>Download</a>
       </nav>
+      <a class="download small" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.8.1/Tunnel-1.8.1.dmg"><svg aria-hidden="true"><use href="#i-apple"/></svg>Download</a>
+      <button class="menu" type="button" aria-label="Menu" aria-controls="menu" aria-expanded="false"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
     </div>
   </header>
 
   <main>
     <section class="hero">
+      <div class="walls">
+        <picture><source media="(max-width: 900px)" srcset="assets/home/tunnel-phone.jpg"><img src="assets/home/tunnel.jpg" width="1920" height="1334" fetchpriority="high" alt="A tunnel whose walls and roof are scenes from open films, with a warm light at its end"></picture>
+        <video src="assets/home/tunnel.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+      </div>
       <div class="wrap">
-        <a class="news reveal" href="whats-new/"><b>Tunnel 1.8.1</b>See what’s new<span aria-hidden="true">→</span></a>
-        <h1 class="display reveal d1">The <span class="hi">video player</span><br>your films deserve.</h1>
-        <p class="lede reveal d2">Free for your Mac. Plays your films in 4K and HDR, skips the intro, and turns your folders and drives into a calm library.</p>
-        <div class="reveal d3">
-          <div class="cta">
-            <a class="download" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.8.1/Tunnel-1.8.1.dmg"><svg aria-hidden="true"><use href="#i-apple"/></svg>Download for Mac</a>
-            <a class="ghost" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>Source on GitHub</a>
-          </div>
-          <p class="fine">Version 1.8.1 · Apple silicon · macOS 26 or later · Open source</p>
+        <h1 class="display reveal">Every film you own.<br>One beautiful place.</h1>
+        <p class="lede reveal d1">Tunnel is a free video player for Mac. It gathers the films and shows on your drives, in your cloud and on your network, and plays them beautifully.</p>
+        <div class="reveal d2">
+          <a class="download" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.8.1/Tunnel-1.8.1.dmg"><svg aria-hidden="true"><use href="#i-apple"/></svg>Download for Mac</a>
+          <p class="fine">Free and open source. For Apple silicon, on macOS 26 or later.</p>
         </div>
+      </div>
+      <figure class="screen reveal d3">
+        <div class="win"><video src="assets/home/first.mp4" poster="assets/home/first.jpg" data-still="assets/home/first-still.jpg" muted loop playsinline preload="none" aria-label="Tunnel playing Spring, with its controls over the film"></video></div>
+        <figcaption class="quote"><b>Spring</b>Blender Studio, 2019. The tunnel is made of their open films too.</figcaption>
+      </figure>
+    </section>
 
-        <figure class="screen reveal d3">
-          <div class="ambient" aria-hidden="true"></div>
-          <div class="window">
-            <video src="assets/player/first.mp4" poster="assets/player/first.jpg" data-still="assets/player/first-still.jpg" autoplay muted loop playsinline preload="auto"
-                   aria-label="Tunnel playing Spring, a girl and her dog in the mountains: its controls come up over the film for a moment, then fade away"></video>
+    <section class="places" id="places">
+      <div class="wrap">
+        <div class="head">
+          <div>
+            <h2 class="display reveal">Where do you keep your films?</h2>
+            <p class="lede reveal d1">On this Mac, on a drive in a drawer, in the cloud. Show Tunnel once, and they all sit on one shelf.</p>
+            <ol class="arches">
+              <li class="reveal d1"><span class="arch" aria-hidden="true">1</span><div><h3>Pick a place</h3><p>They’re all on one page, with what each one needs.</p></div></li>
+              <li class="reveal d2"><span class="arch" aria-hidden="true">2</span><div><h3>Choose the folder</h3><p>Your films stay where they are. Nothing is moved.</p></div></li>
+              <li class="reveal d3"><span class="arch" aria-hidden="true">3</span><div><h3>Press play</h3><p>Films you add later turn up by themselves.</p></div></li>
+            </ol>
           </div>
-          <figcaption class="credit"><i>Spring</i><span class="rule"></span><small>Blender Studio · 2019</small></figcaption>
-        </figure>
+          <div class="side reveal d2"><div class="win"><picture><source media="(max-width: 900px)" srcset="assets/home/add-phone.jpg" width="1550" height="396"><img src="assets/home/add.jpg" width="1640" height="1122" loading="lazy" alt="Tunnel’s page Add Films and Shows, with a folder on this Mac, an external drive, Google Drive, OneDrive, Dropbox, iCloud Drive, Box, Proton Drive, a NAS or shared folder, a server and a web link"></picture></div></div>
+        </div>
+        <div class="all" id="drives">
+          <div class="reveal"><h3>On your Mac</h3>
+            <ul>
+              <li><b>Folders</b><span>Movies, Downloads, wherever they are.</span></li>
+              <li><b>External drives</b><span>Unplug one, and its films wait for it.</span></li>
+            </ul>
+          </div>
+          <div class="reveal d1"><h3>In the cloud</h3>
+            <ul class="two">
+              <li><b>Google Drive</b><span>Starts in moments. The rest comes in as you watch.</span></li>
+              <li><b>Dropbox</b><span>Starts in moments too.</span></li>
+              <li><b>OneDrive</b><span>Brings in the whole film first, then plays it.</span></li>
+              <li><b>iCloud Drive</b><span>Already part of your Mac.</span></li>
+              <li><b>Box</b><span>Through Box’s own Mac app.</span></li>
+              <li><b>Proton Drive</b><span>Through Proton’s own Mac app.</span></li>
+            </ul>
+          </div>
+          <div class="reveal d2"><h3>On your network and the web</h3>
+            <ul>
+              <li><b>NAS or shared folder</b><span>Found for you. macOS signs you in.</span></li>
+              <li><b>SFTP or FTP server</b><span>Browse and play from where it is.</span></li>
+              <li><b>Web link</b><span>Paste a link to a film’s file, and watch.</span></li>
+            </ul>
+          </div>
+        </div>
+        <p class="new reveal">Box and Proton Drive are new here. If something isn’t right, <a href="https://github.com/siddharthrath1999/Tunnel/issues/new/choose">tell us</a>.</p>
       </div>
     </section>
 
-    <section class="chapter" id="player">
+    <section class="library" id="library">
       <div class="wrap">
-        <div class="head">
-          <p class="eyebrow reveal">The player</p>
-          <h2 class="display reveal d1">Nothing between you and the film.</h2>
-          <p class="reveal d2">Move the mouse and one bar of glass appears, with a preview of every moment as you glide along, and each chapter by name. Stop, and it fades away.</p>
-          <p class="tech reveal d3">Your Mac’s own media chips decode H.264 and HEVC, so even 4K HDR plays smoothly. Speeds from half to double, and picture by picture on the keyboard.</p>
+        <h2 class="display reveal">Messy names in.<br>A proper library out.</h2>
+        <div class="pair">
+          <div class="reveal d1">
+            <ul class="names" aria-label="File names, as they often are">
+              <li>golden.hour.diner.2023.1080p.x265.mkv</li>
+              <li>Midnight_Ferry_(2026)_4K_HDR.mp4</li>
+              <li>NORTHBOUND 2026 WEB-DL.mkv</li>
+              <li>[BD] Paper Moons - 2024.avi</li>
+              <li>salt.and.copper.23.remux.m2ts</li>
+              <li>the last lighthouse (1).mkv</li>
+            </ul>
+            <p class="say">Tunnel reads the name, finds the film, and brings in its poster, story and cast. Seasons line up in order. Artwork you keep beside your films is used first, and it looks online only if you say yes.</p>
+          </div>
+          <div class="shelf reveal d2"><div class="win"><video src="assets/home/library.mp4" poster="assets/home/library.jpg" data-still="assets/home/library-still.jpg" muted loop playsinline preload="none" data-phone="assets/home/library-phone" aria-label="Tunnel’s Films page, a wall of posters: one after another opens under the pointer, with its story and a Play button"></video></div></div>
         </div>
-        <figure class="reveal" style="margin:0">
-          <div class="stage wide"><video src="assets/player/peek.mp4" poster="assets/player/peek.jpg" data-still="assets/player/peek-still.jpg" muted loop playsinline preload="none"
-               aria-label="Tunnel playing Charge: the pointer glides along the timeline, and a preview above it shows the film at each moment"></video></div>
-          <figcaption class="credit"><i>Charge</i><span class="rule"></span><small>Blender Studio · 2022</small></figcaption>
-        </figure>
+      </div>
+      <div class="under">
+        <div class="wrap">
+          <div class="reveal"><h3>A look before you choose</h3><p>Rest the pointer on a poster. It opens, and a moment of the film plays, silently.</p></div>
+          <div class="reveal d1"><h3>When it isn’t sure, it asks</h3><p>One page holds the few it couldn’t place, each with a best guess. Say yes, or show it the right one.</p></div>
+          <div class="reveal d2"><h3>Your place, kept</h3><p>Every film and episode carries on where you stopped, even from a drive that has been away.</p></div>
+        </div>
       </div>
     </section>
 
-    <section class="chapter" id="films">
+    <section class="player" id="player">
+      <div class="wrap head">
+        <h2 class="display reveal">Then everything gets out of the way.</h2>
+        <p class="lede reveal d1">Move the mouse, and one bar of glass appears. Stop, and there’s only the film.</p>
+      </div>
+      <div class="band reveal"><video src="assets/home/chapters.mp4" poster="assets/home/chapters.jpg" data-still="assets/home/chapters-still.jpg" muted loop playsinline preload="none" data-phone="assets/home/chapters-phone" aria-label="Sprite Fright playing in Tunnel: the pointer glides along the timeline, and a preview of each scene comes up with its chapter’s name"></video></div>
+      <div class="wrap quote reveal"><span><b>Sprite Fright</b>Blender Studio, 2021</span><span>Glide along the timeline to see every scene before you jump, and each chapter by name.</span></div>
+    </section>
+
+    <section class="reel" id="films">
       <div class="wrap">
-        <div class="head">
-          <p class="eyebrow reveal">Picture and sound</p>
-          <h2 class="display reveal d1">Bring your best copies.</h2>
-          <p class="reveal d2">The films you kept at their best look and sound that way, with nothing to convert and nothing to set up.</p>
+        <h2 class="display reveal">Your best copies, at their best.</h2>
+        <p class="lede reveal d1">4K, HDR and surround sound, with nothing to convert and nothing to set up.</p>
+      </div>
+      <div class="strip reveal" data-reel>
+        <div class="film" data-pos="-2" data-title="Caminandes: Llamigos" data-credit="Blender Studio, 2016"><video src="assets/clips/reel-llamigos.mp4" poster="assets/clips/reel-llamigos.jpg" muted loop playsinline preload="none" aria-label="A scene from Caminandes: Llamigos: a guanaco on the ice"></video></div>
+        <div class="film" data-pos="-1" data-title="Sprite Fright" data-credit="Blender Studio, 2021"><video src="assets/clips/reel-sprite-fright.mp4" poster="assets/clips/reel-sprite-fright.jpg" muted loop playsinline preload="none" aria-label="A scene from Sprite Fright: three small mushroom people at work"></video></div>
+        <div class="film" data-pos="0" data-title="Charge" data-credit="Blender Studio, 2022"><video src="assets/clips/reel-charge.mp4" poster="assets/clips/reel-charge.jpg" muted loop playsinline preload="none" aria-label="A scene from Charge: an old man and a glowing green battery"></video></div>
+        <div class="film" data-pos="1" data-title="Tears of Steel" data-credit="Blender Studio, 2012"><video src="assets/clips/reel-tears-of-steel.mp4" poster="assets/clips/reel-tears-of-steel.jpg" muted loop playsinline preload="none" aria-label="A scene from Tears of Steel: two people on a bridge in Amsterdam"></video></div>
+        <div class="film" data-pos="2" data-title="Spring" data-credit="Blender Studio, 2019"><video src="assets/clips/reel-spring.mp4" poster="assets/clips/reel-spring.jpg" muted loop playsinline preload="none" aria-label="A scene from Spring: a valley above the clouds"></video></div>
+      </div>
+      <div class="wrap">
+        <p class="now" data-now><b>Charge</b><span>Blender Studio, 2022</span></p>
+        <div class="picks" role="group" aria-label="Pick a film">
+          <button type="button" aria-pressed="false" aria-label="Caminandes: Llamigos, 2016"><img src="assets/clips/pick-llamigos.jpg" alt="" width="184" height="76" loading="lazy"></button>
+          <button type="button" aria-pressed="false" aria-label="Sprite Fright, 2021"><img src="assets/clips/pick-sprite-fright.jpg" alt="" width="184" height="76" loading="lazy"></button>
+          <button type="button" aria-pressed="true" aria-label="Charge, 2022"><img src="assets/clips/pick-charge.jpg" alt="" width="184" height="76" loading="lazy"></button>
+          <button type="button" aria-pressed="false" aria-label="Tears of Steel, 2012"><img src="assets/clips/pick-tears-of-steel.jpg" alt="" width="184" height="76" loading="lazy"></button>
+          <button type="button" aria-pressed="false" aria-label="Spring, 2019"><img src="assets/clips/pick-spring.jpg" alt="" width="184" height="76" loading="lazy"></button>
         </div>
       </div>
-      <div class="reel reveal" data-reel>
-      <button class="film" type="button" data-pos="0" data-title="Sprite Fright" data-credit="Blender Studio · 2021" aria-label="Sprite Fright"><video src="assets/clips/reel-sprite-fright.mp4" poster="assets/clips/reel-sprite-fright.jpg" muted loop playsinline preload="none"></video></button>
-      <button class="film" type="button" data-pos="1" data-title="Tears of Steel" data-credit="Blender Foundation · 2012" aria-label="Tears of Steel"><video src="assets/clips/reel-tears-of-steel.mp4" poster="assets/clips/reel-tears-of-steel.jpg" muted loop playsinline preload="none"></video></button>
-      <button class="film" type="button" data-pos="2" data-title="Spring" data-credit="Blender Studio · 2019" aria-label="Spring"><video src="assets/clips/reel-spring.mp4" poster="assets/clips/reel-spring.jpg" muted loop playsinline preload="none"></video></button>
-      <button class="film" type="button" data-pos="-2" data-title="Charge" data-credit="Blender Studio · 2022" aria-label="Charge"><video src="assets/clips/reel-charge.mp4" poster="assets/clips/reel-charge.jpg" muted loop playsinline preload="none"></video></button>
-      <button class="film" type="button" data-pos="-1" data-title="Caminandes: Llamigos" data-credit="Blender Studio · 2016" aria-label="Caminandes: Llamigos"><video src="assets/clips/reel-llamigos.mp4" poster="assets/clips/reel-llamigos.jpg" muted loop playsinline preload="none"></video></button>
-      </div>
+    </section>
+
+    <section class="plays" id="formats">
       <div class="wrap">
-        <p class="credit" data-reel-credit aria-live="polite"><i>Sprite Fright</i><span class="rule"></span><small>Blender Studio · 2021</small></p>
-        <div class="ticks" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i></div>
-        <div class="plays" aria-label="What Tunnel plays">
-          <section class="reveal">
-            <h3>Picture</h3>
-            <ul><li>4K</li><li>HDR10</li><li>Dolby Vision</li></ul>
-            <p>Bright on an HDR screen, natural on any other.</p>
-          </section>
-          <section class="reveal d1">
-            <h3>Sound</h3>
-            <ul><li>Dolby Atmos</li><li>Dolby TrueHD</li><li>DTS</li></ul>
-            <p>Up to 7.1, and mixed properly for two speakers.</p>
-          </section>
-          <section class="reveal d2">
-            <h3>Subtitles</h3>
-            <ul><li>Styled ASS</li><li>SRT and WebVTT</li><li>Blu-ray and DVD</li></ul>
-            <p>In the film or in a file beside it, styled as made.</p>
-          </section>
-        </div>
-        <p class="files reveal">From MKV, MP4, MOV, AVI, WebM, TS and WMV files, and more.</p>
-        <details class="every reveal">
-          <summary>See every format</summary>
+        <dl class="rows">
+          <div class="reveal"><dt>Picture</dt><dd>4K, Dolby Vision, HDR10, HEVC, AV1, VP9, H.264, ProRes <span>and the old ones: MPEG-2, Xvid, DivX, Windows Media</span></dd></div>
+          <div class="reveal"><dt>Sound</dt><dd>Dolby Atmos, Dolby TrueHD, <b>DTS-HD</b>, Dolby Digital Plus, FLAC, Apple Lossless <span>and AAC, Opus, MP3</span></dd></div>
+          <div class="reveal"><dt>Files</dt><dd>MKV, MP4, MOV, AVI, WebM, TS, M2TS <span>and WMV, FLV, MPG, VOB</span></dd></div>
+          <div class="reveal"><dt>Subtitles</dt><dd>SRT, ASS, WebVTT, Blu-ray, DVD <span>in the film or in a file beside it, styled as made</span></dd></div>
+        </dl>
+        <details class="every">
+          <summary>Every format, in detail</summary>
           <dl>
             <dt>Files</dt><dd>MKV, MP4, MOV, M4V, WebM, AVI and DivX, WMV, MPG and VOB, FLV, and TS and M2TS</dd>
-            <dt>Picture</dt><dd>H.264, HEVC, VP9 and AV1, up to 4K · HDR10 · Dolby Vision profiles 5, 8.1 and 8.4, and 7 from a single track · VP8, MPEG-2, Xvid and DivX, Windows Media, ProRes and Flash · TV recordings and DVDs without the comb-like stripes</dd>
+            <dt>Picture</dt><dd>H.264, HEVC, VP9 and AV1, up to 4K. HDR10. Dolby Vision profiles 5, 8.1 and 8.4, and 7 from a single track. VP8, MPEG-2, Xvid and DivX, Windows Media, ProRes and Flash. TV recordings and DVDs play without the comb-like stripes.</dd>
             <dt>Sound</dt><dd>AAC and HE-AAC, Dolby Digital, Dolby Digital Plus with Dolby Atmos, Dolby TrueHD (Atmos as its 7.1 bed), DTS and DTS-HD, FLAC, Apple Lossless, Opus, Vorbis, MP3, MP2, Windows Media, and uncompressed sound from Blu-rays and DVDs</dd>
-            <dt>Subtitles</dt><dd>SRT, ASS, SSA and WebVTT, in the film or beside it, styled exactly as made · Blu-ray, DVD and TV subtitles · and subtitles made on your Mac</dd>
-            <dt>Where from</dt><dd>Folders on your Mac, external and network drives, SFTP and FTP servers, cloud folders and web links</dd>
-            <dt>Needs</dt><dd>A Mac with Apple silicon (M1 or later), on macOS 26 Tahoe or later</dd>
+            <dt>Subtitles</dt><dd>SRT, ASS, SSA and WebVTT, in the film or beside it, styled exactly as made. Blu-ray, DVD and TV subtitles. And subtitles made on your Mac.</dd>
           </dl>
         </details>
       </div>
     </section>
 
-    <section class="chapter" id="shows">
+    <section class="evening" id="evening">
       <div class="wrap">
         <div class="head">
-          <p class="eyebrow reveal">Shows</p>
-          <h2 class="display reveal d1">Skip the intro. Stay in the story.</h2>
-          <p class="reveal d2">Tunnel listens across a season to find each intro, then offers to skip it. When the credits roll, the next episode is ready.</p>
-          <p class="tech reveal d3">It compares the sound of each episode with the next three, and finds openings and credits from 15 seconds to two minutes long. For films, it looks for where the end credits start, and for a scene after them.</p>
+          <h2 class="display reveal">From the first minute to the last.</h2>
+          <p class="lede reveal d1">The comforts you know from streaming, now for the films and shows you own.</p>
         </div>
-        <div class="pair">
-          <figure class="reveal"><div class="stage"><video src="assets/loops/skip.mp4" poster="assets/loops/skip.jpg" data-still="assets/loops/skip-still.jpg" muted loop playsinline preload="none" aria-label="A click on Skip Intro jumps past an episode's intro"></video></div><figcaption class="caption"><b>Skip Intro</b>, always in the same corner<small><i>The Cartographers</i> · our own made-up show, with an intro made for it</small></figcaption></figure>
-          <figure class="reveal"><div class="stage"><video src="assets/player/upnext.mp4" poster="assets/player/upnext.jpg" data-still="assets/player/upnext-still.jpg" muted loop playsinline preload="none" aria-label="Up Next on Caminandes 2: as the credits roll, Next episode counts down ten seconds, ready to play Caminandes 3: Llamigos"></video></div><figcaption class="caption"><b>Up Next</b>, when the credits roll<small><i>Caminandes 2: Gran Dillama</i> · Blender Studio · 2013</small></figcaption></figure>
+        <ol class="moments">
+          <li class="bar" role="presentation" aria-hidden="true"><i></i></li>
+          <li class="moment up reveal"><div><h3>Skip the intro</h3><p>Tunnel finds it by listening to the season.</p></div><video src="assets/home/skip.mp4" poster="assets/home/skip.jpg" data-still="assets/home/skip-still.jpg" muted loop playsinline preload="none" aria-label="The Skip Intro button, over an episode of The Cartographers"></video><span class="at">0:41</span></li>
+          <li class="moment down reveal"><div><h3>“What did they say?”</h3><p>Press W for the last ten seconds again, with subtitles.</p></div><video src="assets/home/said.mp4" poster="assets/home/said.jpg" data-still="assets/home/said-still.jpg" muted loop playsinline preload="none" aria-label="Tears of Steel goes ten seconds back, with its subtitles on"></video><span class="at">22:08</span></li>
+          <li class="moment up reveal"><div><h3>Pause, and see who’s who</h3><p>The story, the cast, and when it will end.</p></div><video src="assets/home/pause.mp4" poster="assets/home/pause.jpg" data-still="assets/home/pause-still.jpg" muted loop playsinline preload="none" aria-label="Tunnel’s pause screen for Paper Moons, with its story and cast"></video><span class="at">47:30</span></li>
+          <li class="moment down reveal"><div><h3>Wait, there’s one more scene</h3><p>Skip the credits without missing what comes after them.</p></div><video src="assets/home/credits.mp4" poster="assets/home/credits.jpg" data-still="assets/home/credits-still.jpg" muted loop playsinline preload="none" aria-label="Credits, with There’s one more scene to come and a Skip to Scene button"></video><span class="at">1:32:15</span></li>
+          <li class="moment up reveal"><div><h3>Next episode</h3><p>Ready as the credits roll, if you want it.</p></div><video src="assets/home/next.mp4" poster="assets/home/next.jpg" data-still="assets/home/next-still.jpg" muted loop playsinline preload="none" aria-label="Credits, with Watch credits and Next episode"></video><span class="at">1:36:40</span></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="subs" id="subtitles">
+      <div class="wrap pair">
+        <div class="pic reveal"><video src="assets/home/make.mp4" poster="assets/home/make.jpg" data-still="assets/home/make-still.jpg" muted loop playsinline preload="none" aria-label="Signal Fires in Tunnel: English subtitles, translated on this Mac"></video></div>
+        <div>
+          <h2 class="display reveal">Subtitles in your language, made on your Mac.</h2>
+          <ul class="reveal d1">
+            <li><b>Translated</b> from the film’s own subtitles.</li>
+            <li><b>Written by listening,</b> when it has none.</li>
+            <li><b>Back in step</b> with the voices, in one click.</li>
+          </ul>
+          <p class="fine reveal d2">With Apple’s own models, on your Mac. Your films are never sent anywhere.</p>
         </div>
       </div>
     </section>
 
-    <section class="chapter" id="subtitles">
-      <div class="wrap">
-        <div class="head">
-          <p class="eyebrow reveal">Subtitles</p>
-          <h2 class="display reveal d1">Subtitles that keep up.</h2>
-          <p class="reveal d2">Running early or late? One click puts every line back in step with the voices. None in your language? Tunnel translates the film’s own, or listens and writes them, right on your Mac. Missed a line? Press W to hear the last ten seconds again, with subtitles.</p>
-          <p class="tech reveal d3">SRT, ASS, SSA and WebVTT, in the film or beside it · Translation and listening use Apple’s own on-device models</p>
-        </div>
-        <div class="pair">
-          <figure class="reveal"><div class="stage"><video src="assets/loops/sync.mp4" poster="assets/loops/sync.jpg" data-still="assets/loops/sync-still.jpg" muted loop playsinline preload="none" aria-label="Midnight Ferry's subtitles come 2.4 seconds early: Sync to the Speech, in the Audio and Subtitles panel, moves them back in step with the voices"></video></div><figcaption class="caption"><b>Sync to the Speech</b>, in seconds<small><i>Midnight Ferry</i> · our own made-up film</small></figcaption></figure>
-          <figure class="reveal"><div class="stage"><video src="assets/loops/make.mp4" poster="assets/loops/make.jpg" data-still="assets/loops/make-still.jpg" muted loop playsinline preload="none" aria-label="Signal Fires has only Spanish subtitles: Tunnel translates them into English on the Mac, and they show as the film plays"></video></div><figcaption class="caption"><b>Subtitles in your language</b>, made on your Mac<small><i>Signal Fires</i> · our own made-up film</small></figcaption></figure>
-        </div>
-      </div>
-    </section>
-
-    <section class="chapter" id="library">
-      <div class="wrap">
-        <div class="head">
-          <p class="eyebrow reveal">Your library</p>
-          <h2 class="display reveal d1">Your shelf, as calm as streaming.</h2>
-          <p class="reveal d2">Point Tunnel at a folder or a drive. Posters, stories and seasons appear, even for untidy file names, and it remembers where you stopped in every film. New films join by themselves. Rest the pointer on a poster, and it opens with a silent look at the film. Change or remove a folder whenever you like: your files never move.</p>
-          <p class="tech reveal d3">Reads the posters, backdrops and NFO files you keep beside your films, and asks TMDB, TVmaze and AniList only if you switch it on.</p>
-        </div>
-      </div>
-      <div class="gallery reveal" data-gallery>
-        <div class="glow-behind" aria-hidden="true"></div>
-        <div class="space">
-          <button class="shot" type="button" data-pos="0" data-name="Home" data-line="Pick up where you left off, and see what it’s about before you do." aria-label="Home"><img src="assets/shots/library-home.jpg" alt="Tunnel’s Home: a show’s backdrop, its title, score, age rating and story, Resume, Start Over and More Info, and Continue Watching" width="1180" height="760" loading="lazy"></button>
-          <button class="shot" type="button" data-pos="1" data-name="Films" data-line="Your shelf by poster: art from your folders, or found online if you switch it on." aria-label="Films"><img src="assets/shots/library-films.jpg" alt="Tunnel’s Films: a shelf of posters" width="1180" height="760" loading="lazy"></button>
-          <button class="shot" type="button" data-pos="2" data-name="A film’s page" data-line="Its story, score and cast. A show’s page has its seasons too, with your place in each." aria-label="A film’s page"><img src="assets/shots/film-page.jpg" alt="A film’s page in Tunnel: its backdrop and poster, score, length and age rating, its story, who made it, and the cast" width="1180" height="760" loading="lazy"></button>
-          <button class="shot" type="button" data-pos="3" data-name="Audio and Subtitles" data-line="Every track and subtitle, and the ones Tunnel makes on your Mac." aria-label="Audio and Subtitles"><img src="assets/shots/player-panel.jpg" alt="The player’s Audio and Subtitles panel, offering Make Subtitles in English" width="1280" height="720" loading="lazy"></button>
-        </div>
-      </div>
-      <div class="wrap">
-        <p class="gallery-caption" data-gallery-caption aria-live="polite"><i>Home</i><span>Pick up where you left off, and see what it’s about before you do.</span></p>
-        <ul class="where" style="max-width: 720px" aria-label="Where your films can live">
-          <li class="reveal"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="ink" pathLength="1" d="M7.5 14.5c4.6-.2 9.2-.2 13.7 0l3.2 3.9c5.4-.1 10.8 0 16.1.2.4 5.6.4 11.2 0 16.8-11 .5-22 .5-33 0-.5-7-.5-13.9 0-20.9z"/><path class="ink warm late" pathLength="1" d="M15.5 26.6c5.6-.2 11.3-.1 16.9.1"/></svg><b>Folders on your Mac</b><span>Movies, Downloads, wherever you keep them.</span></li>
-          <li class="reveal d1"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="ink" pathLength="1" d="M7.5 17.5c11-.4 22.1-.3 33.1.2.5 4.5.5 9 0 13.5-11 .5-22.1.5-33.1 0-.5-4.6-.5-9.1 0-13.7z"/><path class="ink warm late" pathLength="1" d="M13.8 24.4c2.9-.1 5.8-.1 8.6.1M33.2 24.3h.6"/></svg><b>External drives</b><span>USB and Thunderbolt, and they can come and go.</span></li>
-          <li class="reveal d2"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="ink" pathLength="1" d="M9.5 9.5c9.6-.3 19.3-.3 28.9.1.4 3.4.4 6.9 0 10.3-9.6.4-19.3.4-28.9 0-.4-3.5-.4-6.9 0-10.4zM9.5 26.6c9.6-.3 19.3-.3 28.9.1.4 3.4.4 6.9 0 10.3-9.6.4-19.3.4-28.9 0-.4-3.5-.4-6.9 0-10.4z"/><path class="ink warm late" pathLength="1" d="M14.4 14.8h.5M14.4 31.9h.5M24 20.4c.1 2.1.1 4.2 0 6.2M24 37.4c.1 1.6.1 3.1 0 4.6M14 42c6.6-.2 13.3-.2 20 .1"/></svg><b>Network drives</b><span>A NAS, a shared folder, or an SFTP or FTP server.</span></li>
-          <li class="reveal d3"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="ink" pathLength="1" d="M14.4 35.6c-4.5-.2-7.4-3.2-7.3-7 .1-3.7 2.9-6.5 6.6-6.8 1.1-5.4 5.4-9 10.7-8.9 5 .1 9.1 3.4 10.2 8.2 3.9.3 6.7 3.2 6.6 7-.1 4-3 7.2-7.3 7.4-6.5.4-13 .4-19.5.1z"/><path class="ink warm late" pathLength="1" d="M24 21.6c.1 2.9.1 5.8 0 8.6M20.4 27c1.3 1.1 2.4 2.2 3.6 3.4 1.2-1.2 2.4-2.3 3.6-3.5"/></svg><b>Cloud folders</b><span>Google Drive, OneDrive, Dropbox and iCloud Drive.</span></li>
-        </ul>
-      </div>
-    </section>
-
-    <section class="chapter" id="drives">
-      <div class="wrap split">
-        <div class="copy">
-          <p class="eyebrow reveal">Drives</p>
-          <h2 class="display reveal d1">Drives come and go. Your films stay.</h2>
-          <p class="reveal d2">Unplug a drive and its films stay on your shelf, marked as away. Tunnel tells you which drive to plug in, and plays the film the moment it's back.</p>
-          <p class="tech reveal d3">Tunnel knows each drive by its ID, so it finds your films again even after you rename the drive.</p>
-        </div>
-        <figure class="reveal" style="margin:0">
-          <div class="stage app-shot"><img src="assets/shots/drive-away.jpg" width="1180" height="760" loading="lazy"
-               alt="Tunnel's library with the drive Film Archive unplugged: it stays in the sidebar, and asking for Northbound opens a page that says Connect ‘Film Archive’ to play ‘Northbound’, with Not now and Play when it’s connected"></div>
-          <figcaption class="caption"><b>A drive that’s away</b>, as Tunnel shows it<small>Our own made-up films, on a drive called Film Archive</small></figcaption>
-        </figure>
-      </div>
-    </section>
-
-
-    <section class="chapter" id="features">
-      <div class="wrap">
-        <div class="head">
-          <p class="eyebrow reveal">Everything else</p>
-          <h2 class="display reveal d1">Thoughtful, all the way through.</h2>
-        </div>
-        <ul class="features">
-          <li class="feature reveal"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="ink" pathLength="1" d="M9.4 14.2c3.9 3.3 7.6 6.6 11.2 9.9-3.6 3.4-7.3 6.7-11 10M21.2 14.1c4 3.3 7.6 6.6 11.1 9.9-3.5 3.4-7.2 6.7-10.9 10"/><path class="ink warm late" pathLength="1" d="M37.6 13.6c.2 6.9.1 13.8-.1 20.7"/></svg><b>Skip Intro and Up Next</b><span>Found by listening to the season, always in the same corner.</span></li>
-          <li class="feature reveal d1"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="ink" pathLength="1" d="M9 12.5c10.1-.4 20.2-.3 30.3.2.6 6.6.5 13.3-.1 19.9-5.2.3-10.5.3-15.7.2L15 39c.2-2.3.3-4.6.2-6.8-2.1 0-4.2-.1-6.2-.3-.5-6.4-.5-12.9 0-19.4z"/><path class="ink warm late" pathLength="1" d="M15.6 20.4c5.6-.2 11.3-.1 16.9.1M15.8 25.6c3.4-.1 6.8 0 10.2.1"/></svg><b>Subtitles in your language</b><span>Translated or written on your Mac, then kept for next time.</span></li>
-          <li class="feature reveal d2"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="ink" pathLength="1" d="M8.5 23.4c0 .9 0 1.6-.1 2.3M14 19.4c.1 3 .1 6 0 9M19.5 15.1c.2 5.9.2 11.9 0 17.9M30.5 16.4c.1 5 .1 10.1-.1 15.1M36 20c.1 2.6.1 5.3 0 7.9M41.5 23.1c0 .7 0 1.3-.1 2"/><path class="ink warm late" pathLength="1" d="M25 11c.2 8.6.2 17.3 0 25.9"/></svg><b>Sync to the Speech</b><span>Subtitles running early or late, back in step in seconds.</span></li>
-          <li class="feature reveal"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="ink" pathLength="1" d="M36.9 29.9c-2 5.6-7.3 9.6-13.5 9.6-7.9 0-14.3-6.5-14.2-14.5.1-7.8 6.5-14.2 14.4-14.1 4.6.1 8.7 2.3 11.3 5.8"/><path class="ink warm late" pathLength="1" d="M35.3 8.9c.3 2.9.3 5.8.1 8.7-2.8.2-5.6.2-8.4-.1M23.4 17.9c.1 2.6.1 5.2 0 7.7 2 1.3 3.9 2.6 5.8 4"/></svg><b>Picks up where you stopped</b><span>Every film and episode keeps its place.</span></li>
-          <li class="feature reveal d1"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="ink" pathLength="1" d="M7.5 17.5c11-.4 22.1-.3 33.1.2.5 4.5.5 9 0 13.5-11 .5-22.1.5-33.1 0-.5-4.6-.5-9.1 0-13.7z"/><path class="ink warm late" pathLength="1" d="M33.2 24.3h.6M13.8 24.4c2.9-.1 5.8-.1 8.6.1"/></svg><b>Drives that come and go</b><span>Unplug one and its films wait on your shelf.</span></li>
-          <li class="feature reveal d2"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="ink" pathLength="1" d="M7 11c11.3-.4 22.6-.3 34 .2.5 8.6.5 17.3 0 25.9-11.3.5-22.7.5-34 0-.5-8.7-.5-17.4 0-26.1z"/><path class="ink warm late" pathLength="1" d="M24.8 24.4c4.7-.2 9.4-.1 14.1.1.3 3.6.3 7.2 0 10.8-4.7.3-9.4.3-14.1 0-.3-3.6-.3-7.3 0-10.9z"/></svg><b>Picture in Picture</b><span>Keep watching in a corner while you work.</span></li>
-          <li class="feature reveal"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="ink" pathLength="1" d="M9 13c5.6-.3 11.2-.2 16.8.1.4 7.6.4 15.3 0 22.9-5.6.3-11.2.3-16.8 0-.4-7.7-.4-15.3 0-23zM29.4 10.1c3.4-.1 6.7 0 10.1.2.4 8.2.4 16.4 0 24.6-1.4.1-2.8.1-4.2.1"/><path class="ink warm late" pathLength="1" d="M17.4 19.6l1.5 3 3.2.3-2.4 2.1.8 3.1-3.1-1.7-2.9 1.8.8-3.2-2.4-2.1 3.2-.3z"/></svg><b>Posters and stories</b><span>From the files you keep, or from TMDB if you switch it on.</span></li>
-          <li class="feature reveal d1"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="ink" pathLength="1" d="M11.6 35c2.8-7.6 5.7-15.1 8.7-22.6 3.1 7.4 6 14.9 8.8 22.4M14.9 26.9c3.6-.2 7.2-.2 10.7 0"/><path class="ink warm late" pathLength="1" d="M36.6 11.6c.1 2.4.1 4.8 0 7.2M33 15.3c2.4-.1 4.8-.1 7.2 0M34.6 27.4c.1 1.4.1 2.8 0 4.2M32.5 29.5c1.4-.1 2.8-.1 4.2 0"/></svg><b>Anime subtitles, as styled</b><span>Fonts, colours and karaoke, drawn exactly as made.</span></li>
-          <li class="feature reveal d2"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="ink" pathLength="1" d="M15 15.1c6-.3 12-.2 18 .1.3 6 .3 12 0 18-6 .3-12 .3-18 0-.3-6-.3-12 0-18.1zM19.5 10.5c.1 1.4.1 2.7 0 4M24 10.5c.1 1.4.1 2.7 0 4M28.5 10.5c.1 1.4.1 2.7 0 4M19.5 33.6c.1 1.4.1 2.7 0 4M24 33.6c.1 1.4.1 2.7 0 4M28.5 33.6c.1 1.4.1 2.7 0 4M10.5 19.5c1.4-.1 2.7-.1 4 0M10.5 24c1.4-.1 2.7-.1 4 0M10.5 28.5c1.4-.1 2.7-.1 4 0M33.6 19.5c1.4-.1 2.7-.1 4 0M33.6 24c1.4-.1 2.7-.1 4 0M33.6 28.5c1.4-.1 2.7-.1 4 0"/><path class="ink warm late" pathLength="1" d="M20.6 20.7c2.3-.1 4.5-.1 6.8 0 .1 2.2.1 4.5 0 6.7-2.3.1-4.5.1-6.8 0-.1-2.2-.1-4.5 0-6.7z"/></svg><b>Made for Apple silicon</b><span>Your Mac’s own media chips do the work, even for 4K HDR.</span></li>
-        </ul>
-      </div>
-    </section>
-
-    <section class="chapter" id="private">
-      <div class="wrap">
-        <div class="head">
-          <p class="eyebrow reveal">Private by design</p>
-          <h2 class="display reveal d1">Yours alone.</h2>
-        </div>
-        <div class="promises">
-          <div class="promise reveal">
-            <svg viewBox="0 0 48 48"><circle class="ink" pathLength="1" cx="24" cy="16.5" r="6.8"/><path class="ink" pathLength="1" d="M11.5 38.5c1.4-7.2 6.6-10.8 12.6-10.8s11 3.4 12.4 10.6"/><path class="ink warm late" pathLength="1" d="M8.5 8.8C18.6 19 29 29.4 39.4 39.6"/></svg>
-            <h3>No account</h3><p>Open it and watch. There's nothing to sign up for.</p>
-          </div>
-          <div class="promise reveal d1">
-            <svg viewBox="0 0 48 48"><path class="ink" pathLength="1" d="M4.8 24.2C10 16 16.3 12 24.1 12s14 4 19.1 12.1C38 32.1 31.8 36 24 36S9.9 32.2 4.8 24.2z"/><circle class="ink" pathLength="1" cx="24" cy="24" r="5.2"/><path class="ink warm late" pathLength="1" d="M8.6 8.6c10.2 10.3 20.6 20.6 30.9 30.9"/></svg>
-            <h3>No tracking</h3><p>Tunnel collects nothing about you or what you watch. There are no analytics in it at all.</p>
-          </div>
-          <div class="promise reveal d2">
-            <svg viewBox="0 0 48 48"><path class="ink" pathLength="1" d="M15.6 16.6h16.8a7.4 7.4 0 0 1 0 14.8H15.6a7.4 7.4 0 0 1 0-14.8z"/><g class="toggle-knob"><circle class="ink warm late" pathLength="1" cx="16.6" cy="24" r="4.6"/></g><path class="ink late" pathLength="1" d="M18 9.6c4-2.3 8-2.3 12 0M20.8 12.4c2.2-1.2 4.4-1.2 6.5 0"/></svg>
-            <h3>Online only if you say so</h3><p>Posters from TMDB, TVmaze and AniList stay off until you switch them on, and then only a title and a year go out. Tunnel asks before it ever checks for updates. A film from the cloud, a server or a web link comes in only when you play it.</p>
-          </div>
-          <div class="promise reveal d3">
-            <svg viewBox="0 0 48 48"><g class="beat"><path class="ink warm" pathLength="1" d="M24 39.4C14.2 31.6 8.2 25.4 8.3 18.4c.1-4.8 3.9-8.5 8.4-8.4 3.3.1 5.8 1.9 7.4 4.6 1.6-2.7 4.1-4.6 7.4-4.6 4.6 0 8.3 3.7 8.3 8.5 0 6.9-6 13.1-15.8 20.9z"/></g></svg>
-            <h3>Free, and open</h3><p>No price, no ads. Every line of code is public, under the Mozilla Public License.</p>
-          </div>
+    <section class="yours" id="private">
+      <div class="wrap pair">
+        <h2 class="display reveal">No account.<br>No ads.<br>No tracking.</h2>
+        <div class="reveal d1">
+          <p class="lede">Tunnel collects nothing about you or what you watch. It asks before it looks up a poster or checks for a new version.</p>
+          <details><summary>Is it really free?</summary><p>Yes, for good. No subscription and nothing to buy. It’s open source: every line of it is public, under the Mozilla Public License.</p></details>
+          <details><summary>Why does macOS ask before opening it?</summary><p>Apple vouches for apps whose makers pay it $99 a year. Tunnel makes no money, so macOS asks you once. <a href="install/">The install guide</a> shows where to click.</p></details>
+          <details><summary>Is it safe?</summary><p>Every line of Tunnel is public on <a href="https://github.com/siddharthrath1999/Tunnel">GitHub</a>, and each release lists its checksum so you can check your download. Tunnel goes online for posters and to check for updates, and asks you first for both; to play a film from a web link, when you open one; and to reach a server you added, for its list of films and the ones you play. Films in a cloud folder are brought in by that service’s own app. The first time you make subtitles in a language, macOS may download that language from Apple. Tunnel never sends your films anywhere.</p></details>
+          <details><summary>Does it move or copy my films?</summary><p>No. They stay exactly where they are. Tunnel keeps a small library of their details, and your place in each, on your Mac.</p></details>
+          <details><summary>Which Macs does it run on?</summary><p>Any with Apple silicon (M1 or later), on macOS 26 Tahoe or later.</p></details>
+          <details><summary>How do I get help?</summary><p>Found a bug or have an idea? <a href="https://github.com/siddharthrath1999/Tunnel/issues/new/choose">Tell us on GitHub</a>. For anything else, write to <!--email_off--><a href="mailto:hello@tunnellabs.online">hello@tunnellabs.online</a><!--/email_off-->.</p></details>
         </div>
       </div>
     </section>
 
-    <section class="get" id="download">
-      <div class="wrap">
-        <h2 class="display reveal">Get Tunnel.</h2>
-        <p class="lede reveal d1">Free, for good. No account, no ads.</p>
-        <div class="reveal d2">
-          <a class="download" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.8.1/Tunnel-1.8.1.dmg"><svg aria-hidden="true"><use href="#i-apple"/></svg>Download for Mac</a>
-          <p class="fine">Version 1.8.1 · 9 MB · Apple silicon · macOS 26 or later · <a href="whats-new/">What’s new</a></p>
-        </div>
-        <div class="steps">
-          <div class="step reveal"><svg viewBox="0 0 36 36"><path class="ink" pathLength="1" d="M18.1 5.6c-.1 5 .1 10.4-.1 15.6M11.4 15.6c2.3 2.1 4.5 4.3 6.7 6.4 2.2-2.2 4.4-4.3 6.5-6.3"/><path class="ink warm late" pathLength="1" d="M6.8 23c-.1 2.2.1 4.4.5 6 6.7.4 13.6.4 20.3-.1.4-1.9.5-3.9.4-5.9"/></svg><b>Download</b><span>One small disk image.</span></div>
-          <div class="step reveal d1"><svg viewBox="0 0 36 36"><path class="ink" pathLength="1" d="M5.5 12.5h8l2.5 3h14.5v14H5.5z"/><path class="ink warm late" pathLength="1" d="M10 7c3.5-1.5 9-.5 11.5 4.5M21.6 7.9l.2 3.8-3.7.4"/></svg><b>Drag into Applications</b><span>Then eject the disk image.</span></div>
-          <div class="step reveal d2"><svg viewBox="0 0 36 36"><rect class="ink" pathLength="1" x="5.5" y="7.5" width="25" height="21" rx="4"/><path class="ink warm late" pathLength="1" d="M18 12.5v4.6M18 21.2v.4M14 17.2c-1.6.1-3 .1-4.4 0M26.4 17.2c-1.4.1-2.8.1-4.4 0"/></svg><b>Open it, once</b><span>macOS asks the first time. <a href="install/" style="color:var(--lamp)">Here's how.</a></span></div>
-        </div>
-
-        <div class="faq">
-          <details class="reveal"><summary>Why does macOS ask before opening Tunnel?</summary><p>Apple vouches for apps whose makers pay $99 a year to have them notarized. Tunnel is free and makes no money, so it skips that, and macOS asks you once. Open System Settings › Privacy &amp; Security and click Open Anyway. <a href="install/">The install guide</a> shows each step.</p></details>
-          <details class="reveal"><summary>Is it safe?</summary><p>Every line of Tunnel is public on <a href="https://github.com/siddharthrath1999/Tunnel">GitHub</a>, and each release lists its checksum so you can check your download. Tunnel collects nothing about you. It goes online for posters and to check for updates, and asks you first for both; to play a film from a web link, when you open one; and to reach a server you added, for its list of films and the ones you play. Films in a cloud folder are brought in by that service’s own app. The first time you make subtitles in a language, macOS may download that language from Apple. Tunnel never sends your films anywhere.</p></details>
-          <details class="reveal"><summary>Which Macs does it run on?</summary><p>Macs with Apple silicon (M1 or later), on macOS 26 Tahoe or later.</p></details>
-          <details class="reveal"><summary>Does it move or copy my films?</summary><p>No. Your films stay exactly where they are. Tunnel keeps a small library of their details, and your place in each, on your Mac.</p></details>
-          <details class="reveal"><summary>What does it cost?</summary><p>Nothing. No ads, no subscription, no account.</p></details>
-          <details class="reveal"><summary>How do I get help?</summary><p>Found a bug or have an idea? <a href="https://github.com/siddharthrath1999/Tunnel/issues/new/choose">Tell us on GitHub</a>. For anything else, write to <!--email_off--><a href="mailto:hello@tunnellabs.online">hello@tunnellabs.online</a><!--/email_off-->.</p></details>
-        </div>
+    <section class="out" id="download">
+      <div class="walls"><picture><source media="(max-width: 900px)" srcset="assets/home/end-phone.jpg"><img src="assets/home/end.jpg" width="2160" height="1500" loading="lazy" alt=""></picture></div>
+      <div class="inside">
+        <h2 class="display">Come and watch.</h2>
+        <p class="lede">Free, for good. No account to make.</p>
+        <a class="download dark" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.8.1/Tunnel-1.8.1.dmg"><svg aria-hidden="true"><use href="#i-apple"/></svg>Download for Mac</a>
+        <p class="fine">Version 1.8.1, 9 MB. macOS 26 or later.</p>
       </div>
+      <ol>
+        <li><b>Download</b>One small file.</li>
+        <li><b>Drag it across</b>Into Applications.</li>
+        <li><b>Say yes, once</b>macOS asks the first time. <a href="install/">Here’s how.</a></li>
+      </ol>
     </section>
   </main>
 
   <footer>
     <div class="wrap">
       <nav aria-label="More">
-        <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>Source code</a>
         <a href="whats-new/">What’s new</a>
         <a href="install/">Install guide</a>
+        <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>Source code</a>
         <a href="https://github.com/siddharthrath1999/Tunnel/issues/new/choose">Report a problem</a>
         <a href="https://github.com/siddharthrath1999/Tunnel/blob/main/LEGAL.md">Licences</a>
         <!--email_off--><a href="mailto:hello@tunnellabs.online">hello@tunnellabs.online</a><!--/email_off-->
       </nav>
-      <p>Tunnel is free and open source under the Mozilla Public License 2.0. It's made with FFmpeg (LGPL 2.1 or later), libass, FreeType, HarfBuzz and FriBidi; their source is attached to every release.</p>
-      <p>This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB. Apple and the Apple logo are trademarks of Apple Inc. Dolby, Dolby Vision, Dolby Atmos and Dolby TrueHD are trademarks of Dolby Laboratories, and DTS of DTS, Inc.; the other format names belong to their owners. Tunnel isn’t affiliated with, certified or endorsed by any of them; the names only say which formats it plays. The film clips are from Blender Studio’s open films, (CC) Blender Foundation | <a href="https://studio.blender.org">studio.blender.org</a>, shared under <a href="https://github.com/siddharthrath1999/Tunnel/blob/main/LEGAL.md#film-clips-on-the-website">Creative Commons Attribution</a>: Spring, Charge, Sprite Fright, Tears of Steel and Caminandes. The Cartographers, the subtitle scenes and the library’s films are made up, with art made for them.</p>
+      <p>Tunnel is free and open source under the Mozilla Public License 2.0. It’s made with FFmpeg (LGPL 2.1 or later), libass, FreeType, HarfBuzz and FriBidi; their source is attached to every release. This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
+      <p>Apple and the Apple logo are trademarks of Apple Inc. Dolby, Dolby Vision, Dolby Atmos and Dolby TrueHD are trademarks of Dolby Laboratories, and DTS of DTS, Inc.; the names and icons of other formats and services belong to their owners. Tunnel isn’t affiliated with, certified or endorsed by any of them; they only say what Tunnel works with. The film scenes, and the scenes the tunnel is made of, are from Blender Studio’s open films, (CC) Blender Foundation | <a href="https://studio.blender.org">studio.blender.org</a>, shared under <a href="https://github.com/siddharthrath1999/Tunnel/blob/main/LEGAL.md#film-clips-on-the-website-and-in-whats-new">Creative Commons Attribution</a>: Spring, Charge, Sprite Fright, Tears of Steel and Caminandes. The Cartographers, the subtitle scenes and the library’s films are made up, with art made for them.</p>
     </div>
   </footer>
 </body>

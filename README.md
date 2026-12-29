@@ -8,8 +8,8 @@
 <h3 align="center">A free video player for your Mac.</h3>
 
 <p align="center">
-  It plays your films in 4K and HDR, skips the intro for you,<br>
-  and turns your own films and drives into a calm, beautiful library.
+  It gathers the films and shows on your drives, in your cloud and on your network,<br>
+  and plays them beautifully.
 </p>
 
 <p align="center">

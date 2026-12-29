@@ -2,6 +2,10 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
+## The website · 29 December 2026
+
+- [tunnellabs.online](https://tunnellabs.online) is made new: a tunnel of films to walk through, every place films can come from, the player and its comforts at a glance, and the formats in large plain words. What's New and the install guide have the same look (D107).
+
 ## 1.8.1 · 29 December 2026
 
 - A film's quality is one plain line now, on its page, a show's and the pause screen: "1080p", "4K · Dolby Vision". The bars, the grades and everything about the connection's speed are gone.

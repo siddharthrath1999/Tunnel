@@ -113,13 +113,14 @@ page = f"""<!doctype html>
   <script>if (location.hostname.endsWith(".github.io")) location.replace("https://tunnellabs.online/whats-new/" + location.search + location.hash);</script>
   <title>What's new in Tunnel</title>
   <meta name="description" content="What each version of Tunnel brought, shown in moving pictures from the app itself.">
-  <meta name="theme-color" content="#0a0a0c">
+  <meta name="theme-color" content="#0b090b">
   <link rel="icon" href="../assets/icon.png">
   <meta property="og:title" content="What's new in Tunnel">
   <meta property="og:description" content="What each version brought, shown in moving pictures from the app itself.">
-  <meta property="og:image" content="https://tunnellabs.online/assets/social.png">
+  <meta property="og:image" content="https://tunnellabs.online/assets/share.jpg">
   <meta property="og:url" content="https://tunnellabs.online/whats-new/">
   <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="../assets/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../assets/{styles}">
   <script>document.documentElement.classList.add("js"); setTimeout(() => {{ if (!window.tunnelReady) document.documentElement.classList.remove("js"); }}, 2500);</script>
   <script src="../assets/{script}" defer></script>

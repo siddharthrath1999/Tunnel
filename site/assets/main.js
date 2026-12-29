@@ -1,26 +1,43 @@
-// Tunnel's website: gentle reveals as things scroll in; a reel of open films and the app's
-// screens, each coming into focus in turn; and films that play only while they're on screen.
+// Tunnel's website: things come in gently as they're reached, films play only while they're on
+// screen, and the reel of open films turns by itself until someone picks a film.
 // Every picture of the player is a video the app drew itself (scripts/make-player-clips.sh),
 // so nothing here draws or moves the player, and nothing moves with the scroll.
 // No tracking, no cookies, nothing loaded from anywhere else.
-const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const phone = matchMedia("(max-width: 900px)").matches;
 window.tunnelReady = true; // the page shows everything if this script never runs
 
-const header = document.querySelector(".top");
-const onScroll = () => header && header.classList.toggle("scrolled", scrollY > 24);
+/* ---------- The bar at the top, and its menu on phones ---------- */
+const bar = document.querySelector(".top");
+const onScroll = () => bar.classList.toggle("scrolled", scrollY > 24);
 addEventListener("scroll", onScroll, { passive: true });
 onScroll();
 
-const reveal = new IntersectionObserver((entries) => {
-  for (const entry of entries) {
-    if (!entry.isIntersecting) continue;
-    entry.target.classList.add("in");
-    reveal.unobserve(entry.target);
-  }
-}, { threshold: 0.16, rootMargin: "0px 0px -6% 0px" });
-document.querySelectorAll(".reveal, .promise, .step").forEach((el) => reveal.observe(el));
+const menu = bar.querySelector(".menu");
+const openMenu = (open) => {
+  bar.classList.toggle("open", open);
+  menu.setAttribute("aria-expanded", String(open));
+};
+menu.addEventListener("click", () => openMenu(!bar.classList.contains("open")));
+bar.querySelector("nav").addEventListener("click", (e) => { if (e.target.closest("a")) openMenu(false); });
+document.addEventListener("click", (e) => { if (!bar.contains(e.target)) openMenu(false); });
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !bar.classList.contains("open")) return;
+  openMenu(false);
+  menu.focus();
+});
 
-// What's on screen now: loops play, and the turning scenes turn, only then.
+/* ---------- Coming in ---------- */
+const reveal = new IntersectionObserver((entries) => {
+  for (const { target, isIntersecting } of entries) {
+    if (!isIntersecting) continue;
+    target.classList.add("in");
+    reveal.unobserve(target);
+  }
+}, { threshold: 0.12, rootMargin: "0px 0px -5% 0px" });
+document.querySelectorAll(".reveal, .moments .bar").forEach((el) => reveal.observe(el));
+
+/* ---------- Films play only while they're on screen ---------- */
 const onScreen = new Set();
 const seen = new IntersectionObserver((entries) => {
   for (const { target, isIntersecting } of entries) {
@@ -29,122 +46,119 @@ const seen = new IntersectionObserver((entries) => {
     target.dispatchEvent(new Event(isIntersecting ? "shown" : "hidden"));
   }
 }, { threshold: 0.2 });
+const play = (video) => { if (!still) video.play().catch(() => {}); };
+const reel = document.querySelector("[data-reel]");
 
 document.querySelectorAll("video").forEach((video) => {
   video.muted = true;
-  if (reduce) { // a still picture, not a loop: the player's, with its controls up, where there is one
-    video.removeAttribute("autoplay");
-    video.pause();
-    if (video.dataset.still) {
-      video.poster = video.dataset.still;
-      video.preload = "none";
-      if (video.currentSrc) video.load(); // back to its picture, even if it had already started
-    }
+  if (phone && video.dataset.phone) { // a closer cut, whose words can be read on a phone
+    video.poster = video.dataset.phone + ".jpg";
+    video.dataset.still = video.dataset.phone + "-still.jpg";
+    video.src = video.dataset.phone + ".mp4";
   }
+  // Someone who asks for less motion gets a still picture: the player's, with its controls up.
+  if (still && video.dataset.still) video.poster = video.dataset.still;
   // Some versions of Safari refuse a film from a server that can't send it in parts, as
-  // Cloudflare's can't. Then the whole file comes at once (3 MB at most), and plays.
+  // Cloudflare's can't. Then the whole file comes at once (5 MB at most), and plays.
   video.addEventListener("error", async () => {
     const file = await fetch(video.currentSrc || video.src).catch(() => null);
     if (!file?.ok) return;
     video.src = URL.createObjectURL(await file.blob());
     const film = video.closest(".film");
-    const inView = film ? film.dataset.pos === "0" && onScreen.has(reel) : onScreen.has(video);
-    if (inView && !reduce) video.play().catch(() => {});
+    if (film ? film.dataset.pos === "0" && onScreen.has(reel) : onScreen.has(video)) play(video);
   }, { once: true });
-  if (video.closest("[data-reel]")) return; // the reel plays only its film in focus
-  video.addEventListener("shown", () => { if (!reduce) video.play().catch(() => {}); });
+  if (video.closest("[data-reel]")) return; // the reel plays only its film in the middle
+  video.addEventListener("shown", () => play(video));
   video.addEventListener("hidden", () => video.pause());
   seen.observe(video);
 });
 
-// Turning scenes: the film or screen in focus comes forward, the rest sit back, softly
-// blurred. They turn on their own while on screen, and a click brings one forward.
-function turning(scene, items, { every, place, focus: onFocus }) {
-  let focus = 0;
-  let timer;
-  const show = (n) => {
-    focus = (n + items.length) % items.length;
-    items.forEach((item, i) => {
-      item.dataset.pos = place(i, focus);
-      item.setAttribute("aria-pressed", String(i === focus));
-    });
-    onFocus(items[focus], focus);
-  };
-  const restart = () => {
-    clearInterval(timer);
-    if (!reduce) timer = setInterval(() => onScreen.has(scene) && show(focus + 1), every);
-  };
-  items.forEach((item, i) => item.addEventListener("click", () => { show(i); restart(); }));
-  seen.observe(scene);
-  restart();
-}
-
-function retitle(el, words) { // fade a caption out, change it, fade it back in
-  el.style.opacity = 0;
-  setTimeout(() => {
-    words(el);
-    el.style.opacity = 1;
-  }, 260);
-}
-
-const reel = document.querySelector("[data-reel]");
+/* ---------- The reel: one film in the middle, its neighbours waiting at the sides ---------- */
 if (reel) {
   const films = [...reel.querySelectorAll(".film")];
-  const credit = document.querySelector("[data-reel-credit]");
-  const ticks = [...document.querySelectorAll(".ticks i")];
-  let starting;
-  const play = (film, wait = 0) => {
+  const picks = [...document.querySelectorAll(".picks button")];
+  const now = document.querySelector("[data-now]");
+  const slide = 1300; // as long as the stylesheet takes to move them
+  let middle = films.findIndex((film) => film.dataset.pos === "0");
+  let picked = false; // someone chose a film: the reel stays with it
+  let resting = false; // the pointer or the keyboard is on the reel
+  let starting, naming, turning;
+
+  const start = (wait) => {
     clearTimeout(starting);
-    films.forEach((f) => { if (f !== film) f.querySelector("video").pause(); });
-    if (!film) return;
-    const video = film.querySelector("video");
-    if (!onScreen.has(reel) || reduce) return video.pause();
-    starting = setTimeout(() => video.play().catch(() => {}), wait);
+    films.forEach((film, i) => { if (i !== middle) film.firstElementChild.pause(); });
+    if (onScreen.has(reel)) starting = setTimeout(() => onScreen.has(reel) && play(films[middle].firstElementChild), wait);
   };
-  turning(reel, films, {
-    every: 5200,
-    place: (i, focus) => {
-      let d = (i - focus + films.length) % films.length;
-      if (d > 2) d -= films.length;
-      return d;
-    },
-    focus: (film, n) => {
-      play(film, 1300); // as it arrives (the stylesheet moves it for 1.3 s)
-      ticks.forEach((tick, i) => tick.classList.toggle("on", i === n));
-      retitle(credit, (el) => {
-        el.querySelector("i").textContent = film.dataset.title;
-        el.querySelector("small").textContent = film.dataset.credit;
-      });
-    },
-  });
-  reel.addEventListener("shown", () => play(films.find((f) => f.dataset.pos === "0")));
-  reel.addEventListener("hidden", () => play(null));
-}
+  const place = (i) => { // where film i belongs: -2 and 2 are out of sight
+    const d = (i - middle + films.length) % films.length;
+    return d > 2 ? d - films.length : d;
+  };
+  const move = (film, at) => { film.dataset.pos = at; };
+  const jump = (film, at) => { // unseen, from one side to the other
+    film.style.transition = "none";
+    move(film, at);
+    film.offsetWidth;
+    film.style.transition = "";
+  };
+  const show = (n) => {
+    if (n === middle) return;
+    const before = films.map((film, i) => place(i));
+    middle = n;
+    films.forEach((film, i) => {
+      const at = place(i);
+      const round = Math.abs(at - before[i]) > 2; // the short way is out by one side and in by the other
+      if (round && Math.abs(before[i]) < 2) move(film, Math.sign(before[i]) * 2);
+      else {
+        if (Math.abs(before[i]) === 2) jump(film, round ? Math.sign(at) * 2 : before[i]);
+        move(film, at);
+      }
+      picks[i].setAttribute("aria-pressed", String(i === middle));
+    });
+    start(slide * 0.7);
+    clearTimeout(naming);
+    now.style.opacity = 0;
+    naming = setTimeout(() => {
+      now.querySelector("b").textContent = films[middle].dataset.title;
+      now.querySelector("span").textContent = films[middle].dataset.credit;
+      now.style.opacity = 1;
+    }, 260);
+  };
+  const wait = () => {
+    clearTimeout(turning);
+    if (still || picked) return;
+    turning = setTimeout(() => {
+      if (onScreen.has(reel) && !resting) show((middle + 1) % films.length);
+      wait();
+    }, 6500);
+  };
+  const pick = (n) => {
+    picked = true;
+    clearTimeout(turning);
+    show((n + films.length) % films.length);
+  };
 
-const gallery = document.querySelector("[data-gallery]");
-if (gallery) {
-  const shots = [...gallery.querySelectorAll(".shot")];
-  const caption = document.querySelector("[data-gallery-caption]");
-  turning(gallery, shots, {
-    every: 4200,
-    place: (i, focus) => (i - focus + shots.length) % shots.length,
-    focus: (shot) => retitle(caption, (el) => {
-      el.querySelector("i").textContent = shot.dataset.name;
-      el.querySelector("span").textContent = shot.dataset.line;
-    }),
+  picks.forEach((button, i) => button.addEventListener("click", () => pick(i)));
+  films.forEach((film, i) => film.addEventListener("click", () => { if (i !== middle) pick(i); }));
+  picks[0].parentElement.addEventListener("keydown", (e) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    pick(middle + step);
+    picks[middle].focus();
   });
-  // The screens lean a little toward the pointer, as if they were really there.
-  const space = gallery.querySelector(".space");
-  if (!reduce) {
-    gallery.addEventListener("pointermove", (e) => {
-      const box = gallery.getBoundingClientRect();
-      space.style.setProperty("--rx", `${(((e.clientX - box.left) / box.width - 0.5) * 8).toFixed(2)}deg`);
-      space.style.setProperty("--ry", `${(-((e.clientY - box.top) / box.height - 0.5) * 6).toFixed(2)}deg`);
-    });
-    gallery.addEventListener("pointerleave", () => {
-      space.style.setProperty("--rx", "0deg");
-      space.style.setProperty("--ry", "0deg");
-    });
+  let from = null; // a swipe
+  reel.addEventListener("pointerdown", (e) => { from = e.pointerType === "mouse" ? null : e.clientX; });
+  reel.addEventListener("pointerup", (e) => {
+    if (from !== null && Math.abs(e.clientX - from) > 36) pick(middle + (e.clientX < from ? 1 : -1));
+    from = null;
+  });
+  const section = reel.closest("section");
+  for (const [type, value] of [["pointerenter", true], ["pointerleave", false]]) {
+    [reel, picks[0].parentElement].forEach((el) => el.addEventListener(type, (e) => { if (e.pointerType === "mouse") resting = value; }));
   }
+  section.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) resting = true; });
+  section.addEventListener("focusout", () => { resting = false; });
+  reel.addEventListener("shown", () => { start(0); wait(); });
+  reel.addEventListener("hidden", () => { start(0); films[middle].firstElementChild.pause(); clearTimeout(turning); });
+  seen.observe(reel);
 }
-

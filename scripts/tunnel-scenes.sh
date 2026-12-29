@@ -1,7 +1,7 @@
 #!/bin/bash
 # Cuts the tunnel's scenes from the open films (scripts/fetch-open-films.sh) into the folder given.
 set -euo pipefail
-films="$(cd "$(dirname "$0")/../.." && pwd)/testdata/open-films"; out="$1"; mkdir -p "$out"; n=0
+films="$(cd "$(dirname "$0")/.." && pwd)/testdata/open-films"; out="$1"; mkdir -p "$out"; n=0
 cut() { film="$1"; shift; for t in "$@"; do n=$((n+1))
   /opt/homebrew/bin/ffmpeg -nostdin -loglevel fatal -y -ss "$t" -i "$films/$film" -frames:v 1 -vf scale=1024:512:force_original_aspect_ratio=increase,crop=1024:512 -q:v 2 "$out/$(printf %02d $n).jpg" &
   if [ $((n % 8)) = 0 ]; then wait; fi; done; }

@@ -4,8 +4,8 @@
 import SwiftUI
 
 struct ArtTone: Equatable {
-    /// The colour of a title's page, and of something lying on one.
-    var page = Color.night, card = Color(white: 0.105)
+    /// The colour of a title's page, of something lying on one, and of the light around that.
+    var page = Color.night, card = Color(white: 0.105), glow = Color(white: 0.34)
 
     static let none = ArtTone()
 
@@ -18,6 +18,7 @@ struct ArtTone: Equatable {
         let chroma = 0.05 * (1 - exp(-strength / 0.045)) * calm
         page = Self.colour(lightness: 0.185, chroma: chroma * 0.92, hue: hue)
         card = Self.colour(lightness: 0.25, chroma: chroma, hue: hue)
+        glow = Self.colour(lightness: 0.5, chroma: chroma * 2.2, hue: hue)
     }
 
     init(_ picture: CGImage) {
@@ -94,16 +95,32 @@ extension CardPictures {
 
     /// The colour of a title's page: its backdrop's, else its poster's, else that of a frame of the film.
     func tone(of entry: LibraryEntry) async -> ArtTone? {
-        let key = Self.toneKey(entry), isShow = entry.episode != nil
+        let key = Self.toneKey(entry)
         if let known = tones[key] { return known }
-        let backdrop = Backdrop.art(for: entry), poster = isShow ? entry.showPoster : entry.poster
-        var image = await art(backdrop.key + "-backdrop", from: backdrop.source, longestSide: 1800)
-        if image == nil { image = await art(backdrop.key + "-poster", from: poster, longestSide: 720) }
-        if image == nil { image = await frame(for: entry) }
-        guard let picture = image?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+        guard let picture = await mainPicture(of: entry) else { return nil }
         let tone = await Task.detached(priority: .userInitiated) { ArtTone(picture) }.value
         tones[key] = tone
         return tone
+    }
+
+    func cachedGlow(of entry: LibraryEntry) -> NSImage? { glows[Self.toneKey(entry)] }
+
+    /// The light its picture throws on Home (HomeGlow.swift).
+    func glow(of entry: LibraryEntry) async -> NSImage? {
+        let key = Self.toneKey(entry)
+        if let known = glows[key] { return known }
+        guard let picture = await mainPicture(of: entry), let made = await Task.detached(priority: .userInitiated, operation: { Glow.make(picture) }).value else { return nil }
+        let glow = NSImage(cgImage: made, size: NSSize(width: made.width, height: made.height))
+        glows[key] = glow
+        return glow
+    }
+
+    private func mainPicture(of entry: LibraryEntry) async -> CGImage? {
+        let backdrop = Backdrop.art(for: entry), poster = entry.episode != nil ? entry.showPoster : entry.poster
+        var image = await art(backdrop.key + "-backdrop", from: backdrop.source, longestSide: 1800)
+        if image == nil { image = await art(backdrop.key + "-poster", from: poster, longestSide: 720) }
+        if image == nil { image = await frame(for: entry) }
+        return image?.cgImage(forProposedRect: nil, context: nil, hints: nil)
     }
 }
 

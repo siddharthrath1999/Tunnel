@@ -1,6 +1,6 @@
-// Posters that come alive (decision D86): a poster the pointer rests on opens up into a small page of its own, in
-// its place: the film's wide picture with its silent preview, Play or Resume and Start Over, its facts and the first
-// lines of its story. It closes as the pointer leaves, the page scrolls or a key is pressed.
+// Posters that come alive (decision D86, their look since D110): a poster or card the pointer rests on opens up into a
+// small page of its own, in its place: the film's wide picture with its silent preview, its facts, what's good about its
+// file in a few words, and Play or Resume and Start Over. It closes as the pointer leaves, the page scrolls or a key is pressed.
 import SwiftUI
 
 extension EnvironmentValues {
@@ -10,7 +10,8 @@ extension EnvironmentValues {
 
 @MainActor @Observable
 final class LivePosters {
-    enum Kind { case poster, still }
+    /// An upright poster, one of Continue Watching's cards (a click carries on), or a title's wide card on Home.
+    enum Kind { case poster, still, wide }
 
     struct Card: Identifiable, Equatable {
         let id: Int
@@ -94,6 +95,8 @@ private struct ComesAlive: ViewModifier {
     let model: LibraryModel
     let entry: LibraryEntry
     let kind: LivePosters.Kind
+    /// Its name for the keyboard's ring.
+    let stop: String
     let hovering: Bool
     @Environment(\.libraryPage) private var page
     @Environment(\.pickedStop) private var picked
@@ -104,11 +107,11 @@ private struct ComesAlive: ViewModifier {
             .opacity(kind == .poster && model.flights.isLanding(entry, on: page) ? 0 : 1)
             .background {
             // (Only for the one under the pointer or the ring: a page of hundreds isn't measured as it scrolls.)
-            if hovering || picked == "\(kind == .poster ? "poster" : "card")-\(entry.id)" {
+            if hovering || picked == stop {
                 GeometryReader { box in
                     let frame = box.frame(in: .global)
                     Color.clear
-                        .onChange(of: frame, initial: true) { if kind == .poster { model.flights.picked(entry, frame) } }
+                        .onChange(of: frame, initial: true) { if kind != .still { model.flights.picked(entry, frame, wide: kind == .wide) } }
                         .task(id: hovering ? frame : nil) {
                             guard hovering, !voiceOver, Preferences.shared.livePosters else { return }
                             async let ready: Void = model.pictures.getReady(entry)
@@ -123,8 +126,8 @@ private struct ComesAlive: ViewModifier {
 }
 
 extension View {
-    func comesAlive(_ model: LibraryModel, _ entry: LibraryEntry, _ kind: LivePosters.Kind, hovering: Bool) -> some View {
-        modifier(ComesAlive(model: model, entry: entry, kind: kind, hovering: hovering))
+    func comesAlive(_ model: LibraryModel, _ entry: LibraryEntry, _ kind: LivePosters.Kind, stop: String, hovering: Bool) -> some View {
+        modifier(ComesAlive(model: model, entry: entry, kind: kind, stop: stop, hovering: hovering))
     }
 }
 
@@ -189,6 +192,7 @@ private struct LiveCard: View {
     let source: CGRect
     let space: CGSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
     /// How high its words and picture come to at its full width: known once they've been laid out.
     @State private var height: CGFloat?
     @State private var grown = false
@@ -196,9 +200,9 @@ private struct LiveCard: View {
     @State private var plays = false
 
     /// The room it keeps from the edges of the page.
-    private static let margin: CGFloat = 12, corner: CGFloat = 14
+    private static let margin: CGFloat = 12, corner: CGFloat = 26
 
-    private var width: CGFloat { min(max(340, source.width * (card.kind == .poster ? 1.72 : 1.22)), max(space.width - Self.margin * 2, 300)) }
+    private var width: CGFloat { min(max(400, min(source.width * (card.kind == .poster ? 1.9 : 1.6), 520)), max(space.width - Self.margin * 2, 300)) }
 
     /// Its full size, around the middle of its poster and inside the page.
     private var target: CGRect {
@@ -220,6 +224,8 @@ private struct LiveCard: View {
         .background(tone.card)
         .clipShape(RoundedRectangle(cornerRadius: Self.corner, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: Self.corner, style: .continuous).strokeBorder(.white.opacity(0.16), lineWidth: 1).allowsHitTesting(false) }
+        // The light of its own colours around it, and its shadow under that.
+        .background { Image(nsImage: Halo.image).resizable().renderingMode(.template).foregroundStyle(tone.glow).padding(-Halo.reach).opacity(grown && contrast != .increased ? 0.42 : 0).allowsHitTesting(false).accessibilityHidden(true) }
         .background { RoundedRectangle(cornerRadius: Self.corner).fill(.black.opacity(0.6)).blur(radius: 26).offset(y: 16).opacity(grown ? 1 : 0) }
         .contentShape(RoundedRectangle(cornerRadius: Self.corner))
         .contextMenu { menu }
@@ -242,26 +248,31 @@ private struct LiveCard: View {
         } completion: { model.live.gone(card.id) }
     }
 
-    /// The poster itself, which it grows out of and goes back into.
+    /// The poster or card itself, which it grows out of and goes back into.
     @ViewBuilder private var cover: some View {
-        Group { if card.kind == .still { CardPicture(model: model, entry: entry) } else { PosterFace(model: model, entry: entry) } }
-            .overlay(alignment: .topLeading) { SourceBadge(source: place) }
+        if card.kind == .poster {
+            PosterFace(model: model, entry: entry).overlay(alignment: .topLeading) { SourceBadge(source: place) }
+        } else {
+            WideFace(model: model, entry: entry, kind: card.kind)
+        }
     }
 
-    private var place: FilmSource? { model.source(of: entry, isShow: card.kind == .poster && entry.episode != nil) }
+    /// The card stands for a whole show.
+    private var isShow: Bool { card.kind != .still && entry.episode != nil }
+    private var place: FilmSource? { model.source(of: entry, isShow: isShow) }
 
     @ViewBuilder private var menu: some View {
-        if card.kind == .poster, entry.episode != nil, let show = model.show(named: entry.title) { ShowMenu(model: model, show: show) }
+        if isShow, let show = model.show(named: entry.title) { ShowMenu(model: model, show: show) }
         else { EntryMenu(model: model, entry: entry, inContinueWatching: card.kind == .still) }
     }
 
     /// What Play plays: a film, the episode on the card, or a show's next one.
-    private var playing: LibraryEntry { card.kind == .poster && entry.episode != nil ? model.show(named: entry.title).flatMap(model.nextUp) ?? entry : entry }
-    private var titlePage: LibraryModel.Page { entry.episode == nil ? .film(entry.id) : .show(entry.title) }
+    private var playing: LibraryEntry { isShow ? model.show(named: entry.title).flatMap(model.nextUp) ?? entry : entry }
 
     private func openPage() {
-        model.flights.leave(from: CGRect(x: target.minX, y: target.minY, width: width, height: width * 9 / 16).offsetBy(dx: card.source.minX - source.minX, dy: card.source.minY - source.minY), entry)
-        model.open(titlePage)
+        model.flights.leave(from: CGRect(x: target.minX, y: target.minY, width: width, height: width * 9 / 16).offsetBy(dx: card.source.minX - source.minX, dy: card.source.minY - source.minY),
+                            entry, corner: Self.corner, comesBack: card.kind == .poster)
+        model.open(model.page(of: entry))
     }
 
     private func play(_ start: PlayStart) {
@@ -270,46 +281,49 @@ private struct LiveCard: View {
     }
 
     private func content(_ tone: ArtTone) -> some View {
-        let art = Backdrop.art(for: entry), playing = playing, progress = model.progress(playing)
+        let art = Backdrop.art(for: entry), playing = playing, progress = model.progress(playing), tags = playing.tags
         return VStack(alignment: .leading, spacing: 0) {
-            // The picture does what the card under it does: a poster opens its page, one of Continue Watching carries on.
+            // The picture does what the card under it does: a title's opens its page, one of Continue Watching carries on.
             Button { if card.kind == .still { play(.resume) } else { openPage() } } label: {
                 Color.clear.aspectRatio(16 / 9, contentMode: .fit)
                     .overlay {
                         Backdrop(model: model, entry: entry, key: art.key, source: art.source)
                         PreviewView(model: model, entry: model.previewed(playing), isPlaying: $plays, isAway: false, rest: 0.3, byPointer: true)
                     }
-                    .overlay { tone.card.mask(LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white.opacity(0.5), location: 0.2), .init(color: .clear, location: 0.6)], startPoint: .bottom, endPoint: .top)) }
+                    .overlay { tone.card.mask(LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white.opacity(0.62), location: 0.16), .init(color: .clear, location: 0.58)], startPoint: .bottom, endPoint: .top)) }
                     .clipped()
-                    .overlay(alignment: .bottomLeading) { TitleArt(model: model, entry: entry, small: true).padding(.horizontal, 16).padding(.bottom, 8) }
-                    .overlay(alignment: .topLeading) { SourceBadge(source: place, named: true) }
+                    .overlay(alignment: .bottomLeading) { TitleArt(model: model, entry: entry, style: .opened).padding(.leading, 20).padding(.trailing, 40).padding(.bottom, 10) }
+                    .overlay(alignment: .topLeading) { SourceBadge(source: place, named: true).padding(6) }
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(card.kind == .still ? "Resume \(entry.title)" : "\(entry.title), more")
-            VStack(alignment: .leading, spacing: 10) {
-                buttons(playing, progress)
+            VStack(alignment: .leading, spacing: 12) {
                 line(playing, progress)
                 if !playing.connected { NotConnected(entry: playing) }
+                // What's good about its file; one that says little of that gets the start of its story.
+                else if tags.count > 1 { TagRow(tags: tags) }
                 else if let plot = entry.episode == nil ? entry.plot : card.kind == .still ? entry.plot ?? entry.showPlot : entry.showPlot {
-                    Text(plot).font(.callout).foregroundStyle(.white.opacity(0.74)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(plot).font(.callout).foregroundStyle(.white.opacity(0.76)).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
                 }
+                buttons(playing, progress).padding(.top, 2)
             }
-            .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 16)
+            .padding(.horizontal, 20).padding(.top, 6).padding(.bottom, 20)
         }
     }
 
     private func buttons(_ playing: LibraryEntry, _ progress: Double?) -> some View {
-        let episode = card.kind == .poster ? playing.episode.map { " \($0.code)" } ?? "" : ""
-        return HStack(spacing: 8) {
-            Button { play(progress == nil ? .usual : .resume) } label: { Label((progress == nil ? "Play" : "Resume") + episode, systemImage: "play.fill").lineLimit(1) }
-                .buttonStyle(PillButtonStyle(prominent: true, small: true))
+        let episode = isShow ? playing.episode.map { " \($0.code)" } ?? "" : ""
+        return HStack(spacing: 9) {
+            Button { play(progress == nil ? .usual : .resume) } label: {
+                Label((progress == nil ? "Play" : "Resume") + episode, systemImage: "play.fill").lineLimit(1).frame(maxWidth: .infinity).frame(height: 21)
+            }
+            .buttonStyle(PillButtonStyle(prominent: true, small: true))
+            if entry.episode == nil { WatchedButton(model: model, entry: entry, size: 37) }
             if progress != nil {
                 Button { play(.beginning) } label: { RoundSymbol(name: "arrow.counterclockwise") }.buttonStyle(.plain)
                     .help("Start Over").accessibilityLabel("Start Over")
             }
-            if entry.episode == nil { WatchedButton(model: model, entry: entry, size: 34) }
-            Spacer(minLength: 0)
             Button { openPage() } label: { RoundSymbol(name: "info") }.buttonStyle(.plain)
                 .help("More Info").accessibilityLabel("More Info")
         }
@@ -319,18 +333,19 @@ private struct LiveCard: View {
         if card.kind == .still, entry.episode != nil {
             Text(facts(entry, progress: progress) ?? " ").font(.callout.weight(.medium)).lineLimit(1)
         } else {
-            TitleFacts(entry: entry, count: entry.episode == nil ? nil : model.show(named: entry.title).map(episodeCount), small: true)
+            TitleFacts(entry: entry, count: entry.episode == nil ? nil : model.show(named: entry.title).map(episodeCount), quality: playing.tags.count == 1 ? playing.tags[0] : nil, small: true)
         }
         if progress != nil { ProgressLine(value: progress).clipShape(Capsule()) }
     }
 }
 
 /// A small round button's picture, in glass.
-private struct RoundSymbol: View {
+struct RoundSymbol: View {
     let name: String
+    var size: CGFloat = 37
 
     var body: some View {
-        Image(systemName: name).font(.system(size: 14, weight: .semibold)).frame(width: 34, height: 34)
+        Image(systemName: name).font(.system(size: size * 0.4, weight: .semibold)).frame(width: size, height: size)
             .tunnelGlass(.regular, interactive: true, in: Circle())
             .contentShape(Circle())
     }

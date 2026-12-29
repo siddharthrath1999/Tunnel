@@ -253,7 +253,7 @@ extension LibraryModel {
     func open(_ page: Page) { pages.append(page) }
 
     /// The buttons over a picture, as `PlayButtons` shows them.
-    func buttonStops(_ entry: LibraryEntry, withTick: Bool = false, page: Page? = nil) -> [Stop] {
+    func buttonStops(_ entry: LibraryEntry, withTick: Bool = false) -> [Stop] {
         var stops: [Stop] = []
         if progress(entry) != nil {
             stops.append(Stop(id: "button-play") { self.play(entry, start: .resume) })
@@ -261,13 +261,12 @@ extension LibraryModel {
         } else {
             stops.append(Stop(id: "button-play") { self.play(entry) })
         }
-        if let page { stops.append(Stop(id: "button-info") { self.open(page) }) }
         if withTick { stops.append(Stop(id: "button-tick") { self.setWatched([entry], !self.isWatched(entry)) }) }
         return stops
     }
 
     func posterStops(_ entries: [LibraryEntry]) -> [Stop] {
-        entries.map { entry in Stop(id: "poster-\(entry.id)") { self.open(entry.episode == nil ? .film(entry.id) : .show(entry.title)) } }
+        entries.map { entry in Stop(id: "poster-\(entry.id)") { self.open(self.page(of: entry)) } }
     }
 
     func personStops(_ people: [Credit], _ part: String) -> [Stop] {

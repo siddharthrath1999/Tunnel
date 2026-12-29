@@ -12,6 +12,8 @@ final class Flights {
         let key: String
         let isWide: Bool
         let from: CGRect
+        /// How round the picture's corners are where it sets out.
+        let corner: CGFloat
         /// Known once the page it goes to has been laid out.
         var to: CGRect?
         let goesBack: Bool
@@ -22,10 +24,10 @@ final class Flights {
     }
 
     private(set) var current: Flight?
-    /// The poster under the pointer or the ring, in the window.
-    @ObservationIgnored private var under: (key: String, frame: CGRect)?
-    /// An opened poster's picture, about to become its page's.
-    @ObservationIgnored private var opened: (key: String, frame: CGRect)?
+    /// The poster or wide card under the pointer or the ring, in the window.
+    @ObservationIgnored private var under: (key: String, frame: CGRect, wide: Bool)?
+    /// An opened poster's picture or Home's banner, about to become its page's.
+    @ObservationIgnored private var opened: (key: String, frame: CGRect, corner: CGFloat)?
     /// Where the title pages' own posters and pictures are.
     @ObservationIgnored private var posters: [String: CGRect] = [:]
     /// Where each open page's poster came from.
@@ -41,8 +43,12 @@ final class Flights {
         }
     }
 
-    func picked(_ entry: LibraryEntry, _ frame: CGRect) { under = (Self.key(entry), frame) }
-    func leave(from frame: CGRect, _ entry: LibraryEntry) { opened = (Self.key(entry), frame) }
+    func picked(_ entry: LibraryEntry, _ frame: CGRect, wide: Bool = false) { under = (Self.key(entry), frame, wide) }
+    /// `comesBack` false: no poster was there for it to fly home to.
+    func leave(from frame: CGRect, _ entry: LibraryEntry, corner: CGFloat, comesBack: Bool = true) {
+        opened = (Self.key(entry), frame, corner)
+        if !comesBack { under = nil }
+    }
 
     /// The page's own poster waits while a flight is on its way to it.
     func isComing(_ key: String) -> Bool { current.map { $0.key == key && !$0.goesBack && !$0.isWide } ?? false }
@@ -79,10 +85,14 @@ final class Flights {
         }
         if new.count == old.count + 1, let page = new.last, let key = Self.key(page) {
             posters[key] = nil
-            cameFrom[page] = under?.key == key ? under?.frame : nil
-            if let opened, opened.key == key {
+            let card = under?.key == key ? under : nil
+            cameFrom[page] = card?.wide == false ? card?.frame : nil
+            if let opened = opened?.key == key ? opened : card.flatMap({ $0.wide ? ($0.key, $0.frame, WideFace.corner) : nil }) {
                 let entry: LibraryEntry? = if case .film(let id) = page { model.entry(id) } else if case .show(let name) = page { model.show(named: name)?.episodes.first } else { nil }
-                if let entry, let image = model.pictures.cachedArt(key + "-backdrop", from: Backdrop.art(for: entry).source) { start(image, key, on: page, wide: true, from: opened.frame) }
+                let source = entry.flatMap { Backdrop.art(for: $0).source }
+                if let image = model.pictures.cachedArt(key + "-backdrop", from: source) ?? model.pictures.cachedArt(key + "-wide", from: source) {
+                    start(image, key, on: page, wide: true, from: opened.frame, corner: opened.corner)
+                }
             } else if let from = cameFrom[page], let image = poster(page) {
                 start(image, key, on: page, wide: false, from: from)
             }
@@ -93,10 +103,10 @@ final class Flights {
         } else if new.isEmpty { cameFrom = [:] }
     }
 
-    private func start(_ image: NSImage, _ key: String, on page: LibraryModel.Page?, wide: Bool, from: CGRect, to: CGRect? = nil) {
+    private func start(_ image: NSImage, _ key: String, on page: LibraryModel.Page?, wide: Bool, from: CGRect, to: CGRect? = nil, corner: CGFloat = 12) {
         count += 1
         let id = count
-        current = Flight(id: id, image: image, key: key, isWide: wide, from: from, to: to, goesBack: to != nil, page: page)
+        current = Flight(id: id, image: image, key: key, isWide: wide, from: from, corner: corner, to: to, goesBack: to != nil, page: page)
         // A page without that picture never says where it is.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
             MainActor.assumeIsolated { if let self, self.current?.id == id, self.current?.to == nil { self.current = nil } }
@@ -132,7 +142,7 @@ private struct FlyingPicture: View {
 
     var body: some View {
         let box = (left ? flight.to ?? flight.from : flight.from).offsetBy(dx: -origin.x, dy: -origin.y)
-        let corner: CGFloat = flight.isWide ? (left ? 0 : 14) : 12
+        let corner = flight.isWide && left ? 0 : flight.corner
         Color.clear.overlay { Image(nsImage: flight.image).resizable().aspectRatio(contentMode: .fill) }
             .frame(width: box.width, height: box.height)
             .clipShape(RoundedRectangle(cornerRadius: corner))

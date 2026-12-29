@@ -2,6 +2,28 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D110 · The library's new look: framed, with larger cards
+30 Dec 2026 · App, for 1.9. The owner found the library good but limited and dated, sent Netflix's pages as a reference, answered four questions and chose from two drawings (`design/round-5`): "Framed, larger cards", drawing B with drawing A's four larger cards across.
+
+**What the owner chose**
+
+- **The sidebar stays, refined:** slimmer and calmer, with My List and Genres to come.
+- **Wide cards in Home's rows, posters in the full lists** of films and shows.
+- **The Films page has every film with filters on top,** no banner there.
+- **Saved by hand: My List only.** No hearts, no collections of one's own.
+
+**The new Home (part 1)**
+
+- **A framed banner.** Its picture stands in a rounded frame, with the title's lettering, facts and quality, two lines of story and the buttons. Small pictures at its right change the film: what you were watching first, then up to three that are new. It never changes by itself.
+- **The banner's colours light the page.** The picture is worked out once as a very soft, small one and only stretched after that (`HomeGlow.swift`), so scrolling costs nothing. It's kept dark enough for white words, and it's off with macOS's Increase Contrast.
+- **Wide cards with each title's own lettering** on its artwork, four across in a usual window and the fifth looking in. A title without lettering has its name in a serif face. Under Continue Watching one line says where you are.
+- **The opened card is new:** a larger picture and lettering, the facts, what's good about the file in a few plain words ("4K", "Dolby Atmos", "Subtitles in 6 languages"), and Play across its width. The light of the film's colours is around it. The words are never on the picture and never a logo (D73).
+- **The sidebar:** Home, Films and Shows without a label or counts, then "Places" for every drive, cloud, server and folder. Only the chosen row's symbol is amber.
+
+**Checked:** posters and cards that open, colours and flights (with new checks for the banner, a wide card and the page's light), every page's layout in four window sizes, silent previews, films in the cloud, and the library by real clicks. Not yet: the library by keyboard, which needs the Mac left alone, and a really large library.
+
+**Later parts of 1.9:** sorting and filters, My List and Genres, more rows on Home, more tags (audio description needs a mark from the engine), previews for films in the cloud.
+
 ### D109 · A card is never blank while its title has artwork
 30 Dec 2026 · App. The owner saw blank cards on Continue Watching for films in the cloud, whose artwork only came up under the pointer.
 

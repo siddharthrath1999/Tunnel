@@ -118,19 +118,20 @@ private struct LibrarySidebar: View {
         // macOS closes every page beside it. A click on the section again goes back to it, see `clickedSidebar`.
         // The page for adding films has no row: nothing is chosen then, or a click on the row before it would do nothing.)
         List(selection: Binding(get: { model.section == .addFilms ? nil : model.section }, set: { if let section = $0, section != model.section { model.choose(section) } })) {
-            Section("Library") {
-                SidebarRow(name: "Home", symbol: "house", chosen: chosen == .home).tag(LibraryModel.Section.home)
-                SidebarRow(name: "Films", symbol: "film", count: model.films.count, chosen: chosen == .films).tag(LibraryModel.Section.films)
-                SidebarRow(name: "Shows", symbol: "tv", count: model.shows.count, chosen: chosen == .shows).tag(LibraryModel.Section.shows)
-                // (Once it's empty it stays until the viewer goes elsewhere.)
-                if !model.needsALook.isEmpty || model.section == .needsALook {
-                    SidebarRow(name: "Needs a Look", symbol: "questionmark.circle", count: model.needsALook.count, chosen: chosen == .needsALook)
-                        .help("Films and shows Tunnel couldn’t place by their names").tag(LibraryModel.Section.needsALook)
-                }
+            SidebarRow(name: "Home", symbol: "house", chosen: chosen == .home).tag(LibraryModel.Section.home)
+            SidebarRow(name: "Films", symbol: "film", chosen: chosen == .films)
+                .help(model.films.count == 1 ? "1 film" : "\(model.films.count) films").tag(LibraryModel.Section.films)
+            SidebarRow(name: "Shows", symbol: "tv", chosen: chosen == .shows)
+                .help(model.shows.count == 1 ? "1 show" : "\(model.shows.count) shows").tag(LibraryModel.Section.shows)
+            // (Once it's empty it stays until the viewer goes elsewhere.)
+            if !model.needsALook.isEmpty || model.section == .needsALook {
+                SidebarRow(name: "Needs a Look", symbol: "questionmark.circle", count: model.needsALook.count, chosen: chosen == .needsALook)
+                    .help("Films and shows Tunnel couldn’t place by their names").tag(LibraryModel.Section.needsALook)
             }
-            let external = model.drives.filter { !$0.isThisMac && !$0.folders.isEmpty }
-            if !external.isEmpty {
-                Section("Drives") {
+            // Drives, clouds, servers and this Mac's own folders.
+            let external = model.drives.filter { !$0.isThisMac && !$0.folders.isEmpty }, near = model.drives.first { $0.isThisMac }?.folders ?? []
+            if !external.isEmpty || !near.isEmpty {
+                Section("Places") {
                     ForEach(external) { drive in
                         SidebarRow(name: drive.name, symbol: drive.symbol, picture: model.picture(of: drive), dimmed: !drive.connected, chosen: chosen == .drive(drive.id))
                         .help(drive.wants?.words ?? (drive.connected ? drive.free.map { "\(drive.name): \(sizeText($0)) free" } ?? drive.name + (drive.isUnprotected ? ", over a connection that isn’t protected" : "")
@@ -138,11 +139,7 @@ private struct LibrarySidebar: View {
                         .tag(LibraryModel.Section.drive(drive.id))
                         .contextMenu { DriveMenu(model: model, drive: drive) }
                     }
-                }
-            }
-            if let mac = model.drives.first(where: { $0.isThisMac && !$0.folders.isEmpty }) {
-                Section("On this Mac") {
-                    ForEach(mac.folders) { folder in
+                    ForEach(near) { folder in
                         SidebarRow(name: folder.name, symbol: "folder", chosen: chosen == .folder(folder.id))
                             .help(folder.url?.path ?? folder.name)
                             .tag(LibraryModel.Section.folder(folder.id))
@@ -167,12 +164,12 @@ private struct LibrarySidebar: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .animation(.easeOut(duration: 0.2), value: [model.activity, model.tmdbActivity])
         }
-        .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 320)
+        .navigationSplitViewColumnWidth(min: 190, ideal: 212, max: 320)
     }
 }
 
-/// One line of the sidebar. The chosen one is quiet, a little lighter than the rest: the Play button
-/// stays the one solid amber thing on the page.
+/// One line of the sidebar. The chosen one is quiet, a little lighter than the rest, and the only one whose symbol is
+/// amber: the Play button stays the one solid amber thing on the page.
 private struct SidebarRow: View {
     let name: String
     let symbol: String
@@ -190,7 +187,7 @@ private struct SidebarRow: View {
                 if let picture {
                     Image(nsImage: picture).resizable().interpolation(.high).frame(width: 19, height: 19).saturation(dimmed ? 0 : 1).opacity(dimmed ? 0.6 : 1)
                 } else {
-                    Image(systemName: symbol).foregroundStyle(dimmed ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.lamp))
+                    Image(systemName: symbol).foregroundStyle(chosen ? AnyShapeStyle(Color.lamp) : dimmed ? AnyShapeStyle(.secondary) : AnyShapeStyle(.white.opacity(0.78)))
                 }
             }
             if let count, count > 0 {
@@ -212,7 +209,7 @@ private struct AddFilmsButton: View {
 
     var body: some View {
         Button(action: act) {
-            Label { Text("Add Films and Shows").fontWeight(chosen ? .semibold : .regular).lineLimit(1) } icon: { Image(systemName: "plus").foregroundStyle(Color.lamp) }
+            Label { Text("Add Films and Shows").fontWeight(chosen ? .semibold : .regular).lineLimit(1) } icon: { Image(systemName: "plus").foregroundStyle(chosen ? Color.lamp : .white.opacity(0.78)) }
                 .padding(.horizontal, 8).padding(.vertical, 6)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(chosen ? 0.13 : hovering ? 0.06 : 0)))
@@ -370,61 +367,7 @@ private struct LibraryDetail: View {
     }
 }
 
-private struct HomeView: View {
-    @Bindable var model: LibraryModel
-
-    var body: some View {
-        // (The banner is the first of Continue Watching already.)
-        let others = model.continueWatching.filter { $0.id != featured?.entry.id }
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                // Something that can play now: what the viewer was watching, else the newest arrival.
-                if let hero = featured {
-                    let entry = hero.entry
-                    let art = Backdrop.art(for: entry)
-                    HeroHeader(model: model, entry: entry, key: art.key, source: art.source) {
-                        Text(hero.label.uppercased()).font(.callout.weight(.semibold)).tracking(1.6).foregroundStyle(.white.opacity(0.72))
-                        TitleArt(model: model, entry: entry)
-                        TitleFacts(entry: entry)
-                        if let detail = entry.episode == nil ? nil : facts(entry) { Text(detail).font(.title3.weight(.medium)).lineLimit(1) }
-                        if let plot = entry.episode == nil ? entry.plot : entry.showPlot { HomePlot(text: plot) }
-                        PlayButtons(model: model, entry: entry, page: page(of: entry))
-                    }
-                    .id(pageTop)
-                    .contextMenu { EntryMenu(model: model, entry: entry, inContinueWatching: model.continueWatching.contains(entry)) }
-                } else {
-                    Color.clear.frame(height: 60) // room under the toolbar
-                }
-                VStack(alignment: .leading, spacing: 30) {
-                    if !others.isEmpty { Shelf(model: model, title: "Continue Watching", entries: others) }
-                    PosterShelf(model: model, title: "Recently Added", entries: model.recentlyAdded)
-                }
-                .padding(.top, 22)
-                .padding(.bottom, 36)
-            }
-        }
-        .ignoresSafeArea(.container, edges: .top)
-        .scrollEdgeEffectStyle(.soft, for: .top)
-        .toned(model, by: featured?.entry)
-        .keyboardPage(model) {
-            [featured.map { model.buttonStops($0.entry, page: page(of: $0.entry)) } ?? [],
-             others.map { entry in Stop(id: "card-\(entry.id)") { model.play(entry, start: .resume) } },
-             model.posterStops(model.recentlyAdded)]
-        }
-    }
-
-    private func page(of entry: LibraryEntry) -> LibraryModel.Page { entry.episode == nil ? .film(entry.id) : .show(entry.title) }
-
-    private var featured: (entry: LibraryEntry, label: String)? {
-        if let carryOn = model.continueWatching.first(where: \.connected) {
-            return (carryOn, model.isUpNext(carryOn) ? "Up next" : "Continue watching")
-        }
-        if let newest = model.recentlyAdded.first(where: { $0.connected && !$0.missing }) { return (newest, "Recently added") }
-        return nil
-    }
-}
-
-/// The top of Home, a film or a show (D44): the backdrop runs the full width, under the glass
+/// The top of a film's or a show's page (D44; Home has a framed one, HomeView.swift): the backdrop runs the full width, under the glass
 /// sidebar and toolbar; it drifts slower than the page and softens as it scrolls away, and the
 /// words sit over its foot. A page eases in as it opens: a gentle zoom, or just a fade with Reduce Motion.
 struct HeroHeader<Words: View>: View {
@@ -475,7 +418,6 @@ struct HeroHeader<Words: View>: View {
                 VStack(alignment: .leading, spacing: 10) { words() }
                     .opacity(shown ? 1 : 0)
                     .offset(y: shown || still ? 0 : 14)
-                    .environment(\.previewIsPlaying, previewPlays)
                     .foregroundStyle(.white)
                     .frame(maxWidth: 660, alignment: .leading)
             }
@@ -490,9 +432,9 @@ struct HeroHeader<Words: View>: View {
             Color.clear
                 .overlay {
                     ZStack {
-                        // (Home's is simply there; a page's comes up out of its colour, under the picture flying in.)
+                        // (It comes up out of the page's colour, under the picture flying in.)
                         Backdrop(model: model, entry: entry, key: key, source: source)
-                            .opacity(model.flights.isSpreading(key, on: page) ? 0 : shown || still || model.pages.isEmpty ? 1 : 0)
+                            .opacity(model.flights.isSpreading(key, on: page) ? 0 : shown || still ? 1 : 0)
                         PreviewView(model: model, entry: model.previewed(entry), isPlaying: $previewPlays, isAway: isAway || model.live.open != nil)
                         if !still, softReady {
                             Backdrop(model: model, entry: entry, key: key, source: source)
@@ -532,20 +474,6 @@ struct HeroHeader<Words: View>: View {
     }
 }
 
-/// The story in Home's banner: it steps aside while a preview plays, and the title settles down in its place.
-private struct HomePlot: View {
-    let text: String
-    @Environment(\.previewIsPlaying) private var previewIsPlaying
-
-    var body: some View {
-        if !previewIsPlaying {
-            Text(text).font(.body).foregroundStyle(.white.opacity(0.78)).lineLimit(3).frame(maxWidth: 560, alignment: .leading)
-                // (The lines above move through its place: it's gone before they come, and back once they've left.)
-                .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.35).delay(PreviewView.fade * 0.75)), removal: .opacity.animation(.easeOut(duration: 0.18))))
-        }
-    }
-}
-
 /// How a hero answers the page scrolling (0 at rest), worked out from where it is, with no state to update.
 private enum HeroDepth {
     /// How far the page has scrolled past the hero's top, in points.
@@ -554,35 +482,6 @@ private enum HeroDepth {
     static func drift(_ proxy: GeometryProxy) -> CGFloat { scrolled(proxy) * 0.4 }
     /// The softened copy fades in over the first 320 points.
     static func softness(_ proxy: GeometryProxy) -> Double { Double(min(scrolled(proxy) / 320, 1)) }
-}
-
-/// A titled row of 16:9 cards (Continue Watching): as many fit across as the window allows, at
-/// least 260 points each; the row settles on a card when scrolled.
-private struct Shelf: View {
-    @Bindable var model: LibraryModel
-    let title: String
-    let entries: [LibraryEntry]
-    @State private var width: CGFloat = 900
-
-    var body: some View {
-        let size = ShelfSize(width: width, minimum: 260)
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.shelfTitle).padding(.horizontal, ShelfSize.margin)
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: ShelfSize.spacing) {
-                    ForEach(entries) { entry in
-                        EntryCard(model: model, entry: entry).frame(width: size.card).id("card-\(entry.id)")
-                            .contextMenu { EntryMenu(model: model, entry: entry, inContinueWatching: true) }
-                    }
-                }
-                .scrollTargetLayout()
-                .padding(.vertical, 14) // room for a card's lift and shadow
-            }
-            .contentMargins(.horizontal, ShelfSize.margin, for: .scrollContent)
-            .scrollTargetBehavior(.viewAligned)
-        }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-    }
 }
 
 /// How wide a shelf's cards are, so a whole number of them fill the window's width.
@@ -657,45 +556,7 @@ private struct ShowsGrid: View {
     }
 }
 
-/// A film or episode: its picture, title and a line of facts (Continue Watching: a click carries on).
-private struct EntryCard: View {
-    let model: LibraryModel
-    let entry: LibraryEntry
-    @State private var hovering = false
-
-    var body: some View {
-        Button { model.play(entry, start: .resume) } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                CardPicture(model: model, entry: entry)
-                    .aspectRatio(16 / 9, contentMode: .fit)
-                    .overlay(alignment: .bottom) { ProgressLine(value: model.progress(entry)) }
-                    .overlay(alignment: .topLeading) { SourceBadge(source: entry.source) }
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                    .ring("card-\(entry.id)", in: RoundedRectangle(cornerRadius: 16))
-                    .lift(hovering)
-                    .comesAlive(model, entry, .still, hovering: hovering)
-                Group {
-                    Text(entry.title).font(.cardTitle).lineLimit(1)
-                    Text(line).font(.body).foregroundStyle(.secondary).lineLimit(1)
-                    if !entry.connected { NotConnected(entry: entry) }
-                }
-                .stepsAside(for: entry, .still, model)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .hovers($hovering)
-        .accessibilityLabel(spoken(entry, model))
-    }
-
-    /// "S1 · E3  Low Tide · 38 min left", or "Next: S1 · E4  The Keeper’s Daughter".
-    private var line: String {
-        if model.isUpNext(entry) { return entry.detail.map { "Next: " + $0 } ?? "Next episode" }
-        return facts(entry, progress: model.progress(entry)) ?? " "
-    }
-}
-
-/// A row of posters (Recently Added): as many fit across as the window allows, at least 150 points each.
+/// A row of posters (a film's series, someone's films): as many fit across as the window allows, at least 150 points each.
 struct PosterShelf: View {
     @Bindable var model: LibraryModel
     let title: String
@@ -756,21 +617,7 @@ struct PosterCard: View {
                 if isShow, let show = model.show(named: entry.title) { ShowMenu(model: model, show: show) }
                 else if !isShow { EntryMenu(model: model, entry: entry) }
             }
-            .accessibilityLabel(isShow ? showLabel : spoken(entry, model))
-    }
-
-    /// A film watched (and not being watched again), or a show with every episode watched.
-    private func ticked(isShow: Bool) -> Bool {
-        if isShow { return model.show(named: entry.title)?.episodes.allSatisfy { model.isWatched($0) } ?? false }
-        return model.isWatched(entry) && model.progress(entry) == nil
-    }
-
-    private var showLabel: String {
-        var parts = [entry.title, subtitle ?? "show"]
-        if ticked(isShow: true) { parts.append("all watched") }
-        if !entry.connected { parts.append(entry.kind == .cloud || entry.kind == .server ? entry.notHere : "on “\(entry.drive)”, not connected") }
-        else if let source = model.source(of: entry, isShow: true) { parts.append(source.words) }
-        return parts.joined(separator: ", ")
+            .accessibilityLabel(isShow ? spokenShow(entry, model, subtitle) : spoken(entry, model))
     }
 
     private func card(isShow: Bool) -> some View {
@@ -788,13 +635,13 @@ struct PosterCard: View {
                     }
                 }
                 .overlay(alignment: .bottom) { if !isShow { ProgressLine(value: model.progress(entry)) } }
-                .overlay(alignment: .topTrailing) { if ticked(isShow: isShow) { WatchedTick() } }
+                .overlay(alignment: .topTrailing) { if model.isAllWatched(entry) { WatchedTick() } }
                 .overlay(alignment: .topLeading) { SourceBadge(source: model.source(of: entry, isShow: isShow)) }
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .opacity(entry.connected && !entry.missing ? 1 : 0.5)
                 .ring("poster-\(entry.id)", in: RoundedRectangle(cornerRadius: 16))
                 .lift(hovering)
-                .comesAlive(model, entry, .poster, hovering: hovering)
+                .comesAlive(model, entry, .poster, stop: "poster-\(entry.id)", hovering: hovering)
                 .task(id: wanted.id) {
                     guard artFor != wanted.id || art == nil else { return }
                     let image = await model.pictures.art(wanted.key, from: wanted.source, longestSide: 720)
@@ -873,6 +720,8 @@ struct Backdrop: View {
     let entry: LibraryEntry
     let key: String
     let source: URL?
+    /// For a card: the same picture, read smaller.
+    let wide: Bool
     @State private var art: NSImage?
     @State private var artFor: String?
 
@@ -881,12 +730,13 @@ struct Backdrop: View {
         entry.episode != nil ? ("show-\(entry.title)", entry.showBackdrop) : ("\(entry.id)", entry.backdrop)
     }
 
-    init(model: LibraryModel, entry: LibraryEntry, key: String, source: URL?) {
+    init(model: LibraryModel, entry: LibraryEntry, key: String, source: URL?, wide: Bool = false) {
         self.model = model
         self.entry = entry
         self.key = key
         self.source = source
-        _art = State(initialValue: model.pictures.cachedArt(key + "-backdrop", from: source))
+        self.wide = wide
+        _art = State(initialValue: model.pictures.cachedArt(key + (wide ? "-wide" : "-backdrop"), from: source))
         _artFor = State(initialValue: key + "|" + (source?.path ?? ""))
     }
 
@@ -903,7 +753,7 @@ struct Backdrop: View {
         .clipped()
         .task(id: wanted) {
             guard artFor != wanted || art == nil else { return }
-            let image = await model.pictures.art(key + "-backdrop", from: source, longestSide: 1800)
+            let image = wide ? await model.pictures.art(key + "-wide", from: source, longestSide: 900) : await model.pictures.art(key + "-backdrop", from: source, longestSide: 1800)
             withAnimation(.easeOut(duration: 0.3)) {
                 art = image
                 artFor = wanted
@@ -1015,6 +865,7 @@ struct CardPicture: View {
 
 struct ProgressLine: View {
     let value: Double?
+    var height: CGFloat = 4
 
     var body: some View {
         if let value {
@@ -1024,7 +875,7 @@ struct ProgressLine: View {
                     Rectangle().fill(Color.lamp).frame(width: proxy.size.width * value)
                 }
             }
-            .frame(height: 4)
+            .frame(height: height)
         }
     }
 }
@@ -1067,14 +918,21 @@ func facts(_ entry: LibraryEntry, short: Bool = false, progress: Double? = nil) 
     return parts.joined(separator: ", ")
 }
 
-/// Play, or Resume and Start Over with the time left: the top of Home, a film's page and a show's.
+/// What VoiceOver says for a show's card.
+@MainActor func spokenShow(_ entry: LibraryEntry, _ model: LibraryModel, _ subtitle: String? = nil) -> String {
+    var parts = [entry.title, subtitle ?? "show"]
+    if model.isAllWatched(entry) { parts.append("all watched") }
+    if !entry.connected { parts.append(entry.kind == .cloud || entry.kind == .server ? entry.notHere : "on “\(entry.drive)”, not connected") }
+    else if let source = model.source(of: entry, isShow: true) { parts.append(source.words) }
+    return parts.joined(separator: ", ")
+}
+
+/// Play, or Resume and Start Over with the time left: a film's page and a show's.
 struct PlayButtons: View {
     let model: LibraryModel
     let entry: LibraryEntry
     /// A film's page adds its tick, which marks it watched or not.
     var withTick = false
-    /// Home adds More Info: the film's or the show's page.
-    var page: LibraryModel.Page?
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -1100,10 +958,6 @@ struct PlayButtons: View {
             } else {
                 Button { model.play(entry) } label: { Label("Play" + episode, systemImage: "play.fill") }
                     .buttonStyle(PillButtonStyle(prominent: true)).ring("button-play", in: Capsule())
-            }
-            if let page {
-                NavigationLink(value: page) { Label("More Info", systemImage: "info.circle") }
-                    .buttonStyle(PillButtonStyle()).ring("button-info", in: Capsule())
             }
             if withTick { WatchedButton(model: model, entry: entry).ring("button-tick", in: Circle()) }
             if withTimeLeft, let progress, let duration = entry.duration, duration > 0 {
@@ -1278,6 +1132,7 @@ extension Font {
     static let heroTitle = Font.system(size: 40, weight: .bold)
     static let pageTitle = Font.largeTitle.weight(.bold)
     static let shelfTitle = Font.title.weight(.semibold)
+    static let rowTitle = Font.system(size: 19, weight: .semibold)
     static let cardTitle = Font.title3.weight(.semibold)
 }
 
@@ -1286,17 +1141,18 @@ extension Font {
 /// shadow exist only on the card under the pointer, so a grid of hundreds stays light.
 private struct Lift: ViewModifier {
     let raised: Bool
+    let corner: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         let moving = raised && !reduceMotion
         content
             .overlay {
-                if raised { RoundedRectangle(cornerRadius: 12).strokeBorder(.white.opacity(0.24), lineWidth: 1).transition(.opacity) }
+                if raised { RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(.white.opacity(0.24), lineWidth: 1).transition(.opacity) }
             }
             .background {
                 if raised {
-                    RoundedRectangle(cornerRadius: 12).fill(.black.opacity(0.55)).blur(radius: 16).offset(y: 12).transition(.opacity)
+                    RoundedRectangle(cornerRadius: corner, style: .continuous).fill(.black.opacity(0.55)).blur(radius: 16).offset(y: 12).transition(.opacity)
                 }
             }
             .scaleEffect(moving ? 1.035 : 1)
@@ -1319,6 +1175,6 @@ private struct Arrives: ViewModifier {
 }
 
 extension View {
-    func lift(_ raised: Bool) -> some View { modifier(Lift(raised: raised)) }
+    func lift(_ raised: Bool, corner: CGFloat = 12) -> some View { modifier(Lift(raised: raised, corner: corner)) }
     func arrives() -> some View { modifier(Arrives()) }
 }

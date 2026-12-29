@@ -98,7 +98,11 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] Cards of films in the cloud show their artwork (D109), for 1.8.2
   - [x] The new library drawn in two looks (`design/round-5`), for the owner to choose from
   - [ ] 1.8.2 out
-  - [ ] 1.9, the library: the chosen look, sorting and filters, My List, a fuller Home, tags in plain words, previews for films in the cloud
+  - [ ] 1.9, the library
+    - [x] The chosen look: the framed banner and its light, large lettered cards, the opened card, the calmer sidebar (D110)
+    - [ ] Films and Shows: sorting, filters and larger posters
+    - [ ] My List and Genres, and more rows on Home
+    - [ ] More tags in plain words, and previews for films in the cloud
   - [ ] 1.10, the sound: clearer dialogue and quieter nights, with samples to listen to first
 
 ## The notes

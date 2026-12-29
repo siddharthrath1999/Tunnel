@@ -13,7 +13,7 @@ enum KeysTest {
 
     /// For pictures: TUNNEL_DEMO_KEYS="right down down" goes that way from the sidebar. Moving pictures
     /// (scripts/make-library-pictures.sh) also use wait:<seconds>, film:<title> and show:<title> (with _ for
-    /// a space), back, scroll:<points>, news (an update is ready), section:<home, movies, shows, look or add>, open:<title> (its
+    /// a space), back, scroll:<points>, banner:<title> (Home's banner changes to it), sidebar (hides it), news (an update is ready), section:<home, movies, shows, look or add>, open:<title> (its
     /// poster opens up), leave and info (that closes, or goes on to its page), preview:<title> (waits until it has one),
     /// play:<title>, seek:<seconds>, card (the opening card) and pause, drive:<name> (its page), nas (the page for
     /// connecting to one, with made-up servers), connect:<server> and link:<address> (typed into Open Web Link); and
@@ -73,6 +73,12 @@ enum KeysTest {
         case "wait": try? await Task.sleep(for: .seconds(Double(what) ?? 1))
         case "section": model.section = ["movies": .films, "shows": .shows, "look": .needsALook, "add": .addFilms][what] ?? .home
         case "open": PosterTest.speak(); PosterTest.open(what, controller)
+        case "banner": // Home's banner changes to that title
+            PosterTest.speak()
+            try? await Task.sleep(for: .seconds(0.5))
+            guard let window = controller.window, let small = MouseTest.things(in: window).first(where: { $0.label == "Show \(what) here" }) else { print("tour: no \(what) in the banner"); break }
+            await MouseTest.click(NSPoint(x: small.frame.midX, y: small.frame.midY), in: window)
+        case "sidebar": _ = controller.window?.firstResponder?.tryToPerform(#selector(NSSplitViewController.toggleSidebar(_:)), with: nil)
         case "leave": model.live.close()
         case "info": PosterTest.goOn(model)
         case "preview":

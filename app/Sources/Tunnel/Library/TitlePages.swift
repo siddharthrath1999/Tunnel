@@ -7,18 +7,35 @@ import SwiftUI
 
 /// The title: its own artwork where there is some, else in words.
 struct TitleArt: View {
+    /// At the top of a page, on an opened card, on a wide card, on one of the small pictures in Home's banner.
+    enum Style {
+        case page, opened, card, tiny
+
+        /// How large the artwork is, of its size on a page.
+        fileprivate var scale: CGFloat { switch self { case .page: 1; case .opened: 0.62; case .card: 0.46; case .tiny: 0.17 } }
+        fileprivate var font: Font {
+            switch self {
+            case .page: .heroTitle
+            case .opened: .system(size: 27, weight: .bold)
+            case .card: .system(size: 19, weight: .semibold, design: .serif)
+            case .tiny: .system(size: 9, weight: .semibold, design: .serif)
+            }
+        }
+        fileprivate var lines: Int { switch self { case .page: 3; case .opened, .card: 2; case .tiny: 1 } }
+        fileprivate var waiting: CGSize { switch self { case .page: CGSize(width: 300, height: 96); case .opened: CGSize(width: 180, height: 56); case .card, .tiny: CGSize(width: 1, height: 1) } }
+    }
+
     let model: LibraryModel
     let entry: LibraryEntry
-    /// For an opened poster.
-    let small: Bool
+    let style: Style
     @State private var art: NSImage?
     /// Whether the artwork has been looked for: until then its place is kept, so nothing jumps.
     @State private var looked: Bool
 
-    init(model: LibraryModel, entry: LibraryEntry, small: Bool = false) {
+    init(model: LibraryModel, entry: LibraryEntry, style: Style = .page) {
         self.model = model
         self.entry = entry
-        self.small = small
+        self.style = style
         let ready = model.pictures.cachedLogo(Self.key(entry), from: entry.info.logo)
         _art = State(initialValue: ready)
         _looked = State(initialValue: entry.info.logo == nil || ready != nil)
@@ -29,17 +46,17 @@ struct TitleArt: View {
     var body: some View {
         Group {
             if let art {
-                let full = Self.size(art.size), size = small ? CGSize(width: full.width * 0.45, height: full.height * 0.45) : full
+                let full = Self.size(art.size), size = CGSize(width: full.width * style.scale, height: full.height * style.scale)
                 Image(nsImage: art).resizable().aspectRatio(contentMode: .fit) // (a narrow window makes it smaller)
                     .frame(maxWidth: size.width, maxHeight: size.height, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
-                    .shadow(color: .black.opacity(0.45), radius: 10, y: 3)
-                    .padding(.bottom, small ? 2 : 10)
+                    .shadow(color: .black.opacity(0.45), radius: style == .page ? 10 : 5, y: style == .page ? 3 : 1)
+                    .padding(.bottom, style == .page ? 10 : 0)
                     .transition(.opacity)
             } else if looked {
-                Text(entry.title).font(small ? .title2.weight(.bold) : .heroTitle).lineLimit(small ? 2 : 3).multilineTextAlignment(.leading)
+                Text(entry.title).font(style.font).foregroundStyle(.white).lineLimit(style.lines).minimumScaleFactor(style == .card ? 0.8 : 1).multilineTextAlignment(.leading)
             } else {
-                Color.clear.frame(width: small ? 130 : 300, height: small ? 40 : 96)
+                Color.clear.frame(width: style.waiting.width, height: style.waiting.height)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -70,6 +87,8 @@ struct TitleFacts: View {
     var count: String?
     /// A film's page adds "4K" to one that is.
     var in4K = false
+    /// Home's banner says it whole: "4K · Dolby Vision".
+    var quality: String?
     /// For an opened poster.
     var small = false
     /// Where it is, on its page, when it isn't on this Mac.
@@ -80,13 +99,13 @@ struct TitleFacts: View {
             line(genres: 2)
             line(genres: 1)
             line(genres: 0)
-            line(genres: 0, withSource: false)
+            line(genres: 0, withSource: false, withQuality: false)
         }
         .font(small ? .callout.weight(.medium) : .title3)
         .foregroundStyle(.white.opacity(0.85))
     }
 
-    private func line(genres: Int, withSource: Bool = true) -> some View {
+    private func line(genres: Int, withSource: Bool = true, withQuality: Bool = true) -> some View {
         var parts: [String] = []
         if let year = entry.year { parts.append(String(year)) }
         if let count { parts.append(count) } else if entry.episode == nil, let duration = entry.duration, duration > 0 { parts.append(length(duration)) }
@@ -96,6 +115,7 @@ struct TitleFacts: View {
             if !parts.isEmpty { Text(parts.joined(separator: " · ")) }
             if let certification = AgeRating.plain(entry.certification) { Boxed(text: certification, small: small).accessibilityLabel("Rated \(certification)") }
             if in4K { Boxed(text: "4K") }
+            if withQuality, let quality { Text(quality) }
             if withSource, let source { SourceText(source: source) }
         }
         .lineLimit(1)

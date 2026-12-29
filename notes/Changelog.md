@@ -2,6 +2,13 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
+## Not out yet, for 1.9
+
+- Home is new: a framed banner that lights the page in its film's colours, with small pictures to change its film.
+- Its rows have large, wide cards with each title's own lettering on them.
+- A card that opens under the pointer is larger, says what's good about the file in a few words ("4K", "Dolby Atmos", "Subtitles in 6 languages") and has Play across its width.
+- The sidebar is calmer: no counts, and every drive, cloud and folder together under Places.
+
 ## Not out yet
 
 - Fixed: cards were blank for films in the cloud or on a server that hadn't been played yet, on Continue Watching and in a show's list of episodes. They show the title's artwork now, and Tunnel still reads none of the film to do it.

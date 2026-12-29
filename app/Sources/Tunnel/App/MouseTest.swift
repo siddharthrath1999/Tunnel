@@ -91,7 +91,7 @@ enum MouseTest {
         func row(_ name: String) -> (Thing) -> Bool { { ($0.label == name || $0.label.hasPrefix(name + ", ")) && $0.frame.maxX < 330 && $0.frame.height < 40 } }
         func button(_ name: String) -> (Thing) -> Bool { { $0.label.hasPrefix(name) && $0.frame.minX > 200 } }
         /// A card on a page: a film's or a show's name is all it's known by.
-        func card(_ title: String) -> (Thing) -> Bool { { ($0.label == title || $0.label.hasPrefix(title + ",")) && $0.frame.height > 200 && $0.frame.minX > 200 } }
+        func card(_ title: String) -> (Thing) -> Bool { { ($0.label == title || $0.label.hasPrefix(title + ",")) && $0.frame.height > 120 && $0.frame.minX > 200 } }
         func film(_ title: String) -> LibraryModel.Page? { model.films.first { $0.title == title }.map { .film($0.id) } }
 
         Task { @MainActor in

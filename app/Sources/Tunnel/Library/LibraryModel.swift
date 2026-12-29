@@ -1505,6 +1505,8 @@ final class CardPictures {
     private let arts = NSCache<NSString, NSImage>()
     /// The colours of titles' pages (ArtTone.swift): small enough to keep them all.
     var tones: [String: ArtTone] = [:]
+    /// And the light Home's banner throws (HomeGlow.swift): a third of a megabyte each, for the few that were up there.
+    var glows: [String: NSImage] = [:]
     private var waiting: [Int64: [CheckedContinuation<NSImage?, Never>]] = [:]
     private var queued: [LibraryEntry] = []
     private var reader: Thumbnails?
@@ -1552,7 +1554,7 @@ final class CardPictures {
         let folder = Self.folder
         DispatchQueue.global(qos: .utility).async {
             for id in gone {
-                for name in ["\(id).jpg", "\(id)-thumb.jpg", "\(id)-poster.jpg", "\(id)-backdrop.jpg", "\(id)-logo.png"] {
+                for name in ["\(id).jpg", "\(id)-thumb.jpg", "\(id)-poster.jpg", "\(id)-backdrop.jpg", "\(id)-wide.jpg", "\(id)-logo.png"] {
                     try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
                 }
             }
@@ -1561,7 +1563,7 @@ final class CardPictures {
 
     func forgetArt() {
         arts.removeAllObjects()
-        tones = [:]
+        (tones, glows) = ([:], [:])
     }
 
     /// A title's own artwork, cut to its letters and ready for a dark page (LogoArt).

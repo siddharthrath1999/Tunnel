@@ -9,7 +9,7 @@ import SwiftUI
 enum PosterTest {
     /// A card's frame, found where VoiceOver would find it: its box in the window from the top left, as SwiftUI counts.
     static func card(_ title: String, in window: NSWindow) -> CGRect? {
-        MouseTest.things(in: window).first { ($0.label == title || $0.label.hasPrefix(title + ",")) && $0.frame.height > 150 && $0.frame.minX > 200 }
+        MouseTest.things(in: window).first { ($0.label == title || $0.label.hasPrefix(title + ",")) && $0.frame.height > 120 && $0.frame.minX > 200 }
             .map { CGRect(x: $0.frame.minX, y: window.frame.height - $0.frame.maxY, width: $0.frame.width, height: $0.frame.height) }
     }
 
@@ -26,13 +26,14 @@ enum PosterTest {
         let model = controller.model
         guard let window = controller.window, let frame = card(title, in: window),
               let entry = model.films.first(where: { $0.title == title }) ?? model.show(named: title)?.episodes.first else { return false }
-        let still = frame.width > frame.height * 0.95 // (one of Continue Watching)
-        let picture = CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: still ? frame.width * 9 / 16 : frame.width * 1.5)
+        let isWide = frame.width > frame.height * 0.95 // (one of Home's)
+        let picture = CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: isWide ? frame.width * 9 / 16 : frame.width * 1.5)
         LivePosters.pointer = { onScreen(CGPoint(x: picture.midX, y: picture.midY), window) }
-        let carriedOn = model.continueWatching.first { $0.title == title }
+        // (The banner's film isn't in the row of Continue Watching.)
+        let carriedOn = isWide ? model.continueWatching.first { $0.title == title && $0.id != model.bannerFilms.first?.id } : nil
         Task {
             await model.pictures.getReady(entry)
-            model.live.show(still ? carriedOn ?? entry : entry, still ? .still : .poster, on: model.pages.last, from: picture)
+            model.live.show(carriedOn ?? entry, carriedOn != nil ? .still : isWide ? .wide : .poster, on: model.pages.last, from: picture)
         }
         return true
     }
@@ -122,7 +123,7 @@ enum PosterTest {
 
         // Its buttons, really clicked.
         func click(_ name: String) async -> Bool {
-            guard let button = things().last(where: { $0.role == "AXButton" && $0.label.hasPrefix(name) && $0.frame.width < 300 && $0.frame.minX > 200 }) else { return false }
+            guard let button = things().last(where: { $0.role == "AXButton" && $0.label.hasPrefix(name) && $0.frame.width < 420 && $0.frame.height < 60 && $0.frame.minX > 200 }) else { return false }
             await MouseTest.click(NSPoint(x: button.frame.midX, y: button.frame.midY), in: window)
             return true
         }
@@ -197,6 +198,53 @@ enum PosterTest {
             check(await wait(2) { played.count == before + 1 && played.last?.0 == next?.url } && there, "a show’s Play plays its next episode (\(next?.episode?.code ?? "-"))")
         }
 
+        // Home: the banner changes to the film whose small picture is clicked, and the light behind the page with it.
+        model.section = .home
+        await pause(1.2)
+        let banner = model.bannerFilms
+        if banner.count > 1 {
+            func shows(_ film: LibraryEntry) -> Bool { things().contains { $0.label == film.title && $0.role != "AXButton" && $0.frame.minX > 200 && $0.frame.height > 24 && $0.frame.minY > window.frame.height * 0.3 } }
+            check(shows(banner[0]), "Home’s banner has “\(banner[0].title)”")
+            var clicked = await click("Show \(banner[1].title) here"), came = await wait(2) { shows(banner[1]) }
+            check(clicked && came, "a click on a small picture in it brings “\(banner[1].title)”")
+            check(await wait(2) { model.pictures.cachedGlow(of: banner[1]) != nil }, "whose colours light the page")
+            clicked = await click("More Info")
+            came = await wait(2) { model.pages == [model.page(of: banner[1])] }
+            check(clicked && came, "and More Info opens that one’s page")
+            check(await wait(0.6) { model.flights.current?.isWide == true && model.flights.current?.to != nil }, "with the banner’s picture spreading over it")
+            _ = await wait(2) { model.flights.current == nil }
+            model.back()
+            check(model.flights.current == nil, "back, nothing flies: no poster was there")
+            await pause(0.8)
+        } else { check(false, "the banner has more than one film") }
+        // A wide card further down: it opens over its picture, and a click goes to its page.
+        func scrolls(_ view: NSView) -> [NSScrollView] { ((view as? NSScrollView).map { [$0] } ?? []) + view.subviews.flatMap(scrolls) }
+        let page = window.contentView.map(scrolls)?.filter { $0.frame.width > 500 && !$0.isHiddenOrHasHiddenAncestor }.max { ($0.documentView?.frame.height ?? 0) < ($1.documentView?.frame.height ?? 0) }
+        if let page, let document = page.documentView {
+            page.contentView.scroll(to: NSPoint(x: 0, y: max(0, document.frame.height - page.contentView.bounds.height)))
+            page.reflectScrolledClipView(page.contentView)
+        }
+        await pause(0.8)
+        if let film = model.recentlyAdded.first(where: { film in film.episode == nil && !model.continueWatching.contains { $0.title == film.title } && card(film.title, in: window) != nil }),
+           let place = card(film.title, in: window) {
+            if let box = await opened(film.title, controller), let layer = layer(in: window) {
+                let whole = box.offsetBy(dx: layer.minX, dy: layer.minY)
+                check(live.open?.kind == .wide && whole.minX <= place.minX + 1 && whole.maxX >= place.maxX - 1 && layer.insetBy(dx: 10, dy: 10).contains(whole),
+                      "a wide card on Home opens over its picture, inside the page (\(Int(whole.width))×\(Int(whole.height)))")
+            } else { check(false, "a wide card on Home opens") }
+            let clicked = await click("More Info"), came = await wait(2) { model.pages == [.film(film.id)] }
+            check(clicked && came, "and its More Info opens the page")
+            model.pages = []
+            await pause(0.8)
+        } else {
+            let seen = things().filter { $0.frame.height > 60 && $0.frame.minX > 200 }.map { "\($0.label.prefix(24)) \(Int($0.frame.width))×\(Int($0.frame.height))" }
+            check(false, "a wide card in Recently Added (there: \(seen.joined(separator: "; ")); watching \(model.continueWatching.map(\.title)))")
+        }
+        for width in [640, 940, 1220, 1460, 2300] as [CGFloat] {
+            let size = RowSize(width: width).card, looksIn = (width - RowSize.margin + RowSize.spacing).truncatingRemainder(dividingBy: size + RowSize.spacing)
+            check((230...400).contains(size) && looksIn > 30, "in \(Int(width)) points Home’s cards are \(Int(size)) wide, and \(Int(looksIn)) of the next one shows")
+        }
+
         // Colour.
         func picture(_ colours: [(CGFloat, CGFloat, CGFloat)]) -> CGImage {
             let context = CGContext(data: nil, width: 90, height: 60, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
@@ -214,6 +262,17 @@ enum PosterTest {
         let red = parts(ArtTone(picture([(0.6, 0.08, 0.05), (0.2, 0.2, 0.2)])).page)
         check(max(grey.0, grey.1, grey.2) - min(grey.0, grey.1, grey.2) < 0.012, "a grey picture leaves the page grey")
         check(blue.2 > blue.0 * 1.5 && red.0 > red.2 * 1.5, String(format: "a blue one makes it blue (%.2f %.2f %.2f), a red one red (%.2f %.2f %.2f)", blue.0, blue.1, blue.2, red.0, red.1, red.2))
+        func light(_ image: CGImage?) -> Double {
+            guard let image, let data = image.dataProvider?.data as Data? else { return 1 }
+            var most = 0.0
+            for at in stride(from: 0, to: data.count - 4, by: 4) {
+                let red = Double(data[at]), green = Double(data[at + 1]), blue = Double(data[at + 2])
+                most = max(most, 0.2126 * red + 0.7152 * green + 0.0722 * blue)
+            }
+            return most / 255
+        }
+        let snow = light(Glow.make(picture([(0.95, 0.97, 1), (0.9, 0.95, 1)])))
+        check(snow > 0.3 && snow <= Glow.brightest + 0.02, String(format: "a snow-white picture’s light stays dark enough for white words over it (%.2f of 1)", snow))
         let tones = model.films.compactMap { model.pictures.cachedTone(of: $0)?.page }
         let brightest = tones.map { let p = parts($0); return 0.2126 * pow(p.0, 2.2) + 0.7152 * pow(p.1, 2.2) + 0.0722 * pow(p.2, 2.2) }.max() ?? 1
         let contrast = 1.05 / (brightest + 0.05)

@@ -38,7 +38,7 @@ Tunnel is a free, open-source (MPL-2.0) video player for Apple Silicon Macs. A R
 | `scripts/fetch-open-films.sh` | Fetches six of Blender Studio's open films (Creative Commons Attribution) into `testdata/open-films`, with pinned checksums: the website's film clips are cut from them |
 | `scripts/make-film-clips.sh` | Cuts the website's reel of film clips into `site/assets/clips` from those films |
 | `scripts/make-player-clips.sh` | Has the app draw its own player over scenes of those films, frame by frame, for every picture of the player on the website (`site/assets/player`): the website never draws the player itself |
-| `design/` | Design rounds as canvas source files; round 1 approved (D25) |
+| `design/` | Design rounds as canvas source files; round 1 approved (D25); round 4 is the new website, drawn and waiting for approval (`round-4/README.md`) |
 | `docs/research/` | The December 2026 research report and its notes |
 | `scripts/make-dmg.sh` | Packs `build/Tunnel.app` into the download disk image, with its window laid out by `scripts/dmg-art.swift` and `scripts/dmg-window.swift` (needs to run outside a sandbox) |
 | `scripts/make-update-key.swift`, `scripts/appcast.swift` | In-app updates (Sparkle, D46): the update-signing key (made once, kept in Keys and Secrets, never in git), and adding a signed release to `site/appcast.xml`, the list of versions the app checks |

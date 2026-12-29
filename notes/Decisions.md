@@ -2,6 +2,21 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D105 · Quality is one plain line, and nothing about the network
+29 Dec 2026 · Design. The owner's call after using 1.8; it replaces the "Real quality" half of D102. Not out yet.
+
+**Why:** the five small bars look like a signal's strength, so they said "network" where "quality" was meant. A film's quality and the speed of a connection are separate things, and the speed needn't be shown at all. Also, a film in the cloud showed no quality before it had played, without a word why.
+
+- **One line, "Quality",** in place of "Picture", "Quality" and "Internet": "1080p", "4K · Dolby Vision". The same on a film's page, a show's and the pause screen, and the same for a film on this Mac, on a drive, in the cloud or on a server. No bars, no grades from Low to Excellent, no Mbit/s.
+- **From the file itself** wherever Tunnel has read it. **A film that's only read when it plays** has it from its name or its folder's till then ("Harbour.2024.2160p.HDR.mkv"), and nothing is fetched for that. Once it has played, what the file says replaces what the name said.
+- **A name that says nothing, or two different things, isn't guessed at:** the line says "Shown once played".
+- **Small pictures have names too** ("480p", "576p"), instead of "720 × 304".
+- **Everything about speed is gone:** the "Internet" and "Network" lines, the pause screen's sentence, the message "Your internet is slower than this film", and the measuring behind them. The engine and the player's session are again what they were in 1.7.1, line for line. A film that comes in too slowly waits with the loading circle and goes on by itself, as before 1.8.
+
+**Checked** in a corner of the screen, behind other windows. On the finished build: cloud folders with a pretend service (52), which now also sees a film named 1080p become 720p once it has played, and titles (23). On the build before it, which differs by the wording of "Shown once played" and one check: every page's layout in four window sizes (140), the library (35), matching (55), new files (13), odd files (4), the player (122), its clicks (25), clicks beside a panel (19), loading (3), the pause screen (9), episodes (17), the menu (14), where subtitles are (10), web links (53) and a library on a server (74).
+
+**Not run yet:** a mouse alone, the keyboard and smooth playback in full screen. They need the screen to themselves and come before it goes out. The owner's own library hasn't been opened with it.
+
 ### D104 · Tunnel 1.8 goes out
 29 Dec 2026 · Release. The owner said "Check, then publish".
 

@@ -338,9 +338,6 @@ pub struct TNBuffered {
     /// What the film needed couldn't be read: seek, and read on.
     pub gave_up: bool,
     pub file_size: i64,
-    /// How fast it comes in: so many bytes in so many seconds of doing nothing but reading.
-    pub measured_bytes: i64,
-    pub measured_seconds: f64,
 }
 
 /// Returns 0, or an error code for a file that isn't read ahead.
@@ -366,8 +363,6 @@ pub unsafe extern "C" fn tn_demuxer_buffered(
             failing: there.failing,
             gave_up: there.gave_up,
             file_size: there.file_size as i64,
-            measured_bytes: there.measured_bytes as i64,
-            measured_seconds: there.measured_time.as_secs_f64(),
         };
         0
     })

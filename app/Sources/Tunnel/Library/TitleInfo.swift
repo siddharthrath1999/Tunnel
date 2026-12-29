@@ -123,23 +123,8 @@ struct FileFacts: Codable, Equatable, Sendable {
     var sounds: [Sound] = []
     var subtitles: [String] = []
 
-    /// "4K", "1080p" or "720p".
-    var resolution: String? { Self.resolution(width, height) }
-
-    static func resolution(_ width: Int, _ height: Int) -> String? {
-        if width >= 3800 || height >= 2100 { return "4K" }
-        if width >= 1900 || height >= 1000 { return "1080p" }
-        if width >= 1200 || height >= 700 { return "720p" }
-        return nil
-    }
-
-    /// "4K · Dolby Vision"; a small picture says its size.
-    var picture: String? { Self.picture(width, height, hdr) }
-
-    static func picture(_ width: Int, _ height: Int, _ hdr: String?) -> String? {
-        guard width > 0 else { return nil }
-        return [resolution(width, height) ?? "\(width) × \(height)", hdr].compactMap { $0 }.joined(separator: " · ")
-    }
+    /// "4K · Dolby Vision".
+    var quality: FilmQuality? { FilmQuality(width: width, height: height, hdr: hdr) }
 
     /// "English (Dolby Atmos), French (Stereo)": each language once, by its fullest track.
     var soundText: String? {

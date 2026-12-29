@@ -27,7 +27,7 @@ hdiutil create -size 400m -type SPARSE -fs APFS -volname Pretend "$work/drive.sp
 mkdir "$mount/Films"
 cp testdata/library/Films/* "testdata/open-films/Tears of Steel (2012).mp4" "$mount/Films/"
 cp "testdata/open-films/Caminandes S01E02 Gran Dillama.mp4" "$work/Local/Llama (2013).mp4"
-ffmpeg -v error -i "testdata/library/Films/Saltwater (2019).mkv" -c copy -t 8 "$mount/Late Arrival (2021).mkv"
+ffmpeg -v error -i "testdata/library/Films/Saltwater (2019).mkv" -c copy -t 8 "$mount/Late Arrival (2021) 1080p.mkv"
 find "$mount" -type f -not -path '*/.*' -exec xattr -w app.tunnel.pretend-away 1 {} \; -exec touch -m -t 202001010000 {} \; -exec touch -a -t 201901010000 {} \;
 ditto build/Tunnel.app "$work/a/Tunnel.app"
 [[ -z "${TUNNEL_FRESH:-}" ]] || cp app/.build/release/Tunnel "$work/a/Tunnel.app/Contents/MacOS/Tunnel" # (just built, not yet packed)

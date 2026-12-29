@@ -112,7 +112,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// that follows another in the same window, which has no card of its own.
     func tellAbout(_ url: URL, to player: PlayerModel, opening: Bool = true) {
         let pictures = library?.model.pictures
-        player.onSpeed = { [weak self] speed in self?.library?.model.noteSpeed(speed, at: url) }
         let tell: @MainActor (LibraryEntry?) -> Void = { [weak player] entry in
             guard let player else { return }
             player.sceneAfterCredits = entry?.sceneAfterCredits ?? false

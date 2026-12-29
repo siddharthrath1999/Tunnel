@@ -142,7 +142,7 @@ struct FilmView: View {
         TitlePage(hasStory: entry.plot != nil || entry.info.scores.count > 1) {
             HeroHeader(model: model, entry: entry, key: "\(entry.id)", source: entry.backdrop, poster: entry.poster) {
                 TitleArt(model: model, entry: entry)
-                TitleFacts(entry: entry, in4K: entry.facts?.resolution == "4K", source: entry.source)
+                TitleFacts(entry: entry, in4K: entry.quality?.resolution == "4K", source: entry.source)
                 PlayButtons(model: model, entry: entry, withTick: true)
             }
         } story: {
@@ -150,8 +150,7 @@ struct FilmView: View {
         } details: {
             Makers(title: entry.info.directors.count > 1 ? "Directors" : "Director", people: entry.info.directors)
             if entry.genres.count > 2 { Fact("Genres", entry.genres.prefix(4).joined(separator: ", ")) }
-            if let picture = entry.facts?.picture { Fact("Picture", picture) }
-            QualityFacts(model: model, entry: entry)
+            if let quality = entry.qualityText { Fact("Quality", quality) }
             if let sound = entry.facts?.soundText { Fact("Sound", sound) }
             if let subtitles = entry.facts?.subtitleText { Fact("Subtitles", subtitles) }
         } shelves: {
@@ -195,8 +194,7 @@ struct ShowView: View {
         } details: {
             Makers(title: "Created by", people: first.info.directors)
             if first.genres.count > 2 { Fact("Genres", first.genres.prefix(4).joined(separator: ", ")) }
-            if let picture = (next ?? first).facts?.picture { Fact("Picture", picture) }
-            QualityFacts(model: model, entry: next ?? first)
+            if let quality = show.qualityText(next: next) { Fact("Quality", quality) }
             if let sound = (next ?? first).facts?.soundText { Fact("Sound", sound) }
             if let subtitles = (next ?? first).facts?.subtitleText { Fact("Subtitles", subtitles) }
         } shelves: {

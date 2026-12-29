@@ -790,20 +790,6 @@ final class LibraryModel {
         box.run({ library in try library.learn(contents, of: entry.id) }) { [weak self] new in if new == true { self?.reload() } }
     }
 
-    /// How fast a film came in, for the pages of the others from the same place (D102).
-    func noteSpeed(_ speed: Double, at url: URL) {
-        guard ConnectionSpeed.isBelievable(speed), let entry = entry(at: url), [.network, .cloud, .server].contains(entry.kind) else { return }
-        Trace.note("library: “\(entry.drive)” gave \(FilmQuality.megabits(speed))")
-        box.run({ library in try library.keep(speed: speed, ofDrive: entry.driveID) }) { [weak self] done in if done != nil { self?.reload() } }
-    }
-
-    /// Whether films come in fast enough from where this one is, once one has played from there.
-    func speed(for entry: LibraryEntry) -> ConnectionSpeed? {
-        guard [.network, .cloud, .server].contains(entry.kind), let needs = entry.bytesPerSecond,
-              let gives = drives.first(where: { $0.id == entry.driveID })?.speed else { return nil }
-        return ConnectionSpeed(needs: needs, gives: gives)
-    }
-
     /// The viewer's own NFO files that are only in the cloud are brought in (they're small), and read then.
     private func bringNotes() {
         guard drives.contains(where: \.isCloud) else { return }

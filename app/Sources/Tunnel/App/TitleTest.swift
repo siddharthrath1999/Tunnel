@@ -22,7 +22,7 @@ enum TitleTest {
                                        ("samples/ffmpeg-fate-audio/the_great_wall_7.1.mkv", nil, "Dolby Atmos"), ("samples/ffmpeg-fate-audio/atmos.mkv", nil, "Dolby Atmos"),
                                        ("samples/ffmpeg-fate-audio/master_audio_7.1_24bit.mkv", nil, "DTS-HD Master Audio 7.1"), ("samples/ffmpeg-fate-audio/dtsx_7.1.4_24bit.mkv", nil, "DTS:X")] as [(String, String?, String?)] {
             let found = facts(file)
-            if let picture { SelfTest.check(found?.picture == picture, "\(file): \(found?.picture ?? "nothing")") }
+            if let picture { SelfTest.check(found?.quality?.text == picture, "\(file): \(found?.quality?.text ?? "nothing")") }
             if let sound { SelfTest.check(found?.sounds.first?.text.hasPrefix(sound) == true, "\(file): \(found?.sounds.first?.text ?? "nothing")") }
         }
         var several = facts("p1-sdr-h264-aac-1080p24.mp4") ?? facts("p3-sdr-srt.mkv")!

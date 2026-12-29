@@ -115,12 +115,7 @@ enum ServerLibraryTest {
             }
             await expect("the library knows its length and what's in it now", within: 5) { entry("Saltwater (2019).mkv").map { ($0.duration ?? 0) > 1 && $0.facts != nil } == true }
             await close()
-            // How fast films come in from it, for their pages (D102).
-            check(entry("Saltwater (2019).mkv").map { $0.quality != nil && model.speed(for: $0) == nil } == true, "its page says how good the file is, and nothing about a speed nobody measured")
-            model.noteSpeed(40_000, at: sea.url)
-            model.noteSpeed(2_000_000_000, at: sea.url)
-            await expect("how fast it came in is kept for its server, but not what a copy on this Mac gives", within: 5) { entry("Late Arrival (2021).mkv") == nil && model.drives.contains { $0.kind == .server && $0.speed == 40_000 } }
-            check(entry("Saltwater (2019).mkv").flatMap { model.speed(for: $0) }.map { $0.gives == 40_000 } == true, "and its page says whether that's enough")
+            check(entry("Saltwater (2019).mkv").map { $0.quality != nil && $0.quality == $0.facts?.quality } == true, "its page has the quality its file says: \(entry("Saltwater (2019).mkv")?.qualityText ?? "none")")
             if let first = entry("Lighthouse S01E01.mp4") { model.play(first) }
             await expect("an episode plays", within: 15) { (player()?.model.time ?? 0) > 0.3 }
             check(player()?.model.nextEpisode?.lastPathComponent == "Lighthouse S01E02.mkv", "it knows the next one: \(player()?.model.nextEpisode?.lastPathComponent ?? "none")")

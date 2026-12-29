@@ -104,8 +104,6 @@ final class Session: @unchecked Sendable {
     var videoRenderer: AVSampleBufferVideoRenderer { displayLayer.sampleBufferRenderer }
 
     let duration: Double
-    /// How big the file is; nil when it can't be told.
-    let fileSize: Int64?
     /// The file's chapter markers, for Skip Intro and Up Next.
     let chapters: [Chapter]
     /// The picture's stream, as the file began (nil: there's none Tunnel can show).
@@ -246,7 +244,6 @@ final class Session: @unchecked Sendable {
         self.drive = drive
         duration = tn_demuxer_duration(handle)
         bytesPerSecond = Self.readFurtherAhead(handle, duration: duration)
-        fileSize = bytesPerSecond > 0 ? Int64(bytesPerSecond * duration) : (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? NSNumber)?.int64Value
         chapters = (0..<tn_demuxer_chapter_count(handle)).compactMap { index in
             var chapter = TNChapter()
             guard tn_demuxer_chapter(handle, index, &chapter) == 0 else { return nil }
@@ -1275,28 +1272,6 @@ final class Session: @unchecked Sendable {
     }
 
     private var bytesPerSecond = 0.0
-    /// How fast the film comes in over the network, in bytes a second: the middle one of the last three times it
-    /// was measured, for a few seconds of nothing but reading each, so it soon follows a connection that gets
-    /// better or worse, but not one hiccup. Nil until enough has come. Read anywhere.
-    var incoming: Double? { seekLock.withLock { arriving } }
-    private var arriving: Double? // guarded by `seekLock`
-    private var speeds: [Double] = []
-    private var measured: (bytes: Int64, seconds: Double) = (0, 0)
-    /// The viewer was told that the film needs more than comes in; and whether that's on the screen now.
-    private var toldTooSlow = false, showsTooSlow = false
-    /// How often it has to run dry within two minutes before that's said (the check says once).
-    nonisolated(unsafe) static var tooSlowAfter = 2
-
-    private func measure(_ there: TNBuffered) {
-        if there.measured_bytes < measured.bytes { measured = (0, 0) } // (the file was opened again)
-        let bytes = there.measured_bytes - measured.bytes, seconds = there.measured_seconds - measured.seconds
-        guard seconds > 0, seconds >= 3 || bytes >= 24_000_000 else { return }
-        measured = (there.measured_bytes, there.measured_seconds)
-        speeds = speeds.suffix(2) + [Double(bytes) / seconds]
-        let middle = speeds.sorted()[(speeds.count - 1) / 2]
-        seekLock.withLock { arriving = middle }
-    }
-
     private var driveTimer: DispatchSourceTimer?
     /// The clock waits while the drive catches up; to the viewer the film is still playing. Set on
     /// `queue`, read anywhere (guarded by `seekLock`).
@@ -1362,15 +1337,14 @@ final class Session: @unchecked Sendable {
     private func checkNetworkDrive() {
         guard let there = buffered() else { return }
         let now = CACurrentMediaTime(), time = place
-        measure(there)
         NetworkReading.film(self, open: true, behind: !there.to_the_end && there.bytes < Int64(bytesPerSecond * 15))
         guard holding else {
             // (A track that has been silent for a while isn't waited for.)
             func isDry(_ starved: Bool, _ until: Double) -> Bool { starved && time > until - 0.15 && time < until + 5 }
             if readAgain || isDry(starved.video, handedOverTo.video) || isDry(starved.audio, handedOverTo.audio) {
                 waitForDrive()
-            } else if toldNotAnswering || showsTooSlow { // the viewer went to a place that is there, or the film goes on
-                (toldNotAnswering, showsTooSlow) = (false, false)
+            } else if toldNotAnswering { // the viewer went to a place that is there
+                toldNotAnswering = false
                 onNotice?(nil)
             }
             return
@@ -1379,15 +1353,6 @@ final class Session: @unchecked Sendable {
         if there.bytes != arrived.bytes {
             arrived = (there.bytes, now)
             if toldNotAnswering { toldNotAnswering = false; onNotice?(nil) }
-        }
-        // The second time it runs dry, and because it comes in too slowly: said once, and why it stops.
-        if !toldTooSlow, ranDry.count >= Self.tooSlowAfter, jumpedTo == nil, !there.failing, let gives = incoming, gives < bytesPerSecond {
-            (toldTooSlow, showsTooSlow) = (true, true)
-            let place = drive?.cloud?.name ?? (drive?.isWeb == true ? drive?.name : drive.map { "“\($0.name)”" }) ?? "The drive"
-            Trace.note("network drive: too slow, \(FilmQuality.megabits(gives)) of \(FilmQuality.megabits(bytesPerSecond))")
-            onNotice?(PlaybackNotice(title: drive?.isFromAfar == true ? "Your internet is slower than this film" : "The network is slower than this film",
-                                     message: "The film needs about \(FilmQuality.megabits(bytesPerSecond)), and \(place) gives about \(FilmQuality.megabits(gives)). It goes on by itself as soon as enough has come in.",
-                                     detail: nil, symbol: drive?.isFromAfar == true ? "wifi.exclamationmark" : "externaldrive.badge.exclamationmark"))
         }
         // After a jump a moment's film is enough, if it comes in quicker than it plays; if not, also
         // what leads up to the place from the last full picture.

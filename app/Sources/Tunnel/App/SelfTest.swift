@@ -207,19 +207,23 @@ enum SelfTest {
             let best = answers.compactMap { answer in TitleMatch.guess(title, [answer.0], year: year, theirYear: answer.1, votes: answer.2).map { ($0, answer.0) } }.max { $0.0 < $1.0 }
             check(best?.1 == wanted, "“\(title)” may be \(wanted.map { "“\($0)”" } ?? "nothing Tunnel should offer") (\(best.map { "\($0.1), \(String(format: "%.2f", $0.0))" } ?? "no guess"))")
         }
-        // How good a film's file is (D102): size of the picture, format, megabits a second, and what's said of it.
-        for (width, height, codec, rate, wanted) in [
-            (1280, 536, "H.264", 1.0, .low), (1920, 1080, "H.264", 2.2, .fair), (1920, 1080, "HEVC", 3.5, .good), (1920, 804, "H.264", 10, .veryGood), (1920, 1080, "H.264", 30, .excellent),
-            (3840, 2160, "HEVC", 16, .veryGood), (3840, 1600, "HEVC", 60, .excellent), (3840, 2160, "HEVC", 4, .fair), (1280, 720, "H.264", 20, .good), (720, 576, "MPEG-2", 7, .fair), (320, 240, "MPEG-4", 9, .low),
-        ] as [(Int, Int, String, Double, FilmQuality.Grade)] {
-            let quality = FilmQuality(width: width, height: height, codec: codec, bytesPerSecond: rate * 125_000, sounds: 0.2)
-            check(quality?.grade == wanted, "\(width) × \(height) in \(codec) at \(rate) Mbit/s is “\(wanted.word)” (\(quality.map { "“\($0.grade.word)”: \($0.line)" } ?? "nothing"))")
+        // A film's quality (D105): by its picture's size, and before its file was read by what its name says.
+        for (width, height, hdr, wanted) in [
+            (3840, 2160, "Dolby Vision", "4K · Dolby Vision"), (3840, 1600, nil, "4K"), (7680, 4320, nil, "8K"), (2560, 1440, nil, "1440p"), (1920, 804, nil, "1080p"), (1440, 1080, "HDR10", "1080p · HDR10"),
+            (1280, 536, nil, "720p"), (720, 1280, nil, "720p"), (720, 576, nil, "576p"), (720, 304, nil, "480p"), (640, 360, nil, "360p"), (320, 180, nil, "320 × 180"),
+        ] as [(Int, Int, String?, String)] {
+            let found = FilmQuality(width: width, height: height, hdr: hdr)?.text
+            check(found == wanted, "\(width) × \(height) is “\(wanted)” (\(found ?? "nothing"))")
         }
-        check(FilmQuality(width: 1920, height: 1080, codec: "h264", bytesPerSecond: 5000, sounds: 0.2) == nil && FilmQuality.megabits(2000) == "under \(0.1.formatted()) Mbit/s",
-              "a file too small to be a whole film isn't judged, and nothing ever takes “0 Mbit/s” (\(FilmQuality.megabits(2000)))")
-        check(FilmQuality.megabits(112_500) == "0.9 Mbit/s" && FilmQuality.megabits(3_125_000) == "25 Mbit/s", "speeds are written plainly (\(FilmQuality.megabits(112_500)), \(FilmQuality.megabits(3_125_000)))")
-        check(ConnectionSpeed(needs: 1e6, gives: 2e6).verdict == .fastEnough && ConnectionSpeed(needs: 1e6, gives: 1.1e6).verdict == .justEnough && ConnectionSpeed(needs: 1e6, gives: 9e5).verdict == .tooSlow
-              && !ConnectionSpeed.isBelievable(1.5e9), "whether a connection is fast enough, and that a copy already on this Mac says nothing about it")
+        for (path, wanted) in [
+            ("Films/Harbour.Lights.2024.2160p.WEB-DL.DDP5.1.DV.HDR.H.265.mkv", "4K · Dolby Vision"), ("Films/Harbour Lights (2024) 4K HDR10+.mkv", "4K · HDR10"), ("Films/Harbour_Lights_1080p_x264.mp4", "1080p"),
+            ("Films/Harbour Lights (2024) [1080p]/film.mkv", "1080p"), ("Shows/Harbour Lights/Season 1 720p/S01E02.mkv", "720p"), ("Films/Harbour Lights 1920x800.avi", "1080p"), ("Films/Harbour Lights HDRip 480p.avi", "480p"),
+            ("Films/Harbour Lights 1080p60 HLG.mp4", "1080p · HLG"), ("Films/Harbour Lights UHD BluRay 1080p HDR.mkv", "1080p · HDR"), ("Films/Harbour Lights (4K Remastered) 1080p.mkv", "1080p"), ("Films/Harbour Lights DoVi 2160p.mkv", "4K · Dolby Vision"),
+            ("Films/Harbour Lights (4K Remastered).mkv", nil), ("Films/Harbour Lights 2160p from 1080p.mkv", nil), ("Films/Harbour Lights (2024).mkv", nil), ("Films/Harbour Lights DV 2003.avi", nil), ("Films/2012.mkv", nil), ("Films/1080 Harbour Road.mkv", nil),
+        ] as [(String, String?)] {
+            let found = FilmQuality(path: path)?.text
+            check(found == wanted, "“\(path)” says \(wanted.map { "“\($0)”" } ?? "nothing of its quality") (\(found ?? "nothing"))")
+        }
         check(TitleMatch.written("Edge Of Tommorrow", found: "Edge of Tomorrow") == "Edge of Tomorrow" && TitleMatch.written("Star Wars Episode IV", found: "Star Wars") == "Star Wars Episode IV"
               && TitleMatch.written("Your Name", found: "Kimi no Na wa") == "Your Name", "a found title is written as it should be, unless the file's says more or another language's")
         let codes = ["eng": "en", "fre": "fr", "spa": "es", "en": "en", "und": nil, "": nil] as [String: String?]

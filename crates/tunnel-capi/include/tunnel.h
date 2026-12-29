@@ -117,8 +117,6 @@ typedef struct {
     bool failing;     /* the last read failed: the drive gives nothing at the moment */
     bool gave_up;     /* what the film needed couldn't be read (not the end of it): seek, and read on */
     int64_t file_size;
-    int64_t measured_bytes;   /* how fast it comes in: so many bytes in so many seconds of */
-    double measured_seconds;  /* doing nothing but reading (0 until enough has come in a row) */
 } TNBuffered;
 /* 0, or an error code for a file that isn't read ahead. */
 int32_t tn_demuxer_buffered(const TNDemuxer *demuxer, TNBuffered *out);

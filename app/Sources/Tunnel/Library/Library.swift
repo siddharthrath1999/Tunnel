@@ -172,10 +172,6 @@ final class Library {
         if !(try store.rows("PRAGMA table_info(drives)").contains { $0[1] as? String == "link" }) {
             try store.exec("ALTER TABLE drives ADD COLUMN link TEXT")
         }
-        // (1.8) How fast films last came in from it, in bytes a second.
-        if !(try store.rows("PRAGMA table_info(drives)").contains { $0[1] as? String == "speed" }) {
-            try store.exec("ALTER TABLE drives ADD COLUMN speed REAL")
-        }
         // (1.4) A file's picture, sound and subtitles; and the people, series, score and artwork its NFO file names.
         if !(try store.rows("PRAGMA table_info(items)").contains { $0[1] as? String == "facts" }) {
             try store.exec("ALTER TABLE items ADD COLUMN facts TEXT; ALTER TABLE details ADD COLUMN extra TEXT")
@@ -695,9 +691,6 @@ final class Library {
         return true
     }
 
-    /// How fast a film came in from its drive.
-    func keep(speed: Double, ofDrive id: Int64) throws { try store.run("UPDATE drives SET speed = ? WHERE id = ?", speed, id) }
-
     /// The notes to bring in since this was last asked.
     func takeNotesAway() -> [String] {
         defer { notesAway = [] }
@@ -968,8 +961,6 @@ struct DriveSummary: Identifiable, Equatable, Sendable {
     /// For a server: how to reach it, and what it wants the viewer to say first.
     var server: ServerAddress?
     var wants: WebProblem?
-    /// How fast films last came in from it, in bytes a second (over a network or the internet).
-    var speed: Double?
     /// What it sends can be read by others on the way: the viewer was told so when they added it.
     var isUnprotected: Bool { server?.kind == .ftp }
     /// The folders added from it.
@@ -1331,7 +1322,7 @@ extension Library {
 
     func drives() throws -> [DriveSummary] {
         let mounted = Dictionary(Volume.all().map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
-        return try store.rows("SELECT id, uuid, name, capacity, link, mount, speed FROM drives ORDER BY name").map { r in
+        return try store.rows("SELECT id, uuid, name, capacity, link, mount FROM drives ORDER BY name").map { r in
             let id = r[0] as! Int64, name = r[2] as! String
             let volume = mounted[r[1] as! String]
             let kind = SourceKind(uuid: r[1] as! String, mount: volume?.url.path ?? r[5] as? String, link: r[4] as? String)
@@ -1349,7 +1340,7 @@ extension Library {
             let trouble = server.flatMap { FilmServer.at($0).trouble }
             return DriveSummary(id: id, uuid: r[1] as! String, name: name, connected: volume != nil, free: free, capacity: r[3] as? Int64 ?? 0,
                                 kind: kind, url: volume?.url, server: server, wants: trouble?.needsViewer == true ? trouble : nil,
-                                speed: r[6] as? Double, folders: folders)
+                                folders: folders)
         }
     }
 }

@@ -181,6 +181,7 @@ enum CloudTest {
             await pause(4)
             await picture(controller.window, "films")
             if let orchard = entry("The Quiet Orchard (2026).mkv") {
+                check(orchard.qualityText == LibraryEntry.qualityLater, "its page says when its quality is known, as its name doesn't say: “\(orchard.qualityText ?? "nothing")”")
                 model.open(.film(orchard.id))
                 await pause(2)
                 await picture(controller.window, "page")
@@ -192,9 +193,10 @@ enum CloudTest {
             try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).forEach { if $0.pathExtension == "mkv" { print("self-test: \($0.lastPathComponent) read: \(wasRead($0))") } }
 
             // Someone adds a film, and moves one.
-            let late = drive.appending(path: "My Drive/Late Arrival (2021).mkv")
-            try? FileManager.default.moveItem(at: late, to: folder.appending(path: "Late Arrival (2021).mkv"))
-            await NetworkTest.expect("a film added to it is found by itself", within: 20) { entry("Late Arrival (2021).mkv") != nil }
+            let late = drive.appending(path: "My Drive/Late Arrival (2021) 1080p.mkv")
+            try? FileManager.default.moveItem(at: late, to: folder.appending(path: "Late Arrival (2021) 1080p.mkv"))
+            await NetworkTest.expect("a film added to it is found by itself", within: 20) { entry("Late Arrival (2021) 1080p.mkv") != nil }
+            check(entry("Late Arrival (2021) 1080p.mkv").map { $0.facts == nil && $0.title == "Late Arrival" && $0.qualityText == "1080p" } == true, "its quality is known from its name, without reading it")
             if let film = entry("Saltwater (2019).mkv") {
                 model.setWatched([film], true)
                 await pause(0.5)
@@ -217,6 +219,7 @@ enum CloudTest {
             guard let player = players().first?.model else { return SelfTest.finish() }
             check(player.session.drive?.cloud?.name == "Google Drive" && player.session.drive?.readsAhead == true, "read well ahead, from \(player.session.drive?.name ?? "nowhere")")
             await NetworkTest.expect("the library knows its length now", within: 5) { (entry("Tears of Steel (2012).mp4")?.duration ?? 0) > 700 }
+            check(entry("Tears of Steel (2012).mp4").map { $0.facts != nil && $0.qualityText == player.quality } == true, "and its quality, from the film itself: \(player.quality ?? "nothing")")
 
             // As it comes down, the service touches it again and again: no reason to read its folder each time.
             let looks = NewFiles.cloudLooks
@@ -229,7 +232,7 @@ enum CloudTest {
             // The service is closed while it plays, and opened again.
             await service("close")
             model.lookForClouds()
-            await NetworkTest.expect("closed, its films stay and say so: \(film.notHere)", within: 8) { entry("Late Arrival (2021).mkv")?.connected == false }
+            await NetworkTest.expect("closed, its films stay and say so: \(film.notHere)", within: 8) { entry("Late Arrival (2021) 1080p.mkv")?.connected == false }
             await pause(2)
             check(player.isPlaying && player.notice == nil, "the film goes on with what was read ahead")
             player.seek(to: 600)
@@ -238,7 +241,7 @@ enum CloudTest {
             await picture(players().first?.window, "closed")
             nonisolated(unsafe) var opened = false
             CloudDrive.standIn = { opened = true; Task.detached { try? await Task.sleep(for: .seconds(2)); await service("open") } }
-            if let other = entry("Late Arrival (2021).mkv") { model.play(other) }
+            if let other = entry("Late Arrival (2021) 1080p.mkv") { model.play(other) }
             await NetworkTest.expect("playing another offers to open the service", within: 5) { model.away?.cloud?.name == "Google Drive" }
             print("self-test: the page says “\(model.away?.headline ?? "")” and “\(model.away?.facts ?? "")”")
             await pause(0.5)
@@ -248,6 +251,7 @@ enum CloudTest {
             check(opened && model.activity == "Waiting for Google Drive…" && model.away == nil, "its button opens it: \(model.activity ?? "nothing")")
             await NetworkTest.expect("open again, the film it stopped goes on", within: 20) { player.notice == nil && player.isPlaying && player.time > 600 }
             await NetworkTest.expect("and the other plays", within: 20) { players().count == 2 }
+            await NetworkTest.expect("once it plays, its quality is what the film itself says, not its name", within: 5) { entry("Late Arrival (2021) 1080p.mkv")?.qualityText == "720p" }
             check(model.activity == nil, "nothing is waited for any more")
             await pause(1)
             players().forEach { $0.close() }
@@ -266,7 +270,7 @@ enum CloudTest {
             await withCheckedContinuation { done in model.refresh { done.resume() } }
             let after = Dictionary(uniqueKeysWithValues: model.entries.filter { $0.kind == .cloud }.map { ($0.id, $0.url.path) })
             check(after == before && !before.isEmpty, "its films move to Google Drive, and stay the same films (\(after.count) of \(before.count))")
-            check(Set(filmsRead()).isSubset(of: ["Tears of Steel (2012).mp4", "Late Arrival (2021).mkv"]), "to the end, only the two films that were played were read: \(filmsRead())")
+            check(Set(filmsRead()).isSubset(of: ["Tears of Steel (2012).mp4", "Late Arrival (2021) 1080p.mkv"]), "to the end, only the two films that were played were read: \(filmsRead())")
             if let cloud = model.drives.first(where: \.isCloud) { model.removeDrive(cloud.id) }
             await NetworkTest.expect("removed, they leave the library and nothing else", within: 5) { !model.entries.contains { $0.kind == .cloud } && CloudDrive.inUse().isEmpty }
             check(FileManager.default.fileExists(atPath: film.url.path), "the files are where they were")

@@ -845,7 +845,7 @@ private struct StandInPoster: View {
     var body: some View {
         // The card's box sets the size; the frame only fills it (its own shape would push the words off the card).
         Color.clear
-            .overlay { CardPicture(model: model, entry: entry) }
+            .overlay { CardPicture(model: model, entry: entry, otherwise: PosterCard.wanted(entry).source == nil ? .artwork : .nothing) } // (nothing while its poster is on its way)
             .overlay {
                 LinearGradient(stops: [.init(color: .black.opacity(0.92), location: 0), .init(color: .black.opacity(0.4), location: 0.42),
                                        .init(color: .black.opacity(0.1), location: 0.7), .init(color: .black.opacity(0.45), location: 1)],
@@ -897,7 +897,7 @@ struct Backdrop: View {
             if let art, artFor == wanted {
                 Image(nsImage: art).resizable().aspectRatio(contentMode: .fill).transition(.opacity)
             } else {
-                CardPicture(model: model, entry: entry).transition(.opacity)
+                CardPicture(model: model, entry: entry, otherwise: source == nil ? .softened : .nothing).transition(.opacity)
             }
         }
         .clipped()
@@ -926,42 +926,89 @@ func length(_ seconds: Double) -> String {
 
 func left(_ seconds: Double) -> String { length(seconds) + " left" }
 
-/// The film's own picture, or a quiet stand-in until it's made (or while its drive is away);
-/// a picture that arrives fades in.
+/// The film's own picture: a frame from it, made once. Where there can't be one (it's in the cloud or on a
+/// server and hasn't been played, or its drive is away), its artwork; and a quiet symbol only when it has
+/// neither. A picture that arrives fades in.
 struct CardPicture: View {
+    /// What to show without a frame. A poster is upright, so on a wide card it stands in front of itself, softened;
+    /// at the top of a page only the softened one shows, under the words.
+    enum Otherwise { case artwork, softened, nothing }
+
     let model: LibraryModel
     let entry: LibraryEntry
+    let otherwise: Otherwise
     /// The picture, and which film it's from (a show's card can come to stand for another episode).
     @State private var image: NSImage?
     @State private var imageFor: Int64?
+    /// Its artwork, and which artwork that is (Fix the Match gives it another).
+    @State private var art: NSImage?
+    @State private var artFor: String?
 
-    init(model: LibraryModel, entry: LibraryEntry) {
+    init(model: LibraryModel, entry: LibraryEntry, otherwise: Otherwise = .artwork) {
         self.model = model
         self.entry = entry
+        self.otherwise = otherwise
         _image = State(initialValue: model.pictures.cachedFrame(entry.id))
         _imageFor = State(initialValue: entry.id)
+        // (A film that's here gets its frame in a moment: its artwork would only flash by.)
+        guard otherwise != .nothing, entry.isFar || !entry.connected else { return }
+        let known = Self.artwork(of: entry)
+        _art = State(initialValue: known.lazy.compactMap { model.pictures.cachedArt($0.key, from: $0.source) }.first)
+        _artFor = State(initialValue: Self.name(known))
     }
 
+    /// A title's artwork, the best for a wide card first: an episode's own still, the backdrop, the poster. Under
+    /// the same names and sizes as the page's top and the posters use, so each is read once for all of them.
+    static func artwork(of entry: LibraryEntry) -> [(key: String, source: URL, size: Int)] {
+        let wide = Backdrop.art(for: entry), poster = PosterCard.wanted(entry)
+        return [("\(entry.id)-thumb", entry.thumb, 720), (wide.key + "-backdrop", wide.source, 1800), (poster.key, poster.source, 720)]
+            .compactMap { key, source, size in source.map { (key, $0, size) } }
+    }
+
+    private static func name(_ artwork: [(key: String, source: URL, size: Int)]) -> String { artwork.map(\.source.path).joined(separator: "|") }
+
     var body: some View {
+        let known = otherwise == .nothing ? [] : Self.artwork(of: entry), wanted = Self.name(known)
         // Its box says how big it is. The picture only fills it, and is cut to it: a wide film's (2.39:1) or an upright
         // one's own shape would make the card as wide or as tall, over its neighbours and under the sidebar.
         LinearGradient(colors: [Color(white: 0.16), Color(white: 0.08)], startPoint: .top, endPoint: .bottom)
             .overlay {
                 if let image, imageFor == entry.id {
                     Image(nsImage: image).resizable().aspectRatio(contentMode: .fill).transition(.opacity)
+                } else if let art, artFor == wanted {
+                    standIn(art).transition(.opacity)
                 } else {
                     Image(systemName: entry.episode == nil ? "film" : "tv").font(.system(size: 26)).foregroundStyle(.white.opacity(0.25))
                 }
             }
         .opacity(entry.connected && !entry.missing ? 1 : 0.45)
         .clipped()
-        .task(id: "\(entry.id)-\(entry.connected)-\(entry.isAway)") {
+        .task(id: "\(entry.id)-\(entry.connected)-\(entry.isAway)-\(wanted)") {
             guard imageFor != entry.id || image == nil else { return }
-            let made = await model.pictures.frame(for: entry)
-            withAnimation(.easeOut(duration: 0.25)) {
-                image = made
-                imageFor = entry.id
+            if let made = await model.pictures.frame(for: entry) {
+                return withAnimation(.easeOut(duration: 0.25)) {
+                    image = made
+                    imageFor = entry.id
+                }
             }
+            guard art == nil || artFor != wanted else { return }
+            for each in known {
+                guard let found = await model.pictures.art(each.key, from: each.source, longestSide: each.size) else { continue }
+                return withAnimation(.easeOut(duration: 0.25)) {
+                    art = found
+                    artFor = wanted
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func standIn(_ art: NSImage) -> some View {
+        if art.size.width > art.size.height {
+            Image(nsImage: art).resizable().aspectRatio(contentMode: .fill)
+        } else {
+            Color.clear
+                .overlay { Image(nsImage: art).resizable().aspectRatio(contentMode: .fill).blur(radius: 24, opaque: true).overlay(.black.opacity(0.35)) }
+                .overlay { if otherwise == .artwork { Image(nsImage: art).resizable().aspectRatio(contentMode: .fit).shadow(color: .black.opacity(0.5), radius: 10) } }
         }
     }
 }

@@ -33,7 +33,7 @@ enum CloudTest {
         if away { setxattr(file.path, "app.tunnel.pretend-away", "1", 1, 0, 0) } else { removexattr(file.path, "app.tunnel.pretend-away", 0) }
     }
     private static func filmsRead() -> [String] {
-        ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
+        ((FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)?.allObjects as? [URL]) ?? [])
             .filter { ["mkv", "mp4"].contains($0.pathExtension) && CloudFile.isAway($0.path) && wasRead($0) }.map(\.lastPathComponent)
     }
 
@@ -99,6 +99,55 @@ enum CloudTest {
             NSApp.windows.compactMap { $0.windowController as? PlayerWindowController }.forEach { $0.close() }
             SelfTest.finish()
         }
+    }
+
+    /// Films begun on another Mac, say: their cards have a picture though the films aren't here (D109). A backdrop, a
+    /// poster alone, a show's for its episodes; one that has nothing keeps its quiet symbol, which shows the measure works.
+    private static func cards(_ controller: LibraryWindowController, _ picture: (NSWindow?, String) async -> Void) async {
+        let model = controller.model
+        guard let window = controller.window, let view = window.contentView else { return }
+        PosterTest.speak()
+        /// How much colour the picture on something has, 0 to 1: the plain stand-in is grey.
+        func colour(_ label: String) -> Double? {
+            guard let thing = MouseTest.things(in: window).first(where: { $0.label.hasPrefix(label) && $0.frame.height > 90 }) else { return nil }
+            let frame = view.convert(thing.frame, from: nil), size = CGSize(width: min(frame.width, 180), height: 90)
+            let spot = CGRect(x: frame.minX + 4, y: view.isFlipped ? frame.minY + 10 : frame.maxY - 10 - size.height, width: size.width, height: size.height)
+            guard let bitmap = view.bitmapImageRepForCachingDisplay(in: spot) else { return nil }
+            view.cacheDisplay(in: spot, to: bitmap)
+            var sum = 0.0, count = 0.0
+            for x in stride(from: 2, to: bitmap.pixelsWide, by: 6) {
+                for y in stride(from: 2, to: bitmap.pixelsHigh, by: 6) {
+                    guard let dot = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+                    let parts = [dot.redComponent, dot.greenComponent, dot.blueComponent]
+                    sum += parts.max()! - parts.min()!
+                    count += 1
+                }
+            }
+            return count > 0 ? sum / count : nil
+        }
+        // (The last one begun is Home's banner.)
+        for title in ["Saltwater", "Harbour Lights", "The Quiet Orchard", "Paper Boats"] {
+            guard let one = model.entries.first(where: { $0.title == title }) else { SelfTest.check(false, "“\(title)” is there"); continue }
+            ViewerMemory.remember(300, duration: 1200, for: one.url)
+            await NetworkTest.pause(0.05)
+        }
+        await withCheckedContinuation { done in model.reload { done.resume() } }
+        model.choose(.home)
+        await NetworkTest.pause(2.5)
+        await picture(window, "home")
+        SelfTest.check(model.continueWatching.map(\.title) == ["Paper Boats", "The Quiet Orchard", "Harbour Lights", "Saltwater"], "Continue Watching has them: \(model.continueWatching.map(\.title))")
+        let orchard = colour("The Quiet Orchard"), show = colour("Harbour Lights"), plain = colour("Saltwater")
+        print("self-test: colour on the cards: \([orchard, show, plain].map { $0.map { String(format: "%.3f", $0) } ?? "no card" })")
+        SelfTest.check((orchard ?? 0) > 0.08 && (show ?? 0) > 0.08, "a film in the cloud, and an episode, show their artwork on Continue Watching")
+        SelfTest.check((plain ?? 1) < 0.03, "one without any artwork has the quiet symbol")
+        model.open(.show("Harbour Lights"))
+        await NetworkTest.pause(2)
+        await picture(window, "show")
+        SelfTest.check((colour("Harbour Lights, season 1, episode 1") ?? 0) > 0.08, "and so does its row on the show's page")
+        SelfTest.check(filmsRead().isEmpty, "without reading any of the films: \(filmsRead())")
+        ViewerMemory.forgetAllPlaces()
+        await withCheckedContinuation { done in model.reload { done.resume() } }
+        model.choose(.films)
     }
 
     static func library(_ controller: LibraryWindowController) {
@@ -170,7 +219,7 @@ enum CloudTest {
             check(!model.entries.isEmpty && model.entries.allSatisfy { $0.source?.words == "In Google Drive" && $0.source?.symbol == "cloud.fill" }, "their posters say “\(model.entries.first?.source?.words ?? "nothing")”")
             let cloud = model.drives.first(where: \.isCloud)
             check(source("Google Drive")?.state == .added(1) && source("Google Drive")?.line == "In your library", "and the page for adding films says it's in the library")
-            check(cloud?.name == "Google Drive" && cloud?.connected == true && cloud?.free == nil && model.films.count == 4, "a cloud folder is added: “\(cloud?.name ?? "none")”, \(model.films.count) films")
+            check(cloud?.name == "Google Drive" && cloud?.connected == true && cloud?.free == nil && model.films.count == 5, "a cloud folder is added: “\(cloud?.name ?? "none")”, \(model.films.count) films")
             check(model.films.allSatisfy { $0.isAway && $0.kind == .cloud && $0.duration == nil && $0.facts == nil }, "its films are known by name and size, and not on this Mac")
             await NetworkTest.expect("the viewer's own notes are small: they come in", within: 8) { entry("The Quiet Orchard (2026).mkv")?.plot != nil }
             model.choose(.films)
@@ -189,6 +238,7 @@ enum CloudTest {
                 let art = await model.pictures.art("\(orchard.id)", from: orchard.poster, longestSide: 400)
                 check(art != nil, "its poster came in too")
             }
+            await cards(controller, picture)
             check(filmsRead().isEmpty, "Tunnel read none of the films by itself: \(filmsRead())")
             try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).forEach { if $0.pathExtension == "mkv" { print("self-test: \($0.lastPathComponent) read: \(wasRead($0))") } }
 

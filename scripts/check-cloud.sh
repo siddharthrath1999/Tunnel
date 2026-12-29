@@ -26,6 +26,12 @@ hdiutil create -size 400m -type SPARSE -fs APFS -volname Pretend "$work/drive.sp
 "$work/service" open > /dev/null
 mkdir "$mount/Films"
 cp testdata/library/Films/* "testdata/open-films/Tears of Steel (2012).mp4" "$mount/Films/"
+# One film with only a poster, and a show whose only artwork is the show's own.
+cp "testdata/library/Films/Saltwater (2019).mkv" "$mount/Films/Paper Boats (2022).mkv"
+cp "testdata/library/Films/The Quiet Orchard (2026)-poster.jpg" "$mount/Films/Paper Boats (2022)-poster.jpg"
+mkdir -p "$mount/Films/Harbour Lights/Season 1"
+cp "testdata/library/Films/The Quiet Orchard (2026)-fanart.jpg" "$mount/Films/Harbour Lights/fanart.jpg"
+for number in 1 2; do ffmpeg -v error -i "testdata/library/Films/Saltwater (2019).mkv" -c copy -t $((5 + number)) "$mount/Films/Harbour Lights/Season 1/Harbour Lights S01E0$number.mkv"; done
 cp "testdata/open-films/Caminandes S01E02 Gran Dillama.mp4" "$work/Local/Llama (2013).mp4"
 ffmpeg -v error -i "testdata/library/Films/Saltwater (2019).mkv" -c copy -t 8 "$mount/Late Arrival (2021) 1080p.mkv"
 find "$mount" -type f -not -path '*/.*' -exec xattr -w app.tunnel.pretend-away 1 {} \; -exec touch -m -t 202001010000 {} \; -exec touch -a -t 201901010000 {} \;

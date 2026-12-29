@@ -94,6 +94,12 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] Every demo made again: closer, the rest darker, a pointer to follow
   - [x] The services' own icons, and one quiet row of format logos
   - [x] Picture guides for every place films can be, and for names
+- [ ] The app again, from the owner's notes and Netflix's pages as a reference (30 Dec):
+  - [x] Cards of films in the cloud show their artwork (D109), for 1.8.2
+  - [x] The new library drawn in two looks (`design/round-5`), for the owner to choose from
+  - [ ] 1.8.2 out
+  - [ ] 1.9, the library: the chosen look, sorting and filters, My List, a fuller Home, tags in plain words, previews for films in the cloud
+  - [ ] 1.10, the sound: clearer dialogue and quieter nights, with samples to listen to first
 
 ## The notes
 

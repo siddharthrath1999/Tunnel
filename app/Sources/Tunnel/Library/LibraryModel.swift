@@ -1552,7 +1552,7 @@ final class CardPictures {
         let folder = Self.folder
         DispatchQueue.global(qos: .utility).async {
             for id in gone {
-                for name in ["\(id).jpg", "\(id)-poster.jpg", "\(id)-backdrop.jpg", "\(id)-logo.png"] {
+                for name in ["\(id).jpg", "\(id)-thumb.jpg", "\(id)-poster.jpg", "\(id)-backdrop.jpg", "\(id)-logo.png"] {
                     try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
                 }
             }

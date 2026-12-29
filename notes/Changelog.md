@@ -4,6 +4,7 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 
 ## Not out yet
 
+- Fixed: cards were blank for films in the cloud or on a server that hadn't been played yet, on Continue Watching and in a show's list of episodes. They show the title's artwork now, and Tunnel still reads none of the film to do it.
 - "Ends at" makes way while Skip Intro or Next Episode stands above it.
 
 ## The website · 30 December 2026

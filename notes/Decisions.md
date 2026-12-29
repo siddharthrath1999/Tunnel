@@ -2,6 +2,16 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D109 · A card is never blank while its title has artwork
+30 Dec 2026 · App. The owner saw blank cards on Continue Watching for films in the cloud, whose artwork only came up under the pointer.
+
+- **Why it was so:** those cards show a frame from the film itself, and Tunnel reads no film in the cloud or on a server by itself (D88), so there was none to show. The opened card had the backdrop, the closed one never asked for it.
+- **Now the artwork stands in** when there's no frame: an episode's own still where the viewer has one, then the backdrop (a show's, for its episodes), then the poster. An upright poster stands in front of itself, softened, so a wide card isn't filled with a cut-off face. The same goes for a drive that's away. Only a title with no artwork at all keeps the quiet symbol.
+- **Nothing more is fetched or read:** the pictures are those the title's page already keeps.
+- **Not yet:** episodes of a show in the cloud share the show's backdrop until each has been played or has a still of its own. Stills from TMDB come with the new library (1.9).
+
+**Checked:** `scripts/check-cloud.sh` has films begun but not on this Mac, one with a backdrop, one with only a poster, a show and one with nothing, and reads the cards' colours off the window; it also checks that none of the films was read. Opened posters and every page's layout passed too.
+
 ### D108 · The website, after the owner used it: films ready in time, better demos, real icons, picture guides
 30 Dec 2026 · Website. The owner liked the new site (D107) and asked for four things. It replaces D73's "no logos" for the website, and widens D103's.
 

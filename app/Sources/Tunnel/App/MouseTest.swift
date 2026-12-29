@@ -83,6 +83,8 @@ enum MouseTest {
             for _ in 0..<20 where !came { await wait(0.1); came = isSo() }
             await wait(0.6)
             let stayed = isSo()
+            // (The sidebar takes no clicks while another app is in front, or a question of macOS's.)
+            if !(came && stayed), !NSApp.isActive { print("self-test: \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "another app") is in front, not Tunnel") }
             SelfTest.check(came && stayed, "\(what)\(came && !stayed ? ": it came, and went again" : came ? "" : ": nothing came of it") (“\(thing.label.prefix(40))” at \(Int(point.x)),\(Int(point.y)); \(model.section.map { "\($0)" } ?? "nowhere"), \(model.pages.count) pages)")
         }
         /// A sidebar row, which says its name and maybe its count; only its left part is the sidebar's.
@@ -205,9 +207,11 @@ enum MouseTest {
                 model.addingService = nil
                 await wait(0.8)
             }
+            ServerConnector.standIn = ["Living Room NAS"] // (a look at the real network has macOS ask for leave, in front of the library)
             await check("NAS or Shared Folder", { $0.label.hasPrefix("NAS or Shared Folder") }) { model.askingForServer }
             model.askingForServer = false
             await wait(0.8)
+            ServerConnector.standIn = nil
             LibraryModel.chooserStandIn = chooser
             await check("and the sidebar leaves the page", row("Films")) { model.section == .films }
             await check("Add Films and Shows again", { $0.label == "Add Films and Shows" && $0.role == "AXButton" }) { model.section == .addFilms }

@@ -2,6 +2,16 @@
   "about": "What each version of Tunnel brought. scripts/make-whats-new.py makes the website's page from this list, and the app shows its own version's stories from it (Help > What's New). In a story's text, [[W]] is a key; clips are in site/assets.",
   "releases": [
     {
+      "version": "1.8.1",
+      "date": "2026-12-29",
+      "summary": "A film’s quality in one plain line.",
+      "more": [
+        "A film’s page, a show’s and the pause screen say the quality in plain words: “1080p”, or “4K · Dolby Vision”.",
+        "Films in the cloud or on a server show it before you’ve played them, if the file’s name says it. Once a film has played, the film itself decides.",
+        "The quality bars and the connection’s speed, new in 1.8, are gone. The bars looked like a network signal, and the speed of a connection says nothing about a film."
+      ]
+    },
+    {
       "version": "1.8",
       "date": "2026-12-29",
       "summary": "Every place your films can come from, on one page.",
@@ -26,9 +36,6 @@
         }
       ],
       "more": [
-        "A film’s page says how good its file really is, from Low to Excellent. A 4K film squeezed into a small file can look worse than a good 1080p one.",
-        "Once a film has played from the internet or a network, the other films there say whether the connection is fast enough for them.",
-        "If a film keeps stopping because the connection is too slow, Tunnel tells you.",
         "OneDrive only hands over whole films. Tunnel shows how much is here while you wait, and says so first if a film won’t fit on this Mac.",
         "Google Drive, OneDrive and Dropbox show their own icons in the sidebar.",
         "We’ve tried Google Drive, OneDrive and Dropbox with real accounts, but not yet Box, Proton Drive or a film that’s only in iCloud. Tell us if yours gives you trouble."

@@ -60,7 +60,7 @@ Tunnel 1.7.1 is out (29 December 2026): what it does, and what's coming. Bugs an
 9. **1.7**: films on SFTP and FTP servers (D95, D97, D98). Tried with pretend servers and a real open one; not yet with a real NAS. Out (D99).
 10. **1.7.1**: untidy file names find their films and shows (D100). Out (D101).
 11. **1.8**: "Needs a Look", one list of the titles Tunnel couldn't place, with its best guess; each film's real quality on its page and in the player, and whether the internet is fast enough for it (both built, D102); and a page that lists every cloud service, with how to add the ones that aren't there, OneDrive and Dropbox tried with real accounts (built, D103). Out on 29 December 2026 (D104).
-12. **1.8.1**: a film's quality as one plain line, for cloud films before they're played too, and nothing about the network's speed (built, D105)
+12. **1.8.1**: a film's quality as one plain line, for cloud films before they're played too, and nothing about the network's speed (D105). Out (D106)
 13. **The website, made new**: what Tunnel does at a glance, seen rather than read, and every place films can come from. Pictures first, then built.
 
 ## Later in 1.x

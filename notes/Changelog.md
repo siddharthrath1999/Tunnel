@@ -2,7 +2,7 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
-## 1.8.1 · not out yet
+## 1.8.1 · 29 December 2026
 
 - A film's quality is one plain line now, on its page, a show's and the pause screen: "1080p", "4K · Dolby Vision". The bars, the grades and everything about the connection's speed are gone.
 - Films in the cloud or on a server show their quality before you've played them, from the file's name; if the name doesn't say, the line says "Shown once played".

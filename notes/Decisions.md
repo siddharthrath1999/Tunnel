@@ -2,6 +2,18 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D106 · Tunnel 1.8.1 goes out
+29 Dec 2026 · Release. The owner said "Check, then publish".
+
+- **What's in it:** a film's quality as one plain line, for cloud films before they're played too, and nothing about the network (D105). What's New for 1.8 no longer tells of the bars and speeds this takes out, as the app shows both versions' lines together.
+- **One check failed on the way, and Tunnel wasn't at fault.** The check by mouse alone opens the page for a NAS. macOS then asked, in front of the library, whether Tunnel may find devices on the network, and the sidebar took no more clicks. The check uses the pretend network now, and says so when another app is in front.
+
+**Checked on the build that went out:** a mouse alone (46), every page's layout in four window sizes (140), matching (55), titles (23) and odd files (4).
+
+**Checked on the build before it,** which differs only in that check: the keyboard (20), What's New (12), clicks in the player (29), full screen (14), smooth playback (17 of 17 kinds of film, no picture missing, also after a jump) and Tunnel updating itself. The rest is under D105.
+
+**Not tried:** the owner's own library and their real Google Drive with the new line, and, as before, Box, Proton Drive, a film that's only in iCloud, a real NAS or a server with a password.
+
 ### D105 · Quality is one plain line, and nothing about the network
 29 Dec 2026 · Design. The owner's call after using 1.8; it replaces the "Real quality" half of D102. Not out yet.
 
@@ -15,7 +27,7 @@ Settled choices, newest first. Each has a number so it can be referred to; to ch
 
 **Checked** in a corner of the screen, behind other windows. On the finished build: cloud folders with a pretend service (52), which now also sees a film named 1080p become 720p once it has played, and titles (23). On the build before it, which differs by the wording of "Shown once played" and one check: every page's layout in four window sizes (140), the library (35), matching (55), new files (13), odd files (4), the player (122), its clicks (25), clicks beside a panel (19), loading (3), the pause screen (9), episodes (17), the menu (14), where subtitles are (10), web links (53) and a library on a server (74).
 
-**Not run yet:** a mouse alone, the keyboard and smooth playback in full screen. They need the screen to themselves and come before it goes out. The owner's own library hasn't been opened with it.
+**Not run yet:** a mouse alone, the keyboard and smooth playback in full screen. They need the screen to themselves and come before it goes out (they did: D106). The owner's own library hasn't been opened with it.
 
 ### D104 · Tunnel 1.8 goes out
 29 Dec 2026 · Release. The owner said "Check, then publish".

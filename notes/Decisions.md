@@ -2,6 +2,21 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D111 · Films and Shows: every title, with filters and an order on one line
+30 Dec 2026 · App, for 1.9, part 2. The owner chose "All films, filters on top" (D110); this is how it works.
+
+- **One line at the top, which stays:** the page's name, Genre, Quality, Year, Length, Not Watched and Where It Is, and at the right how many there are ("33 of 126") and their order. Posters fade out before they reach it. In a small window the filters get a line of their own.
+- **Several in one menu mean any of them, several menus mean all of them.** "Drama, Thriller" and 4K finds every drama or thriller in 4K. Each choice says how many titles it would leave, and one that would leave none is grey.
+- **A filter is only there when it has something to choose from.** With every film on one drive there's no Where It Is; with nothing watched, no Not Watched. More than twelve different years become decades.
+- **Quality in plain words:** 4K, 1080p, Dolby Vision, HDR, Dolby Atmos, surround sound, from the file or, before it's been read, from its name (D105). Dolby Vision counts as HDR too. What sound a cloud film has is only known once it has played.
+- **Six orders:** title, recently added, year, score, length and last watched. Choosing the same one again turns it round. What isn't known (no year, no score) always comes last. Under each poster is what it's sorted by.
+- **The order is remembered, the filters aren't,** once Tunnel closes: a library that opens with half its films gone would frighten.
+- **Shows have the same,** without a length. A show is watched once every episode is, and a new episode brings it to the top of Recently Added.
+- **Larger posters,** six across in a usual window on a laptop, with rounder corners and "2025 · 4K · Dolby Vision" under them. A soft light from the first poster is behind the page's top.
+- **The menus are our own, solid and in the page,** so they stay open while several things are picked. They work by mouse, by the arrow keys, Return, Space and Escape, and with VoiceOver's labels.
+
+**Checked:** a new check, `lists`: the rules on made-up titles, then the real page by clicks and keys; 5,000 made-up films are sorted, filtered and counted again in about 55 ms. Looked at with 126 films and 13 shows in three window sizes. Every page's layout in four window sizes, posters and cards that open, the library by real clicks, silent previews and films in the cloud were checked again and passed. Not yet: by keyboard in a window that's in front, by ear with VoiceOver, and with the owner's own library.
+
 ### D110 · The library's new look: framed, with larger cards
 30 Dec 2026 · App, for 1.9. The owner found the library good but limited and dated, sent Netflix's pages as a reference, answered four questions and chose from two drawings (`design/round-5`): "Framed, larger cards", drawing B with drawing A's four larger cards across.
 

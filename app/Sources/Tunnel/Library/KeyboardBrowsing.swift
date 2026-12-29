@@ -9,9 +9,11 @@ struct Stop {
     let id: String
     /// What to scroll to for it, in a long list whose rows come and go: itself, unless it's part of a row.
     var row: String?
+    /// The ring doesn't begin here: it's above what the page is about.
+    var isPassed = false
     let act: () -> Void
 
-    init(id: String, row: String? = nil, act: @escaping () -> Void) { (self.id, self.row, self.act) = (id, row, act) }
+    init(id: String, row: String? = nil, isPassed: Bool = false, act: @escaping () -> Void) { (self.id, self.row, self.isPassed, self.act) = (id, row, isPassed, act) }
 }
 
 extension EnvironmentValues {
@@ -95,6 +97,9 @@ final class PageKeys {
         scroll = scroll.filter { $0.key.map(open.contains) ?? true }
     }
     func startOver() { picked[nil] = nil }
+
+    /// Where the ring begins on a page.
+    static func start(of stops: [[Stop]]) -> String? { (stops.lazy.compactMap { $0.first { !$0.isPassed } }.first ?? stops.first?.first)?.id }
 }
 
 private struct KeyboardPage: ViewModifier {
@@ -113,7 +118,7 @@ private struct KeyboardPage: ViewModifier {
                 .onAppear {
                     guard model.keys.openedByKeys, model.pages.last == page else { return }
                     model.keys.openedByKeys = false
-                    model.keys.picked[page] = model.keys.stops(on: page).first?.first?.id
+                    model.keys.picked[page] = PageKeys.start(of: model.keys.stops(on: page))
                 }
         }
     }
@@ -126,18 +131,22 @@ extension LibraryWindowController {
 
     /// True when the key was for the pages, and nobody else should have it.
     func pressed(_ event: NSEvent) -> Bool {
-        guard let window, event.window === window, window.isKeyWindow, window.attachedSheet == nil, !model.isEmpty,
+        guard let window, event.window === window, window.isKeyWindow || SelfTest.inCorner, window.attachedSheet == nil, !model.isEmpty,
               event.modifierFlags.isDisjoint(with: [.command, .option, .control]) else { return false }
         if model.live.open != nil { // (Escape only closes an opened poster)
             model.live.hold()
             if event.keyCode == Keys.escape { return true }
         }
-        if window.firstResponder is NSText, !model.keys.focused { // typing a search: Return or ↓ goes to what it found
+        if model.menus.open != nil, event.keyCode == Keys.escape { // (and only the menu that's open on the page)
+            model.closeMenu()
+            return true
+        }
+        if window.firstResponder is NSText, !model.keys.focused, model.menus.open == nil { // typing a search: Return or ↓ goes to what it found
             guard !model.searchText.isEmpty, event.keyCode == Keys.enter || event.keyCode == Keys.down else { return false }
             takePage()
             return true
         }
-        let inSidebar = !model.keys.focused && window.firstResponder is NSOutlineView
+        let inSidebar = !model.keys.focused && window.firstResponder is NSOutlineView && model.menus.open == nil
         if !inSidebar || event.keyCode == Keys.right { // the pointer steps aside until it's moved
             PageKeys.restingAt = NSEvent.mouseLocation
             NSCursor.setHiddenUntilMouseMoves(true)
@@ -160,7 +169,7 @@ extension LibraryWindowController {
     func takePage() {
         window?.makeFirstResponder(nil)
         let page = model.pages.last, stops = model.keys.stops(on: page)
-        if place(in: stops) == nil { model.keys.picked[page] = stops.first?.first?.id }
+        if place(in: stops) == nil { model.keys.picked[page] = PageKeys.start(of: stops) }
         model.keys.focused = true
         model.keys.showing = true
     }
@@ -177,6 +186,16 @@ extension LibraryWindowController {
         guard model.keys.focused || model.keys.showing else { return }
         model.keys.focused = false
         model.keys.showing = false
+    }
+
+    /// A click anywhere but on the open menu or its line closes it, and in the page does nothing else. (True: it did.)
+    func clickedBesideMenu(_ event: NSEvent) -> Bool {
+        guard model.menus.open != nil, let window, let list = window.contentView else { return false }
+        let point = CGPoint(x: event.locationInWindow.x, y: list.frame.height - event.locationInWindow.y)
+        guard !model.menus.owns(point) else { return false }
+        model.menus.close()
+        // (The title bar and the sidebar still do what they do.)
+        return point.y > window.frame.height - window.contentLayoutRect.height && point.x > model.menus.pageLeft
     }
 
     /// The page scrolls: a poster that's open closes, and the page gets the scroll that was over it. (True: it did.)
@@ -219,7 +238,7 @@ extension LibraryWindowController {
         }
         switch key {
         case Keys.left:
-            guard column > 0 else { return takeSidebar() }
+            guard column > 0 else { return model.menus.open == nil ? takeSidebar() : () }
             column -= 1
         case Keys.right: column += 1
         case Keys.up: row = max(row - 1, 0)
@@ -230,7 +249,7 @@ extension LibraryWindowController {
         model.keys.picked[page] = stop.id
         withAnimation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .easeOut(duration: 0.25)) {
             let proxy = model.keys.scroll[page]
-            if row == 0 { proxy?.scrollTo(pageTop, anchor: .top) }
+            if row == 0, model.menus.open == nil { proxy?.scrollTo(pageTop, anchor: .top) }
             proxy?.scrollTo(stop.row ?? stop.id, anchor: row == 0 ? nil : .center)
         }
     }
@@ -251,6 +270,18 @@ let pageTop = "top of the page"
 
 extension LibraryModel {
     func open(_ page: Page) { pages.append(page) }
+
+    /// One of the menus on the Films and Shows pages; by keyboard the ring goes into it, and comes back out to its button.
+    func open(_ menu: ListMenu) {
+        live.hold()
+        menus.show(menu)
+        if keys.focused { keys.picked[nil] = PageKeys.start(of: menuStops(menu, section == .shows ? showList : filmList)) }
+    }
+    func closeMenu() {
+        guard let menu = menus.open else { return }
+        menus.close()
+        if keys.focused { keys.picked[nil] = "line-\(menu)" }
+    }
 
     /// The buttons over a picture, as `PlayButtons` shows them.
     func buttonStops(_ entry: LibraryEntry, withTick: Bool = false) -> [Stop] {
@@ -276,11 +307,13 @@ extension LibraryModel {
 
 /// How the pages of posters are laid out: as many columns as fit.
 enum PosterGrid {
-    static let columns = [GridItem(.adaptive(minimum: 160, maximum: 230), spacing: 22)]
+    static let margin: CGFloat = 28
+    private static let spacing: CGFloat = 20, least: CGFloat = 176
+    static let columns = [GridItem(.adaptive(minimum: least), spacing: spacing, alignment: .top)]
 
     /// A page's stops, row by row, for its width.
-    static func rows(_ stops: [Stop], width: CGFloat) -> [[Stop]] {
-        let count = max(1, Int((width - ShelfSize.margin * 2 + 22) / (160 + 22)))
+    static func rows(_ stops: [Stop], width: CGFloat, margin: CGFloat = margin) -> [[Stop]] {
+        let count = max(1, Int((width - margin * 2 + spacing) / (least + spacing)))
         return stride(from: 0, to: stops.count, by: count).map { Array(stops[$0..<min($0 + count, stops.count)]) }
     }
 }

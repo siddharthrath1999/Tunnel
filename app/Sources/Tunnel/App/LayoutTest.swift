@@ -57,7 +57,8 @@ enum LayoutTest {
         func name(_ piece: Piece) -> String { "“\(piece.label.prefix(36))” (\(piece.role.dropFirst(2)) \(Int(piece.frame.minX))…\(Int(piece.frame.maxX)) × \(Int(piece.frame.minY))…\(Int(piece.frame.maxY)))" }
         for piece in shown {
             // (The seasons' row scrolls along to the chosen one.)
-            if piece.frame.minX < left + 20, !(piece.inShelf && piece.label.hasPrefix("Season ")) { faults.append("\(name(piece)) starts under the sidebar or in the margin (the page begins at \(Int(left)))") }
+            // (The margin is 28, and a person's card is 10 wider than the photo that keeps to it.)
+            if piece.frame.minX < left + 17.5, !(piece.inShelf && piece.label.hasPrefix("Season ")) { faults.append("\(name(piece)) starts under the sidebar or in the margin (the page begins at \(Int(left)))") }
             if !piece.inShelf, piece.frame.maxX > right - 8 { faults.append("\(name(piece)) runs off the right (the page ends at \(Int(right)))") }
             if atTop, piece.frame.maxY > bar + 1 { faults.append("\(name(piece)) is up in the title bar (it ends at \(Int(bar)))") }
         }

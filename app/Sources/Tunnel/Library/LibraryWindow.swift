@@ -42,6 +42,7 @@ final class LibraryWindowController: NSWindowController, NSWindowDelegate {
             if event.type == .keyDown { return self.pressed(event) ? nil : event }
             if event.type == .scrollWheel { return event.window === self.window && self.scrolled(event) ? nil : event }
             if event.window === self.window {
+                if self.clickedBesideMenu(event) { return nil }
                 self.clicked()
                 self.clickedSidebar(event)
             }
@@ -343,8 +344,8 @@ private struct LibraryDetail: View {
                 } else {
                 switch model.section ?? .home {
                 case .home: HomeView(model: model)
-                case .films: EntryGrid(model: model, title: "Films", entries: model.films)
-                case .shows: ShowsGrid(model: model)
+                case .films: TitlesView(model: model, list: model.filmList).id("films")
+                case .shows: TitlesView(model: model, list: model.showList).id("shows")
                 case .needsALook: NeedsALookView(model: model)
                 case .addFilms: AddFilmsView(model: model)
                 case .drive(let id):
@@ -409,7 +410,7 @@ struct HeroHeader<Words: View>: View {
                 if let posterArt {
                     Color.clear.frame(width: 150, height: 225)
                         .overlay { Image(nsImage: posterArt).resizable().aspectRatio(contentMode: .fill) } // (whatever its own shape)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .clipShape(RoundedRectangle(cornerRadius: PosterCard.corner, style: .continuous))
                         .shadow(color: .black.opacity(0.5), radius: 18, y: 8)
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.flights.isAt(key, wide: false, $0) }
                         .opacity(model.flights.isComing(key) ? 0 : shown || flewIn ? 1 : 0)
@@ -511,7 +512,7 @@ private struct EntryGrid: View {
             VStack(alignment: .leading, spacing: 18) {
                 Text(title).font(.pageTitle).id(pageTop)
                 if !people.isEmpty {
-                    PeopleShelf(model: model, title: nil, people: people).padding(.horizontal, -ShelfSize.margin)
+                    PeopleShelf(model: model, title: nil, people: people, margin: PosterGrid.margin).padding(.horizontal, -PosterGrid.margin)
                 } else if entries.isEmpty, title.hasPrefix("“") {
                     Text("Nothing in your library matches. Try part of a title, a genre or someone’s name.").font(.title3).foregroundStyle(.secondary)
                 }
@@ -522,37 +523,13 @@ private struct EntryGrid: View {
                     }
                 }
             }
-            .padding([.horizontal, .bottom], ShelfSize.margin)
+            .padding([.horizontal, .bottom], PosterGrid.margin)
             .padding(.top, 14)
         }
         .scrollEdgeEffectStyle(.soft, for: .top)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .arrives()
         .keyboardPage(model) { [model.personStops(people, "cast")] + PosterGrid.rows(model.posterStops(entries), width: width) }
-    }
-}
-
-private struct ShowsGrid: View {
-    @Bindable var model: LibraryModel
-    @State private var width: CGFloat = 900
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                Text("Shows").font(.pageTitle).id(pageTop)
-                LazyVGrid(columns: PosterGrid.columns, alignment: .leading, spacing: 26) {
-                    ForEach(model.shows) { show in
-                        PosterCard(model: model, entry: show.episodes[0], subtitle: episodeCount(show)).id("poster-\(show.episodes[0].id)")
-                    }
-                }
-            }
-            .padding([.horizontal, .bottom], ShelfSize.margin)
-            .padding(.top, 14)
-        }
-        .scrollEdgeEffectStyle(.soft, for: .top)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .arrives()
-        .keyboardPage(model) { PosterGrid.rows(model.posterStops(model.shows.map { $0.episodes[0] }), width: width) }
     }
 }
 
@@ -584,6 +561,7 @@ struct PosterShelf: View {
 /// A film's or a show's poster (2:3): the viewer's own artwork or one fetched online, else one
 /// made from the film's own frame. A film opens its page; a show, its seasons.
 struct PosterCard: View {
+    static let corner: CGFloat = 18
     let model: LibraryModel
     let entry: LibraryEntry
     var subtitle: String?
@@ -634,13 +612,18 @@ struct PosterCard: View {
                         StandInPoster(model: model, entry: entry)
                     }
                 }
-                .overlay(alignment: .bottom) { if !isShow { ProgressLine(value: model.progress(entry)) } }
+                .overlay(alignment: .bottom) {
+                    if !isShow, let progress = model.progress(entry) {
+                        LinearGradient(colors: [.black.opacity(0.7), .clear], startPoint: .bottom, endPoint: .top).frame(height: 44)
+                        ProgressLine(value: progress, height: 3).clipShape(Capsule()).padding(.horizontal, 12).padding(.bottom, 11)
+                    }
+                }
                 .overlay(alignment: .topTrailing) { if model.isAllWatched(entry) { WatchedTick() } }
                 .overlay(alignment: .topLeading) { SourceBadge(source: model.source(of: entry, isShow: isShow)) }
-                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .clipShape(RoundedRectangle(cornerRadius: Self.corner, style: .continuous))
                 .opacity(entry.connected && !entry.missing ? 1 : 0.5)
-                .ring("poster-\(entry.id)", in: RoundedRectangle(cornerRadius: 16))
-                .lift(hovering)
+                .ring("poster-\(entry.id)", in: RoundedRectangle(cornerRadius: Self.corner + 4, style: .continuous))
+                .lift(hovering, corner: Self.corner)
                 .comesAlive(model, entry, .poster, stop: "poster-\(entry.id)", hovering: hovering)
                 .task(id: wanted.id) {
                     guard artFor != wanted.id || art == nil else { return }
@@ -652,7 +635,7 @@ struct PosterCard: View {
                 }
             Group {
                 Text(entry.title).font(.cardTitle).lineLimit(1)
-                Text(subtitle ?? (isShow ? "Show" : facts(entry, progress: model.progress(entry)) ?? " ")).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                Text(subtitle ?? (isShow ? "Show" : posterLine(entry, progress: model.progress(entry)) ?? " ")).font(.callout).foregroundStyle(.secondary).lineLimit(1)
                 if !entry.connected { NotConnected(entry: entry) }
             }
             .stepsAside(for: entry, .poster, model)
@@ -1175,6 +1158,6 @@ private struct Arrives: ViewModifier {
 }
 
 extension View {
-    func lift(_ raised: Bool, corner: CGFloat = 12) -> some View { modifier(Lift(raised: raised, corner: corner)) }
+    func lift(_ raised: Bool, corner: CGFloat) -> some View { modifier(Lift(raised: raised, corner: corner)) }
     func arrives() -> some View { modifier(Arrives()) }
 }

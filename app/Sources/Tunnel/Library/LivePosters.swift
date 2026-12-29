@@ -47,7 +47,8 @@ final class LivePosters {
 
     /// Returns true once the pointer has rested on a poster (at `frame` in the window) for long enough; false if it
     /// left. In a window that isn't in use, or after a scroll, it goes on waiting.
-    func rested(on frame: CGRect? = nil) async -> Bool {
+    /// Nor does one open above `top`, where the page has something lying over it.
+    func rested(on frame: CGRect? = nil, below top: CGFloat = 0) async -> Bool {
         repeat {
             let again = Date().timeIntervalSince(lastClosed) < 0.6
             try? await Task.sleep(for: .seconds(again ? Self.restAgain : Self.rest))
@@ -56,7 +57,7 @@ final class LivePosters {
         // (SwiftUI can go on believing that the pointer is there after it has left.)
         guard let frame, let window else { return true }
         let point = window.convertPoint(fromScreen: Self.pointer())
-        return frame.insetBy(dx: -4, dy: -4).contains(CGPoint(x: point.x, y: window.frame.height - point.y))
+        return window.frame.height - point.y >= top && frame.insetBy(dx: -4, dy: -4).contains(CGPoint(x: point.x, y: window.frame.height - point.y))
     }
 
     func show(_ entry: LibraryEntry, _ kind: Kind, on page: LibraryModel.Page?, from source: CGRect) {
@@ -115,7 +116,7 @@ private struct ComesAlive: ViewModifier {
                         .task(id: hovering ? frame : nil) {
                             guard hovering, !voiceOver, Preferences.shared.livePosters else { return }
                             async let ready: Void = model.pictures.getReady(entry)
-                            guard await model.live.rested(on: frame) else { return }
+                            guard await model.live.rested(on: frame, below: page == nil && [.films, .shows].contains(model.section) && model.searchText.isEmpty ? model.menus.lineBottom : 0) else { return }
                             await ready
                             if !Task.isCancelled { model.live.show(entry, kind, on: page, from: frame) }
                         }

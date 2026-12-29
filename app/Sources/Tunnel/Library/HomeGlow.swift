@@ -121,16 +121,18 @@ enum Halo {
 @MainActor @Observable
 final class HomeScroll { var depth = 0.0 }
 
-/// Behind Home, still while the page moves over it; it steps back as the banner scrolls away.
+/// Behind Home, and fainter behind Films and Shows: still while the page moves over it; it steps back as the banner scrolls away.
 struct HomeGlow: View {
     let model: LibraryModel
     let entry: LibraryEntry?
     let scroll: HomeScroll
+    /// At the page's top.
+    let strength: Double
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var light: NSImage?
 
-    init(model: LibraryModel, entry: LibraryEntry?, scroll: HomeScroll) {
-        (self.model, self.entry, self.scroll) = (model, entry, scroll)
+    init(model: LibraryModel, entry: LibraryEntry?, scroll: HomeScroll, strength: Double = 0.72) {
+        (self.model, self.entry, self.scroll, self.strength) = (model, entry, scroll, strength)
         _light = State(initialValue: entry.flatMap(model.pictures.cachedGlow))
     }
 
@@ -139,7 +141,7 @@ struct HomeGlow: View {
             Color.clear
             if let light, contrast != .increased { Image(nsImage: light).resizable().interpolation(.high).id(ObjectIdentifier(light)).transition(.opacity) }
         }
-        .opacity(0.72 - 0.42 * scroll.depth)
+        .opacity(strength * (1 - 0.58 * scroll.depth))
         .animation(.easeOut(duration: 0.2), value: scroll.depth)
         .ignoresSafeArea()
         .allowsHitTesting(false)

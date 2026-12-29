@@ -127,6 +127,7 @@ others() {
   ( export TUNNEL_SLOT=1
     TUNNEL_TEST_SPACE=previews TUNNEL_DEMO="$PWD/testdata/previews" run 2 previews 200 library-demo previews
     TUNNEL_TEST_SPACE=posters TUNNEL_DEMO="$PWD/testdata/demo" run 2 posters 90 library-demo posters
+    TUNNEL_TEST_SPACE=lists TUNNEL_DEMO="$PWD/testdata/demo" run 2 lists 90 library-demo lists
     TUNNEL_TEST_SPACE=layout TUNNEL_DEMO="$PWD/testdata/odd" run 2 layout 260 library-demo layout
     run 2 matching 900 qa matching "season/Lighthouse S01E02.mkv"
     run 2 subtitles-translate 600 qa subtitles-translate "subs/Quiet Words.mkv" ) &

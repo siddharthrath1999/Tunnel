@@ -8,6 +8,9 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 - Its rows have large, wide cards with each title's own lettering on them.
 - A card that opens under the pointer is larger, says what's good about the file in a few words ("4K", "Dolby Atmos", "Subtitles in 6 languages") and has Play across its width.
 - The sidebar is calmer: no counts, and every drive, cloud and folder together under Places.
+- Films and Shows have filters on one line at the top: genre, quality, year, length, not watched, and where a film is. Each choice says how many titles it leaves.
+- They can be sorted by title, recently added, year, score, length or last watched, and Tunnel remembers the order.
+- Their posters are larger, with each film's year and quality under them.
 
 ## Not out yet
 

@@ -361,7 +361,7 @@ struct PersonView: View {
         .arrives()
         .background(Color.night)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .keyboardPage(model, .person(person.credit.id)) { PosterGrid.rows(model.posterStops(person.titles.map(\.entry)), width: width) }
+        .keyboardPage(model, .person(person.credit.id)) { PosterGrid.rows(model.posterStops(person.titles.map(\.entry)), width: width, margin: ShelfSize.margin) }
     }
 
     private var count: String {
@@ -376,11 +376,12 @@ struct PeopleShelf: View {
     let model: LibraryModel
     let title: String?
     let people: [Credit]
+    var margin = ShelfSize.margin
 
     var body: some View {
         if !people.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                if let title { Text(title).font(.shelfTitle).padding(.horizontal, ShelfSize.margin) }
+                if let title { Text(title).font(.shelfTitle).padding(.horizontal, margin) }
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(alignment: .top, spacing: 20) {
                         ForEach(people) { PersonCard(model: model, credit: $0).id("cast-\($0.id)") }
@@ -388,7 +389,7 @@ struct PeopleShelf: View {
                     .scrollTargetLayout()
                     .padding(.vertical, 8)
                 }
-                .contentMargins(.horizontal, ShelfSize.margin - 10, for: .scrollContent) // (a card is wider than its photo)
+                .contentMargins(.horizontal, margin - 10, for: .scrollContent) // (a card is wider than its photo)
                 .scrollTargetBehavior(.viewAligned)
             }
         }

@@ -88,6 +88,7 @@ final class LibraryModel {
             pages = []
             live.clear()
             keys.startOver()
+            menus.close()
             (answers, leftTogether) = ([:], [])
         }
     }
@@ -97,6 +98,7 @@ final class LibraryModel {
             if pages.count < oldValue.count { keys.forget(but: pages) }
             guard pages != oldValue else { return }
             live.clear()
+            menus.close()
             flights.turned(from: oldValue, to: pages, self)
         }
     }
@@ -110,6 +112,9 @@ final class LibraryModel {
     /// The poster that has opened under the pointer, and the one flying between two pages.
     let live = LivePosters()
     let flights = Flights()
+    /// The Films and Shows pages: their order and filters, and which of their menus is open.
+    let filmList = TitleList(.films), showList = TitleList(.shows)
+    let menus = ListMenus()
     /// Counted up to put the cursor in the search field.
     var keysToSearch = 0
 
@@ -142,6 +147,7 @@ final class LibraryModel {
             if searchText.isEmpty != oldValue.isEmpty { pages = [] }
             live.clear()
             keys.startOver()
+            menus.close()
         }
     }
 
@@ -406,8 +412,8 @@ final class LibraryModel {
             guard seenShows.insert(entry.title).inserted, let first = showsByName[entry.title]?.episodes.first else { continue }
             recent.append(first)
         }
-        if newFilms != films { films = newFilms }
-        if newShows != shows { shows = newShows }
+        if newFilms != films { films = newFilms; filmList.take(newFilms.map(ListedTitle.init(film:))) }
+        if newShows != shows { shows = newShows; showList.take(newShows.map(ListedTitle.init(show:))) }
         if recent != recentlyAdded { recentlyAdded = recent }
         let lost = unplacedForTests?(entries) ?? Unplaced.all(in: entries)
         if lost != unplaced { unplaced = lost }
@@ -463,6 +469,8 @@ final class LibraryModel {
         if nextUp != nextUpByShow { nextUpByShow = nextUp }
         if upNext != upNextIDs { upNextIDs = upNext }
         if carryOn != continueWatching { continueWatching = carryOn }
+        let seen = finished.merging(lastWatched) { max($0, $1) }
+        for list in [filmList, showList] { list.arrange(watched: watched, underWay: Set(progress.keys), lastWatched: seen) }
     }
 
     /// How Tunnel's memory knows a film: by its file's name and size.

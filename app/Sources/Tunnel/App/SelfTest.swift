@@ -1746,6 +1746,7 @@ enum SelfTest {
         guard let folder = ProcessInfo.processInfo.environment["TUNNEL_DEMO"] else { return print("demo: set TUNNEL_DEMO") }
         let model = controller.model, demo = URL(fileURLWithPath: folder)
         ViewerMemory.resetForTests()
+        for list in [model.filmList, model.showList] { list.startOverForTests() }
         if ProcessInfo.processInfo.environment["TUNNEL_DEMO_KEYS"] != nil { PageKeys.restingAt = NSEvent.mouseLocation } // for a picture
         LivePosters.pointer = { NSPoint(x: -9999, y: -9999) } // wherever the real one happens to be, it opens no poster (PosterTest has one of its own)
         let ferry = demo.appendingPathComponent("Films/Midnight Ferry (2026)/Midnight Ferry (2026).mkv")
@@ -1773,6 +1774,7 @@ enum SelfTest {
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "layout" { LayoutTest.run(controller) }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "previews" { Task { await PreviewTest.run(controller) } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "mouse" { MouseTest.run(controller) }
+            if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "lists" { after(1) { Task { await ListTest.run(controller) } } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "posters" { after(1) { Task { await PosterTest.run(controller) } } }
             guard let image = ProcessInfo.processInfo.environment["TUNNEL_DEMO_AWAY"] else { return }
             let attached = hdiutil(["attach", "-nobrowse", "-readonly", image])

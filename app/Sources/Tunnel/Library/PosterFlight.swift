@@ -103,7 +103,7 @@ final class Flights {
         } else if new.isEmpty { cameFrom = [:] }
     }
 
-    private func start(_ image: NSImage, _ key: String, on page: LibraryModel.Page?, wide: Bool, from: CGRect, to: CGRect? = nil, corner: CGFloat = 12) {
+    private func start(_ image: NSImage, _ key: String, on page: LibraryModel.Page?, wide: Bool, from: CGRect, to: CGRect? = nil, corner: CGFloat = PosterCard.corner) {
         count += 1
         let id = count
         current = Flight(id: id, image: image, key: key, isWide: wide, from: from, corner: corner, to: to, goesBack: to != nil, page: page)

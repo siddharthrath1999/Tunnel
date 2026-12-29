@@ -2,6 +2,22 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D112 · My List, Genres, and rows Home thinks of
+30 Dec 2026 · App, for 1.9, part 3. The owner chose My List as the only thing saved by hand, and Genres in the sidebar (D110); this is how they work.
+
+- **My List is a bookmark,** on Home's banner, on a card that opens, on every film's and show's page, and in the right-click menus. The drawing had a plus that became a tick; a tick already means watched, right beside it, so this is a bookmark that fills in amber.
+- **It holds films and whole shows,** the latest first, with the same filters and orders as Films and Shows, and "Films and Shows" to tell the two apart. A title stays after it's watched, until it's taken off.
+- **It's kept on this Mac only,** with what was watched. It knows a film by its file and by its name, so a better copy takes the old one's place, and a film whose drive is away waits.
+- **Genres is a page of large pictures,** one for each genre the library has, those with most titles first. Each picture is from one of its titles, a different one where there are enough. Films and shows are together there: TMDB's "Sci-Fi & Fantasy" for shows counts as both of the films' genres.
+- **A genre's page** is a list like Films, without the genre filter. The genres on a film's page lead there too.
+- **Home's rows:** Continue Watching, My List, Recently Added, Because You Watched…, two genres, With or Directed by someone, and Watch It Again. My List, the genres and the people lead to their own page.
+- **Each row needs enough to be there:** three titles for Because You Watched and Watch It Again, six unwatched ones for a genre, four for a person. What's watched, begun or on a drive that's away isn't suggested, and no row begins with what the rows above it show. A small library keeps a short Home.
+- **What's alike:** the same series counts most, then the same director, the same leading actors, and shared genres, a rare one more than a common one. All of it is worked out on this Mac; nothing is asked or sent.
+- **The genres and people change by the day,** and stay the same all day. Rows are only worked out again on coming to Home or when the library changes, so nothing moves under the pointer.
+- **Go menu:** My List is ⌘4 and Genres ⌘5.
+
+**Checked:** a new check, `shelves`: the rules on made-up titles, then the real pages by clicks and keys; the rows of 5,000 made-up films take about 0.15 s, and only when something changed. The library by real clicks (with My List and Genres), every page's layout in four window sizes, the Films and Shows lists, posters and cards that open, silent previews and films in the cloud were checked again and passed. Looked at with the demo library and with 126 films and 13 shows. Not yet: the whole library by keyboard in a window that's in front, by ear with VoiceOver, and with the owner's own library.
+
 ### D111 · Films and Shows: every title, with filters and an order on one line
 30 Dec 2026 · App, for 1.9, part 2. The owner chose "All films, filters on top" (D110); this is how it works.
 

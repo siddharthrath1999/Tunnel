@@ -269,18 +269,25 @@ let pageTop = "top of the page"
 // MARK: - What each part of a page offers
 
 extension LibraryModel {
-    func open(_ page: Page) { pages.append(page) }
+    func open(_ page: Page) {
+        if case .genre(let name) = page {
+            // From a film in it, that's the way back; otherwise it opens without the last visit's filters.
+            if let there = pages.firstIndex(of: page) { pages.removeLast(pages.count - there - 1); return }
+            forgetList(ofGenre: name)
+        }
+        pages.append(page)
+    }
 
-    /// One of the menus on the Films and Shows pages; by keyboard the ring goes into it, and comes back out to its button.
+    /// One of the menus on a page of titles; by keyboard the ring goes into it, and comes back out to its button.
     func open(_ menu: ListMenu) {
         live.hold()
-        menus.show(menu)
-        if keys.focused { keys.picked[nil] = PageKeys.start(of: menuStops(menu, section == .shows ? showList : filmList)) }
+        menus.show(menu, on: pages.last)
+        if keys.focused { keys.picked[pages.last] = PageKeys.start(of: menuStops(menu, listOnShow)) }
     }
     func closeMenu() {
         guard let menu = menus.open else { return }
         menus.close()
-        if keys.focused { keys.picked[nil] = "line-\(menu)" }
+        if keys.focused { keys.picked[pages.last] = "line-\(menu)" }
     }
 
     /// The buttons over a picture, as `PlayButtons` shows them.
@@ -293,7 +300,14 @@ extension LibraryModel {
             stops.append(Stop(id: "button-play") { self.play(entry) })
         }
         if withTick { stops.append(Stop(id: "button-tick") { self.setWatched([entry], !self.isWatched(entry)) }) }
+        stops.append(Stop(id: "button-list") { self.setInMyList(entry, !self.isInMyList(entry)) })
         return stops
+    }
+
+    /// Where a page of titles has its line of filters: nothing opens under the pointer behind that.
+    func lineBottom(on page: Page?) -> CGFloat {
+        let hasOne = if case .genre? = page { true } else { page == nil && [.films, .shows, .mine].contains(section) && searchText.isEmpty }
+        return hasOne ? menus.lineBottom[page] ?? 0 : 0
     }
 
     func posterStops(_ entries: [LibraryEntry]) -> [Stop] {

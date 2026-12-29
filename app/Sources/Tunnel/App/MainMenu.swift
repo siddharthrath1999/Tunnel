@@ -61,6 +61,8 @@ enum MainMenu {
         item(go, "Home", #selector(AppDelegate.goHome(_:)), "1", [.command])
         item(go, "Films", #selector(AppDelegate.goToFilms(_:)), "2", [.command])
         item(go, "Shows", #selector(AppDelegate.goToShows(_:)), "3", [.command])
+        item(go, "My List", #selector(AppDelegate.goToMyList(_:)), "4", [.command])
+        item(go, "Genres", #selector(AppDelegate.goToGenres(_:)), "5", [.command])
 
         let playback = submenu(in: main, title: "Playback")
         item(playback, "Play", #selector(PlayerWindowController.togglePlayback(_:)), " ", [])

@@ -3,12 +3,16 @@
 import SwiftUI
 
 /// One of Home's rows of cards.
-struct HomeRow: Identifiable {
+struct HomeRow: Identifiable, Equatable {
+    /// Where its name leads: all of what the row shows the first of.
+    enum Lead: Equatable { case section(LibraryModel.Section), page(LibraryModel.Page) }
+
     /// Its cards and their places for the keyboard are called after it: a film can be in several rows.
     let id: String, title: String
     let entries: [LibraryEntry]
     /// What a click on its cards does: carry on, or open the title's page.
     let kind: LivePosters.Kind
+    var leadsTo: Lead?
 
     func stop(_ entry: LibraryEntry) -> String { "\(id)-\(entry.id)" }
 }
@@ -49,6 +53,8 @@ struct HomeView: View {
         } action: { _, depth in scroll.depth = depth }
         .background { HomeGlow(model: model, entry: shown, scroll: scroll) }
         .toned(model, by: shown)
+        .onAppear { model.suggest() }
+        .onChange(of: model.live.open == nil) { withAnimation(.easeInOut(duration: 0.25)) { model.settleHome() } }
         .keyboardPage(model) {
             [shown.map { model.bannerStops($0, banner) { film in withAnimation(.easeInOut(duration: 0.45)) { chosen = film.id } } } ?? []] + rows.map { row in
                 row.entries.map { entry in
@@ -61,8 +67,9 @@ struct HomeView: View {
     /// (The first film in the banner is the first of Continue Watching already.)
     private func rows(but first: LibraryEntry?) -> [HomeRow] {
         [HomeRow(id: "card", title: "Continue Watching", entries: model.continueWatching.filter { $0.id != first?.id }, kind: .still),
+         HomeRow(id: "mine", title: "My List", entries: Array(model.myListOnHome.prefix(Suggestions.most)), kind: .wide, leadsTo: .section(.mine)),
          HomeRow(id: "new", title: "Recently Added", entries: model.recentlyAdded, kind: .wide)]
-            .filter { !$0.entries.isEmpty }
+            .filter { !$0.entries.isEmpty } + model.suggested
     }
 }
 
@@ -91,7 +98,8 @@ extension LibraryModel {
     /// The banner's buttons and small pictures, as they stand there.
     func bannerStops(_ entry: LibraryEntry, _ films: [LibraryEntry], choose: @escaping (LibraryEntry) -> Void) -> [Stop] {
         let started = progress(entry) != nil
-        var stops = [Stop(id: "button-play") { self.play(entry, start: started ? .resume : .usual) }, Stop(id: "button-info") { self.open(self.page(of: entry)) }]
+        var stops = [Stop(id: "button-play") { self.play(entry, start: started ? .resume : .usual) }, Stop(id: "button-info") { self.open(self.page(of: entry)) },
+                     Stop(id: "button-list") { self.setInMyList(entry, !self.isInMyList(entry)) }]
         if started { stops.append(Stop(id: "button-over") { self.play(entry, start: .beginning) }) }
         return stops + (films.count > 1 ? films.map { film in Stop(id: "banner-\(film.id)") { choose(film) } } : [])
     }
@@ -197,6 +205,7 @@ private struct HomeBanner: View {
                 model.open(model.page(of: entry))
             } label: { Label("More Info", systemImage: "info.circle") }
                 .buttonStyle(PillButtonStyle()).ring("button-info", in: Capsule())
+            MyListButton(model: model, entry: entry).ring("button-list", in: Circle())
             if started {
                 Button { model.play(entry, start: .beginning) } label: { RoundSymbol(name: "arrow.counterclockwise", size: 42) }.buttonStyle(.plain)
                     .ring("button-over", in: Circle())
@@ -286,7 +295,7 @@ private struct CardRow: View {
     var body: some View {
         let size = RowSize(width: width)
         VStack(alignment: .leading, spacing: 0) {
-            Text(row.title).font(.rowTitle).padding(.horizontal, RowSize.margin).accessibilityAddTraits(.isHeader)
+            RowTitle(model: model, row: row).padding(.horizontal, RowSize.margin)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: RowSize.spacing) {
                     ForEach(row.entries) { entry in
@@ -300,6 +309,38 @@ private struct CardRow: View {
             .scrollTargetBehavior(.viewAligned)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}
+
+/// A row's name; one that has a page of its own leads there.
+private struct RowTitle: View {
+    let model: LibraryModel
+    let row: HomeRow
+    @State private var hovering = false
+
+    var body: some View {
+        if let lead = row.leadsTo {
+            Button {
+                switch lead {
+                case .section(let section): model.choose(section)
+                case .page(let page): model.open(page)
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Text(row.title).font(.rowTitle).lineLimit(1)
+                    Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(hovering ? Color.lamp : .white.opacity(0.5)).offset(x: hovering ? 2 : 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .onHover { hovering = $0 }
+            .animation(.easeOut(duration: 0.15), value: hovering)
+            .accessibilityLabel(row.title)
+            .accessibilityHint("Shows all of it")
+            .accessibilityAddTraits(.isHeader)
+        } else {
+            Text(row.title).font(.rowTitle).lineLimit(1).accessibilityAddTraits(.isHeader)
+        }
     }
 }
 
@@ -328,7 +369,7 @@ private struct WideCard: View {
                     else if row.kind == .still { line.font(.body).lineLimit(1) }
                 }
                 .padding(.horizontal, 2)
-                .stepsAside(for: entry, row.kind, model)
+                .stepsAside(for: entry, row.kind, stop: stop, model)
             }
             .contentShape(Rectangle())
         }

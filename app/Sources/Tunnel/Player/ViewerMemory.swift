@@ -166,7 +166,7 @@ enum ViewerMemory {
         return stored
     }
 
-    private static var cachedWatched: [String: Double]?
+    static var cachedWatched: [String: Double]?
     static var cachedTracks: [String: KeptTracks]? // (TrackMemory.swift)
 
     private static func storeWatched(_ ticks: [String: Double]) {
@@ -220,10 +220,11 @@ enum ViewerMemory {
     /// Clears the test store, so every self-test starts from nothing.
     static func resetForTests() {
         guard defaults !== UserDefaults.standard else { return }
-        for key in ["volume", "positions", "watched", "upNextSetAside", "subtitleTimings", "tracks", "openedBefore", "askedAboutUpdates"] + Preferences.keys { defaults.removeObject(forKey: key) }
+        for key in ["volume", "positions", "watched", "upNextSetAside", "subtitleTimings", "tracks", "myList", "openedBefore", "askedAboutUpdates"] + Preferences.keys { defaults.removeObject(forKey: key) }
         cachedPositions = nil
         cachedWatched = nil
         cachedTracks = nil
+        cachedList = nil
         Preferences.shared.load()
     }
 }

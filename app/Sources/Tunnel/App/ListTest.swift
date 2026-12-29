@@ -8,7 +8,7 @@ import SwiftUI
 enum ListTest {
     // MARK: The rules, with made-up titles
 
-    private static func film(_ id: Int64, _ title: String, _ year: Int?, _ genres: [String], file: String = "", minutes: Double? = nil, score: Double? = nil, added: Double = 0,
+    static func film(_ id: Int64, _ title: String, _ year: Int?, _ genres: [String], file: String = "", minutes: Double? = nil, score: Double? = nil, added: Double = 0,
                              kind: SourceKind = .thisMac, sounds: String? = nil, episode: EpisodeNumber? = nil) -> LibraryEntry {
         let path = "Films/\(title) \(file).mkv", url = URL(filePath: "/made-up/" + path)
         var entry = LibraryEntry(id: id, url: url, path: path, title: title, episode: episode, duration: minutes.map { $0 * 60 }, added: added, drive: kind == .cloud ? "Google Drive" : "Made Up", driveID: 1, size: id,
@@ -29,7 +29,7 @@ enum ListTest {
                       film(3, "Causeway", nil, ["drama"], file: "2160p HDR10", added: 1, kind: .cloud),
                       film(4, "Dune Road", 2024, ["Sci-Fi / Thriller"], file: "1080p", minutes: 150, added: 7),
                       film(5, "Estuary", 1998, [], minutes: 120, score: 60, added: 3)]
-        let list = TitleList(.films)
+        let list = TitleList(.films, "Films")
         func names() -> String { list.shown.map { String($0.title.prefix(1)) }.joined() }
         func count(_ name: String, _ menu: ListMenu) -> Int? { list.choices(in: menu).joined().first { $0.name == name }?.count }
         list.take(titles.map(ListedTitle.init(film:)))
@@ -43,7 +43,7 @@ enum ListTest {
             list.sort(by: order)
             check(first == wanted && names() == turned, "\(order.name): \(first), turned round: \(names())")
         }
-        check(TitleList(.films).order == .title && TitleList(.films).turned, "the order is remembered")
+        check(TitleList(.films, "Films").order == .title && TitleList(.films, "Films").turned, "the order is remembered")
         list.sort(by: .added)
         list.sort(by: .title)
 
@@ -98,7 +98,7 @@ enum ListTest {
         ViewerMemory.defaults.removeObject(forKey: "order-shows")
         let episodes = (1...3).map { film(Int64(100 + $0), "Tide", 2020, ["Drama"], minutes: 40, added: Double($0), episode: EpisodeNumber(show: "tide", season: 1, episode: $0)) }
         let other = [film(200, "Wharf", 2010, ["Comedy"], minutes: 40, added: 2, episode: EpisodeNumber(show: "wharf", season: 1, episode: 1))]
-        let shows = TitleList(.shows)
+        let shows = TitleList(.shows, "Shows")
         shows.take([LibraryShow(name: "Tide", episodes: episodes), LibraryShow(name: "Wharf", episodes: other)].map(ListedTitle.init(show:)))
         shows.arrange(watched: [101, 102, 200], underWay: [], lastWatched: [:])
         shows.toggleNotWatched()
@@ -110,7 +110,7 @@ enum ListTest {
 
         // Thousands of films don't hold a click up.
         let genres = ["Drama", "Comedy", "Thriller", "Horror", "Family", "Music", "War", "Western"]
-        let many = TitleList(.films)
+        let many = TitleList(.films, "Films")
         var began = Date()
         many.take((0..<5000).map { ListedTitle(film: film(Int64($0), "Film \($0)", 1950 + $0 % 75, [genres[$0 % 8], genres[$0 / 8 % 8]], file: $0 % 3 == 0 ? "2160p" : "1080p", minutes: Double(70 + $0 % 100), score: Double($0 % 100))) })
         many.arrange(watched: [], underWay: [], lastWatched: [:])
@@ -222,7 +222,7 @@ enum ListTest {
         } else { check(false, "every year still has films") }
 
         // A poster that has gone up behind the line doesn't open there.
-        let line = model.menus.lineBottom
+        let line = model.lineBottom(on: nil)
         LivePosters.pointer = { window.convertPoint(toScreen: NSPoint(x: 400, y: window.frame.height - line + 20)) }
         let hidden = await model.live.rested(on: CGRect(x: 300, y: 0, width: 200, height: 400), below: line)
         LivePosters.pointer = { window.convertPoint(toScreen: NSPoint(x: 400, y: window.frame.height - line - 20)) }

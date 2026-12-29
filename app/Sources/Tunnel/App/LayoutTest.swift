@@ -115,6 +115,7 @@ enum LayoutTest {
             let sizes: [(name: String, size: NSSize, sidebar: Bool)] = [("smallest", LibraryWindowController.smallest, true), ("usual", NSSize(width: 1180, height: 760), true),
                                                                         ("usual, no sidebar", NSSize(width: 1180, height: 760), false), ("big", NSSize(width: 1460, height: 880), true)]
             // (TUNNEL_SIZE=big: only that one, so that four copies can share the work.)
+            for entry in model.films + model.shows.map({ $0.episodes[0] }) { model.setInMyList(entry, true) } // (My List, and its row on Home, with every kind of picture)
             for (size, frame, sidebar) in sizes where [nil, size].contains(ProcessInfo.processInfo.environment["TUNNEL_SIZE"]) {
                 SelfTest.takeCorner(window, size: frame)
                 await wait(0.5)
@@ -136,10 +137,16 @@ enum LayoutTest {
                 await wait(0.4)
                 await look("Home's foot", size, atTop: false)
                 scroll(0)
-                for section in [LibraryModel.Section.films, .shows] {
+                for section in [LibraryModel.Section.films, .shows, .mine, .genres] {
                     model.section = section
                     await wait(0.7)
                     await look("\(section)", size)
+                }
+                if let genre = model.genres.first {
+                    model.pages = [.genre(genre.name)]
+                    await wait(0.8)
+                    await look("the genre \(genre.name)", size)
+                    model.pages = []
                 }
                 // Titles that wait for a look, with guesses as long as they come.
                 SelfTest.pretendUnplaced(model)

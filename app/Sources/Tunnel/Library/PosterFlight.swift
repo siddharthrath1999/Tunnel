@@ -39,7 +39,7 @@ final class Flights {
         switch page {
         case .film(let id): "\(id)"
         case .show(let name): "show-\(name)"
-        case .person: nil
+        case .person, .genre: nil
         }
     }
 
@@ -79,7 +79,7 @@ final class Flights {
             let entry: LibraryEntry? = switch page {
             case .film(let id): model.entry(id)
             case .show(let name): model.show(named: name)?.episodes.first
-            case .person: nil
+            case .person, .genre: nil
             }
             return entry.flatMap { model.pictures.cachedArt(Self.key($0) + "-poster", from: $0.episode == nil ? $0.poster : $0.showPoster) }
         }

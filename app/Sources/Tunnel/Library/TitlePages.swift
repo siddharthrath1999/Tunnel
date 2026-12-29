@@ -169,7 +169,7 @@ struct FilmView: View {
             Story(entry: entry, plot: entry.plot)
         } details: {
             Makers(title: entry.info.directors.count > 1 ? "Directors" : "Director", people: entry.info.directors)
-            if entry.genres.count > 2 { Fact("Genres", entry.genres.prefix(4).joined(separator: ", ")) }
+            GenreLinks(model: model, entry: entry)
             if let quality = entry.qualityText { Fact("Quality", quality) }
             if let sound = entry.facts?.soundText { Fact("Sound", sound) }
             if let subtitles = entry.facts?.subtitleText { Fact("Subtitles", subtitles) }
@@ -184,7 +184,7 @@ struct FilmView: View {
         }
         .toned(model, by: entry)
         .keyboardPage(model, .film(entry.id)) {
-            [model.buttonStops(entry, withTick: true), model.personStops(Array(entry.info.directors.prefix(3)), "maker"),
+            [model.buttonStops(entry, withTick: true), model.personStops(Array(entry.info.directors.prefix(3)), "maker"), model.genreStops(on: entry),
              model.personStops(entry.info.cast, "cast"), model.posterStops(series)]
         }
         .onAppear { model.lookAtFacts(entry) }
@@ -213,7 +213,7 @@ struct ShowView: View {
             Story(entry: first, plot: first.showPlot)
         } details: {
             Makers(title: "Created by", people: first.info.directors)
-            if first.genres.count > 2 { Fact("Genres", first.genres.prefix(4).joined(separator: ", ")) }
+            GenreLinks(model: model, entry: first)
             if let quality = show.qualityText(next: next) { Fact("Quality", quality) }
             if let sound = (next ?? first).facts?.soundText { Fact("Sound", sound) }
             if let subtitles = (next ?? first).facts?.subtitleText { Fact("Subtitles", subtitles) }
@@ -237,7 +237,7 @@ struct ShowView: View {
         }
         .toned(model, by: first)
         .keyboardPage(model, .show(show.name)) {
-            var rows = [next.map { model.buttonStops($0) } ?? [], model.personStops(Array(first.info.directors.prefix(3)), "maker")]
+            var rows = [next.map { model.buttonStops($0) } ?? [], model.personStops(Array(first.info.directors.prefix(3)), "maker"), model.genreStops(on: first)]
             if show.seasons.count > 1 { rows.append(show.seasons.map { number in Stop(id: "season-\(number)") { season = number } }) }
             rows += episodes.map { episode in [Stop(id: "episode-\(episode.id)") { model.play(episode) }] }
             return rows + [model.personStops(first.info.cast, "cast")]
@@ -555,6 +555,34 @@ private struct Makers: View {
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.body)
+        }
+    }
+}
+
+/// Its genres, each a way to everything of that kind.
+private struct GenreLinks: View {
+    let model: LibraryModel
+    let entry: LibraryEntry
+
+    var body: some View {
+        let names = model.genresOnPage(entry)
+        if !names.isEmpty {
+            GridRow {
+                Text(names.count == 1 ? "Genre" : "Genres").foregroundStyle(.secondary)
+                Flow(spacing: 0) {
+                    ForEach(names, id: \.self) { name in
+                        HStack(spacing: 0) {
+                            Button { model.open(.genre(name)) } label: { Text(name).underlined() }
+                                .buttonStyle(.plain)
+                                .ring("in-\(name)", in: RoundedRectangle(cornerRadius: 6), gap: 4)
+                                .id("in-\(name)")
+                                .accessibilityHint("Shows everything of this genre in your library")
+                            if name != names.last { Text(", ").foregroundStyle(.white.opacity(0.88)).accessibilityHidden(true) }
+                        }
+                    }
+                }
             }
             .font(.body)
         }

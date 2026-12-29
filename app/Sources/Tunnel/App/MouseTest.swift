@@ -88,7 +88,7 @@ enum MouseTest {
             SelfTest.check(came && stayed, "\(what)\(came && !stayed ? ": it came, and went again" : came ? "" : ": nothing came of it") (“\(thing.label.prefix(40))” at \(Int(point.x)),\(Int(point.y)); \(model.section.map { "\($0)" } ?? "nowhere"), \(model.pages.count) pages)")
         }
         /// A sidebar row, which says its name and maybe its count; only its left part is the sidebar's.
-        func row(_ name: String) -> (Thing) -> Bool { { ($0.label == name || $0.label.hasPrefix(name + ", ")) && $0.frame.maxX < 330 && $0.frame.height < 40 } }
+        func row(_ name: String) -> (Thing) -> Bool { { ($0.label == name || $0.label.hasPrefix(name + ", ")) && $0.frame.maxX < 330 && $0.frame.minX < 200 && $0.frame.height < 40 } }
         func button(_ name: String) -> (Thing) -> Bool { { $0.label.hasPrefix(name) && $0.frame.minX > 200 } }
         /// A card on a page: a film's or a show's name is all it's known by.
         func card(_ title: String) -> (Thing) -> Bool { { ($0.label == title || $0.label.hasPrefix(title + ",")) && $0.frame.height > 120 && $0.frame.minX > 200 } }
@@ -161,6 +161,21 @@ enum MouseTest {
                 let before = played.count
                 await check("an episode plays", episode(show.name)) { played.count == before + 1 }
             } else { print("mouse: no show here") }
+
+            // My List and Genres (D112), and a title on both.
+            if let one = model.films.first(where: { !$0.genres.isEmpty }), let genre = ListedTitle.shelves(of: one).first {
+                await check("My List in the sidebar", row("My List")) { model.section == .mine && model.pages.isEmpty }
+                model.setInMyList(one, true)
+                await wait(0.8)
+                await check("a poster on My List opens its film", card(one.title)) { model.pages == [.film(one.id)] }
+                await check("the bookmark takes it off", button("On My List")) { !model.isInMyList(one) }
+                await check("and puts it back", button("Add to My List")) { model.isInMyList(one) }
+                await check("Genres in the sidebar", row("Genres")) { model.section == .genres && model.pages.isEmpty }
+                await check("a genre opens", { $0.label.hasPrefix(genre + ", ") && $0.frame.height > 100 }) { model.pages == [.genre(genre)] }
+                await check("a film in it opens", card(one.title)) { model.pages == [.genre(genre), .film(one.id)] }
+                await check("Back to the genre", back) { model.pages == [.genre(genre)] }
+                await check("Back to them all", back) { model.pages.isEmpty && model.section == .genres }
+            } else { print("mouse: no genres here") }
 
             // A drive or a folder, and a film from there.
             if let drive = model.drives.first(where: { !$0.isThisMac && !$0.folders.isEmpty }) {

@@ -1,19 +1,20 @@
-// Sorting and filters for the Films and Shows pages (decision D111): what each title can be picked out by, which are
-// left, in which order, and how many each choice would leave. Within one filter any of the chosen will do ("Drama" or
+// Sorting and filters for the Films and Shows pages (decision D111), My List and a genre's page (D112): what each title
+// can be picked out by, which are left, in which order, and how many each choice would leave. Within one filter any of the chosen will do ("Drama" or
 // "Thriller"); between filters all have to fit. Only what's known counts: a film nobody gave a year is in no year.
 import Foundation
 import Observation
 
 enum TitleFilter: Hashable, CaseIterable {
-    case genre, picture, light, sound, year, length, place
+    case kind, genre, picture, light, sound, year, length, place
 }
 
 /// The menus on the line at the top of those pages.
 enum ListMenu: String, CaseIterable {
-    case genre, quality, year, length, place, order
+    case kind, genre, quality, year, length, place, order
 
     var name: String {
         switch self {
+        case .kind: "Films and Shows"
         case .genre: "Genre"
         case .quality: "Quality"
         case .year: "Year"
@@ -24,6 +25,7 @@ enum ListMenu: String, CaseIterable {
     }
     var filters: [TitleFilter] {
         switch self {
+        case .kind: [.kind]
         case .genre: [.genre]
         case .quality: [.picture, .light, .sound]
         case .year: [.year]
@@ -68,19 +70,22 @@ struct ListedTitle {
     /// The film, or all of a show's episodes.
     let ids: [Int64]
     let values: [TitleFilter: Set<String>]
-    let added: Double
+    /// The genres it's found under on the Genres page (Genres.swift).
+    let shelves: [String]
+    /// When it came into the library, or onto My List.
+    var added: Double
     let year: Int?, score: Double?, length: Double?
 
     @MainActor init(film: LibraryEntry) { self.init(film, [film]) }
     @MainActor init(show: LibraryShow) { self.init(show.episodes[0], show.episodes) }
 
     @MainActor private init(_ card: LibraryEntry, _ files: [LibraryEntry]) {
-        (entry, ids) = (card, files.map(\.id))
+        (entry, ids, shelves) = (card, files.map(\.id), Self.shelves(of: card))
         added = files.map(\.added).max() ?? 0 // (a new episode brings its show back to the top)
         year = card.year
         score = card.info.scores.first?.hundredths
         length = card.episode == nil ? card.duration.flatMap { $0 > 0 ? $0 : nil } ?? card.runtime : nil
-        var values: [TitleFilter: Set<String>] = [.genre: Set(card.genres.flatMap(Self.genres)), .place: Set(files.map { $0.source?.name ?? "This Mac" })]
+        var values: [TitleFilter: Set<String>] = [.kind: [Self.kinds[card.episode == nil ? 0 : 1]], .genre: Set(card.genres.flatMap(Self.genres)), .place: Set(files.map { $0.source?.name ?? "This Mac" })]
         let qualities = files.compactMap { Self.quality(of: $0) }
         values[.picture] = Set(qualities.compactMap(\.resolution).map { Self.pictures.contains($0) ? $0 : Self.lowest })
         values[.light] = Set(qualities.compactMap(\.hdr).flatMap { $0 == "Dolby Vision" ? [$0, "HDR"] : ["HDR"] }) // (Dolby Vision is HDR too)
@@ -91,10 +96,11 @@ struct ListedTitle {
         self.values = values
     }
 
+    static let kinds = ["Films", "Shows"]
     static let pictures = ["8K", "4K", "1440p", "1080p", "720p"], lowest = "Below 720p"
     static let lengths = ["Under 90 min", "90 min to 2 h", "Over 2 h"]
     /// As their menus have them; the others go by how many titles they have.
-    static let known: [TitleFilter: [String]] = [.picture: pictures + [lowest], .light: ["Dolby Vision", "HDR"], .sound: ["Dolby Atmos", "DTS:X", "Surround sound"], .length: lengths]
+    static let known: [TitleFilter: [String]] = [.kind: kinds, .picture: pictures + [lowest], .light: ["Dolby Vision", "HDR"], .sound: ["Dolby Atmos", "DTS:X", "Surround sound"], .length: lengths]
 
     /// NFO files put several in one ("Action / Drama"), and write one in several ways.
     static func genres(_ written: String) -> [String] {
@@ -115,10 +121,10 @@ struct ListedTitle {
     }
 }
 
-/// One of the two pages: its titles, what the viewer chose, and what that leaves.
+/// One page of titles: all of them, what the viewer chose, and what that leaves.
 @MainActor @Observable
 final class TitleList {
-    enum Kind: String { case films, shows }
+    enum Kind: String { case films, shows, mine, genre }
 
     /// One line in a filter's menu.
     struct Choice: Identifiable, Equatable {
@@ -131,6 +137,8 @@ final class TitleList {
     }
 
     let kind: Kind
+    /// The page's name.
+    let title: String
     private(set) var all: [ListedTitle] = []
     /// What the page shows.
     private(set) var shown: [LibraryEntry] = []
@@ -139,7 +147,7 @@ final class TitleList {
 
     private(set) var chosen: [TitleFilter: Set<String>] = [:]
     private(set) var notWatched = false
-    private(set) var order = TitleOrder.title
+    private(set) var order: TitleOrder
     private(set) var turned = false
 
     /// Each filter's names, as its menu has them. Empty for one that wouldn't leave anything out.
@@ -148,15 +156,24 @@ final class TitleList {
     private var underWay: Set<Int64> = []
     @ObservationIgnored private var lastWatched: [Int64: Double] = [:]
 
-    init(_ kind: Kind) {
-        self.kind = kind
+    init(_ kind: Kind, _ title: String) {
+        (self.kind, self.title, order) = (kind, title, Self.usual(kind))
         // (The order is remembered. The filters aren't: a library that opens with half its films gone would frighten.)
         let kept = (ViewerMemory.defaults.string(forKey: "order-\(kind.rawValue)") ?? "").split(separator: " ")
         if let first = kept.first, let order = TitleOrder(rawValue: String(first)), orders.contains(order) { (self.order, turned) = (order, kept.count > 1) }
     }
 
+    /// What was put on My List last is what the viewer has in mind.
+    private static func usual(_ kind: Kind) -> TitleOrder { kind == .mine ? .added : .title }
+
+    /// "12 films", "1 show"; "7 titles" where there are both.
+    func counted(_ count: Int) -> String {
+        let one = switch kind { case .films: "film"; case .shows: "show"; default: "title" }
+        return "\(count) \(one)\(count == 1 ? "" : "s")"
+    }
+
     /// (A show has no length of its own.)
-    var orders: [TitleOrder] { TitleOrder.allCases.filter { kind == .films || $0 != .length } }
+    var orders: [TitleOrder] { TitleOrder.allCases.filter { kind != .shows || $0 != .length } }
 
     // MARK: What the library says
 
@@ -232,7 +249,7 @@ final class TitleList {
     func startOverForTests() {
         guard ViewerMemory.defaults !== UserDefaults.standard else { return }
         ViewerMemory.defaults.removeObject(forKey: "order-\(kind.rawValue)")
-        (order, turned) = (.title, false)
+        (order, turned) = (Self.usual(kind), false)
         clear()
     }
 
@@ -248,7 +265,7 @@ final class TitleList {
     var filtersInUse: Int { menus.filter { !picked(in: $0).isEmpty }.count + (notWatched ? 1 : 0) }
 
     /// The menus worth having: a filter that every title fits, or none, isn't there.
-    var menus: [ListMenu] { ListMenu.allCases.filter { menu in all.count > 1 && menu.filters.contains { !(names[$0] ?? []).isEmpty } } }
+    var menus: [ListMenu] { ListMenu.allCases.filter { menu in all.count > 1 && !(kind == .genre && menu == .genre) && menu.filters.contains { !(names[$0] ?? []).isEmpty } } }
     /// "Not Watched" too: only while some are and some aren't.
     var offersNotWatched: Bool {
         guard !notWatched else { return true }
@@ -297,7 +314,7 @@ final class TitleList {
     }
 
     /// (`all` is in order of title: that settles what's equal, and those without a year or a score come last either way.)
-    private func arrange() {
+    func arrange() {
         let left = all.filter { fits($0) }
         var new: [LibraryEntry]
         if order == .title {

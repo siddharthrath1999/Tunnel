@@ -52,6 +52,9 @@ final class LibraryWindowController: NSWindowController, NSWindowDelegate {
 
     required init?(coder: NSCoder) { fatalError("not used") }
 
+    /// Back from a film, or from another app: what Home suggests may be something else by now.
+    func windowDidBecomeKey(_ notification: Notification) { model.suggest() }
+
     /// (Not the window's own `minSize`: its pages set that back to nothing whenever they're laid out.)
     func windowWillResize(_ sender: NSWindow, to size: NSSize) -> NSSize {
         NSSize(width: max(size.width, Self.smallest.width), height: max(size.height, Self.smallest.height))
@@ -124,6 +127,10 @@ private struct LibrarySidebar: View {
                 .help(model.films.count == 1 ? "1 film" : "\(model.films.count) films").tag(LibraryModel.Section.films)
             SidebarRow(name: "Shows", symbol: "tv", chosen: chosen == .shows)
                 .help(model.shows.count == 1 ? "1 show" : "\(model.shows.count) shows").tag(LibraryModel.Section.shows)
+            SidebarRow(name: "My List", symbol: "bookmark", chosen: chosen == .mine)
+                .help(model.myList.isEmpty ? "What you keep for later" : model.myTitles.counted(model.myList.count)).tag(LibraryModel.Section.mine)
+            SidebarRow(name: "Genres", symbol: "square.grid.2x2", chosen: chosen == .genres)
+                .help(model.genres.isEmpty ? "Films and shows by their genre" : model.genres.prefix(4).map(\.name).joined(separator: ", ") + (model.genres.count > 4 ? "…" : "")).tag(LibraryModel.Section.genres)
             // (Once it's empty it stays until the viewer goes elsewhere.)
             if !model.needsALook.isEmpty || model.section == .needsALook {
                 SidebarRow(name: "Needs a Look", symbol: "questionmark.circle", count: model.needsALook.count, chosen: chosen == .needsALook)
@@ -300,6 +307,7 @@ struct EntryMenu: View {
         } else {
             Button("Mark as Watched") { model.setWatched([entry], true) }
         }
+        Button(model.listWords(entry)) { model.setInMyList(entry, !model.isInMyList(entry)) }
         if entry.kind != .server { Button("Show in Finder") { model.showInFinder(entry) }.disabled(!entry.connected || entry.missing) }
         if entry.episode == nil, model.tmdbAvailable { Button("Fix the Match…") { model.fixing = entry } }
         if inContinueWatching { Button("Remove from Continue Watching") { model.forgetPlace(entry) } }
@@ -322,6 +330,8 @@ struct ShowMenu: View {
             Divider()
             if next.kind != .server { Button("Show in Finder") { model.showInFinder(next) }.disabled(!next.connected || next.missing) }
         }
+        let isIn = model.isInMyList(show.episodes[0])
+        Button(isIn ? "Remove from My List" : "Add to My List") { model.setInMyList(show.episodes[0], !isIn) }
         let watched = show.episodes.filter { model.isWatched($0) }.count
         if watched < show.episodes.count { Button("Mark All as Watched") { model.setWatched(show.episodes, true) } }
         if watched > 0 { Button("Mark All as Unwatched") { model.setWatched(show.episodes, false) } }
@@ -346,6 +356,8 @@ private struct LibraryDetail: View {
                 case .home: HomeView(model: model)
                 case .films: TitlesView(model: model, list: model.filmList).id("films")
                 case .shows: TitlesView(model: model, list: model.showList).id("shows")
+                case .mine: TitlesView(model: model, list: model.myTitles).id("mine")
+                case .genres: GenresView(model: model)
                 case .needsALook: NeedsALookView(model: model)
                 case .addFilms: AddFilmsView(model: model)
                 case .drive(let id):
@@ -360,6 +372,7 @@ private struct LibraryDetail: View {
                 switch page {
                 case .show(let name): if let show = model.show(named: name) { ShowView(model: model, show: show) }
                 case .film(let id): if let film = model.entry(id) { FilmView(model: model, entry: film) }
+                case .genre(let name): TitlesView(model: model, list: model.list(ofGenre: name), page: page).id(name)
                 case .person(let id): if let person = model.person(id) { PersonView(model: model, person: person) }
                 }
             }
@@ -638,7 +651,7 @@ struct PosterCard: View {
                 Text(subtitle ?? (isShow ? "Show" : posterLine(entry, progress: model.progress(entry)) ?? " ")).font(.callout).foregroundStyle(.secondary).lineLimit(1)
                 if !entry.connected { NotConnected(entry: entry) }
             }
-            .stepsAside(for: entry, .poster, model)
+            .stepsAside(for: entry, .poster, stop: "poster-\(entry.id)", model)
         }
         .contentShape(Rectangle())
         .hovers($hovering)
@@ -943,6 +956,7 @@ struct PlayButtons: View {
                     .buttonStyle(PillButtonStyle(prominent: true)).ring("button-play", in: Capsule())
             }
             if withTick { WatchedButton(model: model, entry: entry).ring("button-tick", in: Circle()) }
+            MyListButton(model: model, entry: entry).ring("button-list", in: Circle())
             if withTimeLeft, let progress, let duration = entry.duration, duration > 0 {
                 Text(left(duration * (1 - progress))).font(.body).foregroundStyle(.white.opacity(0.7)).padding(.leading, 4)
             }

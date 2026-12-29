@@ -1,30 +1,39 @@
-// The Films and Shows pages (decision D111, drawing B of design round 5): every title, with what narrows them down and
-// their order on one line at the top. The line stays while the posters move under it. Its menus are drawn here, solid
-// and in the page: they stay open while several things are picked, and go by keyboard like everything else.
+// The Films and Shows pages (decision D111, drawing B of design round 5), My List and a genre's page (D112): every
+// title, with what narrows them down and their order on one line at the top. The line stays while the posters move
+// under it. Its menus are drawn here, solid and in the page: they stay open while several things are picked, and go by
+// keyboard like everything else.
 import SwiftUI
 
 /// Which menu is open on those pages, and where it is in the window.
 @MainActor @Observable
 final class ListMenus {
+    /// One menu's button, on one page: a genre's page can lie over Films, with a line of its own.
+    struct Spot: Hashable { let page: LibraryModel.Page?, menu: ListMenu }
+
     private(set) var open: ListMenu?
-    /// Where the line's buttons are: a menu opens under its own.
-    var buttons: [ListMenu: CGRect] = [:]
+    /// The page it's open on; none for a sidebar section's own.
+    private(set) var page: LibraryModel.Page?
+    /// Where the lines' buttons are: a menu opens under its own.
+    var buttons: [Spot: CGRect] = [:]
     @ObservationIgnored var panel = CGRect.zero
     /// Where the page begins, to the right of the sidebar.
     @ObservationIgnored var pageLeft: CGFloat = 0
     /// Where the line at the top ends. Nothing above that opens under the pointer: it's out of sight there.
-    @ObservationIgnored var lineBottom: CGFloat = 0
+    @ObservationIgnored var lineBottom: [LibraryModel.Page?: CGFloat] = [:]
 
-    func show(_ menu: ListMenu) { open = menu }
+    func show(_ menu: ListMenu, on page: LibraryModel.Page? = nil) { (self.page, open) = (page, menu) }
+    func opened(on page: LibraryModel.Page?) -> ListMenu? { self.page == page ? open : nil }
     func close() { if open != nil { open = nil } }
 
     /// A click there is the open menu's own business, or its line's.
-    func owns(_ point: CGPoint) -> Bool { panel.contains(point) || buttons.values.contains { $0.contains(point) } }
+    func owns(_ point: CGPoint) -> Bool { panel.contains(point) || buttons.contains { $0.key.page == page && $0.value.contains(point) } }
 }
 
 struct TitlesView: View {
     @Bindable var model: LibraryModel
     let list: TitleList
+    /// For a genre's own page.
+    var page: LibraryModel.Page?
     @State private var width: CGFloat = 900
     @State private var scroll = HomeScroll()
     @State private var lineBottom: CGFloat = 100
@@ -34,7 +43,9 @@ struct TitlesView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Color.clear.frame(height: 4).id(pageTop)
-                    if list.shown.isEmpty {
+                    if list.kind == .mine, list.all.isEmpty {
+                        EmptyList()
+                    } else if list.shown.isEmpty {
                         NothingLeft(list: list)
                     } else {
                         LazyVGrid(columns: PosterGrid.columns, alignment: .leading, spacing: 26) {
@@ -63,15 +74,16 @@ struct TitlesView: View {
             .ignoresSafeArea()
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            TitlesBar(model: model, list: list).onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { (lineBottom, model.menus.lineBottom) = ($0, $0) }
+            TitlesBar(model: model, list: list).onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { (lineBottom, model.menus.lineBottom[page]) = ($0, $0) }
         }
         .arrives()
         .overlay { MenuLayer(model: model, list: list) }
         .background { HomeGlow(model: model, entry: list.shown.first, scroll: scroll, strength: 0.3) }
+        .background { if page != nil { Color.night.ignoresSafeArea() } } // (it lies over another page)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { (width, model.menus.pageLeft) = ($0.width, $0.minX) }
         .onDisappear { model.menus.close() }
-        .keyboardPage(model) {
-            if let menu = model.menus.open { return model.menuStops(menu, list) }
+        .keyboardPage(model, page) {
+            if let menu = model.menus.opened(on: page) { return model.menuStops(menu, list) }
             let back = list.shown.isEmpty && list.isFiltered ? [[Stop(id: "line-all") { list.clear() }]] : []
             return [model.lineStops(list)].filter { !$0.isEmpty } + back + PosterGrid.rows(model.posterStops(list.shown), width: width)
         }
@@ -104,10 +116,10 @@ private struct NothingLeft: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             if list.isFiltered {
-                Text(list.kind == .films ? "No film fits all of that." : "No show fits all of that.").font(.title3).foregroundStyle(.secondary)
+                Text(list.kind == .films ? "No film fits all of that." : list.kind == .shows ? "No show fits all of that." : "Nothing fits all of that.").font(.title3).foregroundStyle(.secondary)
                 Button("Show All") { list.clear() }.buttonStyle(PillButtonStyle(small: true)).ring("line-all", in: Capsule(), gap: 3)
             } else {
-                Text(list.kind == .films ? "No films in your library yet." : "No shows in your library yet.").font(.title3).foregroundStyle(.secondary)
+                Text(list.kind == .films ? "No films in your library yet." : list.kind == .shows ? "No shows in your library yet." : "Nothing in your library is of this genre any more.").font(.title3).foregroundStyle(.secondary)
             }
         }
         .padding(.top, 20)
@@ -124,7 +136,7 @@ private struct TitlesBar: View {
 
     var body: some View {
         BarLayout {
-            Text(list.kind == .films ? "Films" : "Shows").font(.pageTitle).lineLimit(1).fixedSize().accessibilityAddTraits(.isHeader)
+            Text(list.title).font(.pageTitle).lineLimit(1).fixedSize().accessibilityAddTraits(.isHeader)
                 .layoutValue(key: BarPart.self, value: .title)
             Text(count).font(.callout).monospacedDigit().foregroundStyle(.white.opacity(0.62)).lineLimit(1).fixedSize()
                 .layoutValue(key: BarPart.self, value: .count)
@@ -153,8 +165,7 @@ private struct TitlesBar: View {
     }
 
     private var count: String {
-        let all = list.all.count, one = list.kind == .films ? "film" : "show"
-        return list.isFiltered ? "\(list.shown.count) of \(all)" : all == 0 ? "" : "\(all) \(one)\(all == 1 ? "" : "s")"
+        list.isFiltered ? "\(list.shown.count) of \(list.all.count)" : list.all.isEmpty ? "" : list.counted(list.all.count)
     }
 
     /// "Drama, Thriller", and with more of them "Drama and 2 more".
@@ -172,9 +183,10 @@ private struct BarButton: View {
     let spoken: String
     let clear: () -> Void
     @State private var hovering = false
+    @Environment(\.libraryPage) private var page
 
     var body: some View {
-        let open = model.menus.open == menu
+        let open = model.menus.opened(on: page) == menu, spot = ListMenus.Spot(page: page, menu: menu)
         HStack(spacing: 0) {
             Button { if open { model.menus.close() } else { model.open(menu) } } label: {
                 HStack(spacing: 7) {
@@ -199,8 +211,8 @@ private struct BarButton: View {
         .barCapsule(isOn: isOn, bright: hovering || open)
         .onHover { hovering = $0 }
         .ring("line-\(menu)", in: Capsule(), gap: 3)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.menus.buttons[menu] = $0 }
-        .onDisappear { model.menus.buttons[menu] = nil }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.menus.buttons[spot] = $0 }
+        .onDisappear { model.menus.buttons[spot] = nil }
     }
 }
 
@@ -294,13 +306,14 @@ private struct MenuLayer: View {
     let model: LibraryModel
     let list: TitleList
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.libraryPage) private var here
 
     var body: some View {
         GeometryReader { space in
             let page = space.frame(in: .global)
             ZStack(alignment: .topLeading) {
                 Color.clear.allowsHitTesting(false)
-                if let menu = model.menus.open, let button = model.menus.buttons[menu] {
+                if let menu = model.menus.opened(on: here), let button = model.menus.buttons[.init(page: here, menu: menu)] {
                     let width = min(MenuPanel.width(menu, list), page.width - 24)
                     // The order's hangs from its button's right edge, the others from the left, and all stay on the page.
                     let x = min(max((menu == .order ? button.maxX - width : button.minX) - page.minX, 12), page.width - width - 12), y = button.maxY - page.minY + 8

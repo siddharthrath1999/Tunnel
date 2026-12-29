@@ -11,6 +11,9 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 - Films and Shows have filters on one line at the top: genre, quality, year, length, not watched, and where a film is. Each choice says how many titles it leaves.
 - They can be sorted by title, recently added, year, score, length or last watched, and Tunnel remembers the order.
 - Their posters are larger, with each film's year and quality under them.
+- New: My List. The bookmark on any film or show keeps it for later, on a page of its own and on Home.
+- New: Genres, a page of large pictures. Each opens its films and shows together, and so do the genres on a film's page.
+- Home has more rows once there's enough for them: Because You Watched…, two genres, films with someone you have several of, and Watch It Again.
 
 ## Not out yet
 

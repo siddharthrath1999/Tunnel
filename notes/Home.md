@@ -101,7 +101,7 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [ ] 1.9, the library
     - [x] The chosen look: the framed banner and its light, large lettered cards, the opened card, the calmer sidebar (D110)
     - [x] Films and Shows: sorting, filters and larger posters (D111)
-    - [ ] My List and Genres, and more rows on Home
+    - [x] My List and Genres, and more rows on Home (30 Dec, D112)
     - [ ] More tags in plain words, and previews for films in the cloud
   - [ ] 1.10, the sound: clearer dialogue and quieter nights, with samples to listen to first
 

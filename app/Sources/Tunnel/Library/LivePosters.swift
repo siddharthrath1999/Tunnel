@@ -20,6 +20,8 @@ final class LivePosters {
         let page: LibraryModel.Page?
         /// Where the poster is, in the window.
         let source: CGRect
+        /// Its name for the keyboard's ring: a title can have a card in several of Home's rows.
+        var stop: String?
         /// On its way out: back into its poster, or only fading when the page has moved on under it.
         var leaving: Leaving?
     }
@@ -60,13 +62,13 @@ final class LivePosters {
         return window.frame.height - point.y >= top && frame.insetBy(dx: -4, dy: -4).contains(CGPoint(x: point.x, y: window.frame.height - point.y))
     }
 
-    func show(_ entry: LibraryEntry, _ kind: Kind, on page: LibraryModel.Page?, from source: CGRect) {
+    func show(_ entry: LibraryEntry, _ kind: Kind, on page: LibraryModel.Page?, from source: CGRect, stop: String? = nil) {
         guard open?.source != source || open?.entry.id != entry.id else { return }
         close()
         count += 1
         stillAt = nil
         place = nil
-        cards.append(Card(id: count, entry: entry, kind: kind, page: page, source: source))
+        cards.append(Card(id: count, entry: entry, kind: kind, page: page, source: source, stop: stop))
     }
 
     func close(_ how: Leaving = .shrinking) {
@@ -116,9 +118,9 @@ private struct ComesAlive: ViewModifier {
                         .task(id: hovering ? frame : nil) {
                             guard hovering, !voiceOver, Preferences.shared.livePosters else { return }
                             async let ready: Void = model.pictures.getReady(entry)
-                            guard await model.live.rested(on: frame, below: page == nil && [.films, .shows].contains(model.section) && model.searchText.isEmpty ? model.menus.lineBottom : 0) else { return }
+                            guard await model.live.rested(on: frame, below: model.lineBottom(on: page)) else { return }
                             await ready
-                            if !Task.isCancelled { model.live.show(entry, kind, on: page, from: frame) }
+                            if !Task.isCancelled { model.live.show(entry, kind, on: page, from: frame, stop: stop) }
                         }
                 }
             }
@@ -136,18 +138,19 @@ private struct StepsAside: ViewModifier {
     let model: LibraryModel
     let entry: LibraryEntry
     let kind: LivePosters.Kind
+    let stop: String
     @Environment(\.libraryPage) private var page
 
     func body(content: Content) -> some View {
-        let opened = model.live.open.map { $0.entry.id == entry.id && $0.kind == kind && $0.page == page } ?? false
+        let opened = model.live.open.map { $0.entry.id == entry.id && $0.kind == kind && $0.page == page && ($0.stop ?? stop) == stop } ?? false
         content.opacity(opened ? 0 : 1).animation(.easeOut(duration: 0.15), value: opened)
     }
 }
 
 extension View {
     /// The words under a card, which its opened poster says too.
-    func stepsAside(for entry: LibraryEntry, _ kind: LivePosters.Kind, _ model: LibraryModel) -> some View {
-        modifier(StepsAside(model: model, entry: entry, kind: kind))
+    func stepsAside(for entry: LibraryEntry, _ kind: LivePosters.Kind, stop: String, _ model: LibraryModel) -> some View {
+        modifier(StepsAside(model: model, entry: entry, kind: kind, stop: stop))
     }
 }
 
@@ -321,6 +324,7 @@ private struct LiveCard: View {
             }
             .buttonStyle(PillButtonStyle(prominent: true, small: true))
             if entry.episode == nil { WatchedButton(model: model, entry: entry, size: 37) }
+            MyListButton(model: model, entry: entry, size: 37)
             if progress != nil {
                 Button { play(.beginning) } label: { RoundSymbol(name: "arrow.counterclockwise") }.buttonStyle(.plain)
                     .help("Start Over").accessibilityLabel("Start Over")

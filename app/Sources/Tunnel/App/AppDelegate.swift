@@ -234,6 +234,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func goHome(_ sender: Any?) { go(to: .home) }
     @objc func goToFilms(_ sender: Any?) { go(to: .films) }
     @objc func goToShows(_ sender: Any?) { go(to: .shows) }
+    @objc func goToMyList(_ sender: Any?) { go(to: .mine) }
+    @objc func goToGenres(_ sender: Any?) { go(to: .genres) }
     @objc func goToNeedsALook(_ sender: Any?) { go(to: .needsALook) }
     /// Every place films can come from (a library with nothing in it shows them anyway).
     @objc func addFilms(_ sender: Any?) { go(to: .addFilms) }

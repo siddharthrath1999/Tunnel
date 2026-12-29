@@ -1746,7 +1746,7 @@ enum SelfTest {
         guard let folder = ProcessInfo.processInfo.environment["TUNNEL_DEMO"] else { return print("demo: set TUNNEL_DEMO") }
         let model = controller.model, demo = URL(fileURLWithPath: folder)
         ViewerMemory.resetForTests()
-        for list in [model.filmList, model.showList] { list.startOverForTests() }
+        for list in [model.filmList, model.showList, model.myTitles] { list.startOverForTests() }
         if ProcessInfo.processInfo.environment["TUNNEL_DEMO_KEYS"] != nil { PageKeys.restingAt = NSEvent.mouseLocation } // for a picture
         LivePosters.pointer = { NSPoint(x: -9999, y: -9999) } // wherever the real one happens to be, it opens no poster (PosterTest has one of its own)
         let ferry = demo.appendingPathComponent("Films/Midnight Ferry (2026)/Midnight Ferry (2026).mkv")
@@ -1775,6 +1775,7 @@ enum SelfTest {
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "previews" { Task { await PreviewTest.run(controller) } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "mouse" { MouseTest.run(controller) }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "lists" { after(1) { Task { await ListTest.run(controller) } } }
+            if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "shelves" { after(1) { Task { await ShelfTest.run(controller) } } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "posters" { after(1) { Task { await PosterTest.run(controller) } } }
             guard let image = ProcessInfo.processInfo.environment["TUNNEL_DEMO_AWAY"] else { return }
             let attached = hdiutil(["attach", "-nobrowse", "-readonly", image])
@@ -1817,7 +1818,7 @@ enum SelfTest {
     }
 
     /// For pictures of one page: TUNNEL_DEMO_PAGE="film:Northbound", "show:The Cartographers", "person:Ada Quill",
-    /// "search:north", "settings:Privacy", "fix:Northbound", "away:Northbound", "movies" "shows", "look" (Needs a Look), "add" (Add Films and Shows) or "service:Box" (how to add it); TUNNEL_DEMO_PARTLY=<title> is one watched part of the way. With
+    /// "search:north", "settings:Privacy", "fix:Northbound", "away:Northbound", "movies" "shows", "mine" (My List, with TUNNEL_DEMO_LIST="Northbound|Paper Moons" on it), "genres", "genre:Drama", "look" (Needs a Look), "add" (Add Films and Shows) or "service:Box" (how to add it); TUNNEL_DEMO_PARTLY=<title> is one watched part of the way. With
     /// details from the internet, the page opens once they're in.
     private static func demoPage(_ model: LibraryModel) {
         let environment = ProcessInfo.processInfo.environment
@@ -1827,12 +1828,28 @@ enum SelfTest {
             guard let film = model.entries.first(where: { $0.title == title }), let duration = film.duration else { continue }
             ViewerMemory.remember(duration * 0.4, duration: duration, for: film.url)
         }
+        // TUNNEL_DEMO_SEEN="Northbound|Salt & Copper": watched to the end, the first of them last, a week and more ago.
+        let seen = (environment["TUNNEL_DEMO_SEEN"] ?? "").split(separator: "|").map(String.init)
+        if !seen.isEmpty {
+            var ticks: [String: Double] = [:]
+            for (index, title) in seen.enumerated() {
+                for entry in model.entries where entry.title == title { ticks[ViewerMemory.key(name: entry.url.lastPathComponent, size: entry.size)] = Date().timeIntervalSince1970 - Double(8 + index) * 86_400 }
+            }
+            (ViewerMemory.cachedWatched, _) = (ticks, ViewerMemory.defaults.set(ticks, forKey: "watched"))
+        }
+        for title in (environment["TUNNEL_DEMO_LIST"] ?? "").split(separator: "|").map(String.init).reversed() { // (the first is the latest)
+            if let entry = model.films.first(where: { $0.title == title }) ?? model.show(named: title)?.episodes.first { model.setInMyList(entry, true) }
+        }
         model.reload {
+            model.suggest() // (Home was there before all that)
             guard let wanted = environment["TUNNEL_DEMO_PAGE"] else { return }
             let parts = wanted.split(separator: ":", maxSplits: 1).map(String.init)
             switch parts[0] {
             case "movies": model.section = .films
             case "shows": model.section = .shows
+            case "mine": model.section = .mine
+            case "genres": model.section = .genres
+            case "genre": model.section = .genres; model.open(.genre(parts[1]))
             case "look":
                 if !model.tmdbOn { pretendUnplaced(model) }
                 after(0.5) { model.section = .needsALook }

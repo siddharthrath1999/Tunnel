@@ -70,9 +70,9 @@ struct LibraryShow: Identifiable, Equatable {
 
 @MainActor @Observable
 final class LibraryModel {
-    enum Section: Hashable { case home, films, shows, needsALook, addFilms, drive(Int64), folder(Int64) }
-    /// A page opened from a card: a film's, a show's, or a person's.
-    enum Page: Hashable { case film(Int64), show(String), person(String) }
+    enum Section: Hashable { case home, films, shows, mine, genres, needsALook, addFilms, drive(Int64), folder(Int64) }
+    /// A page opened from a card: a film's, a show's, a person's, or a genre's.
+    enum Page: Hashable { case film(Int64), show(String), person(String), genre(String) }
 
     private(set) var entries: [LibraryEntry] = [] { didSet { organise() } }
     private(set) var drives: [DriveSummary] = []
@@ -112,8 +112,10 @@ final class LibraryModel {
     /// The poster that has opened under the pointer, and the one flying between two pages.
     let live = LivePosters()
     let flights = Flights()
-    /// The Films and Shows pages: their order and filters, and which of their menus is open.
-    let filmList = TitleList(.films), showList = TitleList(.shows)
+    /// The Films and Shows pages and My List: their order and filters, and which of their menus is open.
+    let filmList = TitleList(.films, "Films"), showList = TitleList(.shows, "Shows"), myTitles = TitleList(.mine, "My List")
+    /// The same for each genre's page that was opened.
+    @ObservationIgnored private var genreLists: [String: TitleList] = [:]
     let menus = ListMenus()
     /// Counted up to put the cursor in the search field.
     var keysToSearch = 0
@@ -160,6 +162,19 @@ final class LibraryModel {
     private(set) var recentlyAdded: [LibraryEntry] = []
     /// Started and not finished, and each show's next episode once one is finished: most recently watched first.
     private(set) var continueWatching: [LibraryEntry] = []
+    /// What the viewer put aside (MyList.swift), the latest first; a show as its first episode. And their pages, for the bookmarks.
+    private(set) var myList: [LibraryEntry] = []
+    private(set) var listed: Set<Page> = []
+    /// My List as Home shows it: its row neither comes nor goes while a card further down is open, or everything would move under the pointer.
+    private(set) var myListOnHome: [LibraryEntry] = []
+    /// Every genre in the library, those with most titles first.
+    private(set) var genres: [GenreShelf] = []
+    /// Home's rows that Tunnel thinks of (Suggestions.swift): worked out when the library changes or the viewer comes to
+    /// Home, not under their pointer as they tick something off.
+    private(set) var suggested: [HomeRow] = []
+    @ObservationIgnored private var finishedAt: [Int64: Double] = [:]
+    private struct SuggestionBasis: Equatable { let day: Int, films: [LibraryEntry], shows: [LibraryShow], finished: [Int64: Double], underWay: Set<Int64>, onShow: [[Int64]] }
+    @ObservationIgnored private var suggestedFrom: SuggestionBasis?
     /// How far the viewer got in each film or episode they left part-way (0 to 1).
     private(set) var progressByID: [Int64: Double] = [:]
     /// Films and episodes watched to the credits, or marked watched: their ticks.
@@ -412,13 +427,78 @@ final class LibraryModel {
             guard seenShows.insert(entry.title).inserted, let first = showsByName[entry.title]?.episodes.first else { continue }
             recent.append(first)
         }
+        let changed = newFilms != films || newShows != shows
         if newFilms != films { films = newFilms; filmList.take(newFilms.map(ListedTitle.init(film:))) }
         if newShows != shows { shows = newShows; showList.take(newShows.map(ListedTitle.init(show:))) }
         if recent != recentlyAdded { recentlyAdded = recent }
+        if changed {
+            let shelves = GenreShelf.all(in: filmList.all + showList.all)
+            if shelves != genres { genres = shelves }
+            for (name, list) in genreLists { list.take(titles(ofGenre: name)) }
+            updateMyList()
+        }
         let lost = unplacedForTests?(entries) ?? Unplaced.all(in: entries)
         if lost != unplaced { unplaced = lost }
         updateProgress()
+        if changed { suggest() }
     }
+
+    /// What's on My List and in the library, worked out again when either changes.
+    func updateMyList() {
+        let kept = ViewerMemory.myList, finder = kept.isEmpty ? nil : ListedFinder(films: films, shows: shows)
+        var seen = Set<Page>(), titles: [ListedTitle] = []
+        for item in kept.reversed() {
+            guard let entry = finder?.find(item), seen.insert(page(of: entry)).inserted else { continue }
+            var title = entry.episode == nil ? ListedTitle(film: entry) : ListedTitle(show: show(named: entry.title) ?? LibraryShow(name: entry.title, episodes: [entry]))
+            title.added = item.added
+            titles.append(title)
+        }
+        let entries = titles.map(\.entry)
+        if seen != listed { listed = seen }
+        if entries != myList { myList = entries }
+        settleHome()
+        myTitles.take(titles.sorted { $0.entry.title.localizedStandardCompare($1.entry.title) == .orderedAscending })
+        myTitles.arrange()
+    }
+
+    func settleHome() {
+        guard myListOnHome != myList, live.open == nil || myListOnHome.isEmpty == myList.isEmpty else { return }
+        myListOnHome = myList
+    }
+
+    /// Home's rows that aren't simply there.
+    func suggest(day: Int? = nil) {
+        let today = day ?? Int((Date().timeIntervalSince1970 + Double(TimeZone.current.secondsFromGMT())) / 86_400)
+        let underWay = Set(continueWatching.map(\.id)).union(progressByID.keys)
+        let basis = SuggestionBasis(day: today, films: films, shows: shows, finished: finishedAt, underWay: underWay, onShow: [continueWatching, myList, recentlyAdded].map { $0.map(\.id) })
+        guard basis != suggestedFrom else { return } // (a window that only came to the front)
+        suggestedFrom = basis
+        let titles = (filmList.all + showList.all).map { Suggestions.Title($0, finished: finishedAt, underWay: underWay) }
+        let rows = Suggestions.rows(titles, onShow: [continueWatching, myList, recentlyAdded], day: today)
+        if rows != suggested { suggested = rows }
+    }
+
+    /// The page of a genre: from its start whenever it's opened anew.
+    func list(ofGenre name: String) -> TitleList {
+        if let known = genreLists[name] { return known }
+        let list = TitleList(.genre, name)
+        list.take(titles(ofGenre: name))
+        genreLists[name] = list
+        arrange([list])
+        return list
+    }
+    func forgetList(ofGenre name: String) { genreLists[name] = nil }
+
+    /// The page of titles that's on screen, whose line and menus those are.
+    var listOnShow: TitleList {
+        if case .genre(let name)? = pages.last { return list(ofGenre: name) }
+        return switch section { case .shows: showList; case .mine: myTitles; default: filmList }
+    }
+
+    private func arrange(_ lists: [TitleList]) {
+        for list in lists { list.arrange(watched: watchedIDs, underWay: Set(progressByID.keys), lastWatched: lastSeen) }
+    }
+    @ObservationIgnored private var lastSeen: [Int64: Double] = [:]
 
     /// Continue Watching, each card's progress line and tick, and each show's next episode, from
     /// where the viewer stopped and what they finished: read from what Tunnel kept, by each file's
@@ -469,8 +549,9 @@ final class LibraryModel {
         if nextUp != nextUpByShow { nextUpByShow = nextUp }
         if upNext != upNextIDs { upNextIDs = upNext }
         if carryOn != continueWatching { continueWatching = carryOn }
-        let seen = finished.merging(lastWatched) { max($0, $1) }
-        for list in [filmList, showList] { list.arrange(watched: watched, underWay: Set(progress.keys), lastWatched: seen) }
+        finishedAt = finished
+        lastSeen = finished.merging(lastWatched) { max($0, $1) }
+        arrange([filmList, showList, myTitles] + genreLists.values)
     }
 
     /// How Tunnel's memory knows a film: by its file's name and size.

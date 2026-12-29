@@ -41,7 +41,7 @@ struct TagRow: View {
 }
 
 /// One after another, and on to the next line where they don't fit.
-private struct Flow: Layout {
+struct Flow: Layout {
     let spacing: CGFloat
 
     private func places(_ width: CGFloat, _ views: Subviews) -> (points: [CGPoint], size: CGSize) {

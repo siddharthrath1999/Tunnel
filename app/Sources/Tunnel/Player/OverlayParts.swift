@@ -530,6 +530,7 @@ struct TrackMenu: View {
     @FocusState private var focused: Bool
     @State private var audioHeight: CGFloat?
     @State private var subtitleHeight: CGFloat?
+    @Environment(\.glassRendering) private var rendering
     /// The track lists scroll past this height.
     static let listHeight: CGFloat = 330
 
@@ -617,10 +618,11 @@ struct TrackMenu: View {
     }
 
     /// Rows that scroll once they're taller than `listHeight`, and follow the keyboard's place.
-    private func list<Rows: View>(height: Binding<CGFloat?>, rows count: Int, @ViewBuilder rows: () -> Rows) -> some View {
+    @ViewBuilder private func list<Rows: View>(height: Binding<CGFloat?>, rows count: Int, @ViewBuilder rows: () -> Rows) -> some View {
         let full = height.wrappedValue ?? CGFloat(count) * 44 // measured after the first layout
         let content = rows()
-        return ScrollViewReader { proxy in
+        if rendering == .drawn { VStack(alignment: .leading, spacing: 2) { content } } else { // (a picture can't show what scrolls)
+        ScrollViewReader { proxy in
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 2) { content }
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height.wrappedValue = $0 }
@@ -631,6 +633,7 @@ struct TrackMenu: View {
                 guard let spot else { return }
                 withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(spot) }
             }
+        }
         }
     }
 }

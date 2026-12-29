@@ -1,6 +1,6 @@
 // Tunnel's website: things come in gently as they're reached, films play only while they're on
 // screen, and the reel of open films turns by itself until someone picks a film.
-// Every picture of the player is a video the app drew itself (scripts/make-player-clips.sh),
+// Every picture of the player is a video the app drew itself (scripts/make-player-clips.sh, make-demos.sh),
 // so nothing here draws or moves the player, and nothing moves with the scroll.
 // No tracking, no cookies, nothing loaded from anywhere else.
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -34,44 +34,112 @@ const reveal = new IntersectionObserver((entries) => {
     target.classList.add("in");
     reveal.unobserve(target);
   }
-}, { threshold: 0.12, rootMargin: "0px 0px -5% 0px" });
+}, { threshold: 0, rootMargin: "0px 0px -3% 0px" });
 document.querySelectorAll(".reveal, .moments .bar").forEach((el) => reveal.observe(el));
 
-/* ---------- Films play only while they're on screen ---------- */
+/* ---------- Films: fetched before they're reached, played only while they're on screen ---------- */
+// Each film's box (data-film) holds a picture from the start, so it's never empty. The film comes whole, well
+// before it's reached (Cloudflare can't send a part of one, and Safari won't start one that comes that way), is
+// laid over its picture, and fades in as it starts to play. Without this script, or for someone who asks for
+// less motion, the picture is all there is.
 const onScreen = new Set();
 const seen = new IntersectionObserver((entries) => {
-  for (const { target, isIntersecting } of entries) {
-    if (isIntersecting) onScreen.add(target);
-    else onScreen.delete(target);
-    target.dispatchEvent(new Event(isIntersecting ? "shown" : "hidden"));
+  for (const { target, isIntersecting, intersectionRatio } of entries) {
+    const is = onScreen.has(target);
+    if (intersectionRatio >= 0.3 && !is) onScreen.add(target);
+    else if (!isIntersecting && is) onScreen.delete(target);
+    else continue;
+    target.dispatchEvent(new Event(is ? "hidden" : "shown"));
   }
-}, { threshold: 0.2 });
-const play = (video) => { if (!still) video.play().catch(() => {}); };
+}, { threshold: [0, 0.3] });
 const reel = document.querySelector("[data-reel]");
+const moments = document.querySelector("[data-turns]");
+const shots = still ? [] : [...document.querySelectorAll("[data-film]")].filter((shot) => !phone || shot.dataset.phone !== "none");
+const version = new URL(document.currentScript.src).search; // a new film is never an old one a browser kept
 
-document.querySelectorAll("video").forEach((video) => {
-  video.muted = true;
-  if (phone && video.dataset.phone) { // a closer cut, whose words can be read on a phone
-    video.poster = video.dataset.phone + ".jpg";
-    video.dataset.still = video.dataset.phone + "-still.jpg";
-    video.src = video.dataset.phone + ".mp4";
+const wanted = new Set(); // the boxes whose films should be playing
+const begin = (shot) => {
+  const film = shot.querySelector("video");
+  if (!film || !wanted.has(shot)) return; // it starts once it's here
+  film.play().then(() => requestAnimationFrame(() => requestAnimationFrame(() => shot.classList.add("on"))), () => {}); // (a phone saving power says no: the picture stays)
+};
+const play = (shot) => { wanted.add(shot); fetchFilm(shot); begin(shot); };
+const rest = (shot) => { wanted.delete(shot); shot.querySelector("video")?.pause(); };
+
+const waiting = new Set(shots);
+const fetchFilm = async (shot) => {
+  if (!waiting.delete(shot)) return;
+  const answer = await fetch(((phone && shot.dataset.phone) || shot.dataset.film) + version).catch(() => null);
+  if (!answer?.ok) return;
+  const film = document.createElement("video");
+  film.muted = film.playsInline = true;
+  film.loop = !shot.closest("[data-turns]");
+  film.preload = "auto";
+  film.setAttribute("aria-hidden", "true"); // the picture under it has the words
+  film.addEventListener("ended", () => shot.dispatchEvent(new Event("ended")));
+  film.src = URL.createObjectURL(new Blob([await answer.arrayBuffer()], { type: "video/mp4" }));
+  shot.append(film);
+  begin(shot);
+};
+// The rest come by themselves, three at a time, the nearest first; what's been passed comes last.
+const away = (shot) => {
+  const box = shot.getBoundingClientRect(), side = Math.abs(shot.closest(".film")?.dataset.pos ?? 0);
+  return side + (box.bottom < 0 ? innerHeight * 4 - box.bottom : Math.max(0, box.top - innerHeight));
+};
+const sparing = navigator.connection?.saveData; // someone counting their data gets a film only as they reach it
+const fetchRest = async () => {
+  while (waiting.size) await fetchFilm([...waiting].sort((a, b) => away(a) - away(b))[0]);
+};
+if (!sparing) {
+  const go = () => { fetchRest(); fetchRest(); fetchRest(); };
+  if (document.readyState === "complete") go();
+  else addEventListener("load", go);
+}
+
+shots.forEach((shot) => {
+  if (shot.closest("[data-reel]")) return; // the reel plays only its film in the middle
+  if (!shot.closest("[data-turns]")) {
+    shot.addEventListener("shown", () => play(shot));
+    shot.addEventListener("hidden", () => rest(shot));
   }
-  // Someone who asks for less motion gets a still picture: the player's, with its controls up.
-  if (still && video.dataset.still) video.poster = video.dataset.still;
-  // Some versions of Safari refuse a film from a server that can't send it in parts, as
-  // Cloudflare's can't. Then the whole file comes at once (5 MB at most), and plays.
-  video.addEventListener("error", async () => {
-    const file = await fetch(video.currentSrc || video.src).catch(() => null);
-    if (!file?.ok) return;
-    video.src = URL.createObjectURL(await file.blob());
-    const film = video.closest(".film");
-    if (film ? film.dataset.pos === "0" && onScreen.has(reel) : onScreen.has(video)) play(video);
-  }, { once: true });
-  if (video.closest("[data-reel]")) return; // the reel plays only its film in the middle
-  video.addEventListener("shown", () => play(video));
-  video.addEventListener("hidden", () => video.pause());
-  seen.observe(video);
+  seen.observe(shot);
 });
+
+/* ---------- The moments of an evening: one plays, then the next ---------- */
+if (moments && !still) {
+  const all = [...moments.querySelectorAll("[data-film]")], line = moments.querySelector(".bar i");
+  let now = null, soon;
+  const turn = (shot) => {
+    clearTimeout(soon);
+    if (now === shot) return;
+    if (now) { rest(now); now.classList.remove("on"); now.closest("li").classList.remove("playing"); }
+    now = shot;
+    if (!shot) return;
+    const film = shot.querySelector("video");
+    if (film) film.currentTime = 0;
+    shot.closest("li").classList.add("playing");
+    if (!phone) { // the line along the evening goes to this moment's time
+      const at = shot.closest("li").querySelector(".at").getBoundingClientRect(), whole = line.parentElement.getBoundingClientRect();
+      line.style.width = `${((at.left + at.width / 2 - whole.left) / whole.width) * 100}%`;
+    }
+    play(shot);
+  };
+  const after = (shot) => { // the next one that's on screen; alone, it rests a moment and goes again
+    const from = all.indexOf(shot);
+    return all.map((_, i) => all[(from + 1 + i) % all.length]).find((other) => onScreen.has(other));
+  };
+  all.forEach((shot) => {
+    shot.addEventListener("shown", () => { if (!now) turn(shot); });
+    shot.addEventListener("hidden", () => { if (now === shot) turn(after(shot)); });
+    shot.addEventListener("ended", () => {
+      if (now !== shot) return;
+      shot.classList.remove("on"); // back to its picture
+      const next = after(shot);
+      soon = setTimeout(() => { if (next === shot) now = null; turn(next); }, next === shot ? 1800 : 500);
+    });
+    shot.closest("li").addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse" && onScreen.has(shot)) turn(shot); });
+  });
+}
 
 /* ---------- The reel: one film in the middle, its neighbours waiting at the sides ---------- */
 if (reel) {
@@ -86,8 +154,8 @@ if (reel) {
 
   const start = (wait) => {
     clearTimeout(starting);
-    films.forEach((film, i) => { if (i !== middle) film.firstElementChild.pause(); });
-    if (onScreen.has(reel)) starting = setTimeout(() => onScreen.has(reel) && play(films[middle].firstElementChild), wait);
+    films.forEach((film, i) => { if (i !== middle) rest(film); });
+    if (onScreen.has(reel) && !still) starting = setTimeout(() => onScreen.has(reel) && play(films[middle]), wait);
   };
   const place = (i) => { // where film i belongs: -2 and 2 are out of sight
     const d = (i - middle + films.length) % films.length;
@@ -159,6 +227,6 @@ if (reel) {
   section.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) resting = true; });
   section.addEventListener("focusout", () => { resting = false; });
   reel.addEventListener("shown", () => { start(0); wait(); });
-  reel.addEventListener("hidden", () => { start(0); films[middle].firstElementChild.pause(); clearTimeout(turning); });
+  reel.addEventListener("hidden", () => { start(0); rest(films[middle]); clearTimeout(turning); });
   seen.observe(reel);
 }

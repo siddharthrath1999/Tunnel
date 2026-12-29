@@ -2,6 +2,17 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
+## Not out yet
+
+- "Ends at" makes way while Skip Intro or Next Episode stands above it.
+
+## The website · 30 December 2026
+
+- Films are ready before you scroll to them, never an empty box, and they start softly.
+- Every demo of a feature is made again: closer to what matters, the rest a little darker, and a pointer you can follow.
+- The services' own icons, and one quiet row of format logos.
+- New: [guides](https://tunnellabs.online/guides/), a picture guide for every place your films can be, from a folder to a NAS, and for names (D108).
+
 ## The website · 29 December 2026
 
 - [tunnellabs.online](https://tunnellabs.online) is made new: a tunnel of films to walk through, every place films can come from, the player and its comforts at a glance, and the formats in large plain words. What's New and the install guide have the same look (D107).

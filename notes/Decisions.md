@@ -2,6 +2,19 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D108 · The website, after the owner used it: films ready in time, better demos, real icons, picture guides
+30 Dec 2026 · Website. The owner liked the new site (D107) and asked for four things. It replaces D73's "no logos" for the website, and widens D103's.
+
+- **Films are there before you reach them, and start softly.** Cloudflare hands over whole films only, and slowly, and the page asked for each one only once it was on screen, in a box that was still invisible. Now a picture stands in every box from the start, films are fetched whole ahead of time, nearest first and three at a time, and each fades in over its own first picture. The opening film is a third smaller. The comforts play one after another, not all at once.
+- **Every demo is made again, like a good product film:** the camera moves closer to what matters, the rest goes a little darker, a clear pointer glides there and a ring marks the click. The app draws its own player and library, as before; only the camera, the shade and the pointer are added (`scripts/demo-camera.swift`). GitHub's README has them too.
+- **Real icons, small and beside the names:** Google Drive, OneDrive, Dropbox, iCloud Drive, Box and Proton Drive, and our own drawings of a folder, a drive, a NAS, a server and a link.
+- **One quiet row of five format logos:** 4K Ultra HD, HDR10, Dolby Vision, Dolby Atmos and DTS, in one colour. The owner chose this knowing the risk: they're licensed marks and Tunnel is no partner. Nothing claims certification, the footers say whose they are, and a logo comes down the day its owner asks. The app keeps plain words.
+- **Guides, on pages of their own** ([tunnellabs.online/guides](https://tunnellabs.online/guides/)): twelve, one for each place films can be and one for names, each with a film, steps with pictures, what's good to know, and what to do if something isn't right. Plus "Not sure which one is yours?" and a short list of words. The home page stays as simple as it was and links to them. Where something hasn't been tried for real, the guide says so.
+
+**Checked:** Safari's engine and Chromium, every page from 390 to 1440 points wide; scrolling fast through the home page on a slow line (500 KB a second) and a quick one (4 MB), with no empty box on either; less motion; no script; every link.
+
+**Not tried:** a real phone, Firefox, a real NAS, a home server with a password, Box and Proton Drive with an account, and a film that's only in iCloud.
+
 ### D107 · The website, made new
 29 Dec 2026 · Website. The owner asked for a thorough overhaul, saw it drawn (`design/round-4`) and said "Yes, build it".
 

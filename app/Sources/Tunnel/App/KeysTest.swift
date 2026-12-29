@@ -19,7 +19,8 @@ enum KeysTest {
     /// connecting to one, with made-up servers), connect:<server> and link:<address> (typed into Open Web Link); and
     /// server (the page for adding one), address:, name: and word: (typed there), connect, into:<folder> and add.
     /// For "Needs a Look", guesses (its made-up titles, with artwork from TUNNEL_DEMO_ART) and yes:<what a file calls
-    /// itself>; for the page with every service, app:<name> (this Mac has that one's), service:<name> and close.
+    /// itself>; for the page with every service, app:<name,name> (this Mac has those), arrives:<name> (its
+    /// folder is here now), service:<name> and close.
     /// What stands before a | happens before the recording. It prints when it starts and ends.
     static func press(_ names: String, _ controller: LibraryWindowController) {
         guard let window = controller.window else { return }
@@ -114,7 +115,13 @@ enum KeysTest {
         case "yes": if let item = model.lookRows.first(where: { $0.name == what }), let guess = item.guesses.first { model.sayYes(item, to: guess) } else { print("tour: no guess for \(what)") }
         case "app": // (the others look as they do on a Mac without them)
             CloudService.standIns = nil
-            CloudService.standIns = [what: CloudService.named(what)?.app].compactMapValues { $0 }
+            CloudService.standIns = Dictionary(uniqueKeysWithValues: what.split(separator: ",").map(String.init).compactMap { name in CloudService.named(name)?.app.map { (name, $0) } })
+        case "arrives": // (its folder turns up in the pretend place, as when somebody signs in)
+            if let place = ProcessInfo.processInfo.environment["TUNNEL_CLOUD"], let service = CloudService.named(what) {
+                let folder = URL(filePath: place).appending(path: service.isICloud ? "iCloud" : service.folder + "-anna@example.com")
+                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try? Data("Holiday".utf8).write(to: folder.appending(path: "Holiday.txt"))
+            }
         case "service": model.addingService = CloudService.named(what)
         case "close": model.addingService = nil
         default: return false

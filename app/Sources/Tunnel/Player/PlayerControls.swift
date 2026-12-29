@@ -107,6 +107,7 @@ private struct GlassBarControls: View {
     /// picture in picture's, then the two that skip (the menu bar and the keys still have them all),
     /// and in the smallest the time left, which "Ends at" says too.
     @State private var width: CGFloat = 1040
+    @Environment(\.overlayPreview) private var preview
 
     var body: some View {
         VStack(spacing: 0) {
@@ -116,6 +117,7 @@ private struct GlassBarControls: View {
                 HStack(alignment: .lastTextBaseline, spacing: 16) {
                     TitleBlock(model: model)
                     EndsAtLabel(model: model, showsSpeed: width < WindowButtons.speedNeeds)
+                        .opacity(model.cornerShowing || preview.skip != nil || preview.upNext != nil ? 0 : 1) // Skip Intro and Up Next stand there
                 }
                 HStack(spacing: 4) {
                     PlaybackButtons(model: model, skips: width >= 600)

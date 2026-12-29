@@ -6,7 +6,9 @@
 # Films), away (a drive that's been unplugged), titles, updates, posters, previews, opening, pause, clouds
 # (films in a pretend Google Drive), nas (connecting to a made-up one), link (Open Web Link), server (adding a
 # folder on a pretend one), unprotected (an FTP server that can't protect its connections), sources (the page with
-# every place films can come from) and look (titles that wait for a look).
+# every place films can come from) and look (titles that wait for a look). And for the guides (site/guides), as big as
+# the window really is, in build/demos/window: guide-<service> for the six cloud services, guide-folder, guide-cloud, guide-nas and guide-server;
+# scripts/make-demos.sh adds the pointer and the camera. Those work behind other windows: TUNNEL_BEHIND=1 TUNNEL_SLOT=0.
 #
 #   scripts/build-app.sh && scripts/make-demo-library.sh && scripts/make-library-pictures.sh [name...]
 #
@@ -19,11 +21,12 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 FFMPEG="${FFMPEG:-/opt/homebrew/bin/ffmpeg}"
 WORK="${TUNNEL_WORK:-${TMPDIR:-/tmp}/tunnel-library-pictures}"
-FILMED="$ROOT/build/library-pictures" # the recordings, which are big, and go once the pictures are made
+FILMED="$ROOT/build/library-pictures/$$" # the recordings, which are big, and go once the pictures are made
 SHOTS="$ROOT/site/assets/shots" CLIPS="$ROOT/site/assets/library"
 ff() { "$FFMPEG" -nostdin -hide_banner -loglevel error -y "$@"; }
 ONLY=" $* "
 want() { [ "$ONLY" = "  " ] || [[ "$ONLY" == *" $1 "* ]]; }
+[ "$ONLY" != " guides " ] || ONLY=" guide-folder guide-google-drive guide-onedrive guide-dropbox guide-icloud-drive guide-box guide-proton-drive guide-cloud guide-nas guide-server "
 [ -d testdata/demo/Films ] || { echo "Run scripts/make-demo-library.sh first." >&2; exit 1; }
 mkdir -p "$WORK" "$FILMED" "$SHOTS" "$CLIPS"
 WORK="$(cd "$WORK" && pwd -P)" # (written the one way: the pretend cloud is known by its path)
@@ -41,7 +44,7 @@ JOBS=()
 film() { # film <name> <seconds> <page> <tour>: the window, from the tour's start, in $FILMED/<name>.mov
   for _ in 1 2 3; do
     take "$@"
-    [[ " nas link server unprotected sources " != *" $1 "* ]] || return 0
+    [[ " nas link server unprotected sources " != *" $1 "* && "$1" != guide-* ]] || return 0
     [ -z "${TUNNEL_BEHIND:-}" ] || return 0 # (a rehearsal, behind the other windows)
     grep -q "took the keyboard" "$WORK/$1.log" || return 0
     echo "$1: another window came in front, so it's filmed again" >&2
@@ -78,6 +81,15 @@ clip() { # clip <name> <seconds> <page> <when its still is> <tour> [crop]: a loo
   ff -ss 0.6 -i "$CLIPS/$name.mp4" -frames:v 1 -q:v 3 "$CLIPS/$name.jpg"
   ff -ss "$4" -i "$CLIPS/$name.mp4" -frames:v 1 -q:v 3 "$CLIPS/$name-still.jpg"
   } & JOBS+=($!)
+}
+
+guide() { # guide <name> <seconds> <tour>: a recording for a guide's film, from Home, at 30 pictures a second
+  want "$1" || return 0
+  local name="$1" seconds="$2"
+  film "$name" "$seconds" home "$3"
+  mkdir -p "$ROOT/build/demos/window"
+  ff -i "$FILMED/$name.mov" -vf "fps=30,tpad=stop_mode=clone:stop_duration=$seconds,trim=duration=$seconds,scale=out_color_matrix=bt709,format=yuv420p" \
+     -c:v libx264 -preset fast -crf 12 -colorspace bt709 -an "$ROOT/build/demos/window/$name.mp4" & JOBS+=($!)
 }
 
 # Home, a film's own page, down to who's in it, and back.
@@ -130,21 +142,23 @@ DEMO="$WORK/DemoFilms" clip opening 9 home 4.2 "play:Spring seek:58 wait:1 | car
 # Paused, and left alone for six seconds.
 clip pause 11 home 9 "play:Paper_Moons seek:1800 wait:8 | wait:0.8 pause wait:12"
 # Some of the films are in a pretend Google Drive: its icon on their posters, its name inside one, and its own page.
-if want clouds; then
+if want clouds || want guide-cloud; then
   cloud="$WORK/cloud/GoogleDrive-anna@example.com/My Drive"
   rm -rf "${WORK:?}/cloud" && mkdir -p "$cloud/Films"
   cp -R "$WORK/Demo/Films/Midnight Ferry (2026)" "$WORK/Demo/Films/Paper Moons (2024)" "$WORK/Demo/Films/Signal Fires (2022)" "$cloud/Films/"
   rsync -a --delete --exclude "Midnight Ferry (2026)" --exclude "Paper Moons (2024)" --exclude "Signal Fires (2022)" "$WORK/Demo/" "$WORK/DemoCloud/"
   export TUNNEL_CLOUD="$WORK/cloud" TUNNEL_DEMO_MORE="$cloud/Films"
   DEMO="$WORK/DemoCloud" clip clouds 11 movies 3.8 "wait:1.4 open:Paper_Moons wait:3 leave wait:0.8 drive:Google_Drive wait:6"
+  DEMO="$WORK/DemoCloud" guide guide-cloud 16 "wait:1.4 section:add wait:3.6 section:movies wait:1.6 open:Paper_Moons wait:3.4 leave wait:0.8 drive:Google_Drive wait:6"
   unset TUNNEL_CLOUD TUNNEL_DEMO_MORE
 fi
 # (These two open a window over the library's, which has the keyboard then.)
 clip nas 9 home 5 "wait:1 nas wait:3 connect:Living_Room_NAS wait:6"
 clip link 8 home 5 "wait:1 link:https://media.example.com/films/Northbound.mkv wait:7"
+guide guide-nas 13 "wait:1.4 section:add wait:3 nas wait:3 connect:Living_Room_NAS wait:7"
 # A server with some of the films, all on this Mac: over SFTP it's macOS's own sftp-server, reading only, started in
 # the place of ssh; over FTP the one scripts/check-servers.sh uses. (Passwords typed here go nowhere, and aren't kept.)
-if want server || want unprotected; then
+if want server || want unprotected || want guide-server; then
   media="$WORK/nas/Media"
   rm -rf "${WORK:?}/nas" && mkdir -p "$media/Films" "$media/Music" "$media/Photos"
   cp -R "$WORK/Demo/Films/Midnight Ferry (2026)" "$WORK/Demo/Films/Paper Moons (2024)" "$WORK/Demo/Films/Signal Fires (2022)" "$media/Films/"
@@ -154,6 +168,7 @@ if want server || want unprotected; then
   python3 scripts/pretend-ftp.py "$media" 2419 "$WORK/ftp.log" --user anna --word-file "$WORK/ftp-word" & FTP=$!
   export TUNNEL_SSH="$WORK/pretend-ssh" TUNNEL_FTP_PLACE=127.0.0.1:2419
   DEMO="$WORK/DemoServer" clip server 14 home 11.6 "wait:0.8 server wait:0.9 address:nas.local wait:0.2 name:anna wait:0.2 word:harbourlights wait:0.5 connect wait:1.6 into:Films wait:1.5 add wait:0.7 section:movies wait:1.8 open:Paper_Moons wait:6"
+  DEMO="$WORK/DemoServer" guide guide-server 19 "wait:1.4 section:add wait:3 server wait:1.4 address:nas.local wait:0.3 name:anna wait:0.3 word:harbourlights wait:1.1 connect wait:2 into:Films wait:2 add wait:0.7 section:movies wait:1.6 open:Paper_Moons wait:6"
   DEMO="$WORK/DemoServer" clip unprotected 10 home 5 "server wait:1 address:ftp://nas.local name:anna word:harbourlights | wait:1 connect wait:5 connect wait:5" "1640:1056:360:232"
   unset TUNNEL_SSH TUNNEL_FTP_PLACE
 fi
@@ -163,6 +178,20 @@ if want sources; then
   touch "$WORK/services/GoogleDrive-anna@example.com/My Drive/Holiday.txt" "$WORK/services/iCloud/Notes.txt"
   TUNNEL_CLOUD="$WORK/services" clip sources 12 home 3.6 "app:Google_Drive | wait:1.2 section:add wait:3.6 service:OneDrive wait:4 close wait:4"
 fi
+# How each service is added: its app comes, somebody signs in, and the steps tick themselves. The others are here already.
+present() { # present <all but this one>: their folders, in a place of its own
+  rm -rf "${WORK:?}/present-$1"; local folder
+  for folder in "Google Drive:GoogleDrive-anna@example.com" "OneDrive:OneDrive-anna@example.com" "Dropbox:Dropbox-anna@example.com" "iCloud Drive:iCloud" "Box:Box-anna@example.com"; do
+    [ "${folder%%:*}" = "$1" ] || { mkdir -p "$WORK/present-$1/${folder#*:}"; echo Holiday > "$WORK/present-$1/${folder#*:}/Holiday.txt"; }
+  done
+}
+for service in "Google Drive" "OneDrive" "Dropbox" "iCloud Drive" "Box" "Proton Drive"; do
+  name="guide-$(tr 'A-Z ' 'a-z-' <<< "$service")"; want "$name" || continue
+  present "$service"
+  one="$(tr ' ' _ <<< "$service")"; others="$(tr ' ' '\n' <<< "Google_Drive OneDrive Dropbox Box" | grep -vx "$one" | paste -sd , -)"
+  TUNNEL_CLOUD="$WORK/present-$service" guide "$name" 14 "app:$others | wait:1.4 section:add wait:3 service:$one wait:2.6 app:Google_Drive,OneDrive,Dropbox,Box wait:2.4 arrives:$one wait:7"
+done
+if want guide-folder; then present none; TUNNEL_CLOUD="$WORK/present-none" guide guide-folder 12 "app:Google_Drive,OneDrive,Dropbox,Box | wait:1.4 section:add wait:4.4 section:movies wait:7"; fi
 # Three titles with hopeless names wait for a look, and get their posters.
 if want look; then
   rm -rf "${WORK:?}/DemoLook"
@@ -174,6 +203,6 @@ if want look; then
   TUNNEL_DEMO_ART="$ROOT/testdata/demo/art" DEMO="$WORK/DemoLook" clip look 13 home 4.6 "guesses | wait:1.2 section:look wait:3 yes:cartogrphr_sisters wait:1.7 yes:nrthbd_fnl_cut wait:2.6 section:movies wait:5"
 fi
 for job in ${JOBS[@]+"${JOBS[@]}"}; do wait "$job"; done
-rm -f "${FILMED:?}"/*.mov
+rm -f "${FILMED:?}"/*.mov; rmdir "$FILMED"
 
 ls -l "$SHOTS" "$CLIPS" | awk 'NF > 8 {print $5, $NF}'

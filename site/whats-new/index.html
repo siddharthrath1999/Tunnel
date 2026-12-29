@@ -17,9 +17,9 @@
   <meta property="og:url" content="https://tunnellabs.online/whats-new/">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="preload" href="../assets/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../assets/style.css?v=13">
+  <link rel="stylesheet" href="../assets/style.css?v=14">
   <script>document.documentElement.classList.add("js"); setTimeout(() => { if (!window.tunnelReady) document.documentElement.classList.remove("js"); }, 2500);</script>
-  <script src="../assets/main.js?v=12" defer></script>
+  <script src="../assets/main.js?v=13" defer></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -35,6 +35,7 @@
         <a href="../#places">Your films</a>
         <a href="../#player">The player</a>
         <a href="../#evening">Comforts</a>
+        <a href="../guides/">Guides</a>
         <a href="../whats-new/">What’s new</a>
         <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>GitHub</a>
       </nav>
@@ -88,7 +89,7 @@
             <p>“Add Films and Shows” in the sidebar opens a page now, with every place Tunnel can play from: this Mac and its drives, Google Drive, OneDrive, Dropbox, iCloud Drive, Box, Proton Drive, a NAS, a server or a web link. Don’t have one of them yet? Click it, and Tunnel shows you how to add it, step by step.</p>
           </div>
           <figure class="reveal d1">
-            <div class="stage" style="--shape: 1180 / 760"><video src="../assets/library/sources.mp4" poster="../assets/library/sources.jpg" data-still="../assets/library/sources-still.jpg" muted loop playsinline preload="none" aria-label="A page called Add Films and Shows: tiles for a folder, a drive, Google Drive and iCloud Drive, and grey ones for services this Mac doesn’t have. OneDrive is clicked, and three steps say how to add it"></video></div>
+            <div class="stage" style="--shape: 1180 / 760"><div class="shot" data-film="../assets/library/sources.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/library/sources-still.jpg"><img src="../assets/library/sources.jpg" fetchpriority="low" alt="A page called Add Films and Shows: tiles for a folder, a drive, Google Drive and iCloud Drive, and grey ones for services this Mac doesn’t have. OneDrive is clicked, and three steps say how to add it"></picture></div></div>
             <figcaption class="caption"><small>On a Mac with Google Drive and iCloud Drive</small></figcaption>
           </figure>
         </article>
@@ -98,7 +99,7 @@
             <p>Some files are named so oddly that no poster turns up. They wait together under “Needs a Look” in the sidebar, each with Tunnel’s best guess. One click says yes, for all the episodes of a show at once, and Undo takes it back.</p>
           </div>
           <figure class="reveal d1">
-            <div class="stage" style="--shape: 1180 / 760"><video src="../assets/library/look.mp4" poster="../assets/library/look.jpg" data-still="../assets/library/look-still.jpg" muted loop playsinline preload="none" aria-label="A page called Needs a Look with three oddly named files, each with a poster and a question such as Is it Northbound? Two are answered with Yes, and Northbound stands among the other films with its poster"></video></div>
+            <div class="stage" style="--shape: 1180 / 760"><div class="shot" data-film="../assets/library/look.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/library/look-still.jpg"><img src="../assets/library/look.jpg" fetchpriority="low" alt="A page called Needs a Look with three oddly named files, each with a poster and a question such as Is it Northbound? Two are answered with Yes, and Northbound stands among the other films with its poster"></picture></div></div>
             <figcaption class="caption"><small>Our own made-up films</small></figcaption>
           </figure>
         </article>
@@ -141,7 +142,7 @@
             <p>Sign in to a server that offers SFTP or FTP, as most NAS boxes and Linux computers can, and choose the folder with your films. They play straight from it, with the subtitles beside them. Your password is kept in this Mac’s keychain, if you like.</p>
           </div>
           <figure class="reveal d1">
-            <div class="stage" style="--shape: 1180 / 760"><video src="../assets/library/server.mp4" poster="../assets/library/server.jpg" data-still="../assets/library/server-still.jpg" muted loop playsinline preload="none" aria-label="A page called Add films from a server: an address, a name and a password are typed in, a folder called Films is chosen, and its three films appear among the posters with a small amber icon"></video></div>
+            <div class="stage" style="--shape: 1600 / 1030"><div class="shot" data-film="../assets/guides/server.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/guides/server-still.jpg"><img src="../assets/guides/server.jpg" fetchpriority="low" alt="A page called Add films from a server: an address, a name and a password are typed in, a folder called Films is chosen, and its three films appear among the posters with a small amber icon"></picture></div></div>
             <figcaption class="caption"><small>Our own made-up films</small></figcaption>
           </figure>
         </article>
@@ -151,7 +152,7 @@
             <p>Many older FTP servers send passwords in the open. Tunnel always tries a protected connection first. If a server has none, Tunnel says so before your name or password leaves your Mac, and you decide.</p>
           </div>
           <figure class="reveal d1">
-            <div class="stage" style="--shape: 1180 / 760"><video src="../assets/library/unprotected.mp4" poster="../assets/library/unprotected.jpg" data-still="../assets/library/unprotected-still.jpg" muted loop playsinline preload="none" aria-label="The page says nas.local doesn’t protect its connections and what others could read, with the buttons Cancel and Connect Anyway"></video></div>
+            <div class="stage" style="--shape: 1180 / 760"><div class="shot" data-film="../assets/library/unprotected.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/library/unprotected-still.jpg"><img src="../assets/library/unprotected.jpg" fetchpriority="low" alt="The page says nas.local doesn’t protect its connections and what others could read, with the buttons Cancel and Connect Anyway"></picture></div></div>
             <figcaption class="caption"><small>A made-up server</small></figcaption>
           </figure>
         </article>
@@ -196,7 +197,7 @@
             <p>Add a folder from Google Drive, OneDrive, Dropbox or iCloud Drive, through the app you already have on your Mac. A small icon on the poster shows a film isn’t on this Mac, and the name is inside. Tunnel fetches a film only when you play it.</p>
           </div>
           <figure class="reveal d1">
-            <div class="stage" style="--shape: 1180 / 760"><video src="../assets/library/clouds.mp4" poster="../assets/library/clouds.jpg" data-still="../assets/library/clouds-still.jpg" muted loop playsinline preload="none" aria-label="Tunnel’s Films: three posters carry a small amber cloud; one opens and says Google Drive, and then Google Drive’s own page opens from the sidebar"></video></div>
+            <div class="stage" style="--shape: 1180 / 760"><div class="shot" data-film="../assets/library/clouds.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/library/clouds-still.jpg"><img src="../assets/library/clouds.jpg" fetchpriority="low" alt="Tunnel’s Films: three posters carry a small amber cloud; one opens and says Google Drive, and then Google Drive’s own page opens from the sidebar"></picture></div></div>
             <figcaption class="caption"><small>Our own made-up films</small></figcaption>
           </figure>
         </article>
@@ -206,7 +207,7 @@
             <p>Tunnel finds the servers on your network, or takes an address. macOS asks for the password, so Tunnel never sees it. Then you choose the folder with your films.</p>
           </div>
           <figure class="reveal d1">
-            <div class="stage" style="--shape: 1180 / 760"><video src="../assets/library/nas.mp4" poster="../assets/library/nas.jpg" data-still="../assets/library/nas-still.jpg" muted loop playsinline preload="none" aria-label="A page called Connect to a NAS or shared folder lists two servers on the network; Tunnel connects to the first"></video></div>
+            <div class="stage" style="--shape: 1600 / 1030"><div class="shot" data-film="../assets/guides/nas.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/guides/nas-still.jpg"><img src="../assets/guides/nas.jpg" fetchpriority="low" alt="A page called Connect to a NAS or shared folder lists two servers on the network; Tunnel connects to the first"></picture></div></div>
             <figcaption class="caption"><small>Our own made-up films</small></figcaption>
           </figure>
         </article>
@@ -216,7 +217,7 @@
             <p>Open Web Link in the File menu plays a film straight from its link. Nothing is saved to your Mac, and Tunnel remembers where you stopped, but not the link.</p>
           </div>
           <figure class="reveal d1">
-            <div class="stage" style="--shape: 1180 / 760"><video src="../assets/library/link.mp4" poster="../assets/library/link.jpg" data-still="../assets/library/link-still.jpg" muted loop playsinline preload="none" aria-label="A small window called Open Web Link, with a link to a film’s file being typed into it"></video></div>
+            <div class="stage" style="--shape: 1280 / 824"><div class="shot" data-film="../assets/guides/web-link.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/guides/web-link-still.jpg"><img src="../assets/guides/web-link.jpg" fetchpriority="low" alt="A small window called Open Web Link, with a link to a film’s file being typed into it"></picture></div></div>
             <figcaption class="caption"><small>Our own made-up films</small></figcaption>
           </figure>
         </article>
@@ -244,7 +245,7 @@
             <p>Rest the pointer on a poster and it opens in its place: a silent look at the film, what it’s about, and Play. Click for more, and the picture flies to a page in the film’s own colours.</p>
           </div>
           <figure class="reveal d1">
-            <div class="stage" style="--shape: 1180 / 760"><video src="../assets/library/posters.mp4" poster="../assets/library/posters.jpg" data-still="../assets/library/posters-still.jpg" muted loop playsinline preload="none" aria-label="Tunnel’s Films: a poster opens up where it stands, with its picture, buttons and story; the next one starts to move, and a third opens into its own page"></video></div>
+            <div class="stage" style="--shape: 1600 / 988"><div class="shot" data-film="../assets/home/library.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/home/library-still.jpg"><img src="../assets/home/library.jpg" fetchpriority="low" alt="Tunnel’s Films: a poster opens up where it stands, with its picture, buttons and story; the next one starts to move, and a third opens into its own page"></picture></div></div>
             <figcaption class="caption"><small><i>Sprite Fright</i> · Blender Studio · its rating and genres are made up for the picture, like the other films</small></figcaption>
           </figure>
         </article>
@@ -254,7 +255,7 @@
             <p>Home and the pages of films and shows play a few silent scenes. Tunnel makes them from your own file, on your Mac, and never from the later part of the film. Films rated for adults stay still unless you say otherwise.</p>
           </div>
           <figure class="reveal d1">
-            <div class="stage" style="--shape: 1180 / 760"><video src="../assets/library/previews.mp4" poster="../assets/library/previews.jpg" data-still="../assets/library/previews-still.jpg" muted loop playsinline preload="none" aria-label="Tunnel’s Home: the big picture behind the title comes to life with silent scenes of the film"></video></div>
+            <div class="stage" style="--shape: 1180 / 760"><div class="shot" data-film="../assets/library/previews.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/library/previews-still.jpg"><img src="../assets/library/previews.jpg" fetchpriority="low" alt="Tunnel’s Home: the big picture behind the title comes to life with silent scenes of the film"></picture></div></div>
             <figcaption class="caption"><small><i>Sprite Fright</i> · Blender Studio · its rating and genres are made up for the picture</small></figcaption>
           </figure>
         </article>
@@ -264,7 +265,7 @@
             <p>As a film starts, its age rating, genres, year and length slide in beside an amber line. They leave by themselves, and don’t come back when you pause.</p>
           </div>
           <figure class="reveal d1">
-            <div class="stage" style="--shape: 1280 / 536"><video src="../assets/library/opening.mp4" poster="../assets/library/opening.jpg" data-still="../assets/library/opening-still.jpg" muted loop playsinline preload="none" aria-label="Spring starts to play, and in the top left corner its age rating, genres, year and length slide in beside an amber line"></video></div>
+            <div class="stage" style="--shape: 1280 / 536"><div class="shot" data-film="../assets/library/opening.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/library/opening-still.jpg"><img src="../assets/library/opening.jpg" fetchpriority="low" alt="Spring starts to play, and in the top left corner its age rating, genres, year and length slide in beside an amber line"></picture></div></div>
             <figcaption class="caption"><small><i>Spring</i> · Blender Studio · its rating and genres are made up for the picture</small></figcaption>
           </figure>
         </article>
@@ -274,7 +275,7 @@
             <p>Leave a film paused for a moment, and it tells you what it’s about and who’s in it, with their photos. Move the pointer, and you’re back at the film.</p>
           </div>
           <figure class="reveal d1">
-            <div class="stage" style="--shape: 16 / 9"><video src="../assets/library/pause.mp4" poster="../assets/library/pause.jpg" data-still="../assets/library/pause-still.jpg" muted loop playsinline preload="none" aria-label="A paused film dims, and its title, year, genres, story and the first five of its cast appear over it"></video></div>
+            <div class="stage" style="--shape: 16 / 9"><div class="shot" data-film="../assets/home/pause.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/home/pause-still.jpg"><img src="../assets/home/pause-still.jpg" fetchpriority="low" alt="A paused film dims, and its title, year, genres, story and the first five of its cast appear over it"></picture></div></div>
             <figcaption class="caption"><small>Our own made-up films</small></figcaption>
           </figure>
         </article>
@@ -346,7 +347,7 @@
             <p>Home and each film’s page now tell you what it’s about, how it scored, its age rating, and who made it. Click a face in the cast to see what else they’re in on your shelf.</p>
           </div>
           <figure class="reveal d1">
-            <div class="stage" style="--shape: 1180 / 760"><video src="../assets/library/titles.mp4" poster="../assets/library/titles.jpg" data-still="../assets/library/titles-still.jpg" muted loop playsinline preload="none" aria-label="Tunnel’s Home, then the page of a film called Northbound: its title in its own lettering, score, year, length and age rating, then its story and the faces of its cast"></video></div>
+            <div class="stage" style="--shape: 1180 / 760"><div class="shot" data-film="../assets/library/titles.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/library/titles-still.jpg"><img src="../assets/library/titles.jpg" fetchpriority="low" alt="Tunnel’s Home, then the page of a film called Northbound: its title in its own lettering, score, year, length and age rating, then its story and the faces of its cast"></picture></div></div>
             <figcaption class="caption"><small>Our own made-up films</small></figcaption>
           </figure>
         </article>
@@ -356,7 +357,7 @@
             <p>Go from poster to poster with the arrow keys. <span class="ui">Return</span> opens or plays, <span class="ui">Esc</span> goes back, and <span class="ui">⌘F</span> finds films, shows and people.</p>
           </div>
           <figure class="reveal d1">
-            <div class="stage" style="--shape: 1180 / 760"><video src="../assets/library/keys.mp4" poster="../assets/library/keys.jpg" data-still="../assets/library/keys-still.jpg" muted loop playsinline preload="none" aria-label="The Films page: an amber ring goes from poster to poster, opens Signal Fires, and comes back to where it was"></video></div>
+            <div class="stage" style="--shape: 1180 / 760"><div class="shot" data-film="../assets/library/keys.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/library/keys-still.jpg"><img src="../assets/library/keys.jpg" fetchpriority="low" alt="The Films page: an amber ring goes from poster to poster, opens Signal Fires, and comes back to where it was"></picture></div></div>
             <figcaption class="caption"><small>Our own made-up films</small></figcaption>
           </figure>
         </article>
@@ -366,7 +367,7 @@
             <p>Say yes once, and each new version downloads quietly. A line in the sidebar tells you when it’s ready. Relaunch when it suits you: it never interrupts a film.</p>
           </div>
           <figure class="reveal d1">
-            <div class="stage" style="--shape: 960 / 618"><video src="../assets/library/updates.mp4" poster="../assets/library/updates.jpg" data-still="../assets/library/updates-still.jpg" muted loop playsinline preload="none" aria-label="The foot of Tunnel’s sidebar, close by: a line appears there that says Relaunch to update"></video></div>
+            <div class="stage" style="--shape: 960 / 618"><div class="shot" data-film="../assets/library/updates.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/library/updates-still.jpg"><img src="../assets/library/updates.jpg" fetchpriority="low" alt="The foot of Tunnel’s sidebar, close by: a line appears there that says Relaunch to update"></picture></div></div>
             <figcaption class="caption"><small>Our own made-up films</small></figcaption>
           </figure>
         </article>
@@ -397,7 +398,7 @@
             <p>Missed a line? Press <span class="ui">W</span>. Tunnel goes back ten seconds and plays them again with subtitles, which leave by themselves. If the film has none, your Mac listens and writes them, in the languages it knows.</p>
           </div>
           <figure class="reveal d1">
-            <div class="stage" style="--shape: 1280 / 534"><video src="../assets/player/said.mp4" poster="../assets/player/said.jpg" data-still="../assets/player/said-still.jpg" muted loop playsinline preload="none" aria-label="Tears of Steel: two people argue on a bridge. The film goes back ten seconds, and this time their words show as subtitles"></video></div>
+            <div class="stage" style="--shape: 16 / 9"><div class="shot" data-film="../assets/home/said.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/home/said-still.jpg"><img src="../assets/home/said-still.jpg" fetchpriority="low" alt="Tears of Steel: two people argue on a bridge. The film goes back ten seconds, and this time their words show as subtitles"></picture></div></div>
             <figcaption class="caption"><small><i>Tears of Steel</i> · Blender Studio · the lines are what a Mac heard, not typed by us</small></figcaption>
           </figure>
         </article>
@@ -425,7 +426,7 @@
             <p>Play from half speed to twice as fast, with voices at their own pitch. Pick a speed from the bar, or press <span class="ui">&lt;</span> and <span class="ui">&gt;</span>. The next episode keeps it.</p>
           </div>
           <figure class="reveal d1">
-            <div class="stage" style="--shape: 1280 / 720"><video src="../assets/player/speed.mp4" poster="../assets/player/speed.jpg" data-still="../assets/player/speed-still.jpg" muted loop playsinline preload="none" aria-label="Caminandes 3: the pointer opens the row of speeds in the bar and picks one and a half, and the film runs faster"></video></div>
+            <div class="stage" style="--shape: 16 / 9"><div class="shot" data-film="../assets/player/speed.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/player/speed-still.jpg"><img src="../assets/player/speed.jpg" fetchpriority="low" alt="Caminandes 3: the pointer opens the row of speeds in the bar and picks one and a half, and the film runs faster"></picture></div></div>
             <figcaption class="caption"><small><i>Caminandes 3: Llamigos</i> · Blender Studio</small></figcaption>
           </figure>
         </article>
@@ -435,7 +436,7 @@
             <p>Small gaps show where each chapter starts, and its name comes up under the pointer. <span class="ui">⇧→</span> goes to the next one, and <span class="ui">⇧←</span> to the one before.</p>
           </div>
           <figure class="reveal d1">
-            <div class="stage" style="--shape: 1280 / 536"><video src="../assets/player/chapters.mp4" poster="../assets/player/chapters.jpg" data-still="../assets/player/chapters-still.jpg" muted loop playsinline preload="none" aria-label="Sprite Fright: the pointer runs along a timeline with chapters, and each chapter&#x27;s name and picture show above it"></video></div>
+            <div class="stage" style="--shape: 1600 / 670"><div class="shot" data-film="../assets/home/chapters.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/home/chapters-still.jpg"><img src="../assets/home/chapters.jpg" fetchpriority="low" alt="Sprite Fright: the pointer runs along a timeline with chapters, and each chapter&#x27;s name and picture show above it"></picture></div></div>
             <figcaption class="caption"><small><i>Sprite Fright</i> · Blender Studio · chapter names made up for the picture</small></figcaption>
           </figure>
         </article>
@@ -445,7 +446,7 @@
             <p>TV recordings and DVDs keep each picture in two halves, so moving edges used to look like a comb. Tunnel makes them whole again, and movement is as smooth as it was on television.</p>
           </div>
           <figure class="reveal d1">
-            <div class="stage" style="--shape: 16 / 9"><video src="../assets/player/tv.mp4" poster="../assets/player/tv.jpg" data-still="../assets/player/tv-still.jpg" muted loop playsinline preload="none" aria-label="A made-up TV recording with a line going across it: on one side the running text is torn into stripes, on the other it&#x27;s clean"></video></div>
+            <div class="stage" style="--shape: 16 / 9"><div class="shot" data-film="../assets/player/tv.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/player/tv-still.jpg"><img src="../assets/player/tv.jpg" fetchpriority="low" alt="A made-up TV recording with a line going across it: on one side the running text is torn into stripes, on the other it&#x27;s clean"></picture></div></div>
             <figcaption class="caption"><small><i>Sprite Fright</i> · Blender Studio · left of the line as it’s stored, right of it in Tunnel, at half speed</small></figcaption>
           </figure>
         </article>
@@ -488,7 +489,7 @@
             <p>A button shows when a film’s credits start. If there’s one more scene after them, Tunnel says so and takes you straight there.</p>
           </div>
           <figure class="reveal d1">
-            <div class="stage" style="--shape: 1280 / 534"><video src="../assets/player/skip-credits.mp4" poster="../assets/player/skip-credits.jpg" data-still="../assets/player/skip-credits-still.jpg" muted loop playsinline preload="none" aria-label="Tears of Steel&#x27;s credits roll, a line says there&#x27;s one more scene to come, and a click on Skip to Scene goes to it"></video></div>
+            <div class="stage" style="--shape: 16 / 9"><div class="shot" data-film="../assets/home/credits.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/home/credits-still.jpg"><img src="../assets/home/credits-still.jpg" fetchpriority="low" alt="Tears of Steel&#x27;s credits roll, a line says there&#x27;s one more scene to come, and a click on Skip to Scene goes to it"></picture></div></div>
             <figcaption class="caption"><small><i>Tears of Steel</i> · Blender Studio</small></figcaption>
           </figure>
         </article>
@@ -530,7 +531,7 @@
             <p>Point Tunnel at a folder or a drive, and your films get posters, stories and a place on Home. Unplug the drive and everything waits for it.</p>
           </div>
           <figure class="reveal d1">
-            <div class="stage" style="--shape: 1180 / 760"><video src="../assets/loops/library.mp4" poster="../assets/loops/library.jpg" data-still="../assets/loops/library.jpg" muted loop playsinline preload="none" aria-label="Tunnel&#x27;s library: Home with Continue Watching, the films by their posters, and a show&#x27;s page"></video></div>
+            <div class="stage" style="--shape: 1180 / 760"><div class="shot" data-film="../assets/loops/library.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/loops/library.jpg"><img src="../assets/loops/library.jpg" fetchpriority="low" alt="Tunnel&#x27;s library: Home with Continue Watching, the films by their posters, and a show&#x27;s page"></picture></div></div>
             <figcaption class="caption"><small>Films and art made up for the picture</small></figcaption>
           </figure>
         </article>
@@ -540,7 +541,7 @@
             <p>Tunnel listens across a season to find each episode’s intro, then offers to skip it. Always in the same corner, and one click.</p>
           </div>
           <figure class="reveal d1">
-            <div class="stage" style="--shape: 16 / 9"><video src="../assets/loops/skip.mp4" poster="../assets/loops/skip.jpg" data-still="../assets/loops/skip-still.jpg" muted loop playsinline preload="none" aria-label="A click on Skip Intro jumps past an episode&#x27;s intro"></video></div>
+            <div class="stage" style="--shape: 16 / 9"><div class="shot" data-film="../assets/home/skip.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/home/skip-still.jpg"><img src="../assets/home/skip-still.jpg" fetchpriority="low" alt="A click on Skip Intro jumps past an episode&#x27;s intro"></picture></div></div>
             <figcaption class="caption"><small>The Cartographers, a show we made up</small></figcaption>
           </figure>
         </article>
@@ -550,7 +551,7 @@
             <p>When the credits roll, Up Next counts down ten seconds. Let it, or stay for the credits.</p>
           </div>
           <figure class="reveal d1">
-            <div class="stage" style="--shape: 16 / 9"><video src="../assets/player/upnext.mp4" poster="../assets/player/upnext.jpg" data-still="../assets/player/upnext-still.jpg" muted loop playsinline preload="none" aria-label="As the credits of Caminandes 2 roll, the Next episode button fills up"></video></div>
+            <div class="stage" style="--shape: 16 / 9"><div class="shot" data-film="../assets/home/next.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/home/next-still.jpg"><img src="../assets/home/next-still.jpg" fetchpriority="low" alt="As the credits of Caminandes 2 roll, the Next episode button fills up"></picture></div></div>
             <figcaption class="caption"><small><i>Caminandes 2: Gran Dillama</i> · Blender Studio</small></figcaption>
           </figure>
         </article>
@@ -560,7 +561,7 @@
             <p>Running early or late? Sync to the Speech listens to the film and moves every line to where the voices are.</p>
           </div>
           <figure class="reveal d1">
-            <div class="stage" style="--shape: 16 / 9"><video src="../assets/loops/sync.mp4" poster="../assets/loops/sync.jpg" data-still="../assets/loops/sync-still.jpg" muted loop playsinline preload="none" aria-label="Subtitles that come 2.4 seconds early are moved back in step with the voices from the Audio and Subtitles panel"></video></div>
+            <div class="stage" style="--shape: 16 / 9"><div class="shot" data-film="../assets/player/sync.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/player/sync-still.jpg"><img src="../assets/player/sync.jpg" fetchpriority="low" alt="Subtitles that come 2.4 seconds early are moved back in step with the voices from the Audio and Subtitles panel"></picture></div></div>
             <figcaption class="caption"><small>Midnight Ferry, a film we made up</small></figcaption>
           </figure>
         </article>
@@ -570,7 +571,7 @@
             <p>Tunnel translates the subtitles a film has, or listens and writes them. All of it happens on your Mac.</p>
           </div>
           <figure class="reveal d1">
-            <div class="stage" style="--shape: 16 / 9"><video src="../assets/loops/make.mp4" poster="../assets/loops/make.jpg" data-still="../assets/loops/make-still.jpg" muted loop playsinline preload="none" aria-label="A film with only Spanish subtitles: Tunnel translates them into English on the Mac"></video></div>
+            <div class="stage" style="--shape: 16 / 9"><div class="shot" data-film="../assets/home/make.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/home/make-still.jpg"><img src="../assets/home/make.jpg" fetchpriority="low" alt="A film with only Spanish subtitles: Tunnel translates them into English on the Mac"></picture></div></div>
             <figcaption class="caption"><small>Signal Fires, a film we made up</small></figcaption>
           </figure>
         </article>
@@ -595,6 +596,7 @@
       <nav aria-label="More">
         <a href="../">Tunnel home</a>
         <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>Source code</a>
+        <a href="../guides/">Guides</a>
         <a href="../whats-new/">What’s new</a>
         <a href="https://github.com/siddharthrath1999/Tunnel/blob/main/LEGAL.md">Licences</a>
         <!--email_off--><a href="mailto:hello@tunnellabs.online">hello@tunnellabs.online</a><!--/email_off-->

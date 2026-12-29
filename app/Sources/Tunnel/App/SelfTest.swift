@@ -3113,6 +3113,9 @@ enum SelfTest {
     /// TUNNEL_MOTION_START, in a window of the film's shape (TUNNEL_MOTION_HEIGHT points high by 1280).
     /// film: the controls come up for a while, then leave the film be. peek: the pointer runs along
     /// the timeline, with the film's own picture under it. credits: Up Next as the credits roll.
+    ///
+    /// TUNNEL_MOTION_SCALE draws more dots to a point than 1.5, and TUNNEL_MOTION_POINTER=none leaves the
+    /// pointer out: scripts/demo-camera.swift moves closer and draws one of its own.
     static func motion(_ model: PlayerModel, frame: URL, scene: String, to folder: URL) {
         guard let image = NSImage(contentsOf: frame) else { return print("qa: no frame at \(frame.path)") }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -3122,6 +3125,7 @@ enum SelfTest {
         let filmFrames = environment["TUNNEL_MOTION_FRAMES"].map { URL(fileURLWithPath: $0) }
         let start = Double(environment["TUNNEL_MOTION_START"] ?? "")
         let width = 1280.0, height = Double(environment["TUNNEL_MOTION_HEIGHT"] ?? "") ?? 720
+        let scale = Double(environment["TUNNEL_MOTION_SCALE"] ?? "") ?? 1.5, noPointer = environment["TUNNEL_MOTION_POINTER"] == "none"
         let windowed = ["film", "peek", "credits", "speed", "chapters", "said", "skip-credits"].contains(scene)
         let frameCount = filmFrames.map { frames in
             ((try? FileManager.default.contentsOfDirectory(atPath: frames.path)) ?? [])
@@ -3165,7 +3169,7 @@ enum SelfTest {
         let skipButton = CGPoint(x: 1082, y: 571) // Skip Intro
         let menuButton = CGPoint(x: 1017, y: 659) // Audio and Subtitles, on the bar
         // The timeline on the bar, from after the time so far to before the time left (1280 wide).
-        let track = 380.0...852.0, barY = height - 61
+        let track = 379.5...800.5, barY = height - 61
         func onTrack(_ f: Double) -> CGPoint { CGPoint(x: track.lowerBound + f * (track.upperBound - track.lowerBound), y: barY) }
         let panelBottom = 612.0, panelRight = 1264.0 // the panel opens above that button
         let actionRows = ["Sync to the Speech": CGPoint(x: 1112, y: 549), model.makeSubtitlesTitle: CGPoint(x: 1124, y: 580)]
@@ -3184,7 +3188,7 @@ enum SelfTest {
         let moment = CMTime(seconds: scene == "sync" ? 13 : 20, preferredTimescale: 1000)
         var caption: Session.SubtitleFrame?
         func refreshCaption() {
-            model.session.setSubtitleFrameSize(width: 1920, height: 1080)
+            model.session.setSubtitleFrameSize(width: Int(width * scale), height: Int(720 * scale))
             _ = model.session.subtitleFrame(at: .zero) // nothing on screen then, so the next picture is always new
             if let fresh = model.session.subtitleFrame(at: moment) { caption = fresh }
         }
@@ -3349,7 +3353,7 @@ enum SelfTest {
                         b.cursor = glide(CGPoint(x: 700, y: height * 0.45), onTrack(from), ramp(t, 1.0, 1.9))
                     } else if t < length - 3.5 {
                         let f = from + (to - from) * ramp(t, 2.1, length - 3.6)
-                        b.preview = OverlayPreview(hover: true, scrubFraction: f)
+                        b.preview = OverlayPreview(scrubFraction: f)
                         b.cursor = onTrack(f)
                     } else {
                         let last = onTrack(to)
@@ -3387,7 +3391,7 @@ enum SelfTest {
         func prepare(_ t: Double) {
             if scene == "speed" { model.setSpeed(t < 3.55 ? 1 : 1.5) }
             if scene == "said", let start {
-                model.session.setSubtitleFrameSize(width: 1920, height: Int(height * 1.5))
+                model.session.setSubtitleFrameSize(width: Int(width * scale), height: Int(height * scale))
                 _ = model.session.subtitleFrame(at: .zero)
                 caption = model.session.subtitleFrame(at: CMTime(seconds: start + film(t), preferredTimescale: 1000))
             }
@@ -3431,8 +3435,8 @@ enum SelfTest {
                     .frame(width: width, height: height)
                     .scaleEffect(zoom, anchor: UnitPoint(x: still ? 0.5 : 0.5 + 0.12 * b.shift, y: 0.5))
                 if b.caption > 0, let picture = caption?.image, let rect = caption?.rect { // under the controls, as on screen
-                    Image(decorative: picture, scale: 1.5)
-                        .offset(x: rect.minX / 1.5, y: rect.minY / 1.5 - 128 * b.lift)
+                    Image(decorative: picture, scale: scale)
+                        .offset(x: rect.minX / scale, y: rect.minY / scale - 128 * b.lift)
                         .opacity(b.caption)
                 }
                 if let preview = b.preview {
@@ -3490,7 +3494,7 @@ enum SelfTest {
                     .offset(x: speedButton.x - speedRow / 2 - 12)
                 }
                 if b.dip > 0 { Color.black.opacity(b.dip) }
-                if let cursor = b.cursor {
+                if let cursor = b.cursor, !noPointer {
                     ZStack {
                         cursorShape().fill(Color.white)
                         cursorShape().stroke(Color.black, lineWidth: 1.2)
@@ -3515,12 +3519,13 @@ enum SelfTest {
         func draw(_ index: Int) {
             let t = Double(index) / fps
             prepare(t)
+            model.openingFacts = nil // no card with the year and length: these are moments in the middle of a film
             if windowed {
                 model.touch() // the controls stay up while the scene wants them
                 if let start { model.showTimeForPictures(start + film(t)) }
             }
             let renderer = ImageRenderer(content: view(at: t, picture: picture(Int((film(t) * fps).rounded()))))
-            renderer.scale = 1.5
+            renderer.scale = scale
             guard let drawn = renderer.cgImage,
                   let jpeg = NSBitmapImageRep(cgImage: drawn).representation(using: .jpeg, properties: [.compressionFactor: 0.93])
             else { return print("qa: frame \(index) failed") }

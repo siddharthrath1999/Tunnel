@@ -33,7 +33,7 @@
 
 **Subtitles that keep time.** Tunnel finds the subtitle files beside a film and puts them back in step with the voices when they run early or late. When none are in your language, it makes them on your Mac: it translates the film's own, or listens and writes them. Missed a line? Press W: the last ten seconds again, with subtitles. Pick their font, size, colour and place. Nothing leaves your Mac.
 
-**Your library, as calm as streaming.** Posters, stories, scores and cast from the files you already keep, and from TMDB if you switch it on. Rest the pointer on a poster and it opens with a silent look at the film, made on your Mac from your own file. Go through it all with the arrow keys. New films join by themselves, and each film and show keeps the sound and subtitles you picked. Drives can come and go: their films stay, and Tunnel tells you which drive to plug in. Films can also be on a NAS, connected from inside Tunnel, on an SFTP or FTP server, in a folder of Google Drive, OneDrive, Dropbox or iCloud Drive, or behind a web link; a small icon says where each one is.
+**Your library, as calm as streaming.** Posters, stories, scores and cast from the files you already keep, and from TMDB if you switch it on. Rest the pointer on a poster and it opens with a silent look at the film, made on your Mac from your own file. Go through it all with the arrow keys. New films join by themselves, and each film and show keeps the sound and subtitles you picked. Drives can come and go: their films stay, and Tunnel tells you which drive to plug in. Films can also be on a NAS, connected from inside Tunnel, on an SFTP or FTP server, in a folder of Google Drive, OneDrive, Dropbox or iCloud Drive, or behind a web link; a small icon says where each one is. The [guides](https://tunnellabs.online/guides/) show every one of these step by step, in pictures.
 
 **Your best copies, as they were made.** MKV, MP4, MOV, AVI, WebM, TS and WMV files, with HEVC, H.264, VP9, AV1, MPEG-2 or Xvid picture; HDR10 and Dolby Vision; Dolby Atmos, TrueHD and DTS; anime subtitles styled exactly as they were made, and the subtitles of Blu-rays and DVDs. TV recordings and DVDs show without comb-like stripes. Your Mac's own media chips decode HEVC and H.264; Tunnel decodes the rest.
 
@@ -42,7 +42,7 @@
 <table>
   <tr>
     <td width="50%"><img src="site/assets/loops/skip.gif" alt="A click on Skip Intro jumps past an episode's intro"></td>
-    <td width="50%"><img src="site/assets/loops/upnext.gif" alt="As the credits roll, the Next episode button fills up"></td>
+    <td width="50%"><img src="site/assets/loops/upnext.gif" alt="As the credits of Caminandes 2 roll, the Next episode button fills up"></td>
   </tr>
   <tr>
     <td align="center"><sub>Skip Intro, always in the same corner</sub></td>
@@ -59,10 +59,10 @@
 </table>
 
 <p align="center">
-  <img src="site/assets/loops/library.gif" alt="Tunnel's library: Home with Continue Watching, the films by their posters, and a show's page" width="860">
+  <img src="site/assets/loops/library.gif" alt="Tunnel's library: the pointer rests on a poster, which opens with a silent look at the film, its score and its story; a click goes to the film's own page" width="860">
 </p>
 
-<sub>The films in these pictures are made up, with art made for them.</sub>
+<sub>Most films in these pictures are made up, with art made for them. Caminandes, Sprite Fright and Spring are <a href="https://studio.blender.org/films/">Blender Studio</a>'s open films, (CC) Blender Foundation.</sub>
 
 ## Install
 

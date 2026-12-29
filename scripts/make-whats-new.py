@@ -50,10 +50,11 @@ def credit(story):
 
 def story(s, flip):
     clip = "../assets/" + s["clip"]
-    for kind in (".mp4", ".jpg", "-still.jpg"):
-        if not (SITE / "assets" / (s["clip"] + kind)).exists() and not (kind == "-still.jpg"):
-            sys.exit(f"no {s['clip']}{kind} in site/assets")
-    still = clip + ("-still.jpg" if (SITE / "assets" / (s["clip"] + "-still.jpg")).exists() else ".jpg")
+    made = [kind for kind in (".mp4", ".jpg", "-still.jpg") if (SITE / "assets" / (s["clip"] + kind)).exists()]
+    if made[:1] != [".mp4"] or len(made) < 2:
+        sys.exit(f"no {s['clip']} in site/assets, or no picture of it")
+    # (A demo from the home page's evening has only its best picture: that's what stands there first, too.)
+    first, still = clip + made[1], clip + made[-1]
     return f"""
         <article class="split{' flip' if flip else ''}">
           <div class="copy reveal">
@@ -61,7 +62,7 @@ def story(s, flip):
             <p>{words(s['text'])}</p>
           </div>
           <figure class="reveal d1">
-            <div class="stage" style="--shape: {s['shape']}"><video src="{clip}.mp4" poster="{clip}.jpg" data-still="{still}" muted loop playsinline preload="none" aria-label="{html.escape(s['alt'])}"></video></div>
+            <div class="stage" style="--shape: {s['shape']}"><div class="shot" data-film="{clip}.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="{still}"><img src="{first}" fetchpriority="low" alt="{html.escape(s['alt'])}"></picture></div></div>
             <figcaption class="caption"><small>{credit(s)}</small></figcaption>
           </figure>
         </article>"""

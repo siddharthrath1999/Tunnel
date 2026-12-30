@@ -2,6 +2,47 @@
   "about": "What each version of Tunnel brought. scripts/make-whats-new.py makes the website's page from this list, and the app shows its own version's stories from it (Help > What's New). In a story's text, [[W]] is a key; clips are in site/assets.",
   "releases": [
     {
+      "version": "1.10",
+      "date": "2026-12-31",
+      "summary": "Clearer talk, quieter nights, sound in step with the picture, and Skip Intro on time.",
+      "stories": [
+        {
+          "title": "Hear every word.",
+          "text": "Dialogue Boost brings the talk out from under music and effects, a little or a lot. Night Mode lifts what’s quiet and softens what’s loud, so nobody has to reach for the volume. Both are off until you want them, change while the film plays, and stay as you set them.",
+          "clip": "player/sound",
+          "still": 6.7,
+          "shape": "1600 / 900",
+          "alt": "The Audio and Subtitles panel over a film. Dialogue Boost goes from Off to Medium and then High, and Night Mode is switched on",
+          "made": "Our own made-up film"
+        },
+        {
+          "title": "Lips and voices, together.",
+          "text": "When a film’s sound comes too early or too late, Lip Sync moves it in small steps until it fits. Tunnel keeps that for this film. Or for these speakers, if they’re the ones that are always late.",
+          "clip": "player/lips",
+          "still": 5.8,
+          "shape": "1600 / 900",
+          "alt": "Lip Sync in the Audio and Subtitles panel. Three clicks on plus, and the sound comes 0.15 seconds later, for this film",
+          "made": "Our own made-up film"
+        },
+        {
+          "title": "Skip Intro, sooner.",
+          "text": "The first time you play an episode, Tunnel now finds the intro in seconds, even while another app keeps your drive busy. And when it can’t find one at all, it can look in IntroDB, a free list made by viewers, if you say yes. The list is looked through on your Mac, so nobody learns what you watch.",
+          "clip": "home/skip",
+          "still": 3.0,
+          "shape": "1280 / 720",
+          "alt": "An episode’s titles play. The pointer goes to Skip Intro, clicks it, and the episode begins",
+          "made": "Our own made-up show"
+        }
+      ],
+      "more": [
+        "Putting on other headphones, or taking them off, no longer makes the film stop for a moment. The picture goes on, and only the sound starts again.",
+        "An update downloads the moment you say yes. Before, it could take until the next day.",
+        "A film with 7.1 sound in Dolby Digital Plus says so in the panel. It said “4 channels”.",
+        "Fixed: Play right after a film’s end could leave it stopped at the beginning.",
+        "Fixed: very rarely, on macOS 27, the picture stood still and the sound stopped a little later."
+      ]
+    },
+    {
       "version": "1.9.1",
       "date": "2026-12-30",
       "summary": "Settings made anew: clear pages that scroll, in a window of any size.",

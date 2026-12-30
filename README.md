@@ -31,6 +31,8 @@
 
 **Skip Intro and Up Next, for your own shows.** Tunnel finds the intro by listening to the season, and when the credits roll, the next episode is ready. Films get Skip Credits, which takes you to a scene after the credits if it finds one.
 
+**Hear every word.** Dialogue Boost brings the talk out from under music and effects, and Night Mode evens out loud and quiet. When lips and voices don't match, Lip Sync moves the sound until they do.
+
 **Subtitles that keep time.** Tunnel finds the subtitle files beside a film and puts them back in step with the voices when they run early or late. When none are in your language, it makes them on your Mac: it translates the film's own, or listens and writes them. Missed a line? Press W: the last ten seconds again, with subtitles. Pick their font, size, colour and place. Nothing leaves your Mac.
 
 **Your library, as calm as streaming.** Posters, stories, scores and cast from the files you already keep, and from TMDB if you switch it on. Home takes the colours of your films, and Films and Shows narrow down by genre, quality, year or length. My List keeps what's for later. Rest the pointer on a poster and it opens with a silent look at the film, made on your Mac from your own file. Go through it all with the arrow keys. New films join by themselves, and each film and show keeps the sound and subtitles you picked. Drives can come and go: their films stay, and Tunnel tells you which drive to plug in. Films can also be on a NAS, connected from inside Tunnel, on an SFTP or FTP server, in a folder of Google Drive, OneDrive, Dropbox or iCloud Drive, or behind a web link; a small icon says where each one is. The [guides](https://tunnellabs.online/guides/) show every one of these step by step, in pictures.
@@ -102,6 +104,7 @@ Why the extra step? Tunnel isn't notarized by Apple: that needs a paid Apple Dev
 - [x] 1.8.2: artwork on every card of a film in the cloud
 - [x] 1.9: a richer library: a new Home, filters and sorting, My List, Genres, and silent previews for films in Google Drive and Dropbox
 - [x] 1.9.1: Settings made anew, with pages that scroll in a window of any size
+- [x] 1.10: Dialogue Boost, Night Mode and Lip Sync, and Skip Intro on time, with IntroDB's list for the gaps if you want it
 
 Found a problem or have an idea? [Open an issue](https://github.com/siddharthrath1999/Tunnel/issues/new/choose). For anything else, write to [hello@tunnellabs.online](mailto:hello@tunnellabs.online).
 

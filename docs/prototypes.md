@@ -240,3 +240,26 @@ swift build -c release --package-path prototypes/p7-features
 prototypes/p7-features/.build/release/P7Features make-clips   # about 4 minutes; Homebrew FFmpeg, as a tool
 prototypes/p7-features/.build/release/P7Features bench        # about 3 minutes; opens the test player alongside
 ```
+
+## Prototype 8 so far (30 December 2026)
+
+Dialogue Boost and Night Mode on decoded sound, a block at a time (`prototypes/p8-sound`), with samples for the owner to hear before either goes into the app.
+
+- **Dialogue Boost** finds the voices with Apple's voice separator (`AUSoundIsolation`, part of macOS): in the centre speaker's sound in 5.1 and 7.1, and in the middle of stereo. It holds the rest back only while somebody speaks, and only as far as the voices need: up to 9 dB on Medium, 15 dB on High.
+- **Night Mode** learns how loud a film usually is, brings quiet talk up and loud moments down, and takes back the deepest bass.
+- Every channel stays where it was. The sound comes out 104 ms later with the boost, 12 ms with Night Mode alone: always the same, so the app can line it up.
+
+| Measured on the M1 | Off | Medium | High |
+| --- | --- | --- | --- |
+| Words the Mac's own speech recognition made out: 14 noisy scenes of a 5.1 film, 516 words | 69% | 77% | 79% |
+| The same scenes mixed down to stereo first | 69% | 73% | 72% |
+| 14 scenes of a 5.1 film whose talk is clear already, 401 words | 92% | 93% | 93% |
+
+In a scene that goes from hushed talk to shouting, Night Mode makes the gap 11 dB instead of 24. Both together take about 3% of one core.
+
+**Worth knowing.** Speech recognition stands in for ears here: nobody had listened yet when this was written. In stereo the gain is small. Holding the sides back whole, and what the separator leaves in the middle only half as far, is what kept High from doing harm there.
+
+```bash
+swiftc -O -o build/sound/shape prototypes/p8-sound/*.swift
+build/sound/shape in.f32 6 60F medium 1 out.f32   # raw 48 kHz floats; channels, their mask, the boost, Night Mode
+```

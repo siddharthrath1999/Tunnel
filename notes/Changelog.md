@@ -2,7 +2,7 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
-## Next (1.10)
+## 1.10 · 31 December 2026
 
 - New: Dialogue Boost brings the talk out from under music and effects. Medium holds the rest back while somebody speaks, High more so.
 - New: Night Mode evens out loud and quiet, so the volume can stay where it is.

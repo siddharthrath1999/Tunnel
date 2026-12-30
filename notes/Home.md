@@ -2,7 +2,7 @@
 
 A free, open-source video player for Apple silicon Macs: a great player plus your own library, built from folders on your Mac, external drives and network drives.
 
-**Latest: 1.9.1 · 30 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.9.1), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
+**Latest: 1.10 · 31 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.10.0), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
 
 ## Where we are
 
@@ -108,13 +108,14 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] 1.9.1 out, with that (30 Dec, D117)
   - [x] What Infuse has and Tunnel lacks, IntroDB, and the open issues studied; Notion up to date again (30 Dec, D118)
   - [x] What goes in 1.10 and what follows it, chosen by the owner (30 Dec, D119)
-  - [ ] 1.10, the sound, piece by piece:
+  - [x] 1.10, the sound, piece by piece:
     - [x] Samples of clearer dialogue and quieter nights, heard by the owner, who wants both (30 Dec)
     - [x] Dialogue Boost and Night Mode in the player, Settings and the menu bar (31 Dec, D120)
     - [x] Lip Sync: moving the sound a little earlier or later (31 Dec, D121)
     - [x] A better Skip Intro: on time on a busy drive too, and IntroDB's list for the gaps, if you want it (31 Dec, D122)
     - [x] Updates that download at once, other headphones without a stop, 7.1 films that say so, and checks on GitHub (31 Dec, D123)
-    - [ ] The last checks, and 1.10 out
+    - [x] The last checks, and 1.10 out (31 Dec, D124)
+    - [ ] The checks on GitHub seen passing once: its runners were stuck that day
   - [x] IntroDB's times tried on a real season of eight episodes: all endings right, seven of eight intros within 2 seconds, one 11 seconds early (30 Dec)
   - [ ] Film series, versions, extras and posters; AirPlay to a TV
   - [ ] One thorough check of everything, with the fixes

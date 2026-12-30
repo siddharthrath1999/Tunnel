@@ -8,6 +8,23 @@
     <language>en</language>
     <!-- versions -->
     <item>
+      <title>Tunnel 1.10</title>
+      <pubDate>Wed, 30 Dec 2026 22:36:45 +0000</pubDate>
+      <sparkle:version>29</sparkle:version>
+      <sparkle:shortVersionString>1.10</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p><b>Tunnel 1.10</b>: hear every word.</p>
+<ul>
+<li>Dialogue Boost brings the talk out from under music and effects, and Night Mode evens out loud and quiet. Both are in the Audio and Subtitles panel, off until you turn them on.</li>
+<li>Lip Sync moves the sound a little earlier or later when lips and voices don’t match, for the film or for your speakers.</li>
+<li>Skip Intro comes in seconds the first time you play an episode, even while another app keeps the drive busy.</li>
+<li>For intros Tunnel can’t find, it can look in IntroDB, a free list made by viewers, if you say yes. The list is looked through on your Mac.</li>
+<li>Other headphones no longer make the film stop for a moment, and an update downloads the moment you say yes.</li>
+<li>Fixed: Play right after a film’s end could leave it stopped at the beginning, and very rarely, on macOS 27, the picture stood still.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.10.0/Tunnel-1.10.0.dmg" length="10939213" type="application/x-apple-diskimage" sparkle:edSignature="zJQFCeTKcRvYnr/f0RcnyOTvknEXjmq6eLnU0tZXD/d/q2Wupw122n7af2w8nhRKkO2RGc30N00CHFGH5qQlCA=="/>
+    </item>
+    <item>
       <title>Tunnel 1.9.1</title>
       <pubDate>Wed, 30 Dec 2026 09:36:09 +0000</pubDate>
       <sparkle:version>28</sparkle:version>

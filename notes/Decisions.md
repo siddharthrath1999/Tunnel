@@ -2,6 +2,19 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D124 · Tunnel 1.10 goes out
+31 Dec 2026 · Release. The owner said "Yes publish".
+
+- **What's in it:** Dialogue Boost and Night Mode (D120), Lip Sync (D121), Skip Intro on time with IntroDB's list for the gaps (D122), and the last pieces (D123).
+- **The issues it closes:** [#15](https://github.com/siddharthrath1999/Tunnel/issues/15), [#17](https://github.com/siddharthrath1999/Tunnel/issues/17) and [#6](https://github.com/siddharthrath1999/Tunnel/issues/6). [#10](https://github.com/siddharthrath1999/Tunnel/issues/10) stays open until GitHub's checks have passed once: its runners were stuck all day.
+- **Its number** is 1.10.0 on the files and 1.10 everywhere else. It comes after 1.9: the updater goes by the build number, 29.
+
+**Checked on the very build that went out:** the player, lists, posters, previews, subtitles, sound formats, damaged films, every page's layout, Settings, and every check of the new sound, Skip Intro and other speakers, both ways of feeding (67 runs, in a corner of the screen); Tunnel updating itself (five copies). On the same code one build earlier, with another version number: smooth playback (17 of 17 kinds of film, no picture missing), and with the screen to itself the library by mouse alone, by keyboard and as a whole, new films, What's New, clicks in the player and full screen (11 runs). And the disk image, as downloaded back from GitHub.
+
+**Not run again after the last small changes to the pictures of What's New:** films in the cloud, on servers, on a network drive and from web links, every format's picture, TV recordings and disc subtitles. They passed the same day on the same playback code.
+
+**Not tried:** real headphones, IntroDB on a real show whose intro Tunnel can't find, AirPlay speakers, and, as before, Box, Proton Drive, a film that's only in iCloud, a real NAS or a server with a password.
+
 ### D123 · The last pieces of 1.10
 31 Dec 2026 · App, for 1.10. Issues [#17](https://github.com/siddharthrath1999/Tunnel/issues/17), [#6](https://github.com/siddharthrath1999/Tunnel/issues/6) and [#10](https://github.com/siddharthrath1999/Tunnel/issues/10), and a wrong word in the panel.
 

@@ -2,6 +2,19 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D115 · Tunnel 1.9 goes out
+30 Dec 2026 · Release. The owner said "Check, then publish".
+
+- **What's in it:** the new library, D110 to D113, and two faults found while checking it: a page that was open while its details arrived didn't show them (an old one), and a cloud drive's name could stand in the sidebar in place of a folder (new with the calmer sidebar, so it never went out).
+- **What's New** has three short films of the new library, and the website shows it too: its film of posters, its words on filters and My List, and the guides' films.
+- **Home's banner** drifts slowly for twelve seconds. That takes a third of one core at most, and it rests after.
+
+**Checked on the very build that went out:** the player (270), the lists (66), My List, Genres and Home's rows (51), every page's layout in four window sizes (150), posters, previews, subtitles, sound formats and damaged films, films from web links, on servers and on a network drive, all in a corner of the screen; films in the cloud (68) on the build just before it, with the same code; then with the screen to itself smooth playback (17 of 17 kinds of film, no picture missing, also after a jump), the library by mouse alone (55) and by keyboard (20), matching (57), What's New, clicks in the player and full screen; Tunnel updating itself; and the disk image as downloaded back from GitHub. Before that, the layout with the owner's own films (only read), a real Google Drive folder, TMDB, and a library made by 1.8.2.
+
+**Not run again:** the pictures of every format and disc subtitles on screen: nothing in the engine changed since 1.8.2.
+
+**Not tried:** VoiceOver by ear, and, as before, Box, Proton Drive, a film that's only in iCloud, a real NAS or a server with a password.
+
 ### D114 · Tunnel 1.8.2 goes out
 30 Dec 2026 · Release. The owner said yes to checking and publishing it before the rest of 1.9. (D110 to D113 are the new library's, on their own branch until 1.9.)
 

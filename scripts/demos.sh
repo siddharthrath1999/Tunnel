@@ -90,7 +90,7 @@ library() {
 }
 library_phone() {
   demo $HOMEPAGE/library-phone 1010 900 27 0 2.2 yes "{ $LIBRARY,
-    \"camera\": [[0.2, 808, 391, 1.5], [1.4, 900, 300, 1.95], [2.5, 900, 300, 1.95], [3.7, 900, 550, 1.95], [6.8, 900, 550, 1.95], [8.0, 830, 300, 1.95], [8.9, 830, 300, 1.95], [9.9, 472, 380, 1.42], [12.4, 808, 391, 1.5]] }" build/demos/window/story-posters.mp4
+    \"camera\": [[0.2, 808, 391, 1.5], [1.4, 960, 265, 1.95], [2.5, 960, 265, 1.95], [3.7, 960, 560, 1.95], [6.8, 960, 560, 1.95], [8.0, 814, 265, 1.95], [8.9, 814, 265, 1.95], [9.9, 472, 380, 1.42], [12.4, 808, 391, 1.5]] }" build/demos/window/story-posters.mp4
 }
 
 # ---------- For What's New alone ----------
@@ -141,11 +141,11 @@ WINDOW='"fps": 30, "points": 1180, "width": 2360, "height": 1520, "size": 0.8'
 WHOLE='590, 380, 1.0' BUTTON='300, 560, 1.6'
 GUIDE=site/assets/guides
 adding() { # adding <name> <length> <still> <card x> <card y> <the page came> <what's next came> <the rest of time> <of the camera> <of focus> <of the pointer> <of the clicks>
-  local cx=$(($4 + 140)) cy=$(($5 + 41))
+  local cx=$(($4 + 143)) cy=$(($5 + 41))
   demo "$GUIDE/$1" 1600 1030 27 0 "$3" yes "{ $WINDOW, \"length\": $2,
     \"time\": [[0, 0.1], [2.0, $(echo "$6 - 0.1" | bc)], [5.0, $(echo "$7 - 0.1" | bc)]$8],
     \"camera\": [[0.7, $WHOLE], [1.75, $BUTTON], [2.4, $BUTTON], [4.1, $cx, $cy, 1.5], [5.1, $cx, $cy, 1.5]$9],
-    \"focus\": [[1.0, 2.1, 8, 718, 214, 28, 8, 0.45], [3.3, 5.0, $4, $5, 280, 81, 18, 0.45]${10}],
+    \"focus\": [[1.0, 2.1, 8, 718, 196, 28, 8, 0.45], [3.3, 5.0, $4, $5, 286, 81, 18, 0.45]${10}],
     \"pointer\": [[0.6, 560, 430], [1.75, 112, 734], [2.4, 112, 734], [3.9, $((cx + 40)), $((cy + 8))], [5.2, $((cx + 40)), $((cy + 8))]${11}],
     \"clicks\": [1.95, 4.95${12}] }" "build/demos/window/guide-$RECORDING.mp4"
 }
@@ -158,31 +158,31 @@ service() { # service <name> <card x> <card y> <the page came> <its steps came> 
     ", [6.4, 895, 520], [9.3, 895, 520], [10.2, 806, $(($8 + 7))], [11.4, 806, $(($8 + 7))], [12.6, 560, 430]" ", 10.75"
   steps "$1" 4.2 10.0
 }
-google_drive() { service google-drive 270 313 1.47 4.47 7.73 9.73 413; }
-onedrive() { service onedrive 565 313 1.40 4.60 7.73 9.80 413; }
-dropbox() { service dropbox 860 313 1.27 4.53 7.60 9.73 413; }
-icloud_drive() { service icloud-drive 270 409 1.33 4.40 none 9.73 378; }
-box() { service box 565 409 1.60 4.67 7.73 9.80 413; }
-proton_drive() { service proton-drive 860 409 1.40 4.47 none 9.80 405; }
+google_drive() { service google-drive 252 313 1.50 4.53 7.80 9.83 413; }
+onedrive() { service onedrive 553 313 1.40 4.57 7.65 9.67 413; }
+dropbox() { service dropbox 854 313 1.43 4.50 7.75 9.83 413; }
+icloud_drive() { service icloud-drive 252 409 1.53 4.53 none 9.93 378; }
+box() { service box 553 409 1.43 4.60 7.70 9.77 413; }
+proton_drive() { service proton-drive 854 409 1.50 4.50 none 9.80 405; }
 
 # A folder, or a drive by its name: and there are the films.
 films_from() { # films_from <name> <card x> <card y>
-  RECORDING=folder adding "$1" 11 7.5 "$2" "$3" 1.3 5.55 ", [11, 11.55]" ", [6.6, $WHOLE]" "" ", [6.6, 640, 560], [9.4, 640, 560], [10.4, 560, 430]" ""
+  RECORDING=folder adding "$1" 11 7.5 "$2" "$3" 1.4 5.93 ", [11, 11.9]" ", [6.6, $WHOLE]" "" ", [6.6, 640, 560], [9.4, 640, 560], [10.4, 560, 430]" ""
   steps "$1" 1.3 4.2
 }
-folder() { films_from folder 270 177; }
-external_drive() { films_from external-drive 565 177; mv $GUIDE/external-drive-2.jpg $GUIDE/external-drive-1.jpg; }
+folder() { films_from folder 252 177; }
+external_drive() { films_from external-drive 553 177; mv $GUIDE/external-drive-2.jpg $GUIDE/external-drive-1.jpg; }
 
 # A NAS, found on the network by itself.
 nas() {
-  RECORDING=nas adding nas 11.4 7.6 270 545 1.60 4.67 ", [8.0, 7.55], [11.4, 10.9]" ", [6.4, 590, 380, 1.45], [9.8, 590, 380, 1.45], [10.8, $WHOLE]" \
+  RECORDING=nas adding nas 11.4 7.6 252 545 1.53 4.63 ", [8.0, 7.55], [11.4, 10.9]" ", [6.4, 590, 380, 1.45], [9.8, 590, 380, 1.45], [10.8, $WHOLE]" \
     ", [6.9, 8.3, 738, 338, 86, 31, 15, 0.15]" ", [6.2, 700, 430], [6.6, 700, 430], [7.5, 806, 364], [9.2, 806, 364], [10.7, 560, 430]" ", 8.0"
   steps nas 4.2 7.3
 }
 
 # A server: its address, a name and a password, and the folder with the films.
 server() {
-  RECORDING=server adding server 17.4 13.6 565 545 1.53 4.73 ", [17.4, 17.03]" ", [6.4, 590, 380, 1.45], [13.7, 590, 380, 1.45], [15.0, $WHOLE]" \
+  RECORDING=server adding server 17.4 13.6 553 545 1.53 4.60 ", [17.4, 17.03]" ", [6.4, 590, 380, 1.45], [13.7, 590, 380, 1.45], [15.0, $WHOLE]" \
     ", [6.2, 9.0, 346, 342, 488, 76, 12, 0.18], [12.9, 13.75, 704, 546, 122, 28, 14, 0.15]" \
     ", [6.4, 895, 520], [7.8, 895, 520], [8.6, 796, 499], [9.4, 796, 499], [10.9, 470, 313], [11.8, 470, 313], [13.1, 776, 568], [14.2, 776, 568], [15.8, 1010, 230]" ", 9.05, 11.5, 13.65"
   steps server 4.2 8.3 13.0
@@ -209,7 +209,7 @@ names() {
 
 # A film that lives in the cloud, on the shelf with the rest: the mark on its poster, and its name when the poster opens. (One picture.)
 shelf() {
-  demo $GUIDE/shelf 1600 1030 24 none 2.6 no "{ $WINDOW, \"length\": 3.4, \"time\": [[0, 7.0]], \"camera\": [[0, 860, 270, 1.7]],
-    \"focus\": [[0, 9, 804, 97, 347, 324, 12, 0.35]], \"pointer\": [[0, 1000, 220]] }" build/demos/window/guide-cloud.mp4
+  demo $GUIDE/shelf 1600 1030 24 none 2.6 no "{ $WINDOW, \"length\": 3.4, \"time\": [[0, 8.6]], \"camera\": [[0, 860, 270, 1.7]],
+    \"focus\": [[0, 9, 763, 82, 404, 362, 14, 0.35]], \"pointer\": [[0, 1000, 220]] }" build/demos/window/guide-cloud.mp4
   steps shelf 2.6; mv $GUIDE/shelf-1.jpg $GUIDE/google-drive-3.jpg; rm $GUIDE/shelf.mp4 $GUIDE/shelf-still.jpg
 }

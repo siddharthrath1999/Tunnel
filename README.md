@@ -13,13 +13,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.8.2/Tunnel-1.8.2.dmg"><b>Download for Mac</b></a> ·
+  <a href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.9.0/Tunnel-1.9.0.dmg"><b>Download for Mac</b></a> ·
   <a href="https://tunnellabs.online/">Website</a> ·
   <a href="https://tunnellabs.online/install/">How to install</a> ·
   <a href="#build-it-yourself">Build it yourself</a>
 </p>
 
-<p align="center"><sub>Version 1.8.2 · free and open source · Macs with Apple silicon, macOS 26 or later</sub></p>
+<p align="center"><sub>Version 1.9 · free and open source · Macs with Apple silicon, macOS 26 or later</sub></p>
 
 <p align="center">
   <img src="site/assets/loops/play.gif" alt="Tunnel playing The Last Lighthouse: the glass controls fade in, a preview glides along the timeline, and they fade away again" width="860">
@@ -33,7 +33,7 @@
 
 **Subtitles that keep time.** Tunnel finds the subtitle files beside a film and puts them back in step with the voices when they run early or late. When none are in your language, it makes them on your Mac: it translates the film's own, or listens and writes them. Missed a line? Press W: the last ten seconds again, with subtitles. Pick their font, size, colour and place. Nothing leaves your Mac.
 
-**Your library, as calm as streaming.** Posters, stories, scores and cast from the files you already keep, and from TMDB if you switch it on. Rest the pointer on a poster and it opens with a silent look at the film, made on your Mac from your own file. Go through it all with the arrow keys. New films join by themselves, and each film and show keeps the sound and subtitles you picked. Drives can come and go: their films stay, and Tunnel tells you which drive to plug in. Films can also be on a NAS, connected from inside Tunnel, on an SFTP or FTP server, in a folder of Google Drive, OneDrive, Dropbox or iCloud Drive, or behind a web link; a small icon says where each one is. The [guides](https://tunnellabs.online/guides/) show every one of these step by step, in pictures.
+**Your library, as calm as streaming.** Posters, stories, scores and cast from the files you already keep, and from TMDB if you switch it on. Home takes the colours of your films, and Films and Shows narrow down by genre, quality, year or length. My List keeps what's for later. Rest the pointer on a poster and it opens with a silent look at the film, made on your Mac from your own file. Go through it all with the arrow keys. New films join by themselves, and each film and show keeps the sound and subtitles you picked. Drives can come and go: their films stay, and Tunnel tells you which drive to plug in. Films can also be on a NAS, connected from inside Tunnel, on an SFTP or FTP server, in a folder of Google Drive, OneDrive, Dropbox or iCloud Drive, or behind a web link; a small icon says where each one is. The [guides](https://tunnellabs.online/guides/) show every one of these step by step, in pictures.
 
 **Your best copies, as they were made.** MKV, MP4, MOV, AVI, WebM, TS and WMV files, with HEVC, H.264, VP9, AV1, MPEG-2 or Xvid picture; HDR10 and Dolby Vision; Dolby Atmos, TrueHD and DTS; anime subtitles styled exactly as they were made, and the subtitles of Blu-rays and DVDs. TV recordings and DVDs show without comb-like stripes. Your Mac's own media chips decode HEVC and H.264; Tunnel decodes the rest.
 
@@ -66,7 +66,7 @@
 
 ## Install
 
-1. [Download Tunnel](https://github.com/siddharthrath1999/Tunnel/releases/download/v1.8.2/Tunnel-1.8.2.dmg) and open the disk image.
+1. [Download Tunnel](https://github.com/siddharthrath1999/Tunnel/releases/download/v1.9.0/Tunnel-1.9.0.dmg) and open the disk image.
 2. Drag Tunnel into Applications.
 3. Open it. The first time, macOS asks first: go to **System Settings › Privacy & Security** and click **Open Anyway**.
 
@@ -100,6 +100,7 @@ Why the extra step? Tunnel isn't notarized by Apple: that needs a paid Apple Dev
 - [x] 1.8: every service on one page, with how to add it; a page for the titles Tunnel could not place; and how good a file really is
 - [x] 1.8.1: a film's quality as one plain line, for cloud films before you play them too
 - [x] 1.8.2: artwork on every card of a film in the cloud
+- [x] 1.9: a richer library: a new Home, filters and sorting, My List, Genres, and silent previews for films in Google Drive and Dropbox
 
 Found a problem or have an idea? [Open an issue](https://github.com/siddharthrath1999/Tunnel/issues/new/choose). For anything else, write to [hello@tunnellabs.online](mailto:hello@tunnellabs.online).
 

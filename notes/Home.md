@@ -2,7 +2,7 @@
 
 A free, open-source video player for Apple silicon Macs: a great player plus your own library, built from folders on your Mac, external drives and network drives.
 
-**Latest: 1.8.2 · 30 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.8.2), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
+**Latest: 1.9 · 30 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.9.0), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
 
 ## Where we are
 
@@ -98,12 +98,12 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] Cards of films in the cloud show their artwork (D109), for 1.8.2
   - [x] The new library drawn in two looks (`design/round-5`), for the owner to choose from
   - [x] 1.8.2 out, with that (D114)
-  - [ ] 1.9, the library
+  - [x] 1.9, the library, is out (D115)
     - [x] The chosen look: the framed banner and its light, large lettered cards, the opened card, the calmer sidebar (D110)
     - [x] Films and Shows: sorting, filters and larger posters (D111)
     - [x] My List and Genres, and more rows on Home (30 Dec, D112)
     - [x] More tags in plain words, and previews for films in the cloud (30 Dec, D113)
-    - [ ] The last checks (keyboard, smooth playing, the whole player) and 1.9 out
+    - [x] The last checks (keyboard, smooth playing, the whole player) and 1.9 out (30 Dec, D115)
   - [ ] 1.10, the sound: clearer dialogue and quieter nights, with samples to listen to first
 
 ## The notes

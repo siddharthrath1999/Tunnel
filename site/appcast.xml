@@ -8,6 +8,23 @@
     <language>en</language>
     <!-- versions -->
     <item>
+      <title>Tunnel 1.9</title>
+      <pubDate>Wed, 30 Dec 2026 07:18:21 +0000</pubDate>
+      <sparkle:version>27</sparkle:version>
+      <sparkle:shortVersionString>1.9</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p><b>Tunnel 1.9</b>: a richer library.</p>
+<ul>
+<li>A new Home: a large banner lights the page in your films’ colours, above wide cards with each title’s own lettering.</li>
+<li>Films and Shows have filters and sorting: genre, quality, year, length, where a film is, and what you haven’t watched.</li>
+<li>My List keeps films and shows for later, and Genres opens everything of one kind.</li>
+<li>What’s good about a file, in plain words: “Dolby Atmos”, “Audio description”, “Subtitles in 6 languages”.</li>
+<li>Silent previews for films in Google Drive and Dropbox, if you say yes.</li>
+<li>Fixed: a page that was open while its details arrived didn’t show them until you opened it again.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.9.0/Tunnel-1.9.0.dmg" length="11858441" type="application/x-apple-diskimage" sparkle:edSignature="hC/SuvgxzGnCjn7vbIaHr772XJv26q6G8QRVbRuRheEZvJ3RFyjBbjfEECD2c0FVAuvmtwL2F7mQ3P8DJKgODQ=="/>
+    </item>
+    <item>
       <title>Tunnel 1.8.2</title>
       <pubDate>Wed, 30 Dec 2026 05:50:28 +0000</pubDate>
       <sparkle:version>26</sparkle:version>

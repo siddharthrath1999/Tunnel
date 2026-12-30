@@ -2,7 +2,7 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
-## Not out yet, for 1.9
+## 1.9 · 30 December 2026
 
 - Home is new: a framed banner that lights the page in its film's colours, with small pictures to change its film.
 - Its rows have large, wide cards with each title's own lettering on them.

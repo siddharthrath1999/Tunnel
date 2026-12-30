@@ -83,7 +83,7 @@ Tunnel is a free, open-source (MPL-2.0) video player for Apple Silicon Macs. A R
 
 ## Records
 
-- Keep `notes/` current in the same commit as the work: tick Home's list, add a new decision (next D-number) to Decisions, and add a line to the Changelog. Bugs and tasks go to GitHub Issues; the owner's own tasks go to `notes/private/`. Notion HQ is a frozen archive (D42): don't update it.
+- Keep `notes/` current in the same commit as the work: tick Home's list, add a new decision (next D-number) to Decisions, and add a line to the Changelog. Bugs and tasks go to GitHub Issues; the owner's own tasks go to `notes/private/`. Notion HQ is the owner's board (D118): bring it up to date with each release and each change of plan, in plain words. These notes are public: the owner's plans about money stay in Notion and `notes/private/`.
 
 ## Checks
 

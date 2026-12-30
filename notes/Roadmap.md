@@ -65,7 +65,9 @@ Tunnel 1.9.1 is out (30 December 2026): what it does, and what's coming. Bugs an
 14. **1.8.2**: artwork on the cards of films in the cloud (D109). Out (D114).
 15. **1.9**, a fuller library: a calmer sidebar with My List and Genres, wide cards with the title's lettering on Home, more rows (each only once it has enough films), sorting and filters over all films, tags such as Dolby Vision and audio description in plain words, and previews for films in the cloud. Drawn in two looks first (`design/round-5`); the owner chose the framed one with larger cards (D110). Its new Home, opened card and sidebar are built, and so are sorting and filters (D111), My List, Genres and Home's rows (D112), and tags and previews for films in the cloud (D113). Out (D115).
 16. **1.9.1**: Settings made anew, with pages that scroll in a window of any size (D116). Out (D117).
-17. **1.10**, the sound: Dialogue Boost and Night Mode, with samples for the owner to hear before they're built.
+17. **1.10**, the sound: Dialogue Boost and Night Mode, with samples for the owner to hear before they're built; Skip Intro on time on a busy drive ([#15](https://github.com/siddharthrath1999/Tunnel/issues/15)), updates that download at once ([#17](https://github.com/siddharthrath1999/Tunnel/issues/17)), a headphone change without a hiccup ([#6](https://github.com/siddharthrath1999/Tunnel/issues/6)) and checks that run on GitHub ([#10](https://github.com/siddharthrath1999/Tunnel/issues/10)) (D118).
+18. **What other players open and Tunnel doesn't yet**: older and rarer video and subtitle files, and more. What goes in is being chosen (D118).
+19. **One thorough check** of everything: does it work, look and feel right, run fast and stay safe, with the fixes (D118).
 
 ## Later in 1.x
 

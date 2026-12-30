@@ -106,7 +106,10 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
     - [x] The last checks (keyboard, smooth playing, the whole player) and 1.9 out (30 Dec, D115)
   - [x] Settings made anew: pages down the side that scroll, in a window of any size (30 Dec, D116)
   - [x] 1.9.1 out, with that (30 Dec, D117)
-  - [ ] 1.10, the sound: clearer dialogue and quieter nights, with samples to listen to first
+  - [x] What Infuse has and Tunnel lacks, IntroDB, and the open issues studied; Notion up to date again (30 Dec, D118)
+  - [ ] The owner's answers on what goes in 1.10
+  - [ ] 1.10, the sound: clearer dialogue and quieter nights, with samples to listen to first; and issues #6, #10, #15 and #17
+  - [ ] One thorough check of everything, with the fixes
 
 ## The notes
 
@@ -117,4 +120,4 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
 - Your own tasks: `private/Owner tasks.md`, kept on your Mac and never on GitHub
 - Deeper docs on GitHub: [how Tunnel works](https://github.com/siddharthrath1999/Tunnel/blob/main/docs/architecture.md), [the prototypes](https://github.com/siddharthrath1999/Tunnel/blob/main/docs/prototypes.md), [making a release](https://github.com/siddharthrath1999/Tunnel/blob/main/docs/releasing.md), [the research](https://github.com/siddharthrath1999/Tunnel/tree/main/docs/research)
 
-Read these notes in Obsidian (open this `notes` folder as a vault) or on GitHub. They change with every change to Tunnel. The old Notion HQ is an archive, brought up to date once more with 1.3 (26 Dec).
+Read these notes in Obsidian (open this `notes` folder as a vault) or on GitHub. They change with every change to Tunnel. Notion HQ is the owner's own board: updated with each release and each change of plan (D118).

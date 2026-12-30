@@ -2,6 +2,17 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D118 · What comes after 1.9.1, and Notion is the owner's board again
+30 Dec 2026 · Project. The owner asked for a study of what Infuse does that Tunnel doesn't, of IntroDB for Skip Intro and of the open GitHub issues, and for Notion to show where everything stands.
+
+- **The order, set by the owner:** 1.10 with the GitHub issues that belong in it, then one thorough check of everything (does it work, look and feel right, run fast, stay safe), with the fixes.
+- **The eight open issues,** read against today's code: all still true, none filed wrongly. [#15](https://github.com/siddharthrath1999/Tunnel/issues/15), [#17](https://github.com/siddharthrath1999/Tunnel/issues/17), [#6](https://github.com/siddharthrath1999/Tunnel/issues/6) and [#10](https://github.com/siddharthrath1999/Tunnel/issues/10) go in 1.10; [#14](https://github.com/siddharthrath1999/Tunnel/issues/14), [#7](https://github.com/siddharthrath1999/Tunnel/issues/7) and [#5](https://github.com/siddharthrath1999/Tunnel/issues/5) come after it; [#8](https://github.com/siddharthrath1999/Tunnel/issues/8) matters only with an App Store version.
+- **File types Tunnel lacks beside Infuse:** OGV and OGM, RealMedia, 3GP, MXF, Windows TV recordings, H.266 and TTA are already in the FFmpeg Tunnel builds and only need switching on and testing. SMI, MicroDVD, MPL2, TMPlayer and Timed Text subtitles, and disc folders and images, need some work of our own. FFmpeg's ready-made DVD reader needs libdvdnav and libdvdread, which are GPL, so Tunnel can't use it.
+- **Skip Intro, proposed and not decided:** IntroDB as a helper after a file's chapters and Tunnel's own listening. Its whole list is given away daily under the Open Database Licence (1.7 MB), so Tunnel could look things up on the Mac and tell nobody what's being watched. TheIntroDB forbids keeping a copy, so it's out.
+- **Notion:** HQ is the owner's board again, brought up to date to 1.9.1, with a page of everything ahead. It's updated with each release and each change of plan. These notes stay the project's own record. Replaces the last part of D42.
+
+**Not done:** Infuse itself wasn't installed; its features come from its own pages. How well IntroDB's times fit real files hasn't been tried.
+
 ### D117 · Tunnel 1.9.1 goes out
 30 Dec 2026 · Release. The owner said "Check, then publish".
 

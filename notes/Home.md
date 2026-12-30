@@ -2,7 +2,7 @@
 
 A free, open-source video player for Apple silicon Macs: a great player plus your own library, built from folders on your Mac, external drives and network drives.
 
-**Latest: 1.8.1 · 29 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.8.1), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
+**Latest: 1.8.2 · 30 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.8.2), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
 
 ## Where we are
 
@@ -97,7 +97,7 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
 - [ ] The app again, from the owner's notes and Netflix's pages as a reference (30 Dec):
   - [x] Cards of films in the cloud show their artwork (D109), for 1.8.2
   - [x] The new library drawn in two looks (`design/round-5`), for the owner to choose from
-  - [ ] 1.8.2 out
+  - [x] 1.8.2 out, with that (D114)
   - [ ] 1.9, the library: the chosen look, sorting and filters, My List, a fuller Home, tags in plain words, previews for films in the cloud
   - [ ] 1.10, the sound: clearer dialogue and quieter nights, with samples to listen to first
 

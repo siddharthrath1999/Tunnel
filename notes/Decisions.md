@@ -2,6 +2,17 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D114 · Tunnel 1.8.2 goes out
+30 Dec 2026 · Release. The owner said yes to checking and publishing it before the rest of 1.9. (D110 to D113 are the new library's, on their own branch until 1.9.)
+
+- **What's in it:** artwork on every card of a film in the cloud or on a server (D109), and "Ends at" making way in the player.
+
+**Checked on the very build that went out:** the player (270), subtitles, sound formats, damaged films, posters, previews, every page's layout in four window sizes and the rest of that group, films in the cloud, on a network drive, from web links and on servers, matching and titles, all in a corner of the screen; then with the screen to itself smooth playback (17 of 17 kinds of film, no picture missing, also after a jump), the library by mouse alone (46) and by keyboard (20), What's New, clicks in the player and full screen; Tunnel updating itself; and the disk image as downloaded back from GitHub.
+
+**Not run again:** the pictures of every format and disc subtitles on screen, as nothing in the engine or in `Playback/` changed since 1.8.1.
+
+**Not tried:** the owner's own library, and, as before, Box, Proton Drive, a film that's only in iCloud, a real NAS or a server with a password.
+
 ### D109 · A card is never blank while its title has artwork
 30 Dec 2026 · App. The owner saw blank cards on Continue Watching for films in the cloud, whose artwork only came up under the pointer.
 

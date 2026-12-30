@@ -393,6 +393,19 @@ enum CloudTest {
             await withCheckedContinuation { done in model.refresh { done.resume() } }
             let after = Dictionary(uniqueKeysWithValues: model.entries.filter { $0.kind == .cloud }.map { ($0.id, $0.url.path) })
             check(after == before && !before.isEmpty, "its films move to Google Drive, and stay the same films (\(after.count) of \(before.count))")
+            // The sidebar has the cloud and this Mac's folder, even when both have the same number in the library.
+            if let cloud = model.drives.first(where: \.isCloud), let window = controller.window {
+                do {
+                    let library = try Library(path: LibraryModel.databaseURL.path)
+                    try library.store.run("UPDATE folders SET id = id + 1000 WHERE id = ?", cloud.id)
+                    try library.store.run("UPDATE folders SET id = ? WHERE drive_id = (SELECT id FROM drives WHERE mount = '/')", cloud.id)
+                } catch { check(false, "the folder gets the cloud's number: \(error)") }
+                await withCheckedContinuation { done in model.reload { done.resume() } }
+                NSApp.accessibilitySetValue(true as NSNumber, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))
+                await pause(1.5)
+                let near = model.drives.first(where: \.isThisMac)?.folders ?? [], rows = MouseTest.sidebar(of: window)
+                check(near.contains { $0.id == cloud.id } && Array(rows.suffix(near.count + 1)) == [cloud.name] + near.map(\.name), "the sidebar has each place once: \(rows)")
+            }
             check(Set(filmsRead()).isSubset(of: ["Tears of Steel (2012).mp4", "Late Arrival (2021) 1080p.mkv"]), "to the end, only the two films that were played were read: \(filmsRead())")
             if let cloud = model.drives.first(where: \.isCloud) { model.removeDrive(cloud.id) }
             await NetworkTest.expect("removed, they leave the library and nothing else", within: 5) { !model.entries.contains { $0.kind == .cloud } && CloudDrive.inUse().isEmpty }

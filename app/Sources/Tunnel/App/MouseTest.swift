@@ -31,6 +31,15 @@ enum MouseTest {
         return found
     }
 
+    /// What each row of the sidebar says, from the top.
+    static func sidebar(of window: NSWindow) -> [String] {
+        func list(_ view: NSView) -> NSOutlineView? { (view as? NSOutlineView) ?? view.subviews.lazy.compactMap(list).first }
+        guard let list = window.contentView.flatMap(list) else { return [] }
+        let rows = (0..<list.numberOfRows).compactMap { list.rowView(atRow: $0, makeIfNecessary: true) }.map { window.convertToScreen($0.convert($0.bounds, to: nil)) }
+        let said = things(in: window)
+        return rows.map { row in said.first { row.contains(NSPoint(x: window.convertToScreen($0.frame).midX, y: window.convertToScreen($0.frame).midY)) && $0.frame.height <= row.height + 1 }?.label ?? "" }
+    }
+
     private static func post(_ type: NSEvent.EventType, _ point: NSPoint, in window: NSWindow) {
         NSApp.postEvent(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                            windowNumber: window.windowNumber, context: nil, eventNumber: SelfTest.testEventNumber,

@@ -140,14 +140,15 @@ private struct LibrarySidebar: View {
             let external = model.drives.filter { !$0.isThisMac && !$0.folders.isEmpty }, near = model.drives.first { $0.isThisMac }?.folders ?? []
             if !external.isEmpty || !near.isEmpty {
                 Section("Places") {
-                    ForEach(external) { drive in
+                    // (By their section: a drive and a folder can have the same number, and the list would take them for one.)
+                    ForEach(external.map { (id: LibraryModel.Section.drive($0.id), drive: $0) }, id: \.id) { _, drive in
                         SidebarRow(name: drive.name, symbol: drive.symbol, picture: model.picture(of: drive), dimmed: !drive.connected, chosen: chosen == .drive(drive.id))
                         .help(drive.wants?.words ?? (drive.connected ? drive.free.map { "\(drive.name): \(sizeText($0)) free" } ?? drive.name + (drive.isUnprotected ? ", over a connection that isn’t protected" : "")
                             : drive.isCloud || drive.isServer ? drive.notHere : "\(drive.name): not connected"))
                         .tag(LibraryModel.Section.drive(drive.id))
                         .contextMenu { DriveMenu(model: model, drive: drive) }
                     }
-                    ForEach(near) { folder in
+                    ForEach(near.map { (id: LibraryModel.Section.folder($0.id), folder: $0) }, id: \.id) { _, folder in
                         SidebarRow(name: folder.name, symbol: "folder", chosen: chosen == .folder(folder.id))
                             .help(folder.url?.path ?? folder.name)
                             .tag(LibraryModel.Section.folder(folder.id))

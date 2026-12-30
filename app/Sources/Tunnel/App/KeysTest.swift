@@ -118,6 +118,8 @@ enum KeysTest {
         case "connect" where model.visiting == nil: model.connector?.connect(to: what)
         case "link":
             delegate.openWebLink(nil)
+            // (Over the library, wherever that is: a recording can be made in a corner.)
+            if let library = controller.window?.frame { NSApp.windows.first { $0.title == "Open Web Link" }?.setFrameTopLeftPoint(NSPoint(x: library.minX + 590, y: library.maxY - 190)) }
             if let opener = delegate.openLink?.opener { await type(what, into: \.text, of: opener) }
         case "server": model.addFromServer()
         case "address": if let page = model.visiting { await type(what, into: \.text, of: page) }
@@ -132,7 +134,12 @@ enum KeysTest {
         case "yes": if let item = model.lookRows.first(where: { $0.name == what }), let guess = item.guesses.first { model.sayYes(item, to: guess) } else { print("tour: no guess for \(what)") }
         case "app": // (the others look as they do on a Mac without them)
             CloudService.standIns = nil
-            CloudService.standIns = Dictionary(uniqueKeysWithValues: what.split(separator: ",").map(String.init).compactMap { name in CloudService.named(name)?.app.map { (name, $0) } })
+            // (One that isn't on this Mac can be a folder made to look like it, "<TUNNEL_DEMO_APPS>/Box.app".)
+            let made = ProcessInfo.processInfo.environment["TUNNEL_DEMO_APPS"].map { URL(filePath: $0) }
+            CloudService.standIns = Dictionary(uniqueKeysWithValues: what.split(separator: ",").map(String.init).compactMap { name in
+                let like = made?.appending(path: name + ".app")
+                return (CloudService.named(name)?.app ?? like.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }).map { (name, $0) }
+            })
         case "arrives": // (its folder turns up in the pretend place, as when somebody signs in)
             if let place = ProcessInfo.processInfo.environment["TUNNEL_CLOUD"], let service = CloudService.named(what) {
                 let folder = URL(filePath: place).appending(path: service.isICloud ? "iCloud" : service.folder + "-anna@example.com")

@@ -153,21 +153,21 @@ adding() { # adding <name> <length> <still> <card x> <card y> <the page came> <w
 # A service: its steps tick themselves off as its app and its folder arrive, and then there's a folder to choose.
 service() { # service <name> <card x> <card y> <the page came> <its steps came> <its app came, or none> <its folder came> <Choose a Folder's y>
   local middle=", [7.0, $(echo "$5 + 2.2" | bc)]"; [ "$6" = none ] || middle=", [7.0, $(echo "$6 - 0.1" | bc)]"
-  RECORDING="$1" adding "$1" 13.4 10.1 "$2" "$3" "$4" "$5" "$middle, [8.8, $(echo "$7 - 0.1" | bc)], [13.4, $(echo "$7 + 4.1" | bc)]" \
+  RECORDING="$1" adding "$1" 13.4 10.1 "$2" "$3" "$4" "$5" "$middle, [8.8, $(echo "$7 - 0.1" | bc)], [13.4, $(echo "e = $7 + 4.1; if (e > 13.9) e = 13.9; e" | bc)]" \
     ", [6.4, 590, 380, 1.45], [11.3, 590, 380, 1.45], [12.8, $WHOLE]" ", [9.5, 11.1, 688, $(($8 - 14)), 136, 28, 14, 0.15]" \
     ", [6.4, 895, 520], [9.3, 895, 520], [10.2, 806, $(($8 + 7))], [11.4, 806, $(($8 + 7))], [12.6, 560, 430]" ", 10.75"
   steps "$1" 4.2 10.0
 }
-google_drive() { service google-drive 252 313 1.50 4.53 7.80 9.83 413; }
-onedrive() { service onedrive 553 313 1.40 4.57 7.65 9.67 413; }
-dropbox() { service dropbox 854 313 1.43 4.50 7.75 9.83 413; }
-icloud_drive() { service icloud-drive 252 409 1.53 4.53 none 9.93 378; }
-box() { service box 553 409 1.43 4.60 7.70 9.77 413; }
-proton_drive() { service proton-drive 854 409 1.50 4.50 none 9.80 405; }
+google_drive() { service google-drive 252 313 1.53 4.57 7.90 9.90 413; }
+onedrive() { service onedrive 553 313 1.47 4.57 7.75 9.80 413; }
+dropbox() { service dropbox 854 313 1.53 4.50 7.75 9.80 413; }
+icloud_drive() { service icloud-drive 252 409 1.50 4.60 none 9.67 378; }
+box() { service box 553 409 1.50 4.63 7.75 9.83 413; }
+proton_drive() { service proton-drive 854 409 1.45 4.50 none 11.90 405; }
 
 # A folder, or a drive by its name: and there are the films.
 films_from() { # films_from <name> <card x> <card y>
-  RECORDING=folder adding "$1" 11 7.5 "$2" "$3" 1.4 5.93 ", [11, 11.9]" ", [6.6, $WHOLE]" "" ", [6.6, 640, 560], [9.4, 640, 560], [10.4, 560, 430]" ""
+  RECORDING=folder adding "$1" 11 7.5 "$2" "$3" 1.5 5.90 ", [11, 11.9]" ", [6.6, $WHOLE]" "" ", [6.6, 640, 560], [9.4, 640, 560], [10.4, 560, 430]" ""
   steps "$1" 1.3 4.2
 }
 folder() { films_from folder 252 177; }
@@ -182,34 +182,34 @@ nas() {
 
 # A server: its address, a name and a password, and the folder with the films.
 server() {
-  RECORDING=server adding server 17.4 13.6 553 545 1.53 4.60 ", [17.4, 17.03]" ", [6.4, 590, 380, 1.45], [13.7, 590, 380, 1.45], [15.0, $WHOLE]" \
+  RECORDING=server adding server 17.4 13.6 553 545 1.53 4.60 ", [9.05, 8.6], [11.5, 10.85], [13.65, 12.85], [17.4, 17.03]" ", [6.4, 590, 380, 1.45], [13.7, 590, 380, 1.45], [15.0, $WHOLE]" \
     ", [6.2, 9.0, 346, 342, 488, 76, 12, 0.18], [12.9, 13.75, 704, 546, 122, 28, 14, 0.15]" \
     ", [6.4, 895, 520], [7.8, 895, 520], [8.6, 796, 499], [9.4, 796, 499], [10.9, 470, 313], [11.8, 470, 313], [13.1, 776, 568], [14.2, 776, 568], [15.8, 1010, 230]" ", 9.05, 11.5, 13.65"
   steps server 4.2 8.3 13.0
 }
 
-# The film from a link, out of What's New's own: the window that asks for it.
+# The film from a link: the window that asks for it.
 web_link() {
-  demo $GUIDE/web-link 1280 824 26 0 5.6 yes '{ "fps": 30, "points": 1600, "width": 1600, "height": 1030, "size": 1.0, "length": 9,
-    "time": [[0, 0.3], [1.2, 1.05], [5.2, 5.05], [9, 7.9]],
-    "camera": [[0.8, 1000, 515, 1.32], [2.4, 1130, 430, 1.75], [6.9, 1130, 430, 1.75], [8.4, 1000, 515, 1.32]],
-    "focus": [[2.0, 6.6, 800, 258, 680, 300, 20, 0.45]],
-    "pointer": [[1.0, 1240, 640], [4.2, 1240, 640], [5.3, 1430, 518], [6.7, 1430, 518], [8.0, 1240, 640]], "clicks": [6.0] }' site/assets/library/link.mp4
+  demo $GUIDE/web-link 1280 824 26 0 5.6 yes "{ $WINDOW, \"length\": 9,
+    \"time\": [[0, 0.3], [1.2, 1.05], [5.2, 5.05], [9, 7.9]],
+    \"camera\": [[0.8, $WHOLE], [2.4, 833, 317, 1.75], [6.9, 833, 317, 1.75], [8.4, $WHOLE]],
+    \"focus\": [[2.0, 6.6, 590, 190, 500, 236, 16, 0.45]],
+    \"pointer\": [[1.0, 914, 472], [4.2, 914, 472], [5.3, 1040, 391], [6.7, 1040, 391], [8.0, 914, 472]], \"clicks\": [6.0] }" build/demos/window/guide-link.mp4
   steps web-link 5.0
 }
 
 # Names Tunnel couldn't place: its guess, and a yes.
 names() {
-  demo $GUIDE/names 1600 1030 27 0 3.6 yes '{ "fps": 30, "points": 1600, "width": 1600, "height": 1030, "size": 0.95, "length": 13,
-    "camera": [[0.4, 800, 515, 1.0], [1.4, 800, 515, 1.0], [2.9, 920, 420, 1.3], [4.6, 920, 420, 1.3], [5.8, 920, 760, 1.3], [7.4, 920, 760, 1.3], [8.6, 800, 515, 1.0]],
-    "focus": [[2.6, 4.5, 366, 192, 1192, 248, 16, 0.4], [5.0, 7.2, 366, 722, 1192, 248, 16, 0.4]],
-    "pointer": [[0.2, 640, 620], [1.05, 170, 310], [1.6, 170, 310], [3.2, 748, 404], [4.6, 748, 404], [5.5, 716, 934], [6.6, 716, 934], [8.1, 140, 226], [8.9, 140, 226], [10.4, 800, 620]], "clicks": [1.15, 4.15, 5.95, 8.45] }' site/assets/library/look.mp4
+  demo $GUIDE/names 1600 1030 27 0 3.6 yes "{ $WINDOW, \"length\": 13,
+    \"camera\": [[1.4, $WHOLE], [2.9, 690, 290, 1.3], [4.7, 690, 290, 1.3], [5.9, 690, 560, 1.3], [7.5, 690, 560, 1.3], [8.7, $WHOLE]],
+    \"focus\": [[2.6, 4.7, 252, 144, 888, 180, 14, 0.4], [5.1, 7.3, 252, 536, 888, 180, 14, 0.4]],
+    \"pointer\": [[0.2, 470, 457], [1.1, 125, 278], [1.7, 125, 278], [3.2, 480, 297], [4.7, 480, 297], [5.6, 480, 689], [6.7, 480, 689], [8.4, 103, 150], [9.2, 103, 150], [10.6, 590, 457]], \"clicks\": [1.25, 4.3, 6.05, 8.8] }" build/demos/window/guide-names.mp4
   steps names 3.4
 }
 
 # A film that lives in the cloud, on the shelf with the rest: the mark on its poster, and its name when the poster opens. (One picture.)
 shelf() {
-  demo $GUIDE/shelf 1600 1030 24 none 2.6 no "{ $WINDOW, \"length\": 3.4, \"time\": [[0, 8.6]], \"camera\": [[0, 860, 270, 1.7]],
+  demo $GUIDE/shelf 1600 1030 24 none 2.6 no "{ $WINDOW, \"length\": 3.4, \"time\": [[0, 7.0]], \"camera\": [[0, 860, 270, 1.7]],
     \"focus\": [[0, 9, 763, 82, 404, 362, 14, 0.35]], \"pointer\": [[0, 1000, 220]] }" build/demos/window/guide-cloud.mp4
   steps shelf 2.6; mv $GUIDE/shelf-1.jpg $GUIDE/google-drive-3.jpg; rm $GUIDE/shelf.mp4 $GUIDE/shelf-still.jpg
 }

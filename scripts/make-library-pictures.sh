@@ -27,7 +27,7 @@ SHOTS="$ROOT/site/assets/shots" CLIPS="$ROOT/site/assets/library"
 ff() { "$FFMPEG" -nostdin -hide_banner -loglevel error -y "$@"; }
 ONLY=" $* "
 want() { [ "$ONLY" = "  " ] || [[ "$ONLY" == *" $1 "* ]]; }
-[ "$ONLY" != " guides " ] || ONLY=" guide-folder guide-google-drive guide-onedrive guide-dropbox guide-icloud-drive guide-box guide-proton-drive guide-cloud guide-nas guide-server "
+[ "$ONLY" != " guides " ] || ONLY=" guide-folder guide-google-drive guide-onedrive guide-dropbox guide-icloud-drive guide-box guide-proton-drive guide-cloud guide-nas guide-server guide-link guide-names "
 [ "$ONLY" != " stories " ] || ONLY=" story-posters story-home story-lists story-mine "
 [ -d testdata/demo/Films ] || { echo "Run scripts/make-demo-library.sh first." >&2; exit 1; }
 mkdir -p "$WORK" "$FILMED" "$SHOTS" "$CLIPS"
@@ -163,6 +163,7 @@ fi
 # (These two open a window over the library's, which has the keyboard then.)
 clip nas 9 home 5 "wait:1 nas wait:3 connect:Living_Room_NAS wait:6"
 clip link 8 home 5 "wait:1 link:https://media.example.com/films/Northbound.mkv wait:7"
+guide guide-link 8 "wait:1 link:https://media.example.com/films/Northbound.mkv wait:7"
 guide guide-nas 13 "wait:1.4 section:add wait:3 nas wait:3 connect:Living_Room_NAS wait:7"
 # A server with some of the films, all on this Mac: over SFTP it's macOS's own sftp-server, reading only, started in
 # the place of ssh; over FTP the one scripts/check-servers.sh uses. (Passwords typed here go nowhere, and aren't kept.)
@@ -193,6 +194,15 @@ present() { # present <all but this one>: their folders, in a place of its own
     [ "${folder%%:*}" = "$1" ] || { mkdir -p "$WORK/present-$1/${folder#*:}"; echo Holiday > "$WORK/present-$1/${folder#*:}/Holiday.txt"; }
   done
 }
+# (Box's app needn't be on this Mac: a folder with Box's picture, from the website's marks, stands in for it.)
+export TUNNEL_DEMO_APPS="$WORK/apps"
+if [ ! -e "$TUNNEL_DEMO_APPS/Box.app/Contents/MacOS/Box" ]; then
+  mkdir -p "$TUNNEL_DEMO_APPS/Box.app/Contents/Resources" "$TUNNEL_DEMO_APPS/Box.app/Contents/MacOS"
+  sips -s format icns -z 128 128 site/assets/marks/box.png --out "$TUNNEL_DEMO_APPS/Box.app/Contents/Resources/Box.icns" > /dev/null
+  /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string Box" -c "Add :CFBundleIdentifier string app.tunnel.pretend.box" -c "Add :CFBundlePackageType string APPL" -c "Add :CFBundleExecutable string Box" \
+    "$TUNNEL_DEMO_APPS/Box.app/Contents/Info.plist" > /dev/null
+  echo 'int main(void) { return 0; }' | clang -x c -o "$TUNNEL_DEMO_APPS/Box.app/Contents/MacOS/Box" - # (without it, macOS draws "can't be opened" over the picture)
+fi
 for service in "Google Drive" "OneDrive" "Dropbox" "iCloud Drive" "Box" "Proton Drive"; do
   name="guide-$(tr 'A-Z ' 'a-z-' <<< "$service")"; want "$name" || continue
   present "$service"
@@ -201,7 +211,7 @@ for service in "Google Drive" "OneDrive" "Dropbox" "iCloud Drive" "Box" "Proton 
 done
 if want guide-folder; then present none; TUNNEL_CLOUD="$WORK/present-none" guide guide-folder 12 "app:Google_Drive,OneDrive,Dropbox,Box | wait:1.4 section:add wait:4.4 section:movies wait:7"; fi
 # Three titles with hopeless names wait for a look, and get their posters.
-if want look; then
+if want look || want guide-names; then
   rm -rf "${WORK:?}/DemoLook"
   rsync -a --exclude "Northbound (2026)" --exclude "The Glass Garden (2024)" --exclude "The Cartographers" "$WORK/Demo/" "$WORK/DemoLook/"
   cp "$WORK/Demo/Films/Northbound (2026)/Northbound (2026).mkv" "$WORK/DemoLook/Films/nrthbd_fnl_cut.mkv"
@@ -209,6 +219,7 @@ if want look; then
   mkdir -p "$WORK/DemoLook/Shows/cartogrphr sisters"
   for n in 1 2 3 4; do cp "$WORK/Demo/Shows/The Cartographers/Season 1/The Cartographers S01E0$n.mkv" "$WORK/DemoLook/Shows/cartogrphr sisters/cartogrphr sisters S01E0$n.mkv"; done
   TUNNEL_DEMO_ART="$ROOT/testdata/demo/art" DEMO="$WORK/DemoLook" clip look 13 home 4.6 "guesses | wait:1.2 section:look wait:3 yes:cartogrphr_sisters wait:1.7 yes:nrthbd_fnl_cut wait:2.6 section:movies wait:5"
+  TUNNEL_DEMO_ART="$ROOT/testdata/demo/art" DEMO="$WORK/DemoLook" guide guide-names 13 "guesses | wait:1.2 section:look wait:3 yes:cartogrphr_sisters wait:1.7 yes:nrthbd_fnl_cut wait:2.6 section:movies wait:5"
 fi
 for job in ${JOBS[@]+"${JOBS[@]}"}; do wait "$job"; done
 rm -f "${FILMED:?}"/*.mov; rmdir "$FILMED"

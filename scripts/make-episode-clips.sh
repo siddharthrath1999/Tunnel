@@ -56,6 +56,7 @@ cat > "$OUT/tvshow.nfo" <<'NFO'
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <tvshow>
   <title>Harbour Lights</title>
+  <uniqueid type="imdb" default="true">tt9999901</uniqueid>
   <year>2025</year>
   <plot>A lighthouse keeper's family keeps the light burning on a stretch of coast the charts forgot.</plot>
   <genre>Drama</genre>

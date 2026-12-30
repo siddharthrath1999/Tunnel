@@ -1,7 +1,7 @@
 // Skip Intro, Skip Credits and Up Next (decisions D20 and D56): where a film's or an
 // episode's recap, intro and credits are, and which episode comes next. Chapter names
-// come first, then Tunnel's own audio matching (IntroFinder) for episodes and its look at
-// the last pictures (CreditsFinder) for films; community databases are the layer still to come.
+// come first, then Tunnel's own audio matching (Listening) for episodes and its look at
+// the last pictures (CreditsFinder) for films, then IntroDB's list if the viewer wants it (IntroList).
 import Foundation
 
 /// A chapter marker from the file.
@@ -13,7 +13,8 @@ struct Chapter: Equatable {
 
 /// Where the recap, the intro and the credits are, and what told us.
 struct Markers: Equatable {
-    enum Source: String { case chapters, listening, chaptersAndListening, looking }
+    enum Source: String { case chapters, listening, chaptersAndListening, looking, list }
+    enum Part { case recap, intro, credits }
     var recap: ClosedRange<Double>?
     var intro: ClosedRange<Double>?
     /// Where the credits start.
@@ -21,6 +22,8 @@ struct Markers: Equatable {
     /// Scenes between the credits or after them, in a film (or a last episode).
     var scenes: [ClosedRange<Double>] = []
     var source: Source
+    /// The parts only IntroDB's list told of: nothing happens by itself on their word.
+    var unsure: Set<Part> = []
 
     /// From chapter names, as releases name them: "Previously on" or "Recap";
     /// "Intro", "Opening", "OP" or "Opening Credits"; "Credits", "End Credits",
@@ -78,6 +81,26 @@ struct Markers: Equatable {
         if merged.credits == nil { merged.credits = found.credits }
         merged.scenes = found.scenes
         return merged
+    }
+
+    /// What IntroDB's list says of the parts nobody else knew, and of scenes after the credits unless Tunnel looked itself.
+    static func filling(_ markers: Markers?, from list: IntroList.Times?, looked: Bool) -> Markers? {
+        guard let list else { return markers }
+        var all = markers ?? Markers(source: .list)
+        if all.intro == nil, let intro = list.intro, all.recap.map({ $0.upperBound < intro.lowerBound + 2 }) ?? true {
+            all.intro = intro
+            all.unsure.insert(.intro)
+        }
+        if all.recap == nil, let recap = list.recap, all.intro.map({ recap.upperBound < $0.lowerBound + 2 || recap.lowerBound > $0.upperBound - 2 }) ?? true {
+            all.recap = recap
+            all.unsure.insert(.recap)
+        }
+        if all.credits == nil, let credits = list.credits {
+            all.credits = credits.lowerBound
+            all.unsure.insert(.credits)
+        }
+        if !looked, all.scenes.isEmpty, let credits = all.credits { all.scenes = list.scenes.filter { $0.lowerBound > credits + 5 } }
+        return all.recap == nil && all.intro == nil && all.credits == nil ? nil : all
     }
 
     private init(source: Source) { self.source = source }

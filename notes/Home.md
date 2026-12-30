@@ -115,7 +115,7 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
     - [ ] Moving the sound earlier or later
     - [ ] Issues #6, #10, #15 and #17
     - [ ] A 7.1 Dolby Digital Plus track is called "4 channels" in the panel (it plays right)
-    - [ ] A better Skip Intro, with IntroDB's help
+    - [x] A better Skip Intro: on time on a busy drive too, and IntroDB's list for the gaps, if you want it (31 Dec, D122)
   - [x] IntroDB's times tried on a real season of eight episodes: all endings right, seven of eight intros within 2 seconds, one 11 seconds early (30 Dec)
   - [ ] Film series, versions, extras and posters; AirPlay to a TV
   - [ ] One thorough check of everything, with the fixes

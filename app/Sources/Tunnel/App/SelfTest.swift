@@ -59,6 +59,8 @@ enum SelfTest {
     nonisolated static var mode: String? { ProcessInfo.processInfo.environment["TUNNEL_SELFTEST"] }
     nonisolated static let enabled = mode != nil
     static let trace = SoundTrace()
+    /// TUNNEL_NO_CHAPTERS=1: a film's chapters say nothing of its intro and credits, so that they're listened for.
+    nonisolated static let withoutChapters = enabled && ProcessInfo.processInfo.environment["TUNNEL_NO_CHAPTERS"] != nil
     private(set) static var failures = 0
     /// This test's window goes in a corner of the screen (`takeCorner`), over whatever is there. Only
     /// an app without a Dock icon may put one over another app's full screen, and it doesn't take the
@@ -115,6 +117,7 @@ enum SelfTest {
 
     /// The rules that need no film: titles, languages, where to carry on.
     private static func rules() {
+        IntroListTest.rules()
         // Asking to keep Tunnel up to date (D73): what they said about looking, opened before, asked before, downloads already on.
         for (looks, before, asked, on, wanted) in [(true, false, false, false, true), (nil, false, false, false, false), (nil, true, false, false, true),
                                                    (false, true, false, false, false), (true, true, true, false, false), (true, true, false, true, false)] as [(Bool?, Bool, Bool, Bool, Bool)] {
@@ -1790,6 +1793,7 @@ enum SelfTest {
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "mouse" { MouseTest.run(controller) }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "lists" { after(1) { Task { await ListTest.run(controller) } } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "shelves" { after(1) { Task { await ShelfTest.run(controller) } } }
+            if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "intro-list" { after(1) { Task { await IntroListTest.run(controller) } } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "settings" { after(1) { Task { await SettingsTest.run(controller) } } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "posters" { after(1) { Task { await PosterTest.run(controller) } } }
             guard let image = ProcessInfo.processInfo.environment["TUNNEL_DEMO_AWAY"] else { return }
@@ -1947,15 +1951,16 @@ enum SelfTest {
                     check(foldered?.title == "Big Buck Bunny" && foldered?.poster != nil, "a tidy “Title (Year)” folder holding an untidy file name gets the film's poster")
                     let who = model.shows.first { $0.name == "Doctor Who" }?.episodes.first
                     check(who?.showPoster != nil && who?.year == 2005, "Doctor.Who.2005.S01E01 finds the 2005 show, with its poster (\(who?.year.map(String.init) ?? "nothing"))")
-                    let anime = model.shows.first { $0.name == "Frieren" }?.episodes.first
+                    check(bunny?.imdb == "tt1254207" && who?.imdb == "tt0436992", "and IMDb's numbers for a film and a show (\(bunny?.imdb ?? "none"), \(who?.imdb ?? "none"))")
+                    let anime = model.shows.first { $0.name.hasPrefix("Frieren") }?.episodes.first // (TMDB has a longer name for it)
                     check(anime?.showPoster != nil && anime?.showPlot != nil, "an anime release name ([SubsPlease] Frieren - 01) finds its show and story")
                     model.tmdbCounts { counts in
                         check(counts.found == 4 && counts.unknown == 1, "each title was asked about once: \(counts.found) found, \(counts.unknown) unknown")
                         Task { @MainActor in
                             // The backups, asked directly (they fill in when TMDB doesn't know a title).
                             let tv = try? await TVmaze.find(title: "Doctor Who", year: 2005, seasons: [1])
-                            check(tv?.year == 2005 && tv?.posterPath != nil && tv?.episodes?["1x1"] == "Rose",
-                                  "TVmaze knows Doctor Who (2005), its poster and its first episode (\(tv?.episodes?["1x1"] ?? "none"))")
+                            check(tv?.year == 2005 && tv?.posterPath != nil && tv?.episodes?["1x1"] == "Rose" && tv?.imdb == "tt0436992",
+                                  "TVmaze knows Doctor Who (2005), its poster, IMDb's number and its first episode (\(tv?.episodes?["1x1"] ?? "none"))")
                             let fromAniList = try? await AniList.find(.tv, title: "Frieren", year: nil)
                             check(fromAniList?.posterPath != nil && fromAniList?.title.contains("Frieren") == true,
                                   "AniList knows Frieren, with its poster (\(fromAniList?.title ?? "none"))")
@@ -1997,28 +2002,37 @@ enum SelfTest {
         let model = player.model
         let started = Date()
         func describe(_ range: ClosedRange<Double>?) -> String { range.map { String(format: "%.1f–%.1f s", $0.lowerBound, $0.upperBound) } ?? "none" }
-        // (Usually 10 to 25 s. Its reads give way to everyone's, so a drive that another app keeps busy makes it
-        // take minutes: late, but it should still get there.)
+        // TUNNEL_BUSY=<a big film>: read all the while, as a backup or a cloud service would (issue 15).
+        if let film = ProcessInfo.processInfo.environment["TUNNEL_BUSY"] {
+            Thread.detachNewThread {
+                let file = Darwin.open(film, O_RDONLY), size = lseek(file, 0, SEEK_END), piece = 32_768
+                guard file >= 0, size > 100 << 20, let room = malloc(piece) else { return print("self-test FAIL: \(film) can't keep the drive busy") }
+                _ = fcntl(file, F_NOCACHE, 1)
+                while true { pread(file, room, piece, off_t.random(in: 0..<size / Int64(piece)) * Int64(piece)) }
+            }
+        }
+        model.imdb = "tt0000009" // (as the library tells it, while Tunnel is still listening)
+        // (About 10 s, and not much more beside an app that keeps the drive busy.)
         func waitForListening() {
-            if model.listening, Date().timeIntervalSince(started) < 420 { return after(0.5, waitForListening) }
+            if model.listening, Date().timeIntervalSince(started) < 90 { return after(0.2, waitForListening) }
             let took = Date().timeIntervalSince(started)
+            check(model.heardFirst.map { $0 < 20 } == true, String(format: "the Skip Intro button had its times %.1f s after the episode opened", model.heardFirst ?? -1))
             let intro = model.markers?.intro, credits = model.markers?.credits
             check(intro.map { abs($0.lowerBound - 95) < 1.5 && abs($0.upperBound - 155) < 1.5 } == true,
                   String(format: "listening finds the intro at 95–155 s (%@), in %.1f s for five episodes read the first time", describe(intro), took))
             check(credits.map { abs($0 - 1255) < 1.5 } == true, String(format: "listening finds the credits at 1255 s (%@)", credits.map { String(format: "%.1f s", $0) } ?? "none"))
             check(model.markers?.source == .listening, "the episode has no chapters, so both come from listening")
+            check(Preferences.shared.introList == nil && !IntroList.shared.asks(about: model.imdb), "with its intro found, its show's page has nothing to ask about IntroDB")
             let sound = trace.summary
             check(model.isPlaying && sound.breaks == 0, "the episode played on while Tunnel listened: \(sound.text)")
             let url = model.url, folder = url.deletingLastPathComponent()
             let special = folder.appendingPathComponent("Lighthouse S01E06.mkv"), fourth = folder.appendingPathComponent("Lighthouse S01E04.mkv")
-            IntroFinder.queue.async {
-                var clock = Date()
-                let found = IntroFinder.find(for: url)
-                let reopened = Date().timeIntervalSince(clock)
-                let none = IntroFinder.find(for: special) // reads the special for the first time
-                clock = Date()
-                let next = IntroFinder.find(for: fourth) // every neighbour's fingerprints kept: matching only
-                let matching = Date().timeIntervalSince(clock)
+            DispatchQueue.global(qos: .userInitiated).async {
+                func find(_ url: URL) -> (IntroFinder.Found?, Double) {
+                    let clock = Date(), found = Listening(url: url, filmIsShort: { false }).find(for: url)
+                    return (found, Date().timeIntervalSince(clock))
+                }
+                let (found, reopened) = find(url), (none, _) = find(special), (next, matching) = find(fourth)
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated {
                         check(found == IntroFinder.Found(intro: intro, credits: credits) && reopened < 0.2,

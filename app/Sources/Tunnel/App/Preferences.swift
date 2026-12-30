@@ -60,6 +60,9 @@ final class Preferences {
     /// nil: the film's own choice; or a language code: the sound in that language when a film has it.
     var audioLanguage: String? { didSet { save("audioLanguage", audioLanguage) } }
 
+    /// IntroDB's list fills in intros Tunnel can't find itself (IntroList.swift). Nil: not asked yet.
+    var introList: Bool? { didSet { save("introList", introList) } }
+
     /// Dialogue Boost and Night Mode, for every film (D120, SoundStage.swift).
     var dialogueBoost = SoundChoice.Dialogue.off { didSet { save("dialogueBoost", dialogueBoost.rawValue) } }
     var nightMode = false { didSet { save("nightMode", nightMode) } }
@@ -86,7 +89,7 @@ final class Preferences {
     static let keys = ["resume", "skipIntros", "playNextEpisode", "upNextCountdown", "skipSeconds", "openFullScreen",
                        "openingCard", "subtitleLanguage", "subtitleSDH", "subtitleSize", "subtitleFont", "subtitleBold",
                        "subtitleColour", "subtitleEdge", "subtitleBox", "subtitleHeight", "audioLanguage", "dialogueBoost", "nightMode", "lookWhenConnected",
-                       "previews", "adultPreviews", "cloudPreviews", "livePosters", "sourceIcons"]
+                       "previews", "adultPreviews", "cloudPreviews", "livePosters", "sourceIcons", "introList"]
 
     @ObservationIgnored private var loading = false
 
@@ -122,6 +125,7 @@ final class Preferences {
         previews = d.object(forKey: "previews") as? Bool ?? true
         adultPreviews = d.bool(forKey: "adultPreviews")
         cloudPreviews = d.object(forKey: "cloudPreviews") as? Bool
+        introList = d.object(forKey: "introList") as? Bool
         livePosters = d.object(forKey: "livePosters") as? Bool ?? true
         sourceIcons = d.object(forKey: "sourceIcons") as? Bool ?? true
     }

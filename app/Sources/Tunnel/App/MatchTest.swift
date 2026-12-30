@@ -51,7 +51,9 @@ enum MatchTest {
         if parts.count == 4 { return ["episodes": [["episode_number": 1, "name": "\(parts[1]) one", "overview": "What happens in \(parts[1]) one.", "still_path": "/still1.jpg"],
                                                        ["episode_number": 2, "name": "\(parts[1]) two", "still_path": "/still2.jpg"]]] }
         guard let item = (parts[0] == "movie" ? films : shows).first(where: { $0["id"] as? Int == Int(parts[1]) }) else { throw URLError(.badServerResponse) }
-        return item.merging(["genres": [["name": "Drama"]]]) { a, _ in a }
+        let imdb = ["imdb_id": "tt\(9_000_000 + (item["id"] as! Int))"]
+        return item.merging(parts[0] == "movie" ? imdb : query["append_to_response"]?.contains("external_ids") == true ? ["external_ids": imdb] : [:]) { a, _ in a }
+            .merging(["genres": [["name": "Drama"]]]) { a, _ in a }
     }
 
     static func run(_ controller: LibraryWindowController) {
@@ -176,6 +178,8 @@ enum MatchTest {
             SelfTest.check(film("Alien.mkv")?.title == "Alien³" && film("Alien.mkv")?.detail == "1992"
                            && film("Alien.mkv").flatMap { PlayerModel.chosenTitle?($0.url)?.title } == "Alien³" && film("Crash.mkv").flatMap { PlayerModel.chosenTitle?($0.url)?.title } == "Crash",
                            "a film matched to another title takes that title and year, in the player too")
+            SelfTest.check(film("Alien.mkv")?.imdb == "tt9008077" && film("The.Office.S01E01.mkv") == nil && model.shows.first { $0.name.hasPrefix("The Office") }?.episodes.allSatisfy { $0.imdb == "tt9002316" } == true,
+                           "and IMDb's number for that one, as a show's episodes have the show's (\(film("Alien.mkv")?.imdb ?? "none"))")
             before = log.paths.count
             model.reload()
             await settle()

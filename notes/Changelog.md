@@ -8,6 +8,8 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 - New: Night Mode evens out loud and quiet, so the volume can stay where it is.
 - Both are in the Audio and Subtitles panel, in the Playback menu and in Settings, off until you turn them on. They can be switched while a film plays, without a gap, and stay as you set them for every film.
 - New: Lip Sync moves the sound a little earlier or later when lips and voices don't match: in the Audio and Subtitles panel, the Playback menu, or with `[` and `]`. Tunnel keeps it for the film, or for the speakers you're using.
+- Skip Intro comes sooner: on a real episode played for the first time, after 14 seconds instead of 47. And it now comes when another app keeps the drive busy, where it used to take minutes or never came.
+- New: IntroDB, a free list made by viewers, can fill in intros, recaps and credits that Tunnel can't find itself. It's off until you say yes: a show's page asks once, and it's in Settings, under Playback. Tunnel fetches the whole list and looks in it on your Mac, so nobody learns what you watch. What comes from the list is only ever a button: nothing is skipped by itself.
 - Fixed: Play right after a film's end could leave it stopped at the beginning.
 - Fixed: very rarely, on macOS 27, the picture stood still and the sound stopped a little later. Tunnel now goes on by itself.
 

@@ -31,6 +31,8 @@ struct LocalDetails: Equatable, Sendable {
         var score: Double?
         /// The title's own artwork, inside its drive.
         var logo: String?
+        /// IMDb's number for the film or show ("tt0903747").
+        var imdb: String?
     }
 
     static let pictureTypes = ["jpg", "jpeg", "png", "webp"]
@@ -170,6 +172,7 @@ struct NFO {
         nfo.extra.cast = reader.actors.sorted { $0.order < $1.order }.prefix(20).map(\.person)
         nfo.extra.series = reader.values["set"]?.first
         nfo.extra.score = reader.score ?? reader.values["rating"]?.first.flatMap(Double.init).flatMap { $0 > 0 && $0 <= 10 ? $0 : nil }
+        nfo.extra.imdb = ["uniqueid imdb", "imdbid", "imdb_id", "id", "uniqueid"].lazy.flatMap { reader.values[$0] ?? [] }.first(where: IntroList.isNumber)
         return nfo.title == nil && nfo.plot == nil && nfo.year == nil && nfo.genres.isEmpty ? nil : nfo
     }
 
@@ -192,6 +195,7 @@ struct NFO {
             depth += 1
             if depth == 1 { root = name }
             if depth == 2 { current = name.lowercased(); text = ""; fields = [:] }
+            if depth == 2, current == "uniqueid", attributes["type"]?.lowercased() == "imdb" { current = "uniqueid imdb" }
             if depth >= 3 { inner = "" }
             if depth == 3, current == "ratings" {
                 scale = attributes["max"].flatMap(Double.init) ?? 10

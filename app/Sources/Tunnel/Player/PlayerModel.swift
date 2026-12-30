@@ -42,9 +42,14 @@ final class SessionBox: @unchecked Sendable {
     private var current: Session?
     private var reader: Thumbnails?
     private var finder: CreditsFinder?
+    private var ear: Listening?
     var creditsFinder: CreditsFinder? {
         get { lock.lock(); defer { lock.unlock() }; return finder }
         set { lock.lock(); finder = newValue; lock.unlock() }
+    }
+    var listening: Listening? {
+        get { lock.lock(); defer { lock.unlock() }; return ear }
+        set { lock.lock(); ear = newValue; lock.unlock() }
     }
     var session: Session? {
         get { lock.lock(); defer { lock.unlock() }; return current }
@@ -182,12 +187,50 @@ final class PlayerModel {
     @ObservationIgnored private var waitingSince: Date?
     /// The volume level is popped up above the speaker.
     var volumeOpen = false { didSet { touch() } }
-    /// Where the recap, intro and credits are (decision D20): from the file's chapter names for now.
+    /// Where the recap, intro and credits are (decision D20), from whoever knows best.
     private(set) var markers: Markers?
+    /// What the file's chapters say of them, what listening found and what looking at the last pictures did.
+    @ObservationIgnored private var chaptersSay: Markers?
+    @ObservationIgnored private var heard: IntroFinder.Found? { didSet { placeMarkers() } }
+    @ObservationIgnored private var looked: CreditsFinder.Found? { didSet { placeMarkers() } }
+    private func placeMarkers() {
+        var all = Markers.merging(chaptersSay, heard)
+        if let looked { all = Markers.adding(looked, to: all) }
+        all = Markers.filling(all, from: listSays, looked: looked != nil)
+        if all != markers { markers = all }
+    }
+    /// What IntroDB's list says of this film or episode, if the viewer wants it (IntroList).
+    @ObservationIgnored private var listSays: IntroList.Times? { didSet { if listSays != oldValue { placeMarkers() } } }
+    /// IMDb's number for the film or the show, from the library or the file's own name.
+    @ObservationIgnored var imdb: String? { didSet { lookInList(); noticeGap() } }
+    @ObservationIgnored private var listObserver: NSObjectProtocol?
+
+    /// Looks this film or episode up in the list, on this Mac: nobody is asked about it.
+    private func lookInList() {
+        guard Preferences.shared.introList == true, let imdb, duration > 0 else { return listSays = nil }
+        let number = EpisodeNumber.parse(url), duration = self.duration
+        Task { [weak self] in
+            let times = await Task.detached(priority: .userInitiated) { IntroList.times(of: imdb, season: number?.season, episode: number?.episode)?.fitting(duration) }.value
+            guard let self, self.imdb == imdb, Preferences.shared.introList == true else { return }
+            func said(_ range: ClosedRange<Double>?) -> String { range.map { String(format: "%.1f–%.1f s", $0.lowerBound, $0.upperBound) } ?? "none" }
+            Trace.note("IntroDB's list: recap \(said(times?.recap)), intro \(said(times?.intro)), credits \(said(times?.credits)), \(times?.scenes.count ?? 0) scenes")
+            listSays = times
+        }
+    }
+
+    /// An episode whose intro nobody could find: the list may know it, so its show's page asks about it once.
+    private func noticeGap() {
+        guard let imdb, listened, markers?.intro == nil, Preferences.shared.introList == nil, EpisodeNumber.parse(url) != nil else { return }
+        IntroList.shared.noticedGap(imdb)
+    }
+    /// How long it took until the intro was heard, for the self-test.
+    @ObservationIgnored private(set) var heardFirst: Double?
     /// The episode after this one in the same folder, for Up Next.
     let nextEpisode: URL?
     /// Listening for the intro and credits in the background (IntroFinder).
     private(set) var listening = false
+    /// That's done, or can't be: from far away, only the film being watched is read.
+    @ObservationIgnored private var listened = false { didSet { noticeGap() } }
     /// How far Up Next's countdown has run (0 to 1), while it shows.
     private(set) var upNextProgress: Double?
     @ObservationIgnored private var upNextDismissed = false
@@ -279,7 +322,9 @@ final class PlayerModel {
         let found = Self.chosenTitle?(url)
         (title, detail) = (found?.title ?? named.0, found?.year ?? named.1)
         nextEpisode = Episodes.next(after: url)
-        markers = Markers.from(chapters: session.chapters, duration: session.duration)
+        chaptersSay = Markers.from(chapters: session.chapters, duration: session.duration)
+        if SelfTest.withoutChapters { chaptersSay = nil }
+        markers = chaptersSay
         chapters = Chapter.forViewing(session.chapters, duration: session.duration)
         if let v = session.video, v.width > 0, v.height > 0 {
             let sar = v.sar_num > 0 && v.sar_den > 0 ? Double(v.sar_num) / Double(v.sar_den) : 1
@@ -300,6 +345,9 @@ final class PlayerModel {
         preferencesObserver = NotificationCenter.default.addObserver(forName: Preferences.changed, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.preferencesChanged() }
         }
+        listObserver = NotificationCenter.default.addObserver(forName: IntroList.changed, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.lookInList() }
+        }
         Speakers.watch()
         speakersObserver = NotificationCenter.default.addObserver(forName: Speakers.changed, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.speakersChanged() }
@@ -319,6 +367,7 @@ final class PlayerModel {
                     let waits = NetworkDrive.holding(volume.path) == nil
                     box.thumbnails?.letGo(now: waits)
                     box.creditsFinder?.stop(now: waits)
+                    box.listening?.stop(now: waits)
                     box.session?.driveUnmounting(volume)
                 })
         }
@@ -346,8 +395,8 @@ final class PlayerModel {
     }
 
     func stop() {
-        for observer in [preferencesObserver, lateSubtitlesObserver, speakersObserver] { if let observer { NotificationCenter.default.removeObserver(observer) } }
-        (preferencesObserver, lateSubtitlesObserver, speakersObserver) = (nil, nil, nil)
+        for observer in [preferencesObserver, lateSubtitlesObserver, speakersObserver, listObserver] { if let observer { NotificationCenter.default.removeObserver(observer) } }
+        (preferencesObserver, lateSubtitlesObserver, speakersObserver, listObserver) = (nil, nil, nil, nil)
         cancelSubtitleWork()
         rememberPlace()
         timer?.invalidate()
@@ -355,6 +404,8 @@ final class PlayerModel {
         session.close()
         NowPlaying.shared.clear(self)
         creditsFinder?.stop()
+        box.listening?.stop()
+        box.listening = nil
         box.session = nil
         box.thumbnails = nil
         box.creditsFinder = nil
@@ -508,32 +559,38 @@ final class PlayerModel {
     /// as soon as it arrives (the Skip Intro button, the timeline, Up Next at the credits).
     private func listenForIntroAndCredits() {
         // (What a cloud folder or a link brings in is the film being watched, never another episode or its last minutes.)
-        guard session.drive?.isFromAfar != true else { return }
+        guard session.drive?.isFromAfar != true else { listened = true; return }
         guard EpisodeNumber.parse(url) != nil, markers?.intro == nil || markers?.credits == nil else { return lookForCredits() }
-        let url = self.url, started = Date()
+        let started = Date(), box = self.box
         listening = true
         Trace.note("listening for the intro and credits")
-        IntroFinder.queue.async { [weak self] in
-            let found = IntroFinder.find(for: url)
+        let ear = Listening(url: url) { box.session?.isShort ?? false }
+        box.listening = ear
+        @Sendable func tell(_ found: IntroFinder.Found?, _ isAll: Bool) {
             DispatchQueue.main.async { [weak self] in
                 MainActor.assumeIsolated {
-                    guard let self else { return }
-                    self.listening = false
-                    self.markers = Markers.merging(self.markers, found)
-                    Trace.note(String(format: "listening done in %.1f s: intro %@, credits %@", Date().timeIntervalSince(started),
+                    guard let self, self.timer != nil else { return }
+                    self.heard = found ?? self.heard
+                    Trace.note(String(format: "listening %@ %.1f s: intro %@, credits %@", isAll ? "done in" : "after", Date().timeIntervalSince(started),
                                       found?.intro.map { String(format: "%.1f–%.1f s", $0.lowerBound, $0.upperBound) } ?? "none",
                                       found?.credits.map { String(format: "from %.1f s", $0) } ?? "none"))
+                    if !isAll, self.heardFirst == nil, found?.intro != nil { self.heardFirst = Date().timeIntervalSince(started) }
+                    guard isAll else { return }
+                    self.listening = false
+                    self.listened = true
                     self.lookForCredits()
                 }
             }
         }
+        ear.start(inOpening: time < min(duration * 0.25, 600), next: nextEpisode) { tell($0, false) } done: { tell($0, true) }
     }
 
     /// For Skip Credits: with no next episode to go to, the film's last pictures are looked at in
     /// the background, for where the credits start (unless that's known) and the scenes after them.
     private func lookForCredits() {
         guard timer != nil, nextEpisode == nil, session.video != nil, session.pictureProblem == nil, creditsFinder == nil else { return }
-        let finder = CreditsFinder(url: url), started = Date(), duration = self.duration, known = markers?.credits
+        let finder = CreditsFinder(url: url), started = Date(), duration = self.duration
+        let known = markers?.unsure.contains(.credits) == true ? nil : markers?.credits
         creditsFinder = finder
         box.creditsFinder = finder
         IntroFinder.queue.async { [weak self] in
@@ -542,7 +599,7 @@ final class PlayerModel {
             DispatchQueue.main.async { [weak self] in
                 MainActor.assumeIsolated {
                     guard let self else { return }
-                    if let found { self.markers = Markers.adding(found, to: self.markers) }
+                    if let found { self.looked = found }
                     let scenes = (found?.scenes ?? []).map { String(format: "%.1f–%.1f s", $0.lowerBound, $0.upperBound) }
                     let words = String(format: "looked for the credits in %.1f s: %@, scenes %@", Date().timeIntervalSince(started),
                                        self.markers?.credits.map { String(format: "from %.1f s", $0) } ?? "none",
@@ -563,6 +620,8 @@ final class PlayerModel {
         var end: Double?
         /// A line above the button.
         var note: String?
+        /// Only IntroDB's list says so: the viewer decides, always.
+        var unsure = false
     }
 
     /// The recap, the intro or (with no next episode) the credits the playhead is in, while there's
@@ -571,10 +630,10 @@ final class PlayerModel {
         guard let markers, !ended, !showPauseScreen, scrubbing == nil else { return nil }
         let position = seekTarget ?? time
         if let recap = markers.recap, recap.contains(position), position < recap.upperBound - 1.5 {
-            return Skip(label: "Skip Recap", end: recap.upperBound)
+            return Skip(label: "Skip Recap", end: recap.upperBound, unsure: markers.unsure.contains(.recap))
         }
         if let intro = markers.intro, intro.contains(position), position < intro.upperBound - 1.5 {
-            return Skip(label: "Skip Intro", end: intro.upperBound)
+            return Skip(label: "Skip Intro", end: intro.upperBound, unsure: markers.unsure.contains(.intro))
         }
         return creditsSkip(at: position, markers)
     }
@@ -610,7 +669,7 @@ final class PlayerModel {
 
     /// "Skip intros and recaps automatically" (Settings): each one once, as it starts playing.
     private func autoSkip() {
-        guard Preferences.shared.skipIntros, isPlaying, seekTarget == nil, let skip = skippable, let end = skip.end,
+        guard Preferences.shared.skipIntros, isPlaying, seekTarget == nil, let skip = skippable, !skip.unsure, let end = skip.end,
               markers?.credits.map({ time < $0 }) ?? true, !autoSkipped.contains(end) else { return }
         autoSkipped.insert(end)
         Trace.note(String(format: "%@ by itself: to %.1f s", skip.label, end))
@@ -665,11 +724,14 @@ final class PlayerModel {
             Trace.note(String(format: "Up Next shown at %.1f s", position))
         }
         if isPlaying, scrubbing == nil { upNextElapsed += elapsed }
-        guard Preferences.shared.playNextEpisode else { // the card waits for a click
+        // Where only IntroDB's list says the credits start, the card shows, but it counts down at the very end.
+        let counting = markers?.unsure.contains(.credits) == true ? max(start, duration - Self.upNextCountdown) : start
+        guard Preferences.shared.playNextEpisode, position >= counting else { // the card waits for a click
+            upNextElapsed = 0
             if upNextProgress != 0 { upNextProgress = 0 }
             return
         }
-        let length = min(Self.upNextCountdown, max(1, (duration - start) / speed))
+        let length = min(Self.upNextCountdown, max(1, (duration - counting) / speed))
         upNextProgress = min(1, upNextElapsed / length)
         if upNextElapsed >= length { playNext(from: "the countdown") }
     }
@@ -908,8 +970,8 @@ final class PlayerModel {
         lastSaved = Date()
         let place = seekTarget ?? time
         // In the credits (with no scene still to come), the film has been watched.
-        if nextEpisode == nil, let credits = markers?.credits, place >= credits, credits > duration * 0.5,
-           !(markers?.scenes.contains { $0.upperBound > place } ?? false) {
+        if nextEpisode == nil, let markers, let credits = markers.credits, !markers.unsure.contains(.credits), place >= credits, credits > duration * 0.5,
+           !markers.scenes.contains(where: { $0.upperBound > place }) {
             ViewerMemory.finish(url)
         } else {
             ViewerMemory.remember(place, duration: duration, for: url)

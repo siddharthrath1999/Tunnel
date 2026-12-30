@@ -178,7 +178,7 @@ final class Session: @unchecked Sendable {
         return maxPending + Int(abs(soundMove) * min(max(rate, 24), 240))
     }
     private var mostAudio: Int { maxPending + Int(abs(soundMove) * Double(max(audio?.sample_rate ?? 0, 48_000)) / 512) }
-    private var endOfFile = false
+    private var endOfFile = false { didSet { if endOfFile != oldValue { tellInHand() } } }
     private var requestingVideo = false
     private var requestingAudio = false, soundWaits = false
     private var seekTarget: CMTime?
@@ -1334,7 +1334,23 @@ final class Session: @unchecked Sendable {
     /// A renderer asked for more, and its next samples aren't read ahead yet.
     private var starved = (video: false, audio: false)
     /// How far the renderers have been given the film, in seconds.
-    private var handedOverTo = (video: 0.0, audio: 0.0)
+    private var handedOverTo = (video: 0.0, audio: 0.0) { didSet { tellInHand() } }
+    /// The same for whoever else reads from the film's drive (`isShort`): until when, or endless once it's all read;
+    /// and how many seconds ahead of the clock that is when all is well. (Apple's renderers take one to three seconds
+    /// of sound, but only a quarter of a second of pictures, and fewer of those Tunnel decodes.)
+    private let inHandLock = NSLock()
+    private var inHand = (until: 0.0, usual: 0.3)
+    private func tellInHand() {
+        let until = endOfFile ? .infinity : min(video == nil ? .infinity : handedOverTo.video, audio == nil ? .infinity : handedOverTo.audio)
+        let ahead = until - currentTime
+        inHandLock.withLock { inHand = (until, ahead.isFinite ? min(max(ahead, inHand.usual * 0.9995), 0.6) : inHand.usual) }
+    }
+    /// The film has less than half of what it usually has in hand: its own reading comes first now. May be asked
+    /// from anywhere.
+    var isShort: Bool {
+        let (until, usual) = inHandLock.withLock { inHand }
+        return until - currentTime < usual / 2
+    }
     /// Where the film jumped to, until something from there has been handed over.
     private var jumpedTo: Double?
     /// Where the film is, or is going: the clock may still be on its way there.

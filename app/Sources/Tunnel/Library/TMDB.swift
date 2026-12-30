@@ -73,6 +73,8 @@ enum TMDB {
 
         /// How long a film is, in minutes: until its own file has said so (1.8, D102).
         var runtime: Int? = nil
+        /// IMDb's number for it ("tt0903747"), which IntroDB's list goes by (1.10, D122).
+        var imdb: String? = nil
 
         /// Which rules found it (`MediaName.version`): an uncertain match by older ones is looked for once more.
         var matcher: Int? = nil
@@ -89,7 +91,7 @@ enum TMDB {
     }
 
     /// Raised when Tunnel asks TMDB for more than before.
-    static func asks(_ kind: Kind) -> Int { kind == .movie ? 3 : 4 }
+    static func asks(_ kind: Kind) -> Int { kind == .movie ? 4 : 5 }
 
     /// Where fetched posters and backdrops are kept (the tests keep their own).
     static let pictures: URL = {
@@ -269,7 +271,7 @@ enum TMDB {
 
     /// Everything Tunnel keeps about one of TMDB's titles.
     static func details(_ kind: Kind, id: Int, title: String, seasons: [Int]) async throws -> Details {
-        let extra = kind == .movie ? "release_dates,keywords,credits,images" : "content_ratings,aggregate_credits,images"
+        let extra = kind == .movie ? "release_dates,keywords,credits,images" : "content_ratings,aggregate_credits,images,external_ids"
         let own = String(language.prefix(2))
         var info = try await get("\(kind.rawValue)/\(id)", [URLQueryItem(name: "language", value: language),
                                                              URLQueryItem(name: "append_to_response", value: extra),
@@ -293,6 +295,7 @@ enum TMDB {
             details.runtime = (info["runtime"] as? Int).flatMap { $0 > 0 ? $0 : nil }
         }
         details.asked = asks(kind)
+        details.imdb = ((info["imdb_id"] ?? (info["external_ids"] as? [String: Any])?["imdb_id"]) as? String).flatMap { IntroList.isNumber($0) ? $0 : nil }
         (details.score, details.votes) = (info["vote_average"] as? Double, info["vote_count"] as? Int)
         (details.directors, details.cast) = people(info, kind: kind)
         details.collection = (info["belongs_to_collection"] as? [String: Any])?["name"] as? String

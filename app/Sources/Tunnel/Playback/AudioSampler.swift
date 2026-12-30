@@ -22,6 +22,8 @@ final class AudioSampler {
     private var startTime: Double?
     /// On a network drive, the film playing comes first.
     private let onNetwork: Bool
+    /// Asked between two reads of the file: may wait there, and gives false to stop.
+    var mayGoOn: (() -> Bool)?
 
     /// `stream`: the track to read, by its index (the first one otherwise).
     init(path: String, rate: Double, stream wanted: Int32? = nil) throws {
@@ -83,6 +85,14 @@ final class AudioSampler {
     /// The sound from `from` (from the packet at or before it) to `until`, and
     /// where it really starts.
     func read(from: Double, until: Double) throws -> (samples: [Float], start: Double) {
+        begin(from: from, until: until)
+        var samples: [Float] = []
+        while try more(&samples) {}
+        return (samples, startTime ?? from)
+    }
+
+    /// Makes ready to read from `from` to `until`, a piece at a time (`more`).
+    func begin(from: Double, until: Double) {
         if from > 0 || startTime != nil {
             tn_demuxer_seek(demuxer, from)
             converter.reset()
@@ -91,12 +101,17 @@ final class AudioSampler {
         stopAt = until
         finished = false
         startTime = nil
-        var samples: [Float] = []
-        while let block = try next() {
-            samples.append(contentsOf: UnsafeBufferPointer(start: block.floatChannelData![0], count: Int(block.frameLength)))
-        }
-        return (samples, startTime ?? from)
     }
+
+    /// Reads a few seconds more; false at the end.
+    func more(_ samples: inout [Float]) throws -> Bool {
+        guard let block = try next() else { return false }
+        samples.append(contentsOf: UnsafeBufferPointer(start: block.floatChannelData![0], count: Int(block.frameLength)))
+        return true
+    }
+
+    /// Where what's being read really started, in seconds.
+    var startedAt: Double? { startTime }
 
     /// The whole soundtrack from the start, a block at a time, with how far it has got
     /// (seconds). `body` returns false to stop early.
@@ -148,6 +163,7 @@ final class AudioSampler {
                     return pcmBuffer(frame)
                 }
             }
+            if let mayGoOn, !mayGoOn() { return nil }
             guard tn_demuxer_read(demuxer, &packet) == 0 else { return nil }
             guard packet.stream_index == info.index, packet.size > 0 else { continue }
             let time = streamTime(packet.pts, info).seconds

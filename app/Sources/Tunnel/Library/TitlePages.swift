@@ -211,7 +211,7 @@ struct ShowView: View {
                 if let next { PlayButtons(model: model, entry: next) }
             }
         } question: {
-            CloudQuestion(model: model, entry: model.previewed(first))
+            if model.previews.asksAboutCloud(model.previewed(first)) { CloudQuestion(model: model, entry: model.previewed(first)) } else { IntroQuestion(show: first) }
         } story: {
             Story(entry: first, plot: first.showPlot)
         } details: {
@@ -240,7 +240,7 @@ struct ShowView: View {
         }
         .toned(model, by: first)
         .keyboardPage(model, .show(show.name)) {
-            var rows = [next.map { model.buttonStops($0) } ?? [], CloudQuestion.stops(model, model.previewed(first)), model.personStops(Array(first.info.directors.prefix(3)), "maker"), model.genreStops(on: first)]
+            var rows = [next.map { model.buttonStops($0) } ?? [], model.previews.asksAboutCloud(model.previewed(first)) ? CloudQuestion.stops(model, model.previewed(first)) : IntroQuestion.stops(first), model.personStops(Array(first.info.directors.prefix(3)), "maker"), model.genreStops(on: first)]
             if show.seasons.count > 1 { rows.append(show.seasons.map { number in Stop(id: "season-\(number)") { season = number } }) }
             rows += episodes.map { episode in [Stop(id: "episode-\(episode.id)") { model.play(episode) }] }
             return rows + [model.personStops(first.info.cast, "cast")]
@@ -500,8 +500,49 @@ private struct TitlePage<Hero: View, Question: View, Words: View, Details: View,
     }
 }
 
+/// A question a page asks once, in a card under its picture: Settings has the answer after that.
+private struct QuestionCard: View {
+    /// Names its two buttons for the keyboard: "previews-yes", "previews-no".
+    let name: String
+    let symbol: String, title: String, text: String, yes: String
+    let answer: (Bool) -> Void
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 18) { icon; words.frame(minWidth: 330, maxWidth: 520, alignment: .leading); buttons }
+            HStack(alignment: .top, spacing: 18) { icon; VStack(alignment: .leading, spacing: 14) { words; buttons } }
+        }
+        .padding(.leading, 20).padding(.trailing, 16).padding(.vertical, 15)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white.opacity(0.07)))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.1)))
+        .padding(.horizontal, ShelfSize.margin)
+        .transition(.opacity)
+    }
+
+    private var icon: some View { Image(systemName: symbol).font(.system(size: 22)).foregroundStyle(Color.lamp).accessibilityHidden(true) }
+
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.headline)
+            Text(text).font(.callout).foregroundStyle(.white.opacity(0.72)).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var buttons: some View {
+        HStack(spacing: 10) {
+            Button(yes) { withAnimation(.easeOut(duration: 0.25)) { answer(true) } }.buttonStyle(PillButtonStyle(prominent: true, small: true)).ring(name + "-yes", in: Capsule())
+            Button("No Thanks") { withAnimation(.easeOut(duration: 0.25)) { answer(false) } }.buttonStyle(PillButtonStyle(small: true)).ring(name + "-no", in: Capsule())
+        }
+        .fixedSize()
+    }
+
+    static func stops(_ name: String, answer: @escaping @MainActor (Bool) -> Void) -> [Stop] {
+        [Stop(id: name + "-yes") { answer(true) }, Stop(id: name + "-no") { answer(false) }]
+    }
+}
+
 /// Previews for films in the cloud need small pieces of them (D113): asked once, on the first such film's page, before
-/// anything is fetched. Settings has the answer after that.
+/// anything is fetched.
 struct CloudQuestion: View {
     let model: LibraryModel
     /// The film or episode whose preview it would be.
@@ -509,41 +550,32 @@ struct CloudQuestion: View {
 
     var body: some View {
         if model.previews.asksAboutCloud(entry) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 18) { symbol; words.frame(minWidth: 330, maxWidth: 520, alignment: .leading); buttons }
-                HStack(alignment: .top, spacing: 18) { symbol; VStack(alignment: .leading, spacing: 14) { words; buttons } }
-            }
-            .padding(.leading, 20).padding(.trailing, 16).padding(.vertical, 15)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.white.opacity(0.07)))
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.1)))
-            .padding(.horizontal, ShelfSize.margin)
-            .transition(.opacity)
+            QuestionCard(name: "previews", symbol: "play.rectangle.on.rectangle", title: "Show previews of films in the cloud?",
+                         text: "Tunnel would fetch small pieces of a film from \(entry.drive) when you stop at it, usually less than 100 MB. You can change this in Settings.",
+                         yes: "Show Previews") { model.previews.answerAboutCloud($0, for: entry) }
         }
     }
-
-    private var symbol: some View { Image(systemName: "play.rectangle.on.rectangle").font(.system(size: 22)).foregroundStyle(Color.lamp).accessibilityHidden(true) }
-
-    private var words: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text("Show previews of films in the cloud?").font(.headline)
-            Text("Tunnel would fetch small pieces of a film from \(entry.drive) when you stop at it, usually less than 100 MB. You can change this in Settings.")
-                .font(.callout).foregroundStyle(.white.opacity(0.72)).fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private var buttons: some View {
-        HStack(spacing: 10) {
-            Button("Show Previews") { answer(true) }.buttonStyle(PillButtonStyle(prominent: true, small: true)).ring("previews-yes", in: Capsule())
-            Button("No Thanks") { answer(false) }.buttonStyle(PillButtonStyle(small: true)).ring("previews-no", in: Capsule())
-        }
-        .fixedSize()
-    }
-
-    private func answer(_ yes: Bool) { withAnimation(.easeOut(duration: 0.25)) { model.previews.answerAboutCloud(yes, for: entry) } }
 
     static func stops(_ model: LibraryModel, _ entry: LibraryEntry) -> [Stop] {
-        guard model.previews.asksAboutCloud(entry) else { return [] }
-        return [Stop(id: "previews-yes") { model.previews.answerAboutCloud(true, for: entry) }, Stop(id: "previews-no") { model.previews.answerAboutCloud(false, for: entry) }]
+        model.previews.asksAboutCloud(entry) ? QuestionCard.stops("previews") { model.previews.answerAboutCloud($0, for: entry) } : []
+    }
+}
+
+/// IntroDB's list for the intros Tunnel can't find (D122): asked once, on the page of a show whose episode played
+/// without one, before anything is fetched. One question at a time: the cloud's comes first.
+struct IntroQuestion: View {
+    let show: LibraryEntry
+
+    var body: some View {
+        if IntroList.shared.asks(about: show.imdb) {
+            QuestionCard(name: "intros", symbol: "forward.end", title: "Look for missing intros in a free list?",
+                         text: "Tunnel couldn’t find the intro in an episode you played. IntroDB’s list, made by viewers, may have it. Tunnel fetches all of it, about 2 MB a week, so nobody learns what you watch. You can change this in Settings.",
+                         yes: "Use the List") { IntroList.shared.use($0) }
+        }
+    }
+
+    static func stops(_ show: LibraryEntry) -> [Stop] {
+        IntroList.shared.asks(about: show.imdb) ? QuestionCard.stops("intros") { IntroList.shared.use($0) } : []
     }
 }
 

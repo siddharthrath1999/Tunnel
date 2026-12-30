@@ -120,6 +120,17 @@ enum SettingsTest {
         check(!prefs.playNextEpisode && !says("Count down for"), "and folds away without it")
         prefs.playNextEpisode = true
 
+        // IntroDB's list, with a stand-in that can't be reached.
+        IntroList.standIn = { _ in throw IntroList.Problem.unreachable }
+        await pause(0.6) // (the countdown above it unfolds)
+        await click("Find missing intros with IntroDB")
+        await pause(0.4)
+        check(prefs.introList == true && says("IntroDB’s list") && says(IntroList.credit), "IntroDB's list can be switched on, and says whose it is")
+        check(says("Couldn’t be fetched") && says("Needs posters and details online"), "that it couldn't be fetched, and what it needs")
+        await NetworkTest.photograph(window, "introdb")
+        await click("Find missing intros with IntroDB")
+        check(prefs.introList == false && !says(IntroList.credit), "and off, with what belongs to it")
+
         await open(.privacy)
         check(says("What goes online") && says("Off"), "Privacy says what goes online, and whether it's on")
         if let link = things().first(where: { $0.label.hasPrefix("Previews of films in the cloud") && $0.role == "AXButton" }) {

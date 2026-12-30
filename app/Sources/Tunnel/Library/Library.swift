@@ -935,6 +935,8 @@ struct LibraryEntry: Identifiable, Equatable, Sendable {
     var tmdbID: Int? = nil
     /// TMDB says a scene comes during or after the film's credits.
     var sceneAfterCredits = false
+    /// IMDb's number for the film or the show, which IntroDB's list goes by.
+    var imdb: String?
     /// Its details came from TMDB before Tunnel asked it for all it does now (TMDB.asks).
     var asksForMore = false
     /// Older rules found its details, under another title or year than its own: it's looked for once more.
@@ -1060,6 +1062,8 @@ extension Library {
             let tmdb = entry.match == .none ? nil : fromTMDB[key]
             if entry.match == .automatic { entry.guesses = missed[key] }
             entry.info = Self.info(own, tmdb, pictures: pictures, file: file)
+            if case .chosen = entry.match { entry.imdb = tmdb?.imdb } // (the viewer said which it is)
+            entry.imdb = entry.imdb ?? own.imdb ?? IntroList.number(inPath: path, ofEpisode: episode != nil) ?? tmdb?.imdb
             if let tmdb {
                 // A file's name can't hold every title ("Dune - Part Two"), and may be misspelt or a year off:
                 // the title as it's really written, and its own year.

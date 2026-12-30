@@ -116,6 +116,7 @@ enum TVmaze {
                                    genres: show["genres"] as? [String] ?? [], certification: nil,
                                    posterPath: (image?["original"] as? String) ?? (image?["medium"] as? String),
                                    backdropPath: nil, source: "tvmaze")
+        details.imdb = ((show["externals"] as? [String: Any])?["imdb"] as? String).flatMap { IntroList.isNumber($0) ? $0 : nil }
         if !seasons.isEmpty, let list = try? await get(URL(string: "https://api.tvmaze.com/shows/\(id)/episodes")!) as? [[String: Any]] {
             var names: [String: String] = [:]
             for episode in list {

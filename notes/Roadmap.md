@@ -27,7 +27,7 @@ Tunnel 1.9.1 is out (30 December 2026): what it does, and what's coming. Bugs an
 | The opening card and the pause screen | The age rating and a few facts as a film starts; the story and cast while it's paused (D84, D85) |
 | Search | Titles, stories, genres and people, across the whole library |
 | Resume where you left off | Every film keeps its place, Start Over sits beside every Resume, and your subtitle habit is learned |
-| Skip Intro and Skip Recap | Found by comparing a season's episodes; chapter names help |
+| Skip Intro and Skip Recap | Found by comparing a season's episodes; chapter names help, and IntroDB's list if the viewer wants it |
 | Skip Credits and Up Next | Spots the end credits and counts down to the next episode |
 | Speed, and picture by picture | Half speed to twice as fast with voices at their own pitch; on and back one picture at a time (D60) |
 | Chapters | Gaps on the timeline, names under the pointer, by key and in the menu (D61) |
@@ -65,7 +65,7 @@ Tunnel 1.9.1 is out (30 December 2026): what it does, and what's coming. Bugs an
 14. **1.8.2**: artwork on the cards of films in the cloud (D109). Out (D114).
 15. **1.9**, a fuller library: a calmer sidebar with My List and Genres, wide cards with the title's lettering on Home, more rows (each only once it has enough films), sorting and filters over all films, tags such as Dolby Vision and audio description in plain words, and previews for films in the cloud. Drawn in two looks first (`design/round-5`); the owner chose the framed one with larger cards (D110). Its new Home, opened card and sidebar are built, and so are sorting and filters (D111), My List, Genres and Home's rows (D112), and tags and previews for films in the cloud (D113). Out (D115).
 16. **1.9.1**: Settings made anew, with pages that scroll in a window of any size (D116). Out (D117).
-17. **1.10**, the sound: Dialogue Boost and Night Mode (built after the owner heard samples, D120); Lip Sync, moving the sound earlier or later (built, D121); Skip Intro with IntroDB's help (its times fit a real season: seven of eight intros, all endings); Skip Intro on time on a busy drive ([#15](https://github.com/siddharthrath1999/Tunnel/issues/15)), updates that download at once ([#17](https://github.com/siddharthrath1999/Tunnel/issues/17)), a headphone change without a hiccup ([#6](https://github.com/siddharthrath1999/Tunnel/issues/6)) and checks that run on GitHub ([#10](https://github.com/siddharthrath1999/Tunnel/issues/10)) (D119).
+17. **1.10**, the sound: Dialogue Boost and Night Mode (built after the owner heard samples, D120); Lip Sync, moving the sound earlier or later (built, D121); Skip Intro on time on a busy drive too ([#15](https://github.com/siddharthrath1999/Tunnel/issues/15)), with IntroDB's list for the gaps (both built, D122), updates that download at once ([#17](https://github.com/siddharthrath1999/Tunnel/issues/17)), a headphone change without a hiccup ([#6](https://github.com/siddharthrath1999/Tunnel/issues/6)) and checks that run on GitHub ([#10](https://github.com/siddharthrath1999/Tunnel/issues/10)) (D119).
 18. **After it**: films of one series together, several versions of a film as one title, extras, choosing a poster, and AirPlay to a TV (D119).
 19. **One thorough check** of everything: does it work, look and feel right, run fast and stay safe, with the fixes (D118).
 

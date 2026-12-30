@@ -6,6 +6,7 @@ import SwiftUI
 // MARK: - Playback
 
 struct PlaybackSettings: View {
+    let library: LibraryModel
     @Bindable private var prefs = Preferences.shared
 
     var body: some View {
@@ -33,6 +34,14 @@ struct PlaybackSettings: View {
                         }
                         .labelsHidden().pickerStyle(.segmented)
                     }
+                }
+                SettingsSwitch("Find missing intros with IntroDB", "A free list made by viewers, for episodes whose intro Tunnel can’t find itself. It brings up the Skip button, but never skips by itself.",
+                               on: Binding(get: { prefs.introList ?? false }, set: { IntroList.shared.use($0) }))
+                SettingsUnder(on: prefs.introList == true) {
+                    if !library.tmdbOn {
+                        SettingsRow("Needs posters and details online", "They bring a show’s IMDb number, which the list goes by. They’re off now.") { EmptyView() }
+                    }
+                    SettingsLink(title: "IntroDB’s list", detail: IntroList.credit, state: IntroList.shared.state, outside: true) { NSWorkspace.shared.open(IntroList.website) }
                 }
             }
             SettingsGroup("Sound", note: "While Dialogue Boost or Night Mode is on, Dolby Atmos plays as ordinary surround sound.") {
@@ -463,6 +472,7 @@ struct PrivacySettings: View {
             SettingsGroup("What goes online", note: "Besides these, only links you click and films you open from the web, a server or a cloud. Subtitles are made and translated on this Mac.") {
                 SettingsLink(title: "Posters and details", detail: "Sends a title and its year.", state: word(library.tmdbOn)) { model.page = .details }
                 SettingsLink(title: "More scores", detail: "Sends your MDBList key and numbers for your titles.", state: word(library.tmdbOn && library.scoresKey != nil)) { model.page = .details }
+                SettingsLink(title: "Missing intros", detail: "Fetches IntroDB’s whole list once a week. Nobody is told what you watch.", state: word(prefs.introList == true)) { model.page = .playback }
                 SettingsLink(title: "Updates", detail: "Reads the list of versions on Tunnel’s website.", state: word(Updates.shared.checksAutomatically)) { model.page = .updates }
                 SettingsLink(title: "Previews of films in the cloud", detail: "Fetches small pieces of your own films.", state: word(prefs.previews && prefs.cloudPreviews == true)) { model.page = .posters }
             }

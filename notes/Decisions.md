@@ -2,6 +2,27 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D122 · Skip Intro on time, and IntroDB's list for the gaps
+31 Dec 2026 · App, for 1.10. Issue [#15](https://github.com/siddharthrath1999/Tunnel/issues/15), and what D119 agreed about IntroDB.
+
+**On time**
+
+- **Why it was late:** Tunnel asked macOS to read the other episodes gently, so that the film playing came first. On a drive another app keeps busy, macOS then all but stops that reading: 0.2 MB a second instead of 32.
+- **Now it reads at full speed and gives way by itself,** only while the film playing has less than half of what it usually has ready.
+- **A first answer, then a surer one:** this opening beside its nearest neighbour's gives the button its times; more neighbours confirm them while the film plays.
+
+**IntroDB**
+
+- **Only for what's missing.** The file's chapters come first, then Tunnel's own listening, then the list.
+- **Off until the viewer says yes.** Once an episode has played whose intro nobody could find, its show's page asks, once. The switch is in Settings, under Playback, with IntroDB's credit; Privacy says what goes online.
+- **Nobody learns what's watched:** the whole list comes, about 2 MB, once a week at most, and is looked up on the Mac. Switching it off deletes it.
+- **Not trusted blindly:** what only the list says gets a button. Nothing skips by itself on its word, even with "Skip intros and recaps automatically" on; Up Next shows at its credits, but counts down only at the very end; and no film counts as watched because of it. Times that go past the film's end belong to another cut and aren't used.
+- **It goes by IMDb's numbers,** which come from a match made by hand, an NFO file, a file's or folder's name, or TMDB and TVmaze. So without posters and details online it only helps shows whose files carry the number, and Settings says so.
+
+**Checked:** on a real episode played for the first time, with its chapters ignored so that they could serve as the truth (they say the intro is at 365 to 422 seconds), the button had its times after 14 seconds instead of 47, at 365 to 424. With another program reading from the same drive all the while: after 10 seconds, where the old way had nothing after 230. The film never had to wait. A made-up season of six, on a quiet drive and on a busy one (9 checks each); the list's rules, fetching it from a stand-in that's away, damaged or not the list, the question on a show's page, and the buttons in a playing episode (26 checks, and 28 rules in the player's own check); the switch in Settings (40 with the rest of the window). IntroDB's real list was fetched once and looked through in 0.02 seconds, and IMDb's numbers came from the real TMDB and TVmaze. With these, the player's, the other and the cloud self-tests that run beside somebody using the Mac: all pass.
+
+**Not tried:** one real episode was timed this way, not many shows. Nobody has used the list on a show Tunnel can't find the intro of. Smooth playback off the screen and the checks that need the Mac left alone are for before the release.
+
 ### D121 · Lip Sync: moving the sound a little earlier or later
 31 Dec 2026 · App, for 1.10. For films whose lips and voices don't match, and for speakers that are late.
 

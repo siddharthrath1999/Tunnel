@@ -19,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         WhatsNew.shared.start() // (before the updater, whose first start would look like an older Tunnel's)
         Updates.shared.closeFilms = { [weak self] in self?.closeFilms() ?? true }
         Updates.shared.start() // in-app updates (D46): nothing goes out until the viewer agrees, or asks
+        IntroList.shared.refresh() // IntroDB's list, if the viewer uses it and it's a week old
         // The skip length in Settings names the Playback menu's items and the media keys' buttons.
         NotificationCenter.default.addObserver(forName: Preferences.changed, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
@@ -116,6 +117,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let tell: @MainActor (LibraryEntry?) -> Void = { [weak player] entry in
             guard let player else { return }
             player.sceneAfterCredits = entry?.sceneAfterCredits ?? false
+            player.imdb = entry?.imdb ?? IntroList.number(inPath: url.titled.path, ofEpisode: EpisodeNumber.parse(url) != nil)
+            IntroList.shared.refresh() // (a week-old one, if the viewer uses it; the whole list, whatever is playing)
             if let entry {
                 var story = FilmStory(entry)
                 player.story = story

@@ -112,7 +112,7 @@ private struct SettingsView: View {
         } detail: {
             Group {
                 switch model.page {
-                case .playback: PlaybackSettings()
+                case .playback: PlaybackSettings(library: library)
                 case .subtitles: SubtitleSettings(library: library)
                 case .folders: FolderSettings(library: library)
                 case .posters: PosterSettings()

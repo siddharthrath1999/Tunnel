@@ -134,7 +134,9 @@ others() {
     TUNNEL_TEST_SPACE=shelves TUNNEL_DEMO="$PWD/testdata/demo" run 2 shelves 90 library-demo shelves
     TUNNEL_TEST_SPACE=settings TUNNEL_DEMO="$PWD/testdata/demo" run 2 settings 120 library-demo settings
     TUNNEL_TEST_SPACE=layout TUNNEL_DEMO="$PWD/testdata/odd" run 2 layout 260 library-demo layout
-    run 2 matching 900 qa matching "season/Lighthouse S01E02.mkv"
+    TUNNEL_TEST_SPACE=intro-list TUNNEL_NO_CHAPTERS=1 TUNNEL_DEMO="$PWD/testdata/demo" TUNNEL_DEMO_MORE="$PWD/testdata/episodes" run 2 intro-list 100 library-demo intro-list
+    TUNNEL_TEST_SPACE=matching run 2 matching 120 qa matching "season/Lighthouse S01E02.mkv"
+    TUNNEL_TEST_SPACE=matching-busy TUNNEL_BUSY="$PWD/testdata/open-films/Charge (2022).mp4" run 2 matching-busy 120 qa matching "season/Lighthouse S01E02.mkv"
     run 2 subtitles-translate 600 qa subtitles-translate "subs/Quiet Words.mkv" ) &
   ( export TUNNEL_SLOT=2
     # Lip Sync: a clock that ticks, and where each tick ends up as its sound is moved about.

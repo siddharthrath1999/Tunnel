@@ -1,7 +1,8 @@
 // Tunnel's own audio matching (decision D20's third layer, from prototype 7):
 // an episode's intro and credits are the stretches of sound it shares with the
 // other episodes of its season. The engine fingerprints the sound (one value per
-// 50 ms) and finds what the episodes share; nothing leaves the Mac.
+// 50 ms) and finds what the episodes share; nothing leaves the Mac. Which episodes
+// are read when, and how that gives way to the film playing: Listening, below (D122).
 import CryptoKit
 import CTunnel
 import Darwin
@@ -13,15 +14,14 @@ enum IntroFinder {
         var credits: Double?
     }
 
-    /// One episode at a time. Its disk reads are throttled (find), so playback's come first;
-    /// the matching itself runs at utility priority, so it doesn't crawl.
+    /// For looking at a film's last pictures (CreditsFinder), one film at a time.
     static let queue = DispatchQueue(label: "app.tunnel.intro-finder", qos: .utility)
 
     /// Where fingerprints are kept (the tests keep their own).
     static let cacheFolder: URL = {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         let tests = ProcessInfo.processInfo.environment["TUNNEL_SELFTEST"] != nil
-        return caches.appendingPathComponent("app.tunnel.Tunnel/\(tests ? "Fingerprints (tests)" : "Fingerprints")", isDirectory: true)
+        return caches.appendingPathComponent("app.tunnel.Tunnel/\(tests ? "Fingerprints (tests)\(ViewerMemory.testSpace)" : "Fingerprints")", isDirectory: true)
     }()
 
     /// The episode and up to four others from its season in the same folder,
@@ -43,47 +43,25 @@ enum IntroFinder {
         return episodes[lower..<min(episodes.count, lower + 5)].map(\.url)
     }
 
-    /// The episode's intro and credits, or nil when there's nothing to compare
-    /// it with. The first time, it reads part of each episode (the first quarter
-    /// and the last fifth, each at most ten minutes); their fingerprints are kept,
-    /// so the next episode of the season reads only itself. Call it on `queue`:
-    /// its disk reads give way to playback's.
-    static func find(for url: URL) -> Found? {
-        let season = season(around: url)
-        guard season.count > 1 else { return nil }
-        // Kept per episode and the neighbours it was compared with: opening it again is instant.
-        let resultKey = key(for: ([url] + season).map { identity(of: $0).text }.joined(separator: "\n")) + ".found"
-        let keptResult = cacheFolder.appendingPathComponent(resultKey)
-        if let data = try? Data(contentsOf: keptResult), let found = try? PropertyListDecoder().decode(Found.self, from: data) {
-            return found
-        }
-        // From here on films are read, which gives way to everyone else's reading. (What's kept is a few small
-        // looks: giving way with those too made Skip Intro late on a busy drive, for nothing.)
-        setiopolicy_np(IOPOL_TYPE_DISK, IOPOL_SCOPE_THREAD, IOPOL_THROTTLE)
-        defer { setiopolicy_np(IOPOL_TYPE_DISK, IOPOL_SCOPE_THREAD, IOPOL_DEFAULT) }
-        var openings: [[UInt32]] = [], endings: [[UInt32]] = []
-        var openingStarts: [Double] = [], endingStarts: [Double] = []
-        var me: Int?
-        for episode in season {
-            guard let prints = prints(for: episode) else { continue } // no sound, or unreadable: compare the rest
-            if same(episode, url) { me = openings.count }
-            openings.append(prints.opening)
-            endings.append(prints.ending)
-            openingStarts.append(prints.openingStart)
-            endingStarts.append(prints.endingStart)
-        }
-        guard let me, openings.count > 1 else { return nil }
-        let intro = shared(openings, shortest: 15, longest: 150)[me]
-        let credits = shared(endings, shortest: 15, longest: 300)[me]
-        let found = Found(intro: intro.map { ($0.lowerBound + openingStarts[me])...($0.upperBound + openingStarts[me]) },
-                          credits: credits.map { $0.lowerBound + endingStarts[me] })
-        keep(found, at: keptResult)
-        return found
+    /// The kept answer for an episode, by its file and the neighbours it was compared with.
+    static func keptAnswer(for url: URL, among season: [URL], kind: String) -> URL {
+        cacheFolder.appendingPathComponent(key(for: ([url] + season).map { identity(of: $0).text }.joined(separator: "\n")) + "." + kind)
+    }
+
+    static func read<T: Decodable>(_ type: T.Type, at file: URL) -> T? {
+        (try? Data(contentsOf: file)).flatMap { try? PropertyListDecoder().decode(type, from: $0) }
     }
 
     // MARK: Fingerprints
 
-    /// One episode's fingerprints: its opening and its ending, each with where it starts.
+    /// The fingerprints of a stretch of an episode, and where it starts.
+    struct Prints: Codable {
+        var start: Double
+        var values: [UInt32]
+        var end: Double { start + Double(values.count) * secondsPerPrint }
+    }
+
+    /// Both of an episode's, as Tunnel kept them before 1.10.
     struct EpisodePrints: Codable {
         var openingStart: Double
         var opening: [UInt32]
@@ -91,16 +69,16 @@ enum IntroFinder {
         var ending: [UInt32]
     }
 
-    private static let secondsPerPrint = 0.05
+    static let secondsPerPrint = 0.05
 
     /// A file as its real path, size and date: a changed file is read again.
-    private static func identity(of url: URL) -> (file: URL, text: String) {
+    static func identity(of url: URL) -> (file: URL, text: String) {
         let file = url.resolvingSymlinksInPath()
         let values = try? file.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
         return (file, "\(file.path)|\(values?.fileSize ?? 0)|\(values?.contentModificationDate?.timeIntervalSince1970 ?? 0)")
     }
 
-    private static func key(for text: String) -> String {
+    static func key(for text: String) -> String {
         SHA256.hash(data: Data(text.utf8)).prefix(16).map { String(format: "%02x", $0) }.joined()
     }
 
@@ -117,26 +95,7 @@ enum IntroFinder {
         try? data.write(to: file, options: .atomic)
     }
 
-    static func prints(for url: URL) -> EpisodePrints? {
-        let (file, identity) = identity(of: url)
-        let digest = Array(SHA256.hash(data: Data(identity.utf8)))
-        let kept = cacheFolder.appendingPathComponent(key(for: identity) + ".prints")
-        if let data = try? Data(contentsOf: kept), let prints = try? PropertyListDecoder().decode(EpisodePrints.self, from: data) {
-            return prints
-        }
-        guard let sampler = try? AudioSampler(path: file.path, rate: 8_000), sampler.duration > 60 else { return nil }
-        let duration = sampler.duration
-        // A salt per file (and per part) keeps one file's silences from matching another's.
-        let salt = digest.prefix(4).reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
-        guard let opening = try? sampler.read(from: 0, until: min(duration * 0.25, 600)),
-              let ending = try? sampler.read(from: duration - min(duration * 0.2, 600), until: duration + 1) else { return nil }
-        let prints = EpisodePrints(openingStart: opening.start, opening: fingerprint(opening.samples, salt: salt & ~1),
-                                   endingStart: ending.start, ending: fingerprint(ending.samples, salt: salt | 1))
-        keep(prints, at: kept)
-        return prints
-    }
-
-    private static func fingerprint(_ samples: [Float], salt: UInt32) -> [UInt32] {
+    static func fingerprint(_ samples: [Float], salt: UInt32) -> [UInt32] {
         var prints = [UInt32](repeating: 0, count: samples.count / 400 + 1)
         let count = samples.withUnsafeBufferPointer { s in
             prints.withUnsafeMutableBufferPointer { p in tn_fingerprint(s.baseAddress, s.count, salt, p.baseAddress, p.count) }
@@ -147,7 +106,7 @@ enum IntroFinder {
 
     /// For each episode, the stretch (in seconds from the start of its prints)
     /// it shares with the others, as long as an intro or credits can be.
-    private static func shared(_ prints: [[UInt32]], shortest: Double, longest: Double) -> [ClosedRange<Double>?] {
+    static func shared(_ prints: [[UInt32]], shortest: Double, longest: Double) -> [ClosedRange<Double>?] {
         let copies = prints.map { p -> UnsafeMutablePointer<UInt32> in
             let copy = UnsafeMutablePointer<UInt32>.allocate(capacity: max(1, p.count))
             copy.initialize(from: p, count: p.count)
@@ -161,5 +120,5 @@ enum IntroFinder {
         return found.map { $0.found != 0 ? (Double($0.start) * secondsPerPrint)...(Double($0.start + $0.length) * secondsPerPrint) : nil }
     }
 
-    private static func same(_ a: URL, _ b: URL) -> Bool { a.standardizedFileURL.path == b.standardizedFileURL.path }
+    static func same(_ a: URL, _ b: URL) -> Bool { a.standardizedFileURL.path == b.standardizedFileURL.path }
 }

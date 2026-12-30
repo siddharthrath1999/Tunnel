@@ -13,6 +13,7 @@ Thank you for your interest. Tunnel is in beta, and the most useful help right n
 ## Style
 
 - Rust: `cargo fmt` and `cargo clippy` clean.
+- GitHub checks every pull request that touches the code (`.github/workflows/checks.yml`): the style, the licences (`scripts/check-licences.sh`), the engine's tests, and that the app builds.
 - Swift: follow the Swift API Design Guidelines.
 - Keep the Rust engine free of platform UI code; Apple-specific rendering lives in the Swift layer (see [docs/architecture.md](docs/architecture.md)).
 

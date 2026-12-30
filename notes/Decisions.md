@@ -2,6 +2,18 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D123 · The last pieces of 1.10
+31 Dec 2026 · App, for 1.10. Issues [#17](https://github.com/siddharthrath1999/Tunnel/issues/17), [#6](https://github.com/siddharthrath1999/Tunnel/issues/6) and [#10](https://github.com/siddharthrath1999/Tunnel/issues/10), and a wrong word in the panel.
+
+- **An update downloads the moment you say yes.** It could take until the next day, for two reasons: Tunnel was still reading the list of versions when the yes came, or it had just found a new version and the updater was waiting for a window nobody had opened. Now a look that only mentions a version ends at once, and a yes always leads to a new look that downloads.
+- **Other headphones: only the sound starts again.** Before, the whole film stopped and started. With the way of feeding macOS 26 has, Tunnel didn't notice at all, and the sound was missing until macOS had used up what it had thrown away. The film's own sound, Dolby Atmos too, goes on untouched.
+- **7.1 films say 7.1.** Dolby Digital Plus describes its extra speakers in the sound itself, not at the head of the file, so the panel said "4 channels". Tunnel now reads the first piece of such a track as the film opens. A track you picked earlier is still found.
+- **GitHub checks every change to the code:** how it's written, the licences of everything Tunnel is built from, the engine's own tests, and that the app builds. It's free for public projects. Films aren't in the project, so everything that needs one is still checked on the Mac.
+
+**Checked:** a yes in every state Tunnel can be in, against a pretend list on this Mac, one of them slow on purpose (22 checks in five copies at once). A playing film whose sound macOS lets go of, with Night Mode on too, and which goes to other speakers and back: the film kept its speed and its 24 pictures a second, by both ways of feeding Apple. The engine's tests, with 7.1 and 5.1 samples in MKV and MP4.
+
+**Not tried:** real headphones put on and taken off; the other speakers were a pretend device made for the check. A yes with the real list, which only a real release can show.
+
 ### D122 · Skip Intro on time, and IntroDB's list for the gaps
 31 Dec 2026 · App, for 1.10. Issue [#15](https://github.com/siddharthrath1999/Tunnel/issues/15), and what D119 agreed about IntroDB.
 

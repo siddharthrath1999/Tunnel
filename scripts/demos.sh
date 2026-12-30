@@ -1,5 +1,5 @@
 # The demos themselves, for scripts/make-demos.sh: what each shows, where the camera goes and what the pointer does.
-DEMOS="skip said pause credits next first chapters chapters_phone make library library_phone sync speed library_home library_lists library_mine"
+DEMOS="skip said pause credits next first chapters chapters_phone make library library_phone sound lips sync speed library_home library_lists library_mine"
 GUIDES="folder external_drive google_drive dropbox onedrive icloud_drive box proton_drive nas server web_link names shelf"
 
 # ---------- The moments of an evening: small on the page, so the camera goes close ----------
@@ -74,8 +74,8 @@ chapters_phone() {
 make() {
   demo $HOMEPAGE/make 1600 900 26 0 7 yes '{ "size": 0.78, "frames": "@/make", "fps": 30, "length": 10.2,
     "camera": [[0.7, 640, 360, 1.0], [2.6, 930, 470, 1.62], [4.9, 930, 470, 1.62], [6.6, 640, 400, 1.2], [8.4, 640, 400, 1.2], [9.8, 640, 360, 1.0]],
-    "focus": [[1.9, 5.9, 704, 262, 566, 356, 22, 0.36]],
-    "pointer": [[0.9, 830, 450], [1.85, 1017, 659], [2.2, 1017, 659], [2.8, 1150, 556], [5.3, 1150, 556], [6.2, 944, 490]], "clicks": [1.97, 2.97] }'
+    "focus": [[1.9, 5.9, 704, 278, 566, 340, 22, 0.36]],
+    "pointer": [[0.9, 830, 450], [1.85, 1017, 659], [2.2, 1017, 659], [2.8, 1124, 503], [5.3, 1124, 503], [6.2, 944, 490]], "clicks": [1.97, 2.97] }'
 }
 
 # The library: posters open under the pointer, and one opens its page. (Its own window, recorded by
@@ -117,12 +117,26 @@ library_mine() {
     \"pointer\": [[0.3, 820, 560], [1.6, 612, 422], [2.4, 612, 422], [3.25, 80, 243], [4.0, 80, 243], [5.2, 385, 184], [6.4, 385, 184], [7.55, 80, 210], [8.5, 80, 210], [10.4, 820, 560]], \"clicks\": [1.69, 3.31, 5.32, 7.66] }" build/demos/window/story-mine.mp4
 }
 
+# 1.10: Dialogue Boost, Medium and then High, and Night Mode; and the sound a little later with Lip Sync.
+sound() {
+  demo site/assets/player/sound 1600 900 26 0 6.7 yes '{ "size": 0.78, "frames": "@/sound", "fps": 30, "length": 10.2,
+    "camera": [[0.7, 640, 360, 1.0], [2.6, 930, 450, 1.66], [7.1, 930, 450, 1.66], [8.8, 640, 360, 1.0]],
+    "focus": [[1.9, 7.6, 704, 278, 566, 340, 22, 0.36]],
+    "pointer": [[0.9, 830, 450], [1.85, 1017, 659], [2.2, 1017, 659], [3.2, 862, 438], [3.7, 862, 438], [4.4, 926, 438], [4.9, 926, 438], [5.7, 942, 482], [6.9, 942, 482], [7.9, 800, 400]], "clicks": [1.97, 3.47, 4.67, 5.97] }'
+}
+lips() {
+  demo site/assets/player/lips 1600 900 26 0 5.8 yes '{ "size": 0.78, "frames": "@/lips", "fps": 30, "length": 10.2,
+    "camera": [[0.7, 640, 360, 1.0], [2.6, 930, 450, 1.66], [7.1, 930, 450, 1.66], [8.8, 640, 360, 1.0]],
+    "focus": [[1.9, 7.6, 704, 278, 566, 340, 22, 0.36]],
+    "pointer": [[0.9, 830, 450], [1.85, 1017, 659], [2.2, 1017, 659], [3.2, 937, 550], [6.6, 937, 550], [7.7, 800, 420]], "clicks": [1.97, 3.47, 4.07, 4.67] }'
+}
+
 # Sync to the Speech: subtitles that come too early, back in step.
 sync() {
   demo site/assets/player/sync 1600 900 26 0 7 yes '{ "size": 0.78, "frames": "@/sync", "fps": 30, "length": 10.2,
     "camera": [[0.7, 640, 360, 1.0], [2.6, 930, 470, 1.62], [4.6, 930, 470, 1.62], [6.3, 640, 400, 1.2], [8.4, 640, 400, 1.2], [9.8, 640, 360, 1.0]],
-    "focus": [[1.9, 5.5, 704, 262, 566, 356, 22, 0.36]],
-    "pointer": [[0.9, 830, 450], [1.85, 1017, 659], [2.2, 1017, 659], [2.8, 1140, 526], [4.8, 1140, 526], [5.7, 944, 460]], "clicks": [1.97, 2.97] }'
+    "focus": [[1.9, 5.5, 704, 278, 566, 340, 22, 0.36]],
+    "pointer": [[0.9, 830, 450], [1.85, 1017, 659], [2.2, 1017, 659], [2.8, 1112, 473], [4.8, 1112, 473], [5.7, 944, 460]], "clicks": [1.97, 2.97] }'
 }
 
 # The row of speeds: one and a half, and the film runs faster.

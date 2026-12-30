@@ -14,7 +14,7 @@ WORK="$(mktemp -d)"; trap 'rm -rf "${WORK:?}"' EXIT
 ff() { /opt/homebrew/bin/ffmpeg -nostdin -hide_banner -loglevel error -y "$@"; }
 ONLY=" $* "; want() { [ "$ONLY" = "  " ] || [[ "$ONLY" == *" $1 "* ]]; }
 mkdir -p "$OUT"
-ditto build/Tunnel.app "$WORK/Tunnel.app"
+ditto "${TUNNEL_APP:-build/Tunnel.app}" "$WORK/Tunnel.app"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier app.tunnel.Tunnel.demo" "$WORK/Tunnel.app/Contents/Info.plist"
 codesign --force --deep --options runtime --entitlements app/Tunnel.entitlements --sign - "$WORK/Tunnel.app" 2>/dev/null
 
@@ -34,6 +34,9 @@ real() { # real <name> <film> <from, s> <length, s> <scene> <height for 1280 wid
   [ -z "${7:-}" ] || ff -ss "$7" -t 8 -i "$film" -an -vf scale=1920:-2:flags=lanczos -q:v 2 -start_number $((length * 24)) "$frames/frame-%04d.jpg"
   app "$name" "$5" "$frames/frame-0000.jpg" "$film" TUNNEL_MOTION_FRAMES="$frames" TUNNEL_MOTION_FPS=24 TUNNEL_MOTION_START="$from" TUNNEL_MOTION_HEIGHT="$6"
 }
+# A copy of a film whose sound says what language it's in, as most films' does.
+spoken() { ff -i "$1" -map 0 -c copy -metadata:s:a:0 language="$2" "$WORK/$(basename "$1")"; echo "$WORK/$(basename "$1")"; }
+DINER="$DEMO/Films/Golden Hour Diner (2023)" MOONS="$DEMO/Films/Paper Moons (2024)"
 SHOW="$DEMO/Shows/The Cartographers" FIRES="$DEMO/Films/Signal Fires (2022)" FERRY="$DEMO/Films/Midnight Ferry (2026)"
 draw() {
   case $1 in
@@ -42,8 +45,10 @@ draw() {
       ff -i "$DEMO/art/The Last Lighthouse (2025)-fanart.jpg" -vf hflip -q:v 2 "$WORK/episode.jpg"
       app skip skip "$SHOW/fanart.jpg" "$episode"; app skip-after skip "$WORK/episode.jpg" "$episode"
       for i in $(seq -f %04.0f 83 209); do mv "$OUT/skip-after/frame-$i.jpg" "$OUT/skip/frame-$i.jpg"; done; rm -rf "${OUT:?}/skip-after" ;;
-    make) app make make "$FIRES/fanart.jpg" "$FIRES/Signal Fires (2022).mkv" ;;
-    sync) app sync sync "$FERRY/fanart.jpg" "$FERRY/Midnight Ferry (2026).mkv" ;;
+    make) app make make "$FIRES/fanart.jpg" "$(spoken "$FIRES/Signal Fires (2022).mkv" spa)" ;;
+    sync) app sync sync "$FERRY/fanart.jpg" "$(spoken "$FERRY/Midnight Ferry (2026).mkv" eng)" ;;
+    sound) app sound sound "$DINER/fanart.jpg" "$(spoken "$DINER/Golden Hour Diner (2023).mkv" eng)" ;;
+    lips) app lips lips "$MOONS/fanart.jpg" "$(spoken "$MOONS/Paper Moons (2024).mkv" eng)" ;;
     first) real first "Spring (2019)" 383 12 film 536 ;;
     chapters) real chapters "Sprite Fright (2021)" 200 12 chapters 536 ;;
     said) real said "Tears of Steel (2012)" 22 15 said 534 ;;
@@ -52,7 +57,7 @@ draw() {
     speed) real speed "Caminandes S01E03 Llamigos" 72 15 speed 720 ;;
   esac
 }
-for name in chapters first said make credits next speed skip sync; do
+for name in chapters first said make credits next speed skip sync sound lips; do
   want "$name" || continue
   draw "$name" &
   slot=$(((slot + 1) % 4))

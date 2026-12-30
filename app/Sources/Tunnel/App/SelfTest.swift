@@ -3382,6 +3382,15 @@ enum SelfTest {
                 b.notice = ramp(t, closing + 0.25, closing + 0.55) * (1 - ramp(t, 8.6, 9))
                 return b
             }
+        case "sound", "lips": // the panel opens and closes; what's chosen in it comes from prepare(_:)
+            length = 10.2
+            beat = { t in
+                var b = Beat(preview: OverlayPreview())
+                if t < 0.5 || t >= 9 { b.preview = nil }
+                b.opacity = ramp(t, 0.5, 0.9) * (1 - ramp(t, 8.6, 9))
+                b.panel = ramp(t, 2.05, 2.25) * (1 - ramp(t, 7.6, 7.9))
+                return b
+            }
         case "film":
             length = Double(frameCount) / fps
             beat = { t in
@@ -3439,6 +3448,11 @@ enum SelfTest {
         // sync itself (making them swaps in a new session, between the two halves of the drawing).
         func prepare(_ t: Double) {
             if scene == "speed" { model.setSpeed(t < 3.55 ? 1 : 1.5) }
+            if scene == "sound" {
+                Preferences.shared.dialogueBoost = t < 3.5 ? .off : t < 4.7 ? .medium : .high
+                Preferences.shared.nightMode = t >= 6
+            }
+            if scene == "lips", model.lipSync.film < Double([3.5, 4.1, 4.7].filter { t >= $0 }.count) * LipSync.step - 0.001 { model.moveSound(later: true) }
             if scene == "said", let start {
                 model.session.setSubtitleFrameSize(width: Int(width * scale), height: Int(height * scale))
                 _ = model.session.subtitleFrame(at: .zero)

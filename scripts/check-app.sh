@@ -7,7 +7,7 @@
 #   scripts/check-app.sh windows   the library, and the player's clicks and hovers again in front, one after another:
 #                                  nothing may cover their windows, so leave the Mac alone for these six minutes
 #   scripts/check-app.sh clicks library ...   only those with one of these words in their name
-#   scripts/check-app.sh windows match ...    the same, in one of the groups
+#   scripts/check-app.sh windows match ...    the same, in one of the groups (or more: player others match ...)
 # `player` and `others` don't get in the way of anybody using the Mac: their windows are all but
 # invisible in the corners, let the mouse through and never take the keyboard (SelfTest.inCorner).
 # The pictures on screen have their own check, scripts/check-formats.sh, and so do the subtitles on
@@ -25,7 +25,10 @@ fi
 groups="player others windows" words=()
 case "${1:-all}" in
   all) ;;
-  player|windows|others) groups=$1 words=("${@:2}") ;;
+  player|windows|others)
+    groups=$1; shift
+    while [[ "${1:-}" =~ ^(player|windows|others)$ ]]; do groups="$groups $1"; shift; done
+    words=("$@") ;;
   *) words=("$@") ;;
 esac
 # The copies run from the startup disk, as in scripts/check-formats.sh, each with an identity of
@@ -43,6 +46,7 @@ run() { # copy, name, seconds at most, mode, probe, film
   local log="$logs/$2.txt" film=() word wanted=0
   for word in ${words[@]+"${words[@]}"}; do [[ "$2" == *"$word"* ]] && wanted=1; done
   (( ${#words[@]} == 0 || wanted )) || return 0
+  touch "$copies/ran"
   [[ -n "${6:-}" ]] && film=("testdata/$6")
   [[ -n "${TUNNEL_SHAPED:-}" ]] && film=(testdata/shaped/*.mka) # (scripts/make-shaped-sound-clips.sh)
   local code=0 passed failed
@@ -157,4 +161,5 @@ others() {
   unset TUNNEL_SLOT
 }
 for group in $groups; do $group; done
+[[ -e "$copies/ran" ]] || { echo "No check has a name like that."; exit 2; }
 [[ ! -e "$copies/failed" ]]

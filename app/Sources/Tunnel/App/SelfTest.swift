@@ -697,8 +697,13 @@ enum SelfTest {
             DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { MainActor.assumeIsolated { step() } }
         }
         let environment = ProcessInfo.processInfo.environment
-        // Only plays, as it does for a viewer, for scripts/compare-vlc.py.
-        if environment["TUNNEL_PROBE"] == "watch" { ownsPointer = false; return }
+        // Only plays, as it does for a viewer, for scripts/compare-vlc.py; TUNNEL_SOUND=shaped has Dialogue Boost
+        // and Night Mode on, to see what they cost.
+        if environment["TUNNEL_PROBE"] == "watch" {
+            ownsPointer = false
+            if environment["TUNNEL_SOUND"] == "shaped" { (Preferences.shared.dialogueBoost, Preferences.shared.nightMode) = (.high, true) }
+            return
+        }
         if environment["TUNNEL_PROBE"] == "clicks" { return probeClicks(player) }
         if environment["TUNNEL_PROBE"] == "titlebar" { return probeTitlebar(player) }
         if environment["TUNNEL_PROBE"] == "loading" { return probeLoading(player) }

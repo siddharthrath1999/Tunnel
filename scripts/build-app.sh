@@ -6,7 +6,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-cargo build --release -p tunnel-capi
+# (Panics name the source they come from: without the folders of the Mac that built it.)
+CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$HOME="$'\x1f'"--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo"$'\x1f'"--remap-path-prefix=$PWD=tunnel" \
+  cargo build --release -p tunnel-capi
 swift build -c release --package-path app
 
 app=build/Tunnel.app
@@ -49,6 +51,7 @@ cargo tree -e normal -p tunnel-capi --prefix none --format "{p}" | grep -v '(' |
   echo "no licence found for $name $version" >&2
   exit 1
 done
+if grep -qaF "$HOME/" "$app/Contents/MacOS/Tunnel"; then echo "the app names this Mac's home folder" >&2; exit 1; fi
 # Signed ad hoc (D31), with macOS's hardened runtime: no code slipped in through DYLD settings,
 # no other app reading Tunnel's memory. app/Tunnel.entitlements says why its one exception is there.
 codesign --force --options runtime --entitlements app/Tunnel.entitlements --sign - "$app" 2>&1 | grep -v "replacing existing signature" || true

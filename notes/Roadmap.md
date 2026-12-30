@@ -1,6 +1,6 @@
 # Roadmap
 
-Tunnel 1.7.1 is out (29 December 2026): what it does, and what's coming. Bugs and requests live in [GitHub Issues](https://github.com/siddharthrath1999/Tunnel/issues).
+Tunnel 1.8.2 is out (30 December 2026): what it does, and what's coming. Bugs and requests live in [GitHub Issues](https://github.com/siddharthrath1999/Tunnel/issues).
 
 ## In Tunnel 1.0
 
@@ -62,8 +62,8 @@ Tunnel 1.7.1 is out (29 December 2026): what it does, and what's coming. Bugs an
 11. **1.8**: "Needs a Look", one list of the titles Tunnel couldn't place, with its best guess; each film's real quality on its page and in the player, and whether the internet is fast enough for it (both built, D102); and a page that lists every cloud service, with how to add the ones that aren't there, OneDrive and Dropbox tried with real accounts (built, D103). Out on 29 December 2026 (D104).
 12. **1.8.1**: a film's quality as one plain line, for cloud films before they're played too, and nothing about the network's speed (D105). Out (D106)
 13. **The website, made new**: what Tunnel does at a glance, seen rather than read, and every place films can come from. Drawn first (`design/round-4`), then built. Live since 29 Dec (D107). Since 30 Dec with films that are ready in time, better demos, real icons and picture guides (D108).
-14. **1.8.2**: artwork on the cards of films in the cloud (D109). Built, not out.
-15. **1.9**, a fuller library: a calmer sidebar with My List and Genres, wide cards with the title's lettering on Home, more rows (each only once it has enough films), sorting and filters over all films, tags such as Dolby Vision and audio description in plain words, and previews for films in the cloud. Drawn in two looks first (`design/round-5`); the owner chose the framed one with larger cards (D110). Its new Home, opened card and sidebar are built, and so are sorting and filters for Films and Shows (D111).
+14. **1.8.2**: artwork on the cards of films in the cloud (D109). Out (D114).
+15. **1.9**, a fuller library: a calmer sidebar with My List and Genres, wide cards with the title's lettering on Home, more rows (each only once it has enough films), sorting and filters over all films, tags such as Dolby Vision and audio description in plain words, and previews for films in the cloud. Drawn in two looks first (`design/round-5`); the owner chose the framed one with larger cards (D110). Its new Home, opened card and sidebar are built, and so are sorting and filters (D111), My List, Genres and Home's rows (D112), and tags and previews for films in the cloud (D113).
 16. **1.10**, the sound: Dialogue Boost and Night Mode, with samples for the owner to hear before they're built.
 
 ## Later in 1.x

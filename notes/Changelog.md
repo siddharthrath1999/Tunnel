@@ -19,7 +19,7 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 - Fixed: a film's details wrapped at half the room they had.
 - Home has more rows once there's enough for them: Because You Watched…, two genres, films with someone you have several of, and Watch It Again.
 
-## Not out yet
+## 1.8.2 · 30 December 2026
 
 - Fixed: cards were blank for films in the cloud or on a server that hadn't been played yet, on Continue Watching and in a show's list of episodes. They show the title's artwork now, and Tunnel still reads none of the film to do it.
 - "Ends at" makes way while Skip Intro or Next Episode stands above it.

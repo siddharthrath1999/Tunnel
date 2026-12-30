@@ -1,0 +1,75 @@
+# Checks every change to Tunnel's code on one of GitHub's Macs: how it's written, the licences of what
+# it's built from, the engine's own tests, and that the app builds. (Films aren't in git, so tests that
+# need one are passed over here; they run on the Mac Tunnel is made on, with scripts/check-app.sh.)
+name: Checks
+
+on:
+  push:
+    branches: [main, "checks/**"]
+    paths: &code
+      - "crates/**"
+      - "app/**"
+      - "Cargo.*"
+      - "scripts/build-*.sh"
+      - "scripts/check-licences.sh"
+      - ".github/workflows/checks.yml"
+  pull_request:
+    paths: *code
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The same tools as on the Mac Tunnel is made on: a newer one brings new opinions.
+  RUSTUP_TOOLCHAIN: "1.99.1"
+  DEVELOPER_DIR: /Applications/Xcode_27.3.app/Contents/Developer
+  LIBCLANG_PATH: /Applications/Xcode_27.3.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib
+  CARGO_TERM_COLOR: always
+
+jobs:
+  checks:
+    name: Engine and app
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Rust
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt --component clippy
+      - name: How the engine is written
+        run: cargo fmt --all --check
+      - name: FFmpeg, dav1d and libass, if they're here from last time
+        id: libraries
+        uses: actions/cache@v6
+        with:
+          path: |
+            third_party/dav1d
+            third_party/ffmpeg
+            third_party/libass
+          key: libraries-${{ runner.arch }}-${{ hashFiles('scripts/build-dav1d.sh', 'scripts/build-ffmpeg.sh', 'scripts/build-libass.sh') }}
+      - name: Build them
+        if: steps.libraries.outputs.cache-hit != 'true'
+        run: |
+          scripts/build-dav1d.sh
+          scripts/build-ffmpeg.sh
+          scripts/build-libass.sh
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: engine-${{ runner.arch }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ hashFiles('Cargo.lock', 'scripts/build-*.sh') }}
+      - name: Licences
+        run: scripts/check-licences.sh
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --release -- -D warnings
+      - name: The engine's tests
+        run: cargo test --workspace --release
+      - name: The app builds
+        run: |
+          cargo build --release -p tunnel-capi
+          swift build -c debug --package-path app

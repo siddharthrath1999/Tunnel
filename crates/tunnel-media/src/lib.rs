@@ -388,6 +388,8 @@ struct Conversion {
     dolby: Option<dovi::Profile7To81>,
     /// AAC with a header on every packet (ADTS), which Apple doesn't want.
     adts: bool,
+    /// Dolby Digital Plus of which no packet has been seen: only they say how many channels it has.
+    unheard: bool,
 }
 
 /// An FFmpeg packet kept for later.
@@ -615,13 +617,14 @@ impl Demuxer {
                 }
                 Codec::H264 => conversion.fields = pictures::FieldOrder::new(&info.extradata),
                 Codec::Aac if missing => conversion.adts = true,
+                Codec::Eac3 => conversion.unheard = true,
                 _ => {}
             }
         }
         if self
             .conversions
             .iter()
-            .any(|c| c.adts || c.pictures.is_some())
+            .any(|c| c.adts || c.unheard || c.pictures.is_some())
         {
             self.read_ahead();
         }
@@ -645,12 +648,17 @@ impl Demuxer {
     fn read_ahead(&mut self) {
         /// Enough pictures to see how far apart they are in display order.
         const PICTURES: usize = 24;
+        /// As far as it's worth looking for a sound's true channels: a track that begins later keeps
+        /// the number FFmpeg gave it. (FFmpeg has read most of this already, to recognise the streams.)
+        const WORTH_HEARING: usize = 8_000_000;
         let mut untimed: Vec<usize> = vec![0; self.streams.len()];
         let mut seen = vec![false; self.streams.len()];
+        let mut bytes = 0;
         while self.replay.len() < MOST_READ_AHEAD {
             let missing = (0..self.streams.len()).any(|i| {
                 let c = &self.conversions[i];
                 c.adts && self.streams[i].extradata.is_empty()
+                    || c.unheard && bytes < WORTH_HEARING
                     || c.pictures.as_ref().is_some_and(|p| p.setup().is_none())
                     || c.pictures.is_some() && (!seen[i] || (1..PICTURES).contains(&untimed[i]))
             });
@@ -663,8 +671,16 @@ impl Demuxer {
             let untimed_here = p.pts == NO_TIMESTAMP;
             // SAFETY: the bytes are read before the packet moves on.
             let data = unsafe { packet_data(p) };
+            bytes += data.len();
             if let Some(conversion) = self.conversions.get_mut(index) {
                 seen[index] = true;
+                if conversion.unheard && !data.is_empty() {
+                    conversion.unheard = false;
+                    if let Some(sound) = eac3::describe(data) {
+                        self.streams[index].channels = sound.channels as i32;
+                        self.streams[index].channel_mask = sound.channel_mask;
+                    }
+                }
                 if let Some(pictures) = &mut conversion.pictures {
                     if pictures.setup().is_none() {
                         pictures.learn(data);
@@ -730,6 +746,12 @@ impl Demuxer {
                 };
             }
         }
+        let seek_stream = self.seek_stream;
+        self.replay.retain(|kept| {
+            // SAFETY: a kept packet is valid until it's dropped.
+            let index = unsafe { (*kept.0).stream_index };
+            index == stream as i32 || index == seek_stream
+        });
     }
 
     /// For a one-track reader (`read_only` first): from now on, `read` hands out only the packets

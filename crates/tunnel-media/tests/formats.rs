@@ -26,9 +26,10 @@ const FILMS: &[(&str, usize, f64)] = &[
     ("Blu-ray LPCM.m2ts", 288, 2.0),
 ];
 
-/// Films whose picture the engine decodes: how many pixels, bits and frames, and how far apart
+/// A film whose picture the engine decodes: how many pixels, bits and frames, and how far apart
 /// its full pictures are.
-const DECODED: &[(&str, (usize, usize), u8, usize, f64)] = &[
+type Decoded = (&'static str, (usize, usize), u8, usize, f64);
+const DECODED: &[Decoded] = &[
     ("VP9 WebM.webm", (640, 360), 8, 288, 6.0),
     ("VP9 in 10 bits.webm", (640, 360), 10, 288, 6.0),
     ("VP8 WebM.webm", (640, 360), 8, 288, 6.0),

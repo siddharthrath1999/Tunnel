@@ -38,6 +38,17 @@ enum Speakers {
         }
     }()
 
+    /// For tests: another pair of speakers, which only this app sees and which plays on the Mac's own.
+    static func madeForTest() -> (uid: String, remove: () -> Void)? {
+        guard let under = current else { return nil }
+        let uid = "app.tunnel.test.\(ProcessInfo.processInfo.processIdentifier)"
+        var made = AudioObjectID(kAudioObjectUnknown)
+        let about: [String: Any] = [kAudioAggregateDeviceUIDKey: uid, kAudioAggregateDeviceNameKey: "Tunnel's test", kAudioAggregateDeviceIsPrivateKey: 1,
+                                    kAudioAggregateDeviceSubDeviceListKey: [[kAudioSubDeviceUIDKey: under]]]
+        guard AudioHardwareCreateAggregateDevice(about as CFDictionary, &made) == noErr else { return nil }
+        return (uid, { AudioHardwareDestroyAggregateDevice(made) })
+    }
+
     private static func ask() {
         let late = device.map(delay(of:)) ?? 0
         lock.withLock { known = late }

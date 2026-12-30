@@ -31,9 +31,15 @@ pub fn set_reader(reader: LinkReader) {
 
 pub(crate) fn is_link(path: &Path) -> bool {
     let bytes = path.as_os_str().as_encoded_bytes();
-    [&b"https://"[..], b"http://", b"sftp://", b"ftp://", b"ftps://"]
-        .iter()
-        .any(|kind| bytes.starts_with(kind))
+    [
+        &b"https://"[..],
+        b"http://",
+        b"sftp://",
+        b"ftp://",
+        b"ftps://",
+    ]
+    .iter()
+    .any(|kind| bytes.starts_with(kind))
 }
 
 /// The name FFmpeg is told: without the server, or whatever follows a question mark, which may be

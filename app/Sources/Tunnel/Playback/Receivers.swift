@@ -25,6 +25,7 @@ final class Receivers {
     /// step would show a wrong picture. So new feeders wait for them to end, and flush once more.
     private var calledOff: (video: Task<Void, Never>?, audio: Task<Void, Never>?)
     private var watchers: [Task<Void, Never>] = []
+    private weak var session: Session?
     private let lock = NSLock()
     private var state = (video: "waiting", audio: "waiting")
     private var problems: [String] = []
@@ -47,6 +48,7 @@ final class Receivers {
     func start(session: Session, run: Int, videoRun: Int) {
         lock.lock()
         defer { lock.unlock() }
+        self.session = session
         callOff()
         feeders = (video.map { feed($0, session: session, run: videoRun, after: calledOff.video) },
                    audio.map { feed($0, session: session, run: run, after: calledOff.audio) })
@@ -186,11 +188,10 @@ final class Receivers {
                             self?.set(video: false, "rendering")
                             session.counted(video: false, run: run)
                         case .enqueuedWithSuggestedFlush(let reasons):
-                            // For example new headphones: the audio already queued was
-                            // rendered for the old output, so start again from here.
+                            // Other speakers, say. (It has taken this piece too, and goes on taking them.)
                             self?.set(video: false, "rendering", problem: "Apple suggests a flush: \(reasons)")
-                            session.restartHere()
-                            return
+                            session.counted(video: false, run: run)
+                            session.refillSound(run: run, isGone: reasons.contains { if case .wasFlushedAutomatically = $0 { true } else { false } })
                         case .cancelledDueToFlush:
                             return
                         case .cancelledDueToError(let error):
@@ -206,6 +207,8 @@ final class Receivers {
             }
         }
     }
+
+    private func askForSound(isGone: Bool) { lock.withLock { session }?.refillSound(isGone: isGone) }
 
     /// Logs what the renderers report on their own (decode failures, an
     /// output change), replacing the old notifications.
@@ -226,8 +229,12 @@ final class Receivers {
             watchers.append(Task.detached { [weak self] in
                 for await event in audio.renderingEventsAfterFinishedEnqueuing {
                     switch event {
-                    case .wasFlushedAutomatically(let time): self?.set(video: false, "rendering", problem: "flushed automatically at \(time.seconds) s")
-                    case .outputConfigurationChanged: self?.set(video: false, "rendering", problem: "output changed")
+                    case .wasFlushedAutomatically(let time):
+                        self?.set(video: false, "rendering", problem: "flushed automatically at \(time.seconds) s")
+                        self?.askForSound(isGone: true)
+                    case .outputConfigurationChanged:
+                        self?.set(video: false, "rendering", problem: "output changed")
+                        self?.askForSound(isGone: false)
                     case .failed(let error): self?.set(video: false, "FAILED", problem: "\(error)")
                     @unknown default: self?.set(video: false, "rendering", problem: "unknown event")
                     }

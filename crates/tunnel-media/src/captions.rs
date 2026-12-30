@@ -796,10 +796,8 @@ fn draw(page: &Page, video: (i32, i32), shape: f64, frame: (u32, u32)) -> Option
         let across = part.width as usize * 4;
         for (row, source) in part.pixels.chunks_exact(across).enumerate() {
             let at = ((shift(part) - y0) as usize + row) * width * 4 + (part.x - x0) as usize * 4;
-            for (out, new) in pixels[at..at + across]
-                .chunks_exact_mut(4)
-                .zip(source.chunks_exact(4))
-            {
+            let (outs, _) = pixels[at..at + across].as_chunks_mut::<4>();
+            for (out, new) in outs.iter_mut().zip(source.as_chunks::<4>().0) {
                 let keep = 255 - u32::from(new[3]);
                 for (o, n) in out.iter_mut().zip(new) {
                     *o = (u32::from(*n) + (u32::from(*o) * keep + 127) / 255).min(255) as u8;

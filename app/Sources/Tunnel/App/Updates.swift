@@ -43,6 +43,10 @@ final class Updates: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate
     private var updater: SPUUpdater { controller.updater }
     private var started = false
     private var install: (() -> Void)?
+    /// A new version a look has just found, when Tunnel doesn't download by itself: the sidebar says so once the look is over.
+    private var mentioned: String?
+    /// The viewer let Tunnel download while a look was under way that wouldn't have: it looks once more after it.
+    private var looksAgain = false
 
     /// A test's own list of versions (an address on this Mac), instead of the website's. Only a
     /// test copy listens: a copy opened the usual way always asks the website.
@@ -83,8 +87,18 @@ final class Updates: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate
         guard yes else { return }
         updater.automaticallyChecksForUpdates = true
         updater.automaticallyDownloadsUpdates = true
-        if !updater.sessionInProgress { updater.checkForUpdatesInBackground() } // look now, not tomorrow
+        lookNow()
     }
+
+    /// Gets what's out now, not tomorrow. (Sparkle settles when a look begins whether it will download, and
+    /// begins no second one meanwhile.)
+    private func lookNow() {
+        guard install == nil else { return }
+        if updater.sessionInProgress { looksAgain = true } else { updater.checkForUpdatesInBackground() }
+    }
+
+    /// For tests: a look is under way.
+    var isLooking: Bool { started && updater.sessionInProgress }
 
     // MARK: What the viewer does
 
@@ -122,6 +136,7 @@ final class Updates: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate
             guard started else { return }
             updater.automaticallyDownloadsUpdates = newValue
             settled()
+            if newValue { lookNow() }
         }
     }
 
@@ -143,6 +158,37 @@ final class Updates: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate
 
     /// Tunnel asks in its own sidebar, not in Sparkle's window.
     nonisolated func updaterShouldPromptForPermissionToCheck(forUpdates updater: SPUUpdater) -> Bool { false }
+
+    /// A look by itself that doesn't download ends as soon as it has found something, and the sidebar says so.
+    /// (Left to go on, Sparkle would wait for the viewer to open its window, for days if need be, and a yes to
+    /// downloading in the meantime would come to nothing.)
+    nonisolated func updater(_ updater: SPUUpdater, shouldProceedWithUpdate updateItem: SUAppcastItem, updateCheck: SPUUpdateCheck) throws {
+        guard updateCheck == .updatesInBackground else { return }
+        let version = updateItem.displayVersionString
+        let goesOn = MainActor.assumeIsolated {
+            if self.updater.automaticallyDownloadsUpdates, !looksAgain { return true }
+            mentioned = version
+            return false
+        }
+        if !goesOn { throw NSError(domain: "app.tunnel.Tunnel", code: 1, userInfo: [NSLocalizedDescriptionKey: "Tunnel \(version) is out"]) }
+    }
+
+    nonisolated func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {
+        MainActor.assumeIsolated {
+            let version = mentioned
+            mentioned = nil
+            if looksAgain {
+                looksAgain = false
+                Task {
+                    // (Sparkle says a look is over a moment before it would begin another.)
+                    for _ in 0..<40 where self.updater.sessionInProgress { try? await Task.sleep(for: .milliseconds(250)) }
+                    lookNow()
+                }
+            } else if let version {
+                news.found = version
+            }
+        }
+    }
 
     /// An update has been downloaded by itself: the sidebar says so, and relaunching installs it.
     nonisolated func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem,

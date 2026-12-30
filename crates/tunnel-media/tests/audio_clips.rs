@@ -202,6 +202,18 @@ fn dolby_digital_plus_headers_give_the_true_layout_and_atmos() {
             "7.1"
         );
         assert!(info.atmos, "Dolby Atmos (joint object coding)");
+        // Known as soon as the file is open, from every kind of file, and no packet is lost by it.
+        for name in ["the_great_wall_7.1.mkv", "the_great_wall_7.1.mp4"] {
+            let mut demuxer = Demuxer::open(&sample(name).expect(name)).expect("open");
+            let sound = demuxer
+                .streams()
+                .iter()
+                .find(|s| s.kind == MediaKind::Audio);
+            let sound = sound.map(|s| (s.channels, s.channel_mask));
+            assert_eq!(sound, Some((8, 0x63F)), "{name}");
+            let first = demuxer.read().expect("read").expect("a packet");
+            assert_eq!(first.pts, 0, "{name} begins with its first packet");
+        }
         // dec3: an AC-3 core (bsid 6), 3/2 + LFE, one dependent substream
         // adding Lrs/Rrs (chan_loc bit 1), then the Atmos flag.
         assert_eq!(info.dec3.len(), 8, "dec3 {:02x?}", info.dec3);
@@ -219,5 +231,11 @@ fn dolby_digital_plus_headers_give_the_true_layout_and_atmos() {
         assert_eq!((info.channels, info.channel_mask), (6, 0x60F), "5.1 (side)");
         assert!(!info.atmos);
         assert_eq!(info.dec3.len(), 5);
+        let demuxer = Demuxer::open(&path).expect("open");
+        let sound = demuxer
+            .streams()
+            .iter()
+            .find(|s| s.kind == MediaKind::Audio);
+        assert_eq!(sound.map(|s| s.channels), Some(6), "as the file has it");
     }
 }

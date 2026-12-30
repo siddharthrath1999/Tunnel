@@ -2,7 +2,8 @@
 // this Mac: Tunnel asks once in its sidebar, downloads a pretend new version by itself, shows
 // "Relaunch to update" there without opening any window, and hands over to it. TUNNEL_UPDATES=look:
 // it only looks, and says in the sidebar that a new version is out. TUNNEL_UPDATES=no: a viewer who
-// said no to looking isn't asked again, and nothing goes out.
+// said no to looking isn't asked again, and nothing goes out. TUNNEL_UPDATES=slow and late: a yes that
+// comes while Tunnel still reads a slow list, or once it has said that a version is out, downloads it at once.
 import AppKit
 
 @MainActor
@@ -12,6 +13,8 @@ enum UpdatesTest {
             switch ProcessInfo.processInfo.environment["TUNNEL_UPDATES"] {
             case "look": await looks()
             case "no": await declined()
+            case "slow": await yes(when: "the list is still being read") { Updates.shared.isLooking }
+            case "late": await yes(when: "a new version has been mentioned") { news.found != nil }
             default: await downloads(controller)
             }
         }
@@ -64,6 +67,16 @@ enum UpdatesTest {
         let window = await wait(8) { !otherWindows().isEmpty }
         SelfTest.check(window, "a click on it opens the window with what's new")
         SelfTest.finish()
+    }
+
+    private static func yes(when moment: String, _ isNow: () -> Bool) async {
+        let came = await wait(30) { isNow() }
+        SelfTest.check(came && news.asking && news.ready == nil, "the question is there while \(moment)")
+        Updates.shared.answer(true)
+        let ready = await wait(40) { news.ready != nil }
+        SelfTest.check(ready && news.ready == "9.9" && news.found == nil, "a yes then downloads it at once: \(news.ready ?? "nothing came")")
+        SelfTest.check(otherWindows().isEmpty, "and no window opens for it \(otherWindows())")
+        SelfTest.finish() // (and the script looks whether it went in)
     }
 
     private static func declined() async {

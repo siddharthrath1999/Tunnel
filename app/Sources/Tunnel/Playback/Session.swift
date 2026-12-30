@@ -515,6 +515,7 @@ final class Session: @unchecked Sendable {
 
     deinit {
         if let failureObserver { NotificationCenter.default.removeObserver(failureObserver) }
+        soundObservers.forEach { NotificationCenter.default.removeObserver($0) }
         if let catchUpReader { tn_demuxer_close(catchUpReader) }
         if let subtitles { tn_subtitles_close(subtitles) }
         if let own = setAside?.track { tn_subtitles_close(own) }
@@ -574,6 +575,7 @@ final class Session: @unchecked Sendable {
     private var failures = 0 // guarded by `seekLock`
     func pictureFailed() { seekLock.lock(); failures += 1; seekLock.unlock() }
     private var failureObserver: NSObjectProtocol?
+    private var soundObservers: [NSObjectProtocol] = []
 
     /// For the self-test: takes the picture away, as when a frame is still on
     /// its way. The next seek brings it back.
@@ -618,6 +620,12 @@ final class Session: @unchecked Sendable {
                 ) { [weak self] note in
                     self?.pictureFailed()
                     self?.queue.async { self?.reportOnce("video decode: \(note.userInfo?.values.first.map { "\($0)" } ?? "failed")") }
+                }
+                for (name, isGone) in [(Notification.Name.AVSampleBufferAudioRendererWasFlushedAutomatically, true),
+                                       (.AVSampleBufferAudioRendererOutputConfigurationDidChange, false)] {
+                    soundObservers.append(NotificationCenter.default.addObserver(forName: name, object: audioRenderer, queue: nil) { [weak self] _ in
+                        self?.refillSound(isGone: isGone)
+                    })
                 }
                 if video != nil { synchronizer.addRenderer(videoRenderer) }
                 if audio != nil { synchronizer.addRenderer(audioRenderer) }
@@ -1181,10 +1189,40 @@ final class Session: @unchecked Sendable {
         }
     }
 
-    /// Starts reading and both renderers again from the current time (after
-    /// Apple asks for a flush, for example when the audio output changes).
+    /// Starts reading and both renderers again from the current time (after Apple asks for a flush).
     func restartHere() {
         queue.async { [self] in reposition(to: currentTime) }
+    }
+
+    /// macOS lets go of the sound it has (`isGone`) when it's to come out of other speakers, and sometimes when
+    /// the speed changes; or it says that the speakers work differently now, and that it would rather be given the
+    /// sound again. It gets it once more from where the film is, and the picture plays on. `run`: the one the
+    /// renderer was being fed for; it has its sound again already if there has been another since.
+    func refillSound(run asked: Int? = nil, isGone: Bool) {
+        queue.async { [self] in
+            // (While another app has the speakers another way, macOS could go on asking.)
+            guard audio != nil, demuxer != nil, asked ?? run == run, handedUntil != nil, isGone || CACurrentMediaTime() > lastRefill + 1 else { return }
+            lastRefill = CACurrentMediaTime()
+            refills += 1
+            takeSoundUp(from: nil)
+        }
+    }
+    private var lastRefill = -CFTimeInterval.infinity
+    /// For tests: how often that was.
+    private(set) var refills = 0
+
+    /// For tests: what macOS has had to say while it was being fed (on macOS 27).
+    var receiverProblems: [String] {
+        if #available(macOS 27, *), let r = receivers as? Receivers { r.report.problems } else { [] }
+    }
+
+    /// For tests: macOS has let go of the sound, and says so.
+    func loseSoundForTest() {
+        queue.async { [self] in
+            if usesReceivers { return refillSound(isGone: true) }
+            audioRenderer.flush()
+            NotificationCenter.default.post(name: .AVSampleBufferAudioRendererWasFlushedAutomatically, object: audioRenderer)
+        }
     }
 
     // MARK: Drives that come and go (prototype 6)
@@ -1932,7 +1970,7 @@ final class Session: @unchecked Sendable {
     }
 
     /// Goes on with the sound as it's wanted now, from `cut` on, the end of what the renderer has (nil: it all
-    /// goes, and starts again where the film is). Runs on `queue`.
+    /// goes, and starts again where the film is: the film's own if that's what it was). Runs on `queue`.
     private func takeSoundUp(from place: CMTime?) {
         let now = pausedAt ?? (landing ? seekTarget : nil) ?? synchronizer.currentTime()
         let cut = place ?? now, own = Self.move(cut, by: -wantedMove) // (the same moment in the file's sound)
@@ -1951,13 +1989,14 @@ final class Session: @unchecked Sendable {
             leaving = old.opening(of: all[first(from: was.seconds - (sound.isOn ? 1 : 0.2))...])
             stage = old
         }
-        let from = first(from: own.seconds - 1)
+        let staysOwn = stage == nil && !wantedSound.isOn && wantedMove == soundMove
+        let from = first(from: own.seconds - (staysOwn ? 0 : 1))
         keptSound = Array(all[..<from])
         shapedSound.removeAll()
         pendingAudio = Array(all[from...])
         // (Somebody who moves the sound does it more than once, and listens in between.)
         let stays = !playsAtmos ? SoundStage.usualStay : soundMove != wantedMove ? min(6, SoundStage.usualStay) : 0
-        stage = SoundStage(wantedSound, before: sound, cut: own, stays: stays, after: stage, from: leaving)
+        stage = staysOwn ? nil : SoundStage(wantedSound, before: sound, cut: own, stays: stays, after: stage, from: leaving)
         (sound, soundMove, changedAt, handedUntil) = (wantedSound, wantedMove, cut, cut)
         soundReport = String(format: "%@ %.2f s, %.2f s ahead", place != nil ? "from" : "anew from", cut.seconds, cut.seconds - now.seconds)
         Trace.note("sound: \(sound.dialogue.rawValue)\(sound.night ? ", night" : "")\(soundMove == 0 ? "" : String(format: ", moved %+.2f s", soundMove)), \(soundReport)")

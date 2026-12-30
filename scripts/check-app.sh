@@ -149,6 +149,8 @@ others() {
     TUNNEL_SHAPED=1 run 3 shaped-formats 150 shaped "" ""
     run 3 shaped 110 qa shaped "open-films/Charge (2022).mp4"
     TUNNEL_FEED=callbacks run 3 shaped-callbacks 90 qa shaped "open-films/Charge (2022).mp4"
+    run 3 speakers 40 qa speakers "open-films/Charge (2022).mp4"
+    TUNNEL_FEED=callbacks run 3 speakers-callbacks 40 qa speakers "open-films/Charge (2022).mp4"
     for film in testdata/sound-*.*; do run 3 "$(basename "$film")" 120 sound "" "$(basename "$film")"; done
     for film in testdata/damaged/*.*; do run 3 "damaged $(basename "$film")" 60 qa damaged-play "damaged/$(basename "$film")"; done ) &
   wait

@@ -356,6 +356,37 @@ enum ShapedSoundTest {
         print("qa: sound: \(trace.summary.text)")
     }
 
+    /// TUNNEL_PROBE=speakers. Other headphones, say: macOS lets go of the sound it has, or asks for it again. The
+    /// film gives it the sound once more from where it is, and neither the picture nor the clock stops for it.
+    @MainActor static func otherSpeakers(_ player: PlayerWindowController) async {
+        let session = player.model.session, trace = SelfTest.trace, renderer = session.audioRenderer
+        func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
+        for _ in 0..<40 where session.currentTime < 1.5 { await wait(0.2) }
+        func goesOn(_ what: String, asked: Int? = nil, _ act: () -> Void) async {
+            let shaped = session.soundIsShaped, before = (trace.summary, session.refills, session.enqueuedVideo), from = (session.currentTime, CACurrentMediaTime())
+            act()
+            await wait(1.6)
+            let seconds = CACurrentMediaTime() - from.1, rate = (session.currentTime - from.0) / seconds
+            let pictures = Double(session.enqueuedVideo - before.2) / seconds, pieces = trace.summary.pieces - before.0.pieces, refills = session.refills - before.1
+            let text = String(format: "asked for again %d times, %d pieces, the film at %.3f×, %.0f pictures a second; %@", refills, pieces, rate, pictures, session.soundReport)
+            SelfTest.check(refills >= 1 && refills <= 3 && pieces > 20 && trace.summary.breaks == before.0.breaks && abs(rate - 1) < 0.03 && pictures < 75
+                           && session.soundReport.hasPrefix("anew") && renderer.status == .rendering && session.soundIsShaped == shaped, "\(what): only the sound is given again (\(text))")
+        }
+        await goesOn("macOS lets go of the sound") { session.loseSoundForTest() }
+        Preferences.shared.nightMode = true
+        await wait(2.5)
+        await goesOn("and with Night Mode on") { session.loseSoundForTest() }
+        Preferences.shared.nightMode = false
+        await wait(2)
+        // Really another device: one of this check's own, that nobody else sees, on top of the Mac's speakers.
+        guard let own = Speakers.madeForTest() else { return print("qa: no other speakers could be made here") }
+        await goesOn("the film goes to other speakers") { renderer.audioOutputDeviceUniqueID = own.uid }
+        let usual = Speakers.current // (Apple doesn't take a nil once it has had a name: it throws)
+        await goesOn("and back") { renderer.audioOutputDeviceUniqueID = usual }
+        own.remove()
+        print("qa: macOS said: \(session.receiverProblems.suffix(6))")
+    }
+
     // MARK: Where they're switched
 
     /// TUNNEL_PROBE=sound-panel, on testdata/app-multi-track.mkv: both, and Lip Sync, in the Audio and Subtitles panel, by

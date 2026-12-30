@@ -733,6 +733,7 @@ enum SelfTest {
         }
         if environment["TUNNEL_PROBE"] == "sound-panel" { return after(1) { Task { await ShapedSoundTest.panel(player); finish() } } }
         if environment["TUNNEL_PROBE"] == "shaped" { return after(1) { Task { await ShapedSoundTest.play(player); finish() } } }
+        if environment["TUNNEL_PROBE"] == "speakers" { return after(1) { Task { await ShapedSoundTest.otherSpeakers(player); finish() } } }
         if environment["TUNNEL_PROBE"] == "steps" { return after(1.5) { probeSteps(player) } }
         if environment["TUNNEL_PROBE"] == "speeds" { return after(1.5) { probeSpeeds(player) } }
         if environment["TUNNEL_PROBE"] == "matching" { return probeMatching(player) }

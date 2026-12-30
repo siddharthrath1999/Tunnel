@@ -44,6 +44,7 @@ struct KeptTrack: Codable, Equatable {
         guard language != nil, !isExtra else { return nil }
         let alike = candidates.filter { !$0.isExtra && $0.isSigns == isSigns }
         return alike.first { $0.sdh == sdh && $0.pictures == pictures && $0.channels == channels }
+            ?? alike.first { $0.sdh == sdh && $0.pictures == pictures && $0.index == index } // (its channels were counted wrong once)
             ?? alike.first { $0.sdh == sdh && $0.pictures == pictures } ?? alike.first { $0.sdh == sdh } ?? alike.first
     }
 }

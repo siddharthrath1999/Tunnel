@@ -17,6 +17,7 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 - Films in Google Drive and Dropbox can have silent previews. Tunnel asks once before it fetches anything for them; in any cloud, a film you've played gets one without fetching.
 - Episodes in the cloud show TMDB's picture of them, if you use TMDB.
 - Fixed: a film's details wrapped at half the room they had.
+- Fixed: a film's or a show's page that was open while its details came didn't show them until it was opened again.
 - Home has more rows once there's enough for them: Because You Watched…, two genres, films with someone you have several of, and Watch It Again.
 
 ## 1.8.2 · 30 December 2026

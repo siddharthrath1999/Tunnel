@@ -123,10 +123,23 @@ enum MatchTest {
             await withCheckedContinuation { done in model.forgetTMDB { done.resume() } }
             await pause(3)
             SelfTest.check(log.paths.count - before == 1, "without the internet Tunnel asks once, then waits (\(log.paths.count - before) questions in 3 s)")
+            (model.section, model.pages) = (.shows, [.show("The Office")])
+            await pause(1)
+            @MainActor func pageSays() async -> [String] { // (SwiftUI only tells once it was asked)
+                _ = MouseTest.things(in: controller.window!)
+                await pause(0.6)
+                return MouseTest.things(in: controller.window!).map(\.label)
+            }
+            let bareWords = await pageSays()
             log.isAway = false
             model.retryOnline()
             await settle()
             SelfTest.check(film("Alien.mkv")?.poster != nil && film("Crash.mkv")?.poster != nil, "Try Again brings everything back at once")
+            let words = await pageSays()
+            func tells(_ words: [String]) -> Bool { words.contains { $0.contains("The story of The Office") } }
+            SelfTest.check(!tells(bareWords) && tells(words),
+                           "a show's page that was open while its details came shows them")
+            (model.section, model.pages) = (.home, [])
 
             // 2. Looking a title up.
             let byName = (try? await TMDB.search(.movie, "crash")) ?? [], byYear = (try? await TMDB.search(.movie, "Crash (1996)")) ?? []

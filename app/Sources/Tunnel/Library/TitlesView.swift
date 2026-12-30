@@ -160,8 +160,8 @@ private struct TitlesBar: View {
         .padding(.horizontal, PosterGrid.margin)
         .padding(.top, 2)
         .padding(.bottom, Self.below)
-        .contentShape(Rectangle()) // (a poster passing under the line isn't clicked through it)
-        .onTapGesture {}
+        // (A poster passing under the line isn't clicked through it. Behind the words, which VoiceOver would else take for one thing.)
+        .background { Color.clear.contentShape(Rectangle()).onTapGesture {}.accessibilityHidden(true) }
     }
 
     private var count: String {

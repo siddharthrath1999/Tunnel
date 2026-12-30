@@ -656,6 +656,16 @@ final class LibraryModel {
         case .folder(let id)? where folder(id) == nil: section = .home
         default: break
         }
+        // The page of something that has left the library closes.
+        let left = pages.filter { page in
+            switch page {
+            case .film(let id): entry(id) != nil
+            case .show(let name): show(named: name) != nil
+            case .person(let id): person(id) != nil
+            case .genre: true
+            }
+        }
+        if left != pages { pages = left }
     }
 
     // MARK: Doing

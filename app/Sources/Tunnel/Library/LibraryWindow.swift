@@ -368,16 +368,25 @@ private struct LibraryDetail: View {
                 }
                 }
             }
-            .navigationDestination(for: LibraryModel.Page.self) { page in
-                switch page {
-                case .show(let name): if let show = model.show(named: name) { ShowView(model: model, show: show) }
-                case .film(let id): if let film = model.entry(id) { FilmView(model: model, entry: film) }
-                case .genre(let name): TitlesView(model: model, list: model.list(ofGenre: name), page: page).id(name)
-                case .person(let id): if let person = model.person(id) { PersonView(model: model, person: person) }
-                }
-            }
+            .navigationDestination(for: LibraryModel.Page.self) { OpenedPage(model: model, page: $0) }
         }
         .background(Color.night)
+    }
+}
+
+/// A page opened on top of a section. It follows the library: details and pictures that arrive while it's open show.
+private struct OpenedPage: View {
+    let model: LibraryModel
+    let page: LibraryModel.Page
+
+    var body: some View {
+        let _ = model.entries // (what the look-ups below go through isn't watched)
+        switch page {
+        case .show(let name): if let show = model.show(named: name) { ShowView(model: model, show: show) }
+        case .film(let id): if let film = model.entry(id) { FilmView(model: model, entry: film) }
+        case .genre(let name): TitlesView(model: model, list: model.list(ofGenre: name), page: page).id(name)
+        case .person(let id): if let person = model.person(id) { PersonView(model: model, person: person) }
+        }
     }
 }
 

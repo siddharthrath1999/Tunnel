@@ -2,7 +2,7 @@
 
 A free, open-source video player for Apple silicon Macs: a great player plus your own library, built from folders on your Mac, external drives and network drives.
 
-**Latest: 1.9 · 30 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.9.0), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
+**Latest: 1.9.1 · 30 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.9.1), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
 
 ## Where we are
 
@@ -105,7 +105,7 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
     - [x] More tags in plain words, and previews for films in the cloud (30 Dec, D113)
     - [x] The last checks (keyboard, smooth playing, the whole player) and 1.9 out (30 Dec, D115)
   - [x] Settings made anew: pages down the side that scroll, in a window of any size (30 Dec, D116)
-  - [ ] That out, as 1.9.1
+  - [x] 1.9.1 out, with that (30 Dec, D117)
   - [ ] 1.10, the sound: clearer dialogue and quieter nights, with samples to listen to first
 
 ## The notes

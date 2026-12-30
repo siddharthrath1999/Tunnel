@@ -2,7 +2,7 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
-## Next (1.9.1)
+## 1.9.1 · 30 December 2026
 
 - Settings is new: its pages are down the side, every page scrolls, and the window takes any size. The foot of a long page was out of reach on a laptop.
 - Every setting says what it does right under its name, and choices that belong to another are set in under it and fold away with it.

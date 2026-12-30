@@ -8,6 +8,22 @@
     <language>en</language>
     <!-- versions -->
     <item>
+      <title>Tunnel 1.9.1</title>
+      <pubDate>Wed, 30 Dec 2026 09:36:09 +0000</pubDate>
+      <sparkle:version>28</sparkle:version>
+      <sparkle:shortVersionString>1.9.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p><b>Tunnel 1.9.1</b>: Settings made anew.</p>
+<ul>
+<li>Every page scrolls and the window takes any size, so nothing is out of reach on a small screen.</li>
+<li>Every setting says what it does right under its name, and choices that belong to another are set in under it.</li>
+<li>Updates, folders, and posters and previews have pages of their own. Privacy lists everything that goes online, and whether it’s on.</li>
+<li>Settings is at the foot of the library’s sidebar too.</li>
+<li>Removing the posters and details from the internet asks first, and they don’t come straight back.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.9.1/Tunnel-1.9.1.dmg" length="11937741" type="application/x-apple-diskimage" sparkle:edSignature="PNjYSN/Ll1wAmrWz/sIr+jI29tPXgVpe1aprI8nvxg4giSJXeAyw/jVnC7zzZOH398IvP7xBpmdAEzoZX0iZCw=="/>
+    </item>
+    <item>
       <title>Tunnel 1.9</title>
       <pubDate>Wed, 30 Dec 2026 07:18:21 +0000</pubDate>
       <sparkle:version>27</sparkle:version>

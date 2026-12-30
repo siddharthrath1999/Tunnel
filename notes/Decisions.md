@@ -2,8 +2,19 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D117 · Tunnel 1.9.1 goes out
+30 Dec 2026 · Release. The owner said "Check, then publish".
+
+- **What's in it:** the new Settings (D116), nothing else.
+
+**Checked on the very build that went out:** the player (270), and with it lists, shelves, posters, previews, subtitles, sound formats, damaged films, every page's layout in four window sizes and the new Settings (37), all in a corner of the screen; then with the screen to itself Settings in front of everything, with real clicks and keys (37), the library by mouse alone (56) and by keyboard (20), matching (57), new films, What's New, clicks in the player and full screen; smooth playback (17 of 17 kinds of film, no picture missing, also after a jump); Tunnel updating itself; and the disk image as downloaded back from GitHub.
+
+**Not run again:** films in the cloud, on servers, on a network drive and from web links, every format's picture and disc subtitles on screen: nothing there changed since 1.9, which came out the same day.
+
+**Not tried:** VoiceOver by ear, and, as before, Box, Proton Drive, a film that's only in iCloud, a real NAS or a server with a password.
+
 ### D116 · Settings made anew
-30 Dec 2026 · App, for the next small version. The owner couldn't reach the foot of the Library page, and the two choices under silent previews didn't look as if they belonged to them: "make the menu options and buttons clear and modern like Claude's desktop app", and find the rest.
+30 Dec 2026 · App, for 1.9.1. The owner couldn't reach the foot of the Library page, and the two choices under silent previews didn't look as if they belonged to them: "make the menu options and buttons clear and modern like Claude's desktop app", and find the rest.
 
 - **What was wrong:** each page had a height worked out in advance, in a window nobody could resize, and Library's was taller than a laptop's screen. Everything else followed from too much on five pages: explanations in long grey blocks far from their switch, updates inside About, posters from the internet inside Privacy, and button names that said little ("Look Through Everything Again", "Back to Standard").
 - **The window** has its pages down the side, like the library's own: Playback and Subtitles; Folders, Posters and Previews, Details and Scores; Updates, Privacy, About. It takes any size from 720 × 420, opens whole on whatever screen there is, and every page scrolls, fading at the foot while there's more. The arrow keys go from page to page, and Escape closes it.
@@ -14,8 +25,6 @@ Settled choices, newest first. Each has a number so it can be referred to; to ch
 - **More scores** says what it needs while posters are off, where it used to vanish.
 
 **Checked** in a corner of the screen, with a new check (`TUNNEL_PROBE=settings`, 37): every page in three sizes, eight folders with long names, the choices by mouse, the questions, the keys. Then the library's layout in three window sizes, its lists and shelves, previews, and the player's way into Subtitles.
-
-**Not yet:** the window in front of others, with real keys and its switches in their colour: with the next release's checks, which need the screen.
 
 ### D115 · Tunnel 1.9 goes out
 30 Dec 2026 · Release. The owner said "Check, then publish".

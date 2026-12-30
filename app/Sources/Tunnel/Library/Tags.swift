@@ -13,10 +13,16 @@ extension LibraryEntry {
     var fewTags: [String] { tags.count > 6 ? tags.filter { $0 != "Commentary" && $0 != facts?.languageTag } : tags }
 
     /// "Director’s cut", "Extended version": which version of a film it is, as people write it after the year in a file's
-    /// name. (Before the year it's the film's title: "Uncut Gems".)
+    /// name, or after its title where its folder has the year. (Before that it's the film's title: "Uncut Gems".)
     var edition: String? {
-        guard episode == nil, let year = path.range(of: #"(?:19|20)\d\d(?!.*/)(?=[^/]*$)"#, options: .regularExpression) else { return nil }
-        let rest = path[year.upperBound...].lowercased().replacingOccurrences(of: "[._]", with: " ", options: .regularExpression).replacingOccurrences(of: "’", with: "'")
+        guard episode == nil else { return nil }
+        func plain(_ text: some StringProtocol) -> String { text.lowercased().replacingOccurrences(of: "[._]", with: " ", options: .regularExpression).replacingOccurrences(of: "’", with: "'") }
+        let rest: String
+        if let year = path.range(of: #"(?:19|20)\d\d(?!.*/)(?=[^/]*$)"#, options: .regularExpression) {
+            rest = plain(path[year.upperBound...])
+        } else if self.year != nil, plain(stem).hasPrefix(plain(lookup.title)) {
+            rest = String(plain(stem).dropFirst(plain(lookup.title).count))
+        } else { return nil }
         return Self.editions.first { rest.range(of: "(?<![a-z])" + $0.words + "(?![a-z])", options: .regularExpression) != nil }?.name
     }
     private static let editions: [(words: String, name: String)] = [

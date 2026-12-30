@@ -14,7 +14,7 @@ struct HomeRow: Identifiable, Equatable {
     let kind: LivePosters.Kind
     var leadsTo: Lead?
 
-    func stop(_ entry: LibraryEntry) -> String { "\(id)-\(entry.id)" }
+    func stop(_ entry: LibraryEntry) -> String { "\(id)-\(entry.titleID)" }
 }
 
 struct HomeView: View {
@@ -75,7 +75,13 @@ struct HomeView: View {
 
 extension LibraryModel {
     /// A film's own page, or for an episode its show's.
-    func page(of entry: LibraryEntry) -> Page { entry.episode == nil ? .film(entry.id) : .show(entry.title) }
+    func page(of entry: LibraryEntry) -> Page {
+        switch entry.extra?.owner {
+        case .film(let id)?: .film(id)
+        case .show(let name)?: .show(name)
+        case nil: entry.episode == nil ? .film(entry.titleID) : .show(entry.title)
+        }
+    }
 
     /// What Home's banner offers: what the viewer was watching if it can play now, else the newest arrival; then
     /// more that's new, first what has a wide picture and hasn't been watched. A show stands there with its next episode.

@@ -154,7 +154,15 @@ enum Episodes {
                   (number.season, number.episode) > (this.season, this.episode) else { return nil }
             return (candidate, number)
         }
-        .min { ($0.1.season, $0.1.episode) < ($1.1.season, $1.1.episode) }?
+        // (Where it's there twice, the one named most like this one: the same picture, from the same people.)
+        .min { ($0.1.season, $0.1.episode, -likeness($0.0, url), $0.0.path) < ($1.1.season, $1.1.episode, -likeness($1.0, url), $1.0.path) }?
         .0
+    }
+
+    /// How many letters two files' names begin and end with together.
+    static func likeness(_ a: URL, _ b: URL) -> Int {
+        let a = Array(a.filmName.lowercased()), b = Array(b.filmName.lowercased())
+        let start = zip(a, b).prefix { $0 == $1 }.count
+        return start + min(zip(a.reversed(), b.reversed()).prefix { $0 == $1 }.count, min(a.count, b.count) - start)
     }
 }

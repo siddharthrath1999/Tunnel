@@ -220,7 +220,7 @@ enum ViewerMemory {
     /// Clears the test store, so every self-test starts from nothing.
     static func resetForTests() {
         guard defaults !== UserDefaults.standard else { return }
-        for key in ["volume", "positions", "watched", "upNextSetAside", "subtitleTimings", "speakerMoves", "tracks", "myList", "openedBefore", "askedAboutUpdates"] + Preferences.keys { defaults.removeObject(forKey: key) }
+        for key in ["volume", "positions", "watched", "upNextSetAside", "subtitleTimings", "speakerMoves", "tracks", "myList", "versions", "versionKinds", "openedBefore", "askedAboutUpdates"] + Preferences.keys { defaults.removeObject(forKey: key) }
         cachedPositions = nil
         cachedWatched = nil
         cachedTracks = nil

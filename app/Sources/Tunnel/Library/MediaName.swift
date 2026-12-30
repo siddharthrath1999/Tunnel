@@ -146,6 +146,8 @@ struct MediaName: Equatable, Sendable {
         matches(showsFolder, folder.deletingLastPathComponent().lastPathComponent)
     }
 
+    static func isSeason(_ folder: String) -> Bool { seasonNumber(folder) != nil }
+
     private static func seasonNumber(_ folder: String) -> Int? {
         groups(seasonFolder, folder).flatMap { Int($0[0] ?? $0[1] ?? "") }
     }

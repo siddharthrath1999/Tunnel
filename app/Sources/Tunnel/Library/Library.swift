@@ -887,7 +887,10 @@ struct LibraryEntry: Identifiable, Equatable, Sendable {
     var title: String
     /// The year for a film; "S1 · E2  Low Tide" for an episode.
     var detail: String?
-    let episode: EpisodeNumber?
+    /// The title it's one of several files of (Versions.swift), and what it is of another film or show (Extras.swift).
+    var group: Int64?
+    var extra: Extra?
+    var episode: EpisodeNumber?
     let duration: Double?
     /// What TMDB says it is, in seconds, for a film whose own file hasn't been read yet (it's in the cloud, say).
     var runtime: Double?
@@ -898,7 +901,7 @@ struct LibraryEntry: Identifiable, Equatable, Sendable {
     /// The file's size when last looked at: with its name, how Tunnel knows where the viewer stopped.
     let size: Int64
     let connected: Bool
-    let missing: Bool
+    var missing: Bool
     /// What kind of place it's in.
     let kind: SourceKind
     /// In a cloud folder and not on this Mac: reading it would bring it down.
@@ -1079,7 +1082,7 @@ extension Library {
             }
             return entry
         }
-        return Self.withoutSamples(entries)
+        return Versions.grouped(Extras.apart(Self.withoutSamples(entries)))
     }
 
     /// Without the "Sample.mkv" that comes beside some films: a minute of the film, not another one.

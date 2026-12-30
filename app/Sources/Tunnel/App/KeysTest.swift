@@ -46,7 +46,7 @@ enum KeysTest {
                 if await show(step, controller) { continue }
                 let parts = step.split(separator: ":", maxSplits: 1).map { $0.replacingOccurrences(of: "_", with: " ") }
                 switch parts[0] {
-                case "film": if let film = model.films.first(where: { $0.title == parts[1] }) { model.pages.append(.film(film.id)) }
+                case "film": if let film = model.films.first(where: { $0.title == parts[1] }) { model.pages.append(.film(film.titleID)) }
                 case "show": model.pages.append(.show(parts[1]))
                 case "back": model.back()
                 case "scroll": scroll(to: Double(parts[1]) ?? 0, in: window)

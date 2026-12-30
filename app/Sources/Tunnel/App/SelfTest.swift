@@ -118,6 +118,7 @@ enum SelfTest {
     /// The rules that need no film: titles, languages, where to carry on.
     private static func rules() {
         IntroListTest.rules()
+        VersionTest.rules()
         // Asking to keep Tunnel up to date (D73): what they said about looking, opened before, asked before, downloads already on.
         for (looks, before, asked, on, wanted) in [(true, false, false, false, true), (nil, false, false, false, false), (nil, true, false, false, true),
                                                    (false, true, false, false, false), (true, true, true, false, false), (true, true, false, true, false)] as [(Bool?, Bool, Bool, Bool, Bool)] {
@@ -1794,6 +1795,7 @@ enum SelfTest {
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "mouse" { MouseTest.run(controller) }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "lists" { after(1) { Task { await ListTest.run(controller) } } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "shelves" { after(1) { Task { await ShelfTest.run(controller) } } }
+            if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "versions" { after(1) { Task { await VersionTest.run(controller) } } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "intro-list" { after(1) { Task { await IntroListTest.run(controller) } } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "settings" { after(1) { Task { await SettingsTest.run(controller) } } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "posters" { after(1) { Task { await PosterTest.run(controller) } } }
@@ -1876,7 +1878,7 @@ enum SelfTest {
             case "add": model.section = .addFilms
             case "service": model.addingService = CloudService.named(parts[1])
             case "search": model.searchText = parts[1]
-            case "film": if let film = model.films.first(where: { $0.title == parts[1] }) { model.section = .films; model.pages = [.film(film.id)] }
+            case "film": if let film = model.films.first(where: { $0.title == parts[1] }) { model.section = .films; model.pages = [.film(film.titleID)] }
             case "show": model.section = .shows; model.pages = [.show(parts[1])]
             case "fix": model.fixing = model.entries.first { $0.title == parts[1] }
             case "away": model.away = model.entries.first { $0.title == parts[1] }.map {

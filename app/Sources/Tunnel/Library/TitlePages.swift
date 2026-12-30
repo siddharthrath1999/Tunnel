@@ -41,7 +41,7 @@ struct TitleArt: View {
         _looked = State(initialValue: entry.info.logo == nil || ready != nil)
     }
 
-    private static func key(_ entry: LibraryEntry) -> String { entry.episode == nil ? "\(entry.id)" : "show-\(entry.title)" }
+    private static func key(_ entry: LibraryEntry) -> String { entry.artKey }
 
     var body: some View {
         Group {
@@ -155,9 +155,9 @@ struct FilmView: View {
     let entry: LibraryEntry
 
     var body: some View {
-        let series = model.series(of: entry)
+        let series = model.series(of: entry), extras = model.extras(of: entry), page = LibraryModel.Page.film(entry.titleID)
         TitlePage(hasStory: entry.plot != nil || entry.info.scores.count > 1) {
-            HeroHeader(model: model, entry: entry, key: "\(entry.id)", source: entry.backdrop, poster: entry.poster) {
+            HeroHeader(model: model, entry: entry, key: entry.artKey, source: entry.backdrop, poster: entry.poster) {
                 TitleArt(model: model, entry: entry)
                 TitleFacts(entry: entry, source: entry.source)
                 TagRow(of: entry)
@@ -174,6 +174,7 @@ struct FilmView: View {
             if let sound = entry.facts?.soundText { Fact("Sound", sound) }
             if let subtitles = entry.facts?.subtitleText { Fact("Subtitles", subtitles) }
         } shelves: {
+            if !extras.isEmpty { ExtrasShelf(model: model, extras: extras) }
             PeopleShelf(model: model, title: "Cast", people: entry.info.cast)
             if !series.isEmpty, let name = entry.info.series { PosterShelf(model: model, title: "More from \(name)", entries: series) }
         } foot: {
@@ -182,10 +183,12 @@ struct FilmView: View {
             if !entry.connected { NotConnected(entry: entry) }
             FixMatchButton(model: model, entry: entry).padding(.top, 6)
         }
+        .versionMenu(model, entry, on: page)
         .toned(model, by: entry)
-        .keyboardPage(model, .film(entry.id)) {
-            [model.buttonStops(entry, withTick: true), CloudQuestion.stops(model, entry), model.personStops(Array(entry.info.directors.prefix(3)), "maker"), model.genreStops(on: entry),
-             model.personStops(entry.info.cast, "cast"), model.posterStops(series)]
+        .keyboardPage(model, page) {
+            if model.menus.opened(on: page) == .version { return model.versionStops() }
+            return [model.buttonStops(entry, withTick: true), CloudQuestion.stops(model, entry), model.personStops(Array(entry.info.directors.prefix(3)), "maker"), model.genreStops(on: entry),
+                    model.extraStops(extras), model.personStops(entry.info.cast, "cast"), model.posterStops(series)]
         }
         .onAppear { model.lookAtFacts(entry) }
     }
@@ -202,7 +205,7 @@ struct ShowView: View {
         let next = model.nextUp(in: show)
         let current = season ?? next?.episode?.season ?? show.seasons.first ?? 1
         let first = show.episodes[0]
-        let episodes = show.episodes.filter { $0.episode?.season == current }
+        let episodes = show.episodes.filter { $0.episode?.season == current }, extras = model.extras(of: first), page = LibraryModel.Page.show(show.name)
         TitlePage(hasStory: first.showPlot != nil || first.info.scores.count > 1) {
             HeroHeader(model: model, entry: first, key: "show-\(show.name)", source: first.showBackdrop, poster: first.showPoster) {
                 TitleArt(model: model, entry: first)
@@ -233,17 +236,20 @@ struct ShowView: View {
                 .animation(.easeOut(duration: 0.2), value: current)
             }
             .padding(.horizontal, ShelfSize.margin)
+            if !extras.isEmpty { ExtrasShelf(model: model, extras: extras) }
             PeopleShelf(model: model, title: "Cast", people: first.info.cast)
         } foot: {
             Text(whereItIs).font(.callout).foregroundStyle(.secondary)
             FixMatchButton(model: model, entry: first).padding(.top, 6)
         }
+        .versionMenu(model, next, on: page)
         .toned(model, by: first)
-        .keyboardPage(model, .show(show.name)) {
+        .keyboardPage(model, page) {
+            if model.menus.opened(on: page) == .version { return model.versionStops() }
             var rows = [next.map { model.buttonStops($0) } ?? [], model.previews.asksAboutCloud(model.previewed(first)) ? CloudQuestion.stops(model, model.previewed(first)) : IntroQuestion.stops(first), model.personStops(Array(first.info.directors.prefix(3)), "maker"), model.genreStops(on: first)]
             if show.seasons.count > 1 { rows.append(show.seasons.map { number in Stop(id: "season-\(number)") { season = number } }) }
             rows += episodes.map { episode in [Stop(id: "episode-\(episode.id)") { model.play(episode) }] }
-            return rows + [model.personStops(first.info.cast, "cast")]
+            return rows + [model.extraStops(extras), model.personStops(first.info.cast, "cast")]
         }
         .onAppear { model.lookAtFacts(next ?? first) }
     }
@@ -352,7 +358,7 @@ struct PersonView: View {
                 LazyVGrid(columns: PosterGrid.columns, alignment: .leading, spacing: 26) {
                     ForEach(person.titles, id: \.entry.id) { title in
                         PosterCard(model: model, entry: title.entry, subtitle: title.role ?? title.entry.year.map(String.init))
-                            .id("poster-\(title.entry.id)")
+                            .id("poster-\(title.entry.titleID)")
                     }
                 }
             }

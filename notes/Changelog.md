@@ -2,6 +2,13 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
+## Next (built, not out yet)
+
+- New: several files of one film are one title, on however many drives. Play starts the one you were watching, else the best picture it can reach. A small menu beside Play has the others, and Tunnel remembers your choice. Episodes too.
+- New: trailers, deleted scenes, interviews and other extras have a row on their film's or show's page, instead of turning up as films.
+- Fixed: an episode that's there twice was offered as its own next episode.
+- Fixed: a folder's `poster.jpg` was left out when two versions of its film lay there.
+
 ## 1.10 · 31 December 2026
 
 - New: Dialogue Boost brings the talk out from under music and effects. Medium holds the rest back while somebody speaks, High more so.

@@ -2,6 +2,21 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D125 · Several files, one title; and what comes with a film
+31 Dec 2026 · App, for the next version. The first of three parts of "film series, versions, extras and posters" (D119). The owner chose, for all three: every film stays on its own in the list and a series gets a page; the films missing from it in one quiet line; Play takes the best version it can reach; and artwork chosen for both the poster and the wide picture.
+
+- **Versions.** Files of one film (the same title and year, or the same film on TMDB) are one card and one page, on however many drives. The same goes for an episode that's there twice, which until now was offered as its own next episode.
+- **Which one plays:** the one you're in the middle of; else the one you chose; else the best picture among those that can play now. If you were in the middle of one whose drive is away, another of the same length carries on from there.
+- **A small menu beside Play** shows them and says what sets each apart ("4K · HDR10", "Extended version · 1080p"), with where it is, its length and its size. It's only there when there's a choice. Right-clicking a film or an episode has it too. Your choice is remembered; in a show, for its other episodes as well.
+- **Watched is watched in all of them,** and removing a film from the library removes all of it.
+- **Extras** are trailers, deleted scenes, interviews and the like. They get a row on their film's or show's page and stay out of Films, Home, search and the questions to TMDB. Tunnel knows them by the folders and endings Plex, Jellyfin and Kodi use, or by plain words in the name of a much smaller file beside its film. One whose film can't be told stays a film of its own: nothing disappears.
+- **What isn't a version:** a film in two parts (CD1 and CD2), two films that share a name without a year, two specials under one number, and a double episode beside its first half.
+- **A folder's own poster.jpg** counts for its film however many versions lie there. It used to count only when the film was alone.
+
+**Checked:** the rules with some fifty made-up files; then, in a made-up library, the menu and the extras by mouse and by keyboard; and every page those touch.
+
+**Not tried:** a real library with several versions of one film.
+
 ### D124 · Tunnel 1.10 goes out
 31 Dec 2026 · Release. The owner said "Yes publish".
 

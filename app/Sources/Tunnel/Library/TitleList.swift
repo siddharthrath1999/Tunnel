@@ -8,9 +8,9 @@ enum TitleFilter: Hashable, CaseIterable {
     case kind, genre, picture, light, sound, help, year, length, place
 }
 
-/// The menus on the line at the top of those pages.
+/// The menus on the line at the top of those pages; and the versions of a film, on its own page (VersionMenu.swift).
 enum ListMenu: String, CaseIterable {
-    case kind, genre, quality, year, length, place, order
+    case kind, genre, quality, year, length, place, order, version
 
     var name: String {
         switch self {
@@ -21,6 +21,7 @@ enum ListMenu: String, CaseIterable {
         case .length: "Length"
         case .place: "Where It Is"
         case .order: "Sort"
+        case .version: "Version"
         }
     }
     var filters: [TitleFilter] {
@@ -31,7 +32,7 @@ enum ListMenu: String, CaseIterable {
         case .year: [.year]
         case .length: [.length]
         case .place: [.place]
-        case .order: []
+        case .order, .version: []
         }
     }
 }
@@ -77,6 +78,8 @@ struct ListedTitle {
     let year: Int?, score: Double?, length: Double?
 
     @MainActor init(film: LibraryEntry) { self.init(film, [film]) }
+    /// With all the film's files, where it has several.
+    @MainActor init(film: LibraryEntry, files: [LibraryEntry]) { self.init(film, files) }
     @MainActor init(show: LibraryShow) { self.init(show.episodes[0], show.episodes) }
 
     @MainActor private init(_ card: LibraryEntry, _ files: [LibraryEntry]) {

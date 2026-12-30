@@ -37,7 +37,9 @@ enum IntroFinder {
                   !CloudFile.isAway(candidate.path) else { return nil } // (listening to it would bring it down)
             return (candidate, number.episode)
         }
-        .sorted { $0.episode < $1.episode }
+        // (One that's there twice counts once, or the two would share their whole sound.)
+        .sorted { ($0.episode, same($0.url, url) ? 0 : 1, -Episodes.likeness($0.url, url), $0.url.path) < ($1.episode, same($1.url, url) ? 0 : 1, -Episodes.likeness($1.url, url), $1.url.path) }
+        .reduce(into: [(url: URL, episode: Int)]()) { if $0.last?.episode != $1.episode { $0.append($1) } }
         guard episodes.count > 1, let index = episodes.firstIndex(where: { same($0.url, url) }) else { return [] }
         let lower = max(0, min(index - 2, episodes.count - 5))
         return episodes[lower..<min(episodes.count, lower + 5)].map(\.url)

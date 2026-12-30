@@ -49,7 +49,7 @@ struct TitlesView: View {
                         NothingLeft(list: list)
                     } else {
                         LazyVGrid(columns: PosterGrid.columns, alignment: .leading, spacing: 26) {
-                            ForEach(list.shown) { entry in PosterCard(model: model, entry: entry, subtitle: line(entry)).id("poster-\(entry.id)") }
+                            ForEach(list.shown) { entry in PosterCard(model: model, entry: entry, subtitle: line(entry)).id("poster-\(entry.titleID)") }
                         }
                     }
                 }
@@ -330,17 +330,13 @@ private struct MenuLayer: View {
     }
 }
 
-private struct MenuPanel: View {
+/// The box every menu here is in: as tall as its lines, or as the room there is under its button.
+struct MenuBox<Lines: View>: View {
     let model: LibraryModel
-    let list: TitleList
-    let menu: ListMenu
-    /// The room there is under its button.
+    let name: String
     let most: CGFloat
+    @ViewBuilder let lines: Lines
     @AccessibilityFocusState private var isHeard: Bool
-
-    static func width(_ menu: ListMenu, _ list: TitleList) -> CGFloat { menu == .order ? 268 : columns(list.choices(in: menu)) == 2 ? 404 : 232 }
-    /// Many are easier to look over side by side.
-    static func columns(_ groups: [[TitleList.Choice]]) -> Int { groups.count == 1 && groups[0].count > 8 ? 2 : 1 }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -355,12 +351,26 @@ private struct MenuPanel: View {
         .overlay { shape.strokeBorder(.white.opacity(0.13), lineWidth: 1).allowsHitTesting(false) }
         .shadow(color: .black.opacity(0.55), radius: 28, y: 16)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(menu.name)
+        .accessibilityLabel(name)
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { model.menus.close() }
         .accessibilityFocused($isHeard)
         .onAppear { isHeard = true }
     }
+}
+
+private struct MenuPanel: View {
+    let model: LibraryModel
+    let list: TitleList
+    let menu: ListMenu
+    /// The room there is under its button.
+    let most: CGFloat
+
+    static func width(_ menu: ListMenu, _ list: TitleList) -> CGFloat { menu == .order ? 268 : columns(list.choices(in: menu)) == 2 ? 404 : 232 }
+    /// Many are easier to look over side by side.
+    static func columns(_ groups: [[TitleList.Choice]]) -> Int { groups.count == 1 && groups[0].count > 8 ? 2 : 1 }
+
+    var body: some View { MenuBox(model: model, name: menu.name, most: most) { lines } }
 
     @ViewBuilder private var lines: some View {
         VStack(spacing: 0) {
@@ -389,11 +399,15 @@ private struct MenuPanel: View {
     }
 }
 
-private struct MenuLine: View {
+struct MenuLine: View {
     let name: String
     /// How many there are, or which way the order goes.
     let more: String
+    /// A second line, for what takes more words.
+    var below: String?
     let isChosen: Bool
+    /// It can be chosen, but not played now.
+    var isFaint = false
     /// Nothing would be left: it's there to be seen, not chosen.
     var isEmpty = false
     let ring: String
@@ -406,13 +420,17 @@ private struct MenuLine: View {
         Button(action: act) {
             HStack(spacing: 9) {
                 Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.lamp).opacity(isChosen ? 1 : 0).frame(width: 15)
-                Text(name).font(.system(size: 14)).lineLimit(1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name).font(.system(size: 14, weight: below == nil ? .regular : .medium)).lineLimit(1).truncationMode(.middle)
+                    if let below { Text(below).font(.system(size: 12.5)).foregroundStyle(.white.opacity(0.6)).lineLimit(1).truncationMode(.middle) }
+                }
+                .opacity(isFaint ? 0.55 : 1)
                 Spacer(minLength: 8)
                 Text(more).font(.system(size: 12.5)).monospacedDigit().foregroundStyle(.white.opacity(0.55)).lineLimit(1)
             }
             .foregroundStyle(.white.opacity(isEmpty ? 0.35 : 0.95))
             .padding(.horizontal, 11)
-            .frame(height: 32)
+            .frame(height: below == nil ? 32 : 50)
             .background(shape.fill(.white.opacity(hovering && !isEmpty ? 0.14 : isChosen ? 0.09 : 0)))
             .contentShape(Rectangle())
         }
@@ -420,7 +438,7 @@ private struct MenuLine: View {
         .disabled(isEmpty)
         .onHover { hovering = $0 }
         .ring(ring, in: shape, gap: 0)
-        .accessibilityLabel("\(name), \(more)")
+        .accessibilityLabel("\(name), \(below ?? more)")
         .accessibilityHint(hint)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
@@ -440,6 +458,7 @@ extension LibraryModel {
 
     /// An open menu's lines: the arrow keys stay in it.
     func menuStops(_ menu: ListMenu, _ list: TitleList) -> [[Stop]] {
+        if menu == .version { return versionStops() }
         if menu == .order { return list.orders.map { order in [Stop(id: "menu-\(order)") { self.sort(list, by: order) }] } }
         let groups = list.choices(in: menu), columns = groups.count == 1 && groups[0].count > 8 ? 2 : 1
         return groups.flatMap { group in

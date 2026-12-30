@@ -299,6 +299,7 @@ extension LibraryModel {
         } else {
             stops.append(Stop(id: "button-play") { self.play(entry) })
         }
+        if versions(of: entry).count > 1 { stops.append(Stop(id: "line-version") { self.open(.version) }) }
         if withTick { stops.append(Stop(id: "button-tick") { self.setWatched([entry], !self.isWatched(entry)) }) }
         stops.append(Stop(id: "button-list") { self.setInMyList(entry, !self.isInMyList(entry)) })
         return stops
@@ -311,7 +312,7 @@ extension LibraryModel {
     }
 
     func posterStops(_ entries: [LibraryEntry]) -> [Stop] {
-        entries.map { entry in Stop(id: "poster-\(entry.id)") { self.open(self.page(of: entry)) } }
+        entries.map { entry in Stop(id: "poster-\(entry.titleID)") { self.open(self.page(of: entry)) } }
     }
 
     func personStops(_ people: [Credit], _ part: String) -> [Stop] {

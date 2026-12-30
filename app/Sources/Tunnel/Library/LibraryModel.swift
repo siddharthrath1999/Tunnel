@@ -154,7 +154,7 @@ final class LibraryModel {
     }
 
     // Worked out once each time the library changes, not each time the window draws.
-    /// Films, by title.
+    /// Films, by title: of several files of one film, the one Play starts (Versions.swift). So it is everywhere below.
     private(set) var films: [LibraryEntry] = []
     /// Shows, by name, each with its episodes in order.
     private(set) var shows: [LibraryShow] = []
@@ -186,6 +186,13 @@ final class LibraryModel {
     private(set) var upNextIDs: Set<Int64> = []
     @ObservationIgnored private var showsByName: [String: LibraryShow] = [:]
     @ObservationIgnored private var entriesByID: [Int64: LibraryEntry] = [:]
+    /// The titles with more than one file, by `titleID`: all of them, the best first, and the one that stands for them.
+    private(set) var versionsByTitle: [Int64: [LibraryEntry]] = [:]
+    private var picks: [Int64: LibraryEntry] = [:] // (pages look at it: they change with it)
+    /// Where a file carries on from another one of the same length, whose drive is away.
+    @ObservationIgnored private var carried: [Int64: (time: Double, duration: Double)] = [:]
+    /// What comes with a film or a show.
+    private(set) var extrasByOwner: [Extra.Owner: [LibraryEntry]] = [:]
     /// Everyone in the library's credits, by `Credit.id`, with their films and shows: made when first asked for.
     @ObservationIgnored private var peopleByID: [String: PersonInLibrary]?
     @ObservationIgnored private var playWhenBack: Int64?
@@ -228,7 +235,14 @@ final class LibraryModel {
     init() {
         box = LibraryBox(path: Self.databaseURL.path)
         PlayerModel.chosenTitle = { [weak self] url in
-            guard let entry = self?.entry(at: url), entry.tmdbID != nil else { return nil }
+            guard let entry = self?.entry(at: url) else { return nil }
+            if let extra = entry.extra { // "The Making of", and whose it is
+                switch extra.owner {
+                case .film(let id): return (entry.title, self?.film(id)?.title)
+                case .show(let name): return (entry.title, name)
+                }
+            }
+            guard entry.tmdbID != nil else { return nil }
             return (entry.title, entry.episode == nil ? entry.year.map(String.init) : nil)
         }
         // A drive coming or going changes what can play; a drive of the library's coming back is
@@ -413,8 +427,17 @@ final class LibraryModel {
     /// Films, shows and Recently Added, worked out again when the library changes.
     private func organise() {
         let byTitle = { (a: LibraryEntry, b: LibraryEntry) in a.title.localizedStandardCompare(b.title) == .orderedAscending }
-        let newFilms = entries.filter { $0.episode == nil }.sorted(by: byTitle)
-        let newShows = Dictionary(grouping: entries.filter { $0.episode != nil }) { $0.title }
+        // Each title once, by the file that stands for it.
+        let versions = Dictionary(grouping: entries.filter { $0.group != nil }, by: \.titleID).mapValues(Versions.ordered)
+        let newVersions = versions != versionsByTitle
+        if newVersions { versionsByTitle = versions }
+        let newPicks = pickVersions()
+        if newPicks != picks { picks = newPicks }
+        let extras = Dictionary(grouping: entries.filter { $0.extra != nil }) { $0.extra!.owner }.mapValues(Self.arranged)
+        if extras != extrasByOwner { extrasByOwner = extras }
+        let own = entries.filter { $0.extra == nil }, cards = own.filter { $0.group == nil || picks[$0.titleID]?.id == $0.id }
+        let newFilms = cards.filter { $0.episode == nil }.sorted(by: byTitle)
+        let newShows = Dictionary(grouping: cards.filter { $0.episode != nil }) { $0.title }
             .map { name, episodes in
                 LibraryShow(name: name, episodes: episodes.sorted { $0.episode!.place < $1.episode!.place })
             }
@@ -422,15 +445,15 @@ final class LibraryModel {
         showsByName = Dictionary(newShows.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
         entriesByID = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         peopleByID = nil
-        var seenShows = Set<String>()
+        var seenShows = Set<String>(), seenFilms = Set<Int64>()
         var recent: [LibraryEntry] = []
-        for entry in entries where recent.count < 18 {
-            if entry.episode == nil { recent.append(entry); continue }
+        for entry in own where recent.count < 18 {
+            if entry.episode == nil { if seenFilms.insert(entry.titleID).inserted { recent.append(shown(entry)) }; continue }
             guard seenShows.insert(entry.title).inserted, let first = showsByName[entry.title]?.episodes.first else { continue }
             recent.append(first)
         }
         let changed = newFilms != films || newShows != shows
-        if newFilms != films { films = newFilms; filmList.take(newFilms.map(ListedTitle.init(film:))) }
+        if newFilms != films || newVersions { films = newFilms; filmList.take(newFilms.map(listed)) }
         if newShows != shows { shows = newShows; showList.take(newShows.map(ListedTitle.init(show:))) }
         if recent != recentlyAdded { recentlyAdded = recent }
         if changed {
@@ -447,11 +470,11 @@ final class LibraryModel {
 
     /// What's on My List and in the library, worked out again when either changes.
     func updateMyList() {
-        let kept = ViewerMemory.myList, finder = kept.isEmpty ? nil : ListedFinder(films: films, shows: shows)
+        let kept = ViewerMemory.myList, finder = kept.isEmpty ? nil : listedFinder
         var seen = Set<Page>(), titles: [ListedTitle] = []
         for item in kept.reversed() {
             guard let entry = finder?.find(item), seen.insert(page(of: entry)).inserted else { continue }
-            var title = entry.episode == nil ? ListedTitle(film: entry) : ListedTitle(show: show(named: entry.title) ?? LibraryShow(name: entry.title, episodes: [entry]))
+            var title = entry.episode == nil ? listed(entry) : ListedTitle(show: show(named: entry.title) ?? LibraryShow(name: entry.title, episodes: [entry]))
             title.added = item.added
             titles.append(title)
         }
@@ -506,6 +529,8 @@ final class LibraryModel {
     /// where the viewer stopped and what they finished: read from what Tunnel kept, by each file's
     /// name and size, without asking any drive.
     private func updateProgress() {
+        // Another file stands for its title now: the viewer began with it, or chose it.
+        if pickVersions().mapValues(\.id) != picks.mapValues(\.id) { return organise() }
         let places = ViewerMemory.places(), ticks = ViewerMemory.watched
         var progress: [Int64: Double] = [:]
         var lastWatched: [Int64: Double] = [:] // when, for Continue Watching's order
@@ -517,6 +542,16 @@ final class LibraryModel {
             progress[entry.id] = place.time / place.duration
             lastWatched[entry.id] = place.saved
         }
+        // A film is watched whichever of its files was, and a place in another from before that is over.
+        var carried: [Int64: (time: Double, duration: Double)] = [:]
+        for (number, files) in versionsByTitle {
+            let done = files.compactMap { finished[$0.id] }.max()
+            if let done { for file in files { finished[file.id] = done; if lastWatched[file.id] ?? .infinity < done { (progress[file.id], lastWatched[file.id]) = (nil, nil) } } }
+            guard let pick = picks[number], let last = files.filter({ progress[$0.id] != nil }).max(by: { lastWatched[$0.id]! < lastWatched[$1.id]! }),
+                  last.id != pick.id, lastWatched[last.id]! > lastWatched[pick.id] ?? 0, Versions.isSameLength(last, pick), let place = places[Self.memoryKey(last)] else { continue }
+            (progress[pick.id], lastWatched[pick.id], carried[pick.id]) = (progress[last.id], lastWatched[last.id], (place.time, place.duration))
+        }
+        self.carried = carried
         // Each show's next episode. It waits in Continue Watching when nothing of the show is under
         // way and the viewer finished an episode since they last set it aside.
         let setAside = ViewerMemory.upNextSetAside
@@ -543,7 +578,7 @@ final class LibraryModel {
                 nextUp[show.name] = (episodes.first { finished[$0.id] == nil } ?? episodes.first)?.id
             }
         }
-        let carryOn = entries.filter { progress[$0.id] != nil || upNext.contains($0.id) }
+        let carryOn = (films + shows.flatMap(\.episodes)).filter { progress[$0.id] != nil || upNext.contains($0.id) }
             .sorted { (lastWatched[$0.id] ?? 0, $1.id) > (lastWatched[$1.id] ?? 0, $0.id) } // most recently watched first
         let watched = Set(finished.keys)
         if progress != progressByID { progressByID = progress }
@@ -565,6 +600,54 @@ final class LibraryModel {
     func show(named name: String) -> LibraryShow? { showsByName[name] ?? shows.first { $0.episodes.contains { $0.lookup.title == name } } }
     func entry(_ id: Int64) -> LibraryEntry? { entriesByID[id] }
 
+    // MARK: Versions and extras
+
+    /// The file that stands for a title, whichever of its files is asked about.
+    func shown(_ entry: LibraryEntry) -> LibraryEntry { picks[entry.titleID] ?? entry }
+    /// The film a page shows.
+    func film(_ id: Int64) -> LibraryEntry? { entriesByID[id].flatMap { $0.extra == nil ? shown($0) : nil } }
+    /// All the files of a title, the best first: mostly one.
+    func versions(of entry: LibraryEntry) -> [LibraryEntry] { versionsByTitle[entry.titleID] ?? [entry] }
+    func listed(_ film: LibraryEntry) -> ListedTitle { ListedTitle(film: film, files: versions(of: film)) }
+    var listedFinder: ListedFinder { ListedFinder(films: films, shows: shows, files: versions(of:)) }
+
+    private func pickVersions() -> [Int64: LibraryEntry] {
+        guard !versionsByTitle.isEmpty else { return [:] }
+        let places = ViewerMemory.places(), ticks = ViewerMemory.watched, liked = ViewerMemory.likedVersions
+        var memory = Versions.Memory(chosen: ViewerMemory.chosenVersions)
+        return versionsByTitle.mapValues { files in
+            (memory.left, memory.finished) = ([:], [:])
+            for file in files {
+                let key = Self.memoryKey(file)
+                (memory.left[file.id], memory.finished[file.id]) = (places[key]?.saved, ticks[key])
+            }
+            memory.liked = files[0].episode == nil ? nil : liked[files[0].lookup.key]
+            return Versions.pick(files, memory)
+        }
+    }
+
+    /// The Version menu: Play starts this one from now on.
+    func choose(version file: LibraryEntry) {
+        ViewerMemory.chooseVersion(file, among: versions(of: file))
+        Trace.note("library: another version of “\(file.title)” chosen")
+        updateProgress()
+        lookAtFacts(file)
+    }
+
+    func extras(of entry: LibraryEntry) -> [LibraryEntry] { extrasByOwner[entry.episode == nil ? .film(entry.titleID) : .show(entry.title)] ?? [] }
+
+    /// By what they are, then by name; one that lies beside two versions of its film once, where it can play.
+    private static func arranged(_ extras: [LibraryEntry]) -> [LibraryEntry] {
+        var seen = Set<String>()
+        return extras.sorted { a, b in
+            if a.extra!.kind != b.extra!.kind { return a.extra!.kind.rawValue < b.extra!.kind.rawValue }
+            let order = a.title.localizedStandardCompare(b.title)
+            return order == .orderedSame ? (a.canPlay ? 0 : 1, a.id) < (b.canPlay ? 0 : 1, b.id) : order == .orderedAscending
+        }.filter { extra in
+            seen.insert("\(extra.extra!.kind)|\(TMDB.normalized(extra.title))|\(extra.duration.map { Int($0 / 4) } ?? 0)").inserted
+        }
+    }
+
     /// How far the viewer got (0 to 1), while it's worth carrying on.
     func progress(_ entry: LibraryEntry) -> Double? { progressByID[entry.id] }
 
@@ -582,7 +665,7 @@ final class LibraryModel {
     /// The other films the viewer has of a film's series, in the order they came out.
     func series(of film: LibraryEntry) -> [LibraryEntry] {
         guard let series = film.info.series.map(TMDB.normalized) else { return [] }
-        return films.filter { $0.id != film.id && $0.lookup.key != film.lookup.key && $0.info.series.map(TMDB.normalized) == series }
+        return films.filter { $0.titleID != film.titleID && $0.lookup.key != film.lookup.key && $0.info.series.map(TMDB.normalized) == series }
             .sorted { ($0.year ?? .max, $0.title) < ($1.year ?? .max, $1.title) }
     }
 
@@ -634,9 +717,12 @@ final class LibraryModel {
 
     /// What a drive's or a folder's page shows: its films by title, then one card for each show.
     func cards(for items: [LibraryEntry]) -> [LibraryEntry] {
-        let films = items.filter { $0.episode == nil }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+        // (Of a film with two files here, the one that stands for it, or the better one.)
+        let own = items.filter { $0.extra == nil }, here = Set(own.map(\.id))
+        let films = own.filter { $0.episode == nil && ($0.group == nil || $0.id == (here.contains(shown($0).id) ? shown($0) : versions(of: $0).first { here.contains($0.id) })?.id) }
+            .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         var seen = Set<String>()
-        let shows = items.filter { $0.episode != nil }
+        let shows = own.filter { $0.episode != nil }
             .sorted { a, b in
                 if a.title != b.title { return a.title.localizedStandardCompare(b.title) == .orderedAscending }
                 return a.episode!.place < b.episode!.place
@@ -649,6 +735,8 @@ final class LibraryModel {
         drives.lazy.flatMap(\.folders).first { $0.id == id }
     }
 
+    @ObservationIgnored private var titlesBefore: [Int64: [Int64]] = [:]
+
     /// The sidebar's drive or folder is gone (the viewer removed it): back to Home.
     private func leaveSectionIfGone() {
         switch section {
@@ -656,16 +744,17 @@ final class LibraryModel {
         case .folder(let id)? where folder(id) == nil: section = .home
         default: break
         }
-        // The page of something that has left the library closes.
-        let left = pages.filter { page in
+        // The page of something that has left the library closes. (A film's stays while another file of it is there.)
+        let left = pages.compactMap { page in
             switch page {
-            case .film(let id): entry(id) != nil
-            case .show(let name): show(named: name) != nil
-            case .person(let id): person(id) != nil
-            case .genre: true
+            case .film(let id): (film(id) ?? titlesBefore[id]?.lazy.compactMap { self.film($0) }.first).map { Page.film($0.titleID) }
+            case .show(let name): show(named: name) == nil ? nil : page
+            case .person(let id): person(id) == nil ? nil : page
+            case .genre: page
             }
         }
         if left != pages { pages = left }
+        titlesBefore = versionsByTitle.mapValues { $0.map(\.id) }
     }
 
     // MARK: Doing
@@ -673,6 +762,7 @@ final class LibraryModel {
     /// Plays a film or episode: `start` says whether it carries on where the viewer stopped (as their
     /// setting says, always for Resume, or never for Start Over).
     func play(_ entry: LibraryEntry, start: PlayStart = .usual) {
+        if start != .beginning, entry.canPlay, let place = carried[entry.id] { ViewerMemory.remember(place.time, duration: place.duration, for: entry.url) }
         // The usual case: its drive is here and the file is where it was. Play at once, without
         // waiting for the library (which may be busy looking through a drive).
         // (A network drive is only asked away from the main thread, as the film opens.)
@@ -1138,8 +1228,10 @@ final class LibraryModel {
     }
 
     /// "Remove from Library" on a film, an episode or a whole show: hidden; Settings can put them back.
+    /// With all its files, and with a film or a whole show what came with it: they'd stay behind as films of their own.
     func hide(_ items: [LibraryEntry], then done: (@MainActor () -> Void)? = nil) {
-        let ids = items.map(\.id)
+        let whole = items.filter { $0.extra == nil && ($0.episode == nil || items.count >= show(named: $0.title)?.episodes.count ?? .max) }
+        let ids = Array(Set((items.flatMap(versions(of:)) + whole.flatMap { entry in entries.filter { $0.extra?.owner == (entry.episode == nil ? .film(entry.titleID) : .show(entry.title)) } }).map(\.id)))
         box.run({ library in for id in ids { try library.hide(id) } }) { [weak self] _ in self?.reload(then: done) }
     }
 
@@ -1161,20 +1253,21 @@ final class LibraryModel {
     /// "Remove from Continue Watching": forgets where the viewer stopped. For an episode, its show's
     /// next episode is set aside too, until the viewer finishes another.
     func forgetPlace(_ entry: LibraryEntry) {
-        ViewerMemory.forgetPlace(name: entry.url.lastPathComponent, size: entry.size)
+        for file in versions(of: entry) { ViewerMemory.forgetPlace(name: file.url.lastPathComponent, size: file.size) }
         if entry.episode != nil { ViewerMemory.setUpNextAside(shows: [entry.title]) }
         updateProgress()
     }
 
     /// "Mark as Watched" and "Mark as Unwatched", for a film, an episode or a whole show.
     func setWatched(_ items: [LibraryEntry], _ watched: Bool) {
-        ViewerMemory.setWatched(watched, keys: items.map(Self.memoryKey))
+        ViewerMemory.setWatched(watched, keys: items.flatMap(versions(of:)).map(Self.memoryKey))
         updateProgress()
     }
 
     /// "3 films and 12 episodes", "1 film", or nothing.
     static func describe(_ items: [LibraryEntry]) -> String {
-        let films = items.filter { $0.episode == nil }.count, episodes = items.count - films
+        let own = items.filter { $0.extra == nil }
+        let films = Set(own.filter { $0.episode == nil }.map(\.titleID)).count, episodes = Set(own.filter { $0.episode != nil }.map(\.titleID)).count
         var parts: [String] = []
         if films > 0 { parts.append(films == 1 ? "1 film" : "\(films) films") }
         if episodes > 0 { parts.append(episodes == 1 ? "1 episode" : "\(episodes) episodes") }

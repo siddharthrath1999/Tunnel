@@ -133,12 +133,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         if opening { player.opening = .waiting(playingSince: nil) }
         guard url.isFileURL || ServerAddress(url) != nil else { return tell(nil) } // (the library doesn't know films from the web)
-        if let library { return tell(library.model.entry(at: url)) }
+        // (A trailer or a deleted scene has no rating or story of its own.)
+        if let library { return tell(library.model.entry(at: url).flatMap { $0.extra == nil ? $0 : nil }) }
         // Opened from Finder: the library isn't open, so its records are read once, beside the film.
         let database = LibraryModel.databaseURL.path
         guard FileManager.default.fileExists(atPath: database) else { return tell(nil) }
         DispatchQueue.global(qos: .userInitiated).async {
-            let entry = LibraryModel.entry(at: url, in: (try? Library(path: database).entries()) ?? [])
+            let entry = LibraryModel.entry(at: url, in: (try? Library(path: database).entries()) ?? []).flatMap { $0.extra == nil ? $0 : nil }
             DispatchQueue.main.async { MainActor.assumeIsolated { tell(entry) } }
         }
     }

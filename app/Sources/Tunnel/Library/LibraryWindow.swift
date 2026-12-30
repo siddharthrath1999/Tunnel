@@ -313,6 +313,7 @@ struct EntryMenu: View {
         let started = model.progress(entry) != nil
         Button(started ? "Resume" : "Play") { model.play(entry, start: started ? .resume : .usual) }
         if started { Button("Start Over") { model.play(entry, start: .beginning) } }
+        VersionSubmenu(model: model, entry: entry)
         Divider()
         if model.isWatched(entry) {
             Button("Mark as Unwatched") { model.setWatched([entry], false) }
@@ -395,7 +396,7 @@ private struct OpenedPage: View {
         let _ = model.entries // (what the look-ups below go through isn't watched)
         switch page {
         case .show(let name): if let show = model.show(named: name) { ShowView(model: model, show: show) }
-        case .film(let id): if let film = model.entry(id) { FilmView(model: model, entry: film) }
+        case .film(let id): if let film = model.film(id) { FilmView(model: model, entry: film) }
         case .genre(let name): TitlesView(model: model, list: model.list(ofGenre: name), page: page).id(name)
         case .person(let id): if let person = model.person(id) { PersonView(model: model, person: person) }
         }
@@ -554,7 +555,7 @@ private struct EntryGrid: View {
                 LazyVGrid(columns: PosterGrid.columns, alignment: .leading, spacing: 26) {
                     ForEach(entries) { entry in
                         PosterCard(model: model, entry: entry, subtitle: entry.episode == nil ? nil : model.show(named: entry.title).map(episodeCount))
-                            .id("poster-\(entry.id)")
+                            .id("poster-\(entry.titleID)")
                     }
                 }
             }
@@ -581,7 +582,7 @@ struct PosterShelf: View {
             Text(title).font(.shelfTitle).padding(.horizontal, ShelfSize.margin)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: ShelfSize.spacing) {
-                    ForEach(entries) { entry in PosterCard(model: model, entry: entry).frame(width: size.card).id("poster-\(entry.id)") }
+                    ForEach(entries) { entry in PosterCard(model: model, entry: entry).frame(width: size.card).id("poster-\(entry.titleID)") }
                 }
                 .scrollTargetLayout()
                 .padding(.vertical, 14) // room for a card's lift and shadow
@@ -617,14 +618,14 @@ struct PosterCard: View {
     /// Which poster the card shows: its key in the caches folder, where it comes from, and both together.
     fileprivate static func wanted(_ entry: LibraryEntry) -> (key: String, source: URL?, id: String) {
         let isShow = entry.episode != nil
-        let key = isShow ? "show-\(entry.title)-poster" : "\(entry.id)-poster"
+        let key = isShow ? "show-\(entry.title)-poster" : "\(entry.titleID)-poster"
         let source = isShow ? entry.showPoster : entry.poster
         return (key, source, key + "|" + (source?.path ?? ""))
     }
 
     var body: some View {
         let isShow = entry.episode != nil
-        NavigationLink(value: isShow ? LibraryModel.Page.show(entry.title) : .film(entry.id)) { card(isShow: isShow) }
+        NavigationLink(value: isShow ? LibraryModel.Page.show(entry.title) : .film(entry.titleID)) { card(isShow: isShow) }
             .buttonStyle(.plain)
             .contextMenu {
                 if isShow, let show = model.show(named: entry.title) { ShowMenu(model: model, show: show) }
@@ -657,9 +658,9 @@ struct PosterCard: View {
                 .overlay(alignment: .topLeading) { SourceBadge(source: model.source(of: entry, isShow: isShow)) }
                 .clipShape(RoundedRectangle(cornerRadius: Self.corner, style: .continuous))
                 .opacity(entry.connected && !entry.missing ? 1 : 0.5)
-                .ring("poster-\(entry.id)", in: RoundedRectangle(cornerRadius: Self.corner + 4, style: .continuous))
+                .ring("poster-\(entry.titleID)", in: RoundedRectangle(cornerRadius: Self.corner + 4, style: .continuous))
                 .lift(hovering, corner: Self.corner)
-                .comesAlive(model, entry, .poster, stop: "poster-\(entry.id)", hovering: hovering)
+                .comesAlive(model, entry, .poster, stop: "poster-\(entry.titleID)", hovering: hovering)
                 .task(id: wanted.id) {
                     guard artFor != wanted.id || art == nil else { return }
                     let image = await model.pictures.art(wanted.key, from: wanted.source, longestSide: 720)
@@ -673,7 +674,7 @@ struct PosterCard: View {
                 Text(subtitle ?? (isShow ? "Show" : posterLine(entry, progress: model.progress(entry)) ?? " ")).font(.callout).foregroundStyle(.secondary).lineLimit(1)
                 if !entry.connected { NotConnected(entry: entry) }
             }
-            .stepsAside(for: entry, .poster, stop: "poster-\(entry.id)", model)
+            .stepsAside(for: entry, .poster, stop: "poster-\(entry.titleID)", model)
         }
         .contentShape(Rectangle())
         .hovers($hovering)
@@ -745,7 +746,7 @@ struct Backdrop: View {
 
     /// For Home: a film's own backdrop, or an episode's show's.
     static func art(for entry: LibraryEntry) -> (key: String, source: URL?) {
-        entry.episode != nil ? ("show-\(entry.title)", entry.showBackdrop) : ("\(entry.id)", entry.backdrop)
+        (entry.artKey, entry.episode != nil ? entry.showBackdrop : entry.backdrop)
     }
 
     init(model: LibraryModel, entry: LibraryEntry, key: String, source: URL?, wide: Bool = false) {
@@ -977,6 +978,7 @@ struct PlayButtons: View {
                 Button { model.play(entry) } label: { Label("Play" + episode, systemImage: "play.fill") }
                     .buttonStyle(PillButtonStyle(prominent: true)).ring("button-play", in: Capsule())
             }
+            if model.versions(of: entry).count > 1 { VersionButton(model: model, entry: entry, short: short) }
             if withTick { WatchedButton(model: model, entry: entry).ring("button-tick", in: Circle()) }
             MyListButton(model: model, entry: entry).ring("button-list", in: Circle())
             if withTimeLeft, let progress, let duration = entry.duration, duration > 0 {

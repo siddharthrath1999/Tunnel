@@ -43,13 +43,15 @@ struct ListedFinder {
     private var files: [String: LibraryEntry] = [:], titles: [String: LibraryEntry] = [:]
     private var shows: [String: LibraryEntry] = [:]
 
-    init(films: [LibraryEntry], shows: [LibraryShow]) {
+    init(films: [LibraryEntry], shows: [LibraryShow], files versions: (LibraryEntry) -> [LibraryEntry] = { [$0] }) {
         for film in films {
-            let keys = Listed.keys(film: film)
-            files[keys[0]] = film
-            // (Of two files of one film, the one that can play.)
-            if let other = titles[keys[1]], other.connected && !other.missing || film.missing { continue }
-            titles[keys[1]] = film
+            // (Any of its files finds it: the one that was there when it was put on the list may not be what plays now.)
+            for keys in versions(film).map(Listed.keys(film:)) {
+                files[keys[0]] = film
+                // (Of two files of one film, the one that can play.)
+                if let other = titles[keys[1]], other.connected && !other.missing || film.missing { continue }
+                titles[keys[1]] = film
+            }
         }
         for show in shows { for key in Listed.keys(show: show) where self.shows[key] == nil { self.shows[key] = show.episodes[0] } }
     }
@@ -68,7 +70,7 @@ extension LibraryModel {
 
     /// The bookmark: puts a title on My List, or takes it off.
     func setInMyList(_ entry: LibraryEntry, _ isIn: Bool) {
-        let its = page(of: entry), finder = ListedFinder(films: films, shows: shows)
+        let its = page(of: entry), finder = listedFinder
         var list = ViewerMemory.myList.filter { item in finder.find(item).map(page(of:)) != its }
         if isIn {
             let keys = entry.episode == nil ? Listed.keys(film: entry) : show(named: entry.title).map(Listed.keys(show:)) ?? []

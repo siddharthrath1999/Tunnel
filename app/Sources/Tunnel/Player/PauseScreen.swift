@@ -35,7 +35,7 @@ struct FilmStory: Equatable {
 
     /// Its pictures, read off the main thread.
     @MainActor mutating func readPictures(of entry: LibraryEntry, from pictures: CardPictures) async {
-        lettering = await pictures.logo(entry.episode == nil ? "\(entry.id)" : "show-\(entry.title)", from: entry.info.logo)
+        lettering = await pictures.logo(entry.artKey, from: entry.info.logo)
         for person in cast { photos[person.id] = await pictures.art("person-" + person.id, from: person.picture, longestSide: 280) }
     }
 }

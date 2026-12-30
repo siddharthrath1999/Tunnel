@@ -65,6 +65,23 @@ struct LocalDetails: Equatable, Sendable {
             return listing
         }
 
+        private var ofOneFilm: [String: Bool] = [:]
+
+        /// Its films are all one film: alone, in several versions, or with its trailer beside it. Then "poster.jpg" is that film's.
+        func holdsOneFilm(_ folder: URL) -> Bool {
+            if let known = ofOneFilm[folder.path] { return known }
+            let films = names(in: folder).values.filter { !$0.hasPrefix(".") && Episodes.videoExtensions.contains(($0 as NSString).pathExtension.lowercased()) }
+            var first: (title: String, year: Int?)?
+            let isOne = films.count == 1 || !films.isEmpty && films.allSatisfy { name in
+                let film = URL(filePath: "/" + folder.lastPathComponent + "/" + name, directoryHint: .notDirectory)
+                guard let own = Extras.ownTitle(of: film) else { return true }
+                defer { first = first ?? own }
+                return !own.title.isEmpty && first.map { $0.title == own.title && ($0.year == nil || own.year == nil || $0.year == own.year) } ?? true
+            }
+            ofOneFilm[folder.path] = isOne
+            return isOne
+        }
+
         /// The file with this name, if the folder has it.
         func file(_ name: String, in folder: URL) -> URL? {
             names(in: folder)[name.lowercased().precomposedStringWithCanonicalMapping].map { folder.appendingPathComponent($0) }
@@ -84,7 +101,7 @@ struct LocalDetails: Equatable, Sendable {
         let base = file.deletingPathExtension().lastPathComponent
         var details = LocalDetails()
         // Folder-wide names (poster.jpg, movie.nfo) belong to a film only when it has the folder to itself.
-        let alone = !isEpisode && videos(among: listings.names(in: folder)) == 1
+        let alone = !isEpisode && listings.holdsOneFilm(folder)
         if isEpisode {
             if let nfo = nfoFile(base + ".nfo", in: folder) {
                 details.episodeTitle = nfo.title
@@ -137,10 +154,6 @@ struct LocalDetails: Equatable, Sendable {
         let name = folder.lastPathComponent.lowercased()
         let isSeason = name.hasPrefix("season") || name == "specials" || name.range(of: #"^s\d{1,2}$"#, options: .regularExpression) != nil
         return isSeason ? folder.deletingLastPathComponent() : folder
-    }
-
-    private static func videos(among names: [String: String]) -> Int {
-        names.values.filter { !$0.hasPrefix(".") && Episodes.videoExtensions.contains(($0 as NSString).pathExtension.lowercased()) }.count
     }
 }
 

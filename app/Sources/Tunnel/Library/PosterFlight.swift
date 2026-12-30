@@ -34,7 +34,7 @@ final class Flights {
     @ObservationIgnored private var cameFrom: [LibraryModel.Page: CGRect] = [:]
     @ObservationIgnored private var count = 0
 
-    static func key(_ entry: LibraryEntry) -> String { entry.episode == nil ? "\(entry.id)" : "show-\(entry.title)" }
+    static func key(_ entry: LibraryEntry) -> String { entry.artKey }
     private static func key(_ page: LibraryModel.Page) -> String? {
         switch page {
         case .film(let id): "\(id)"
@@ -77,7 +77,7 @@ final class Flights {
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         func poster(_ page: LibraryModel.Page) -> NSImage? {
             let entry: LibraryEntry? = switch page {
-            case .film(let id): model.entry(id)
+            case .film(let id): model.film(id)
             case .show(let name): model.show(named: name)?.episodes.first
             case .person, .genre: nil
             }
@@ -88,7 +88,7 @@ final class Flights {
             let card = under?.key == key ? under : nil
             cameFrom[page] = card?.wide == false ? card?.frame : nil
             if let opened = opened?.key == key ? opened : card.flatMap({ $0.wide ? ($0.key, $0.frame, WideFace.corner) : nil }) {
-                let entry: LibraryEntry? = if case .film(let id) = page { model.entry(id) } else if case .show(let name) = page { model.show(named: name)?.episodes.first } else { nil }
+                let entry: LibraryEntry? = if case .film(let id) = page { model.film(id) } else if case .show(let name) = page { model.show(named: name)?.episodes.first } else { nil }
                 let source = entry.flatMap { Backdrop.art(for: $0).source }
                 if let image = model.pictures.cachedArt(key + "-backdrop", from: source) ?? model.pictures.cachedArt(key + "-wide", from: source) {
                     start(image, key, on: page, wide: true, from: opened.frame, corner: opened.corner)

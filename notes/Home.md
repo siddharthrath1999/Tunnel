@@ -115,9 +115,14 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
     - [x] A better Skip Intro: on time on a busy drive too, and IntroDB's list for the gaps, if you want it (31 Dec, D122)
     - [x] Updates that download at once, other headphones without a stop, 7.1 films that say so, and checks on GitHub (31 Dec, D123)
     - [x] The last checks, and 1.10 out (31 Dec, D124)
-    - [ ] The checks on GitHub seen passing once: its runners were stuck that day
+    - [x] The checks on GitHub seen passing once (31 Dec): its runners were stuck for a day
   - [x] IntroDB's times tried on a real season of eight episodes: all endings right, seven of eight intros within 2 seconds, one 11 seconds early (30 Dec)
-  - [ ] Film series, versions, extras and posters; AirPlay to a TV
+  - [ ] Film series, versions, extras and posters, in three parts:
+    - [x] Several files as one title, with a menu beside Play, and a row for extras (31 Dec, D125)
+    - [ ] A page for every film series
+    - [ ] Change Artwork: the poster and the wide picture
+    - [ ] With the release: What's New, and the guide about naming files
+  - [ ] AirPlay to a TV, a small trial first
   - [ ] One thorough check of everything, with the fixes
 
 ## The notes

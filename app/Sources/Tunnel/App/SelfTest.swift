@@ -23,10 +23,20 @@ final class SoundTrace: @unchecked Sendable {
     private var counts = (pieces: 0, breaks: 0)
     private var worstGap = 0.0
     private var examples: [String] = []
+    private var starts: [CMTime] = []
+    /// Changes that didn't take over where a piece starts.
+    private(set) var elsewhere = 0
 
     func add(_ start: CMTime, _ length: CMTime) {
         lock.lock(); defer { lock.unlock() }
-        guard start.isValid, length.isValid else { end = .invalid; return } // a seek
+        guard start.isValid else { end = .invalid; return } // a seek
+        guard length.isValid else { // handed over again from here on (Dialogue Boost and Night Mode)
+            if !starts.contains(start) { elsewhere += 1 }
+            end = start
+            return
+        }
+        starts.append(start)
+        if starts.count > 1000 { starts.removeFirst(500) }
         counts.pieces += 1
         if end.isValid {
             let gap = (start - end).seconds * 1000
@@ -716,6 +726,8 @@ enum SelfTest {
                 finish()
             }
         }
+        if environment["TUNNEL_PROBE"] == "sound-panel" { return after(1) { Task { await ShapedSoundTest.panel(player); finish() } } }
+        if environment["TUNNEL_PROBE"] == "shaped" { return after(1) { Task { await ShapedSoundTest.play(player); finish() } } }
         if environment["TUNNEL_PROBE"] == "steps" { return after(1.5) { probeSteps(player) } }
         if environment["TUNNEL_PROBE"] == "speeds" { return after(1.5) { probeSpeeds(player) } }
         if environment["TUNNEL_PROBE"] == "matching" { return probeMatching(player) }
@@ -3090,7 +3102,7 @@ enum SelfTest {
                       to: folder.appendingPathComponent("welcome.png"))
                 write(TrackMenu(model: model)
                         .background(RoundedRectangle(cornerRadius: 18).fill(Color(white: 0.13)))
-                        .environment(\.colorScheme, .dark),
+                        .environment(\.colorScheme, .dark).environment(\.glassRendering, .drawn),
                       to: folder.appendingPathComponent("menu.png"))
                 model.setSpeed(1.5)
                 write(scene(OverlayPreview(pulse: Pulse(kind: .speed(1.5)))), to: folder.appendingPathComponent("player-14-speed.png"))

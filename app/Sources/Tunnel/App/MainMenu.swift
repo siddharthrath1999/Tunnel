@@ -88,6 +88,12 @@ enum MainMenu {
         item(playback, "Volume Up", #selector(PlayerWindowController.volumeUp(_:)), arrow(NSUpArrowFunctionKey), [])
         item(playback, "Volume Down", #selector(PlayerWindowController.volumeDown(_:)), arrow(NSDownArrowFunctionKey), [])
         item(playback, "Mute", #selector(PlayerWindowController.toggleMute(_:)), "m", [])
+        let boost = submenu(in: playback, title: "Dialogue Boost")
+        for choice in SoundChoice.Dialogue.allCases {
+            item(boost, choice.title, #selector(PlayerWindowController.chooseDialogueBoost(_:)), "", [])
+            boost.items.last?.representedObject = choice.rawValue
+        }
+        item(playback, "Night Mode", #selector(PlayerWindowController.toggleNightMode(_:)), "", [])
         playback.addItem(.separator())
         item(playback, "What Did They Say?", #selector(PlayerWindowController.whatDidTheySay(_:)), "w", [])
         item(playback, "Subtitles On", #selector(PlayerWindowController.toggleSubtitles(_:)), "c", [])

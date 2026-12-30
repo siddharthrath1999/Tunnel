@@ -548,6 +548,8 @@ struct TrackMenu: View {
                                 .id(spot)
                         }
                     }
+                    Rectangle().fill(.white.opacity(0.12)).frame(height: 1).padding(.horizontal, 10).padding(.vertical, 6)
+                    SoundRows(model: model)
                 }
             }
             Rectangle().fill(.white.opacity(0.12)).frame(width: 1).padding(.vertical, 4)

@@ -410,6 +410,10 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     @objc func chooseSpeed(_ sender: NSMenuItem) { model.setSpeed(Double(sender.tag) / 100, pulse: true) }
     @objc func slower(_ sender: Any?) { model.changeSpeed(faster: false, pulse: true) }
     @objc func faster(_ sender: Any?) { model.changeSpeed(faster: true, pulse: true) }
+    @objc func chooseDialogueBoost(_ sender: NSMenuItem) {
+        (sender.representedObject as? String).flatMap(SoundChoice.Dialogue.init).map { Preferences.shared.dialogueBoost = $0 }
+    }
+    @objc func toggleNightMode(_ sender: Any?) { Preferences.shared.nightMode.toggle() }
     @objc func nextChapter(_ sender: Any?) { model.changeChapter(forward: true) }
     @objc func previousChapter(_ sender: Any?) { model.changeChapter(forward: false) }
     @objc func chooseChapter(_ sender: NSMenuItem) {
@@ -430,6 +434,12 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         case #selector(togglePictureInPicture(_:)):
             item.title = model.pictureInPictureActive ? "Exit Picture in Picture" : "Picture in Picture"
         case #selector(chooseSpeed(_:)): item.state = Double(item.tag) / 100 == model.speed ? .on : .off
+        case #selector(chooseDialogueBoost(_:)):
+            item.state = item.representedObject as? String == Preferences.shared.dialogueBoost.rawValue ? .on : .off
+            return model.hasSound
+        case #selector(toggleNightMode(_:)):
+            item.state = Preferences.shared.nightMode ? .on : .off
+            return model.hasSound
         case #selector(slower(_:)): return model.speed > PlayerModel.speeds.first!
         case #selector(faster(_:)): return model.speed < PlayerModel.speeds.last!
         case #selector(nextChapter(_:)): return model.chapters.contains { $0.start > model.time }

@@ -2,6 +2,12 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
+## Next (1.10)
+
+- New: Dialogue Boost brings the talk out from under music and effects. Medium holds the rest back while somebody speaks, High more so.
+- New: Night Mode evens out loud and quiet, so the volume can stay where it is.
+- Both are in the Audio and Subtitles panel, in the Playback menu and in Settings, off until you turn them on. They can be switched while a film plays, without a gap, and stay as you set them for every film.
+
 ## 1.9.1 · 30 December 2026
 
 - Settings is new: its pages are down the side, every page scrolls, and the window takes any size. The foot of a long page was out of reach on a laptop.

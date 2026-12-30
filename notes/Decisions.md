@@ -2,6 +2,20 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D120 · Dialogue Boost and Night Mode in the player
+31 Dec 2026 · App, for 1.10. The owner listened to the samples (prototype 8) and said "Build both", so both went in sounding as they did there.
+
+- **Dialogue Boost,** Off, Medium or High: a voice separator that's part of macOS finds the talk, and the rest is held back while somebody speaks. High holds it back more. In a film with a centre speaker the talk comes from there; in stereo from the middle.
+- **Night Mode:** quiet talk comes up and loud moments come down, measured against how loud the film usually is.
+- **Off until switched on, then kept for every film.** They're in the Audio and Subtitles panel, the Playback menu and Settings. A film without sound shows neither.
+- **With both off nothing changes:** the film's own sound goes to Apple untouched, as before. With either on, Tunnel decodes and shapes it itself and hands it on with the same speakers. Dolby Atmos is then ordinary surround, and the panel and Settings say so.
+- **Switching while a film plays has no gap** and touches neither picture nor clock. It's heard after about half a second; the first time after about two, because Apple has decoded that much of the film's own sound ahead and won't let go of it sooner. So that going back and forth to compare stays quick, Tunnel keeps the sound for 20 seconds after both are off, unchanged, before the film's own goes to Apple again. With Dolby Atmos that comes back at once.
+- **Nothing was added to the download:** no new library or model.
+
+**Checked:** in 19 kinds of sound, every speaker's sound comes out of the right speaker, on time, and follows on sample by sample at a change (38 checks); switching, jumping, pausing and double speed in playing films, by both ways of feeding Apple (26 each); the panel, the menu bar and the keys (14); and with them the player's and the other self-tests that run beside somebody using the Mac. Both on cost 1.5% to 3.9% of one processor core in 5.1 films. The numbers for how much clearer the talk gets are in `docs/prototypes.md`.
+
+**Not tried:** the owner hasn't heard it in the player yet. Smooth playback off the screen and the checks that need the Mac left alone are for before the release. VoiceOver by ear, and real surround speakers, haven't been tried.
+
 ### D119 · What goes in 1.10, and what follows it
 30 Dec 2026 · Product. The owner's answers after the study in D118.
 
@@ -11,7 +25,7 @@ Settled choices, newest first. Each has a number so it can be referred to; to ch
 
 **The list, looked at the same day:** 172,088 times for 103,479 episodes of 3,943 shows, and 1,177 films. 96% of them were sent in by one person each. In seasons with four or more episodes, 6.5% of the intros are over 5 seconds longer or shorter than the season's usual one. So it can fill gaps but isn't to be trusted blindly: nothing skips by itself on its word alone.
 
-**Not tried yet:** whether its times fit real files. There was no show at hand to compare with.
+**Tried later the same day** on a season of eight episodes with their own chapter marks: all eight endings right, seven of eight intros within 2 seconds, one 11 seconds early.
 
 ### D118 · What comes after 1.9.1, and Notion is the owner's board again
 30 Dec 2026 · Project. The owner asked for a study of what Infuse does that Tunnel doesn't, of IntroDB for Skip Intro and of the open GitHub issues, and for Notion to show where everything stands.

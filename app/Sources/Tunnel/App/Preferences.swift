@@ -60,6 +60,10 @@ final class Preferences {
     /// nil: the film's own choice; or a language code: the sound in that language when a film has it.
     var audioLanguage: String? { didSet { save("audioLanguage", audioLanguage) } }
 
+    /// Dialogue Boost and Night Mode, for every film (D120, SoundStage.swift).
+    var dialogueBoost = SoundChoice.Dialogue.off { didSet { save("dialogueBoost", dialogueBoost.rawValue) } }
+    var nightMode = false { didSet { save("nightMode", nightMode) } }
+
     // MARK: Library
 
     /// New films in the library's folders appear by themselves: while Tunnel is open, when it opens,
@@ -81,7 +85,7 @@ final class Preferences {
     /// Every key kept here, for resetting the self-test's store.
     static let keys = ["resume", "skipIntros", "playNextEpisode", "upNextCountdown", "skipSeconds", "openFullScreen",
                        "openingCard", "subtitleLanguage", "subtitleSDH", "subtitleSize", "subtitleFont", "subtitleBold",
-                       "subtitleColour", "subtitleEdge", "subtitleBox", "subtitleHeight", "audioLanguage", "lookWhenConnected",
+                       "subtitleColour", "subtitleEdge", "subtitleBox", "subtitleHeight", "audioLanguage", "dialogueBoost", "nightMode", "lookWhenConnected",
                        "previews", "adultPreviews", "cloudPreviews", "livePosters", "sourceIcons"]
 
     @ObservationIgnored private var loading = false
@@ -112,6 +116,8 @@ final class Preferences {
         let height = d.object(forKey: "subtitleHeight") as? Double ?? SubtitleLook.standard.height
         subtitleHeight = min(SubtitleLook.heights.upperBound, max(SubtitleLook.heights.lowerBound, height))
         audioLanguage = d.string(forKey: "audioLanguage")
+        dialogueBoost = d.string(forKey: "dialogueBoost").flatMap(SoundChoice.Dialogue.init) ?? .off
+        nightMode = d.bool(forKey: "nightMode")
         lookWhenConnected = d.object(forKey: "lookWhenConnected") as? Bool ?? true
         previews = d.object(forKey: "previews") as? Bool ?? true
         adultPreviews = d.bool(forKey: "adultPreviews")

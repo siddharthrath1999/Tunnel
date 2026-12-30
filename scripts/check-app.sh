@@ -3,7 +3,7 @@
 # build/Tunnel.app, muted, and prints a line for each. The screen has to be unlocked.
 #   scripts/check-app.sh           all of them
 #   scripts/check-app.sh player    the player and its controls, two at a time
-#   scripts/check-app.sh others    posters, previews, lists, My List and genres, subtitles, intros and credits, sound formats, damaged films, speeds, frame steps, chapters
+#   scripts/check-app.sh others    posters, previews, lists, My List and genres, subtitles, intros and credits, sound formats, Dialogue Boost and Night Mode, damaged films, speeds, frame steps, chapters
 #   scripts/check-app.sh windows   the library, and the player's clicks and hovers again in front, one after another:
 #                                  nothing may cover their windows, so leave the Mac alone for these six minutes
 #   scripts/check-app.sh clicks library ...   only those with one of these words in their name
@@ -44,6 +44,7 @@ run() { # copy, name, seconds at most, mode, probe, film
   for word in ${words[@]+"${words[@]}"}; do [[ "$2" == *"$word"* ]] && wanted=1; done
   (( ${#words[@]} == 0 || wanted )) || return 0
   [[ -n "${6:-}" ]] && film=("testdata/$6")
+  [[ -n "${TUNNEL_SHAPED:-}" ]] && film=(testdata/shaped/*.mka) # (scripts/make-shaped-sound-clips.sh)
   local code=0 passed failed
   rm -f "$log" # (a run that never starts mustn't be read off the last one's)
   if [[ -n "${FRONT:-}" ]]; then
@@ -87,6 +88,7 @@ player() { # (more than two at a time, and a busy Mac's late clock fails Up Next
     run 5 episodes 240 qa episodes "$episode"
     run 5 credits 120 qa credits "credits/The Night Ferry (2024).mkv"
     run 5 menu 180 qa menu "tracks/Many Tracks.mkv"
+    run 5 sound-panel 60 qa sound-panel app-multi-track.mkv
     run 5 subtitle-place 60 qa subtitle-place p3-sdr-srt.mkv
     run 5 subtitle-look 40 qa subtitle-look p3-sdr-srt.mkv
     run 5 subtitle-seek-srt 120 qa subtitle-seek p3-sdr-srt.mkv
@@ -135,6 +137,10 @@ others() {
     run 2 matching 900 qa matching "season/Lighthouse S01E02.mkv"
     run 2 subtitles-translate 600 qa subtitles-translate "subs/Quiet Words.mkv" ) &
   ( export TUNNEL_SLOT=2
+    # Dialogue Boost and Night Mode: every speaker of every format, then a film they're switched on and off in, by both ways of feeding Apple.
+    TUNNEL_SHAPED=1 run 3 shaped-formats 150 shaped "" ""
+    run 3 shaped 75 qa shaped "open-films/Charge (2022).mp4"
+    TUNNEL_FEED=callbacks run 3 shaped-callbacks 75 qa shaped "open-films/Charge (2022).mp4"
     for film in testdata/sound-*.*; do run 3 "$(basename "$film")" 120 sound "" "$(basename "$film")"; done
     for film in testdata/damaged/*.*; do run 3 "damaged $(basename "$film")" 60 qa damaged-play "damaged/$(basename "$film")"; done ) &
   wait

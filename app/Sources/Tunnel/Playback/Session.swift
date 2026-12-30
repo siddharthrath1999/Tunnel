@@ -159,10 +159,12 @@ final class Session: @unchecked Sendable {
     private(set) var audioPath: String?
     /// The file has sound, but none of it can be played yet ("MP3", say).
     private(set) var soundProblem: String?
-    /// For tests: each sound sample buffer's start and length as it's made, and
+    /// For tests: each sound sample buffer's start and length as it's handed over, and
     /// (.invalid, .invalid) at every seek. Called on `queue`.
     var traceAudio: ((CMTime, CMTime) -> Void)?
     private var reportedAtmos = false
+    /// Apple renders this sound's Dolby Atmos (while nothing is done with it: SoundStage.swift).
+    private(set) var playsAtmos = false
     /// Dolby Digital Plus is described again from its first packet's headers.
     private var describedEAC3 = false
     private var pendingVideo: [CMSampleBuffer] = []
@@ -688,6 +690,7 @@ final class Session: @unchecked Sendable {
         if let audioDecoder { tn_audio_decoder_flush(audioDecoder) }
         nextAudioTime = .invalid
         traceAudio?(.invalid, .invalid)
+        restartSound()
         batch.removeAll(keepingCapacity: true)
         batchFrames = 0
         pendingVideo.removeAll()
@@ -1102,7 +1105,7 @@ final class Session: @unchecked Sendable {
                 guard wanted == (isVideo ? videoRun : run) else { return continuation.resume(returning: .finished) }
                 if let sample = nextSample(video: isVideo) {
                     continuation.resume(returning: .sample(sample))
-                } else if isVideo ? videoIsOver : endOfFile && pendingAudio.isEmpty {
+                } else if isVideo ? videoIsOver : soundIsOver {
                     if isVideo { land() }
                     continuation.resume(returning: .finished)
                 } else {
@@ -1155,6 +1158,7 @@ final class Session: @unchecked Sendable {
         decoded?.flush()
         batch.removeAll(keepingCapacity: true)
         batchFrames = 0
+        restartSound()
         hold(false)
         NetworkReading.film(self, open: false, behind: false)
         let name = drive?.name ?? "the drive"
@@ -1386,21 +1390,26 @@ final class Session: @unchecked Sendable {
             requestingVideo = true
             videoRenderer.requestMediaDataWhenReady(on: queue) { [weak self] in self?.feed(video: true) }
         }
-        if audio != nil, !requestingAudio {
+        if audio != nil, !requestingAudio, !changingSound {
             requestingAudio = true
             audioRenderer.requestMediaDataWhenReady(on: queue) { [weak self] in self?.feed(video: false) }
         }
     }
 
     private func feed(video isVideo: Bool) {
+        if !isVideo, changingSound { return }
         let renderer: AVQueuedSampleBufferRendering = isVideo ? videoRenderer : audioRenderer
+        // (After a change there are seconds of sound to shape: a little at a time, so pictures and
+        // whatever else is asked for needn't wait.)
+        let turn = !isVideo && stage != nil ? CACurrentMediaTime() + 0.01 : .infinity
         while renderer.isReadyForMoreMediaData {
+            if CACurrentMediaTime() > turn { queue.async { [weak self] in self?.feed(video: false) }; return }
             guard let sample = nextSample(video: isVideo) else { break }
             renderer.enqueue(sample)
             if isVideo { enqueuedVideo += 1; land() } else { enqueuedAudio += 1 }
         }
         if isVideo, videoIsOver { land() }
-        if isVideo ? videoIsOver : endOfFile && pendingAudio.isEmpty {
+        if isVideo ? videoIsOver : soundIsOver {
             renderer.stopRequestingMediaData()
             if isVideo { requestingVideo = false } else { requestingAudio = false }
         }
@@ -1428,6 +1437,10 @@ final class Session: @unchecked Sendable {
         let until = (sample.presentationTimeStamp + (sample.duration.isValid ? sample.duration : .zero)).seconds
         if until.isFinite, isVideo { handedOverTo.video = max(handedOverTo.video, until) }
         if until.isFinite, !isVideo { handedOverTo.audio = max(handedOverTo.audio, until) }
+        if !isVideo {
+            handedSound.append(sample.presentationTimeStamp)
+            traceAudio?(sample.presentationTimeStamp, sample.duration)
+        }
         if drive?.readsAhead == true {
             if isVideo { starved.video = false } else { starved.audio = false }
             jumpedTo = nil
@@ -1462,8 +1475,8 @@ final class Session: @unchecked Sendable {
                     case .wantsPackets: break
                     }
                 }
-            } else if !pendingAudio.isEmpty {
-                return pendingAudio.removeFirst()
+            } else if let sound = nextSound() {
+                return sound
             }
             guard !endOfFile, videoWaiting < maxPending, pendingAudio.count < maxPending else { return nil }
             guard isReadAhead else {
@@ -1604,7 +1617,6 @@ final class Session: @unchecked Sendable {
             sampleCount: 1, presentationTimeStamp: pts, packetDescriptions: &description,
             sampleBufferOut: &sample)
         guard status == noErr, let sample else { reportOnce("audio sample: \(status)"); return nil }
-        traceAudio?(pts, CMSampleBufferGetDuration(sample))
         return sample
     }
 
@@ -1638,6 +1650,7 @@ final class Session: @unchecked Sendable {
         audioFormat = format
         let layout = layoutName(eac3.channel_mask, Int(eac3.channels))
         audioPath = "passed to Apple as Dolby Digital Plus \(layout)" + (eac3.atmos ? " with Dolby Atmos" : "")
+        playsAtmos = eac3.atmos
         log("audio: Dolby Digital Plus, \(layout)\(eac3.atmos ? ", Dolby Atmos (joint object coding, complexity \(eac3.atmos_complexity))" : ""); dec3 \(dec3.map { String(format: "%02x", $0) }.joined())")
     }
 
@@ -1704,8 +1717,169 @@ final class Session: @unchecked Sendable {
             sampleCount: CMItemCount(batchFrames), presentationTimeStamp: batchStart, packetDescriptions: nil,
             sampleBufferOut: &sample)
         guard status == noErr, let sample else { reportOnce("PCM sample: \(status)"); return nil }
-        traceAudio?(batchStart, CMSampleBufferGetDuration(sample))
         return sample
+    }
+
+    // MARK: Dialogue Boost and Night Mode (D120, SoundStage.swift)
+
+    /// What's done with the sound, what the viewer wants done (they differ for a moment while it
+    /// changes), and what does it (nil: nothing, and Apple gets the film's own).
+    private var sound = SoundChoice(), wantedSound = SoundChoice()
+    private var stage: SoundStage?
+    /// The film's own sound of the last moments and all that's gone to the renderer already, so a
+    /// change can be made from there on.
+    private var keptSound: [CMSampleBuffer] = []
+    /// Shaped, and waiting for the renderer.
+    private var shapedSound: [CMSampleBuffer] = []
+    /// When the pieces the renderer has been given start, from a moment ago on.
+    private var handedSound: [CMTime] = []
+    /// The renderer is being asked to let go of what it has from a moment ahead on.
+    private var changingSound = false
+    private static let soundQueue = DispatchQueue(label: "app.tunnel.sound", qos: .userInitiated)
+    /// For tests: how the last change went ("from 12.40 s, 0.45 s ahead"), and whether anything is
+    /// done with the sound just now.
+    private(set) var soundReport = ""
+    var soundIsShaped: Bool { queue.sync { stage != nil } }
+
+    /// Dialogue Boost and Night Mode as the viewer wants them. In a film that's playing, the change is
+    /// heard half a second later, or two while Apple still decodes the sound; neither the picture nor the sound stops for it.
+    func setSound(_ choice: SoundChoice) {
+        Self.soundQueue.async { [self] in
+            if choice.dialogue != .off { _ = VoiceIsolator.loaded }
+            queue.async { [self] in changeSound(to: choice) }
+        }
+    }
+
+    /// Runs on `queue`.
+    private func changeSound(to choice: SoundChoice) {
+        wantedSound = choice
+        guard choice != sound, !changingSound else { return } // (one at a time: what's wanted by then is what comes)
+        guard audio != nil, !handedSound.isEmpty || !keptSound.isEmpty else { // nothing has been made of it yet
+            sound = choice
+            stage = choice.isOn ? SoundStage(choice) : nil
+            return
+        }
+        // While the clock stands still nothing is heard, so it can all go.
+        guard isPlaying, clockMayRun, !handedSound.isEmpty else { return takeSoundUp(from: nil) }
+        changingSound = true
+        if #available(macOS 27, *), let r = receivers as? Receivers {
+            r.letGoOfSound(session: self, run: run)
+        } else {
+            audioRenderer.stopRequestingMediaData()
+            requestingAudio = false
+            letGo(of: soundPlaces()[...], run: run)
+        }
+    }
+
+    /// Where the renderer could let go of its sound: at the pieces from now on. It keeps about half a
+    /// second, more when the pieces are long or the film is sped up, and two of what it decodes itself;
+    /// and it says no at once. So it's asked from the soonest on. Runs on `queue`.
+    private func soundPlaces() -> [CMTime] {
+        let now = synchronizer.currentTime().seconds
+        var last = now + 0.05
+        return handedSound.filter { place in
+            guard place.seconds >= last else { return false }
+            last = place.seconds + 0.01
+            return true
+        }
+    }
+
+    /// The same for the receivers' task (nil: a jump has come between).
+    func soundPlaces(run mine: Int) async -> [CMTime]? {
+        await withCheckedContinuation { answer in
+            queue.async { [self] in answer.resume(returning: mine == run ? soundPlaces() : nil) }
+        }
+    }
+
+    private func letGo(of places: ArraySlice<CMTime>, run mine: Int) {
+        guard let place = places.first else { return soundLetGo(from: nil, run: mine) }
+        audioRenderer.flush(fromSourceTime: place) { [weak self] done in
+            if done { self?.soundLetGo(from: place, run: mine) } else {
+                self?.queue.async { [weak self] in
+                    guard let self, mine == run else { return }
+                    letGo(of: places.dropFirst(), run: mine)
+                }
+            }
+        }
+    }
+
+    /// The renderer has let go of its sound from `place` on. Nil: it wouldn't at all, which some
+    /// speakers never do, and then all of it goes and starts again where the film is.
+    func soundLetGo(from place: CMTime?, run mine: Int) {
+        queue.async { [self] in
+            guard mine == run else { return }
+            takeSoundUp(from: place)
+        }
+    }
+
+    /// Hands the renderer the sound as it's wanted now, from where it let go (nil: from where the film
+    /// is). Runs on `queue`.
+    private func takeSoundUp(from place: CMTime?) {
+        let now = pausedAt ?? (landing ? seekTarget : nil) ?? synchronizer.currentTime()
+        let cut = place ?? now
+        let all = keptSound + pendingAudio
+        let from = all.firstIndex { ($0.presentationTimeStamp + $0.duration).seconds > cut.seconds - 1 } ?? all.count
+        keptSound.removeAll()
+        shapedSound.removeAll()
+        pendingAudio = Array(all[from...])
+        handedSound.removeAll { $0 >= cut }
+        stage = SoundStage(wantedSound, before: sound, cut: cut, stays: playsAtmos ? 0 : SoundStage.usualStay, after: stage)
+        sound = wantedSound
+        changingSound = false
+        run += 1
+        traceAudio?(place ?? .invalid, .invalid)
+        soundReport = String(format: "%@ %.2f s, %.2f s ahead", place != nil ? "from" : "anew from", cut.seconds, cut.seconds - now.seconds)
+        Trace.note("sound: \(sound.dialogue.rawValue)\(sound.night ? ", night" : ""), \(soundReport)")
+        if #available(macOS 27, *), let r = receivers as? Receivers {
+            r.takeSoundUp(session: self, run: run, flushed: place != nil)
+        } else {
+            if place == nil { audioRenderer.flush() }
+            requestData()
+            feed(video: false)
+        }
+    }
+
+    /// After a jump, or once the drive has gone: what was read for the sound no longer matters.
+    private func restartSound() {
+        keptSound.removeAll()
+        shapedSound.removeAll()
+        handedSound.removeAll()
+        (sound, changingSound) = (wantedSound, false)
+        stage = sound.isOn ? SoundStage(sound, after: stage) : nil
+    }
+
+    /// Every bit of sound has been handed over (or the drive is away).
+    private var soundIsOver: Bool {
+        endOfFile && pendingAudio.isEmpty && shapedSound.isEmpty && (demuxer == nil || stage?.isFinished ?? true)
+    }
+
+    /// The next piece for the renderer from what's been read: the film's own, or shaped. Nil when
+    /// more has to be read first.
+    private func nextSound() -> CMSampleBuffer? {
+        while shapedSound.isEmpty, !pendingAudio.isEmpty {
+            let own = pendingAudio.removeFirst()
+            keep(sound: own)
+            guard let stage else { return own }
+            shapedSound = stage.process(own)
+            if let left = stage.leftAt { // both are off again: from here on the film's own
+                let all = keptSound + pendingAudio
+                keptSound = all.filter { $0.presentationTimeStamp < left }
+                pendingAudio = all.filter { $0.presentationTimeStamp >= left }
+                self.stage = nil
+            }
+        }
+        if shapedSound.isEmpty, endOfFile, demuxer != nil, let stage { shapedSound = stage.finish() }
+        return shapedSound.isEmpty ? nil : shapedSound.removeFirst()
+    }
+
+    private func keep(sound own: CMSampleBuffer) {
+        keptSound.append(own)
+        let past = (pausedAt ?? synchronizer.currentTime()).seconds - 1.5
+        // (After a jump the clock can still be at the old place for a moment, far ahead of it all.)
+        let over = keptSound.prefix { ($0.presentationTimeStamp + $0.duration).seconds < past }.count
+        if over > 0, over < keptSound.count { keptSound.removeFirst(over) }
+        let heard = handedSound.prefix { $0.seconds < past }.count
+        if heard > 0, heard < handedSound.count { handedSound.removeFirst(heard) }
     }
 
     private func setFlag(_ dict: CFMutableDictionary, _ key: CFString) {

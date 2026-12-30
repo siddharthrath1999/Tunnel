@@ -257,7 +257,7 @@ Dialogue Boost and Night Mode on decoded sound, a block at a time (`prototypes/p
 
 In a scene that goes from hushed talk to shouting, Night Mode makes the gap 11 dB instead of 24. Both together take about 3% of one core.
 
-**Worth knowing.** Speech recognition stands in for ears here: nobody had listened yet when this was written. In stereo the gain is small. Holding the sides back whole, and what the separator leaves in the middle only half as far, is what kept High from doing harm there.
+**Worth knowing.** Speech recognition stands in for ears here. The owner listened to the samples the same day and chose both; they're in the player since 31 December, with the same numbers (decision D120). In stereo the gain is small. Holding the sides back whole, and what the separator leaves in the middle only half as far, is what kept High from doing harm there.
 
 ```bash
 swiftc -O -o build/sound/shape prototypes/p8-sound/*.swift

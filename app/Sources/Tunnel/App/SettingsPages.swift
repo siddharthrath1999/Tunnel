@@ -35,7 +35,7 @@ struct PlaybackSettings: View {
                     }
                 }
             }
-            SettingsGroup("Sound") {
+            SettingsGroup("Sound", note: "While Dialogue Boost or Night Mode is on, Dolby Atmos plays as ordinary surround sound.") {
                 SettingsRow("Language", "For films with more than one. What you pick while watching stays with that film or show.") {
                     Picker("Language for sound", selection: Binding(get: { prefs.audioLanguage ?? "" }, set: { prefs.audioLanguage = $0.isEmpty ? nil : $0 })) {
                         Text("The film’s own").tag("")
@@ -44,6 +44,13 @@ struct PlaybackSettings: View {
                     }
                     .labelsHidden()
                 }
+                SettingsRow("Dialogue Boost", "Brings the talk out from under music and effects. High turns the rest down as well.") {
+                    Picker("Dialogue Boost", selection: $prefs.dialogueBoost) {
+                        ForEach(SoundChoice.Dialogue.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .labelsHidden().pickerStyle(.segmented)
+                }
+                SettingsSwitch("Night Mode", "Quiet talk comes up and loud moments come down, so the volume can stay where it is.", on: $prefs.nightMode)
             }
         }
     }

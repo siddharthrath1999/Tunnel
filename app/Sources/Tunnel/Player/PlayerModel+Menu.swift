@@ -11,12 +11,14 @@ struct MenuSpot: Hashable {
 }
 
 extension PlayerModel {
-    /// A column's rows, in the panel's order: the audio tracks; or Off, the subtitle tracks and
+    /// A column's rows, in the panel's order: the audio tracks, Dialogue Boost and Night Mode; or Off, the subtitle tracks and
     /// the actions below them (none while subtitles are being made).
     private func menuRows(_ column: MenuSpot.Column) -> [(enabled: Bool, run: @MainActor () -> Void)] {
         switch column {
         case .audio:
+            guard !audioTracks.isEmpty else { return [] }
             return audioTracks.map { track in (track.enabled, { [unowned self] in selectAudio(track.id) }) }
+                + [(hasSound, { [unowned self] in nextDialogueBoost() }), (hasSound, { Preferences.shared.nightMode.toggle() })]
         case .subtitles:
             var rows: [(enabled: Bool, run: @MainActor () -> Void)] = [(true, { [unowned self] in selectSubtitle(nil) })]
             rows += subtitleTracks.map { track in (track.enabled, { [unowned self] in selectSubtitle(track.id) }) }

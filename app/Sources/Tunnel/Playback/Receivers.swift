@@ -63,9 +63,40 @@ final class Receivers {
         feeders.video = feed(video, session: session, run: run, after: calledOff.video, at: time)
     }
 
+    /// Asks the renderer to let go of its sound, from the soonest place it can on, and tells the
+    /// session; until that takes it up again it gets no more. Neither the pictures nor what comes
+    /// before are touched.
+    func letGoOfSound(session: Session, run: Int) {
+        guard let audio else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        callOff(video: false)
+        let old = calledOff.audio
+        feeders.audio = Task.detached { [weak session] in
+            await old?.value
+            guard let places = await session?.soundPlaces(run: run) else { return }
+            for place in places {
+                if Task.isCancelled { return }
+                if await audio.flush(fromSourceTime: place) { session?.soundLetGo(from: place, run: run); return }
+            }
+            if !Task.isCancelled { session?.soundLetGo(from: nil, run: run) }
+        }
+    }
+
+    /// Goes on with what the session has now. `flushed`: the renderer has let go of a part already;
+    /// otherwise all of it goes.
+    func takeSoundUp(session: Session, run: Int, flushed: Bool) {
+        guard let audio else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        callOff(video: false)
+        if !flushed { audio.flush() }
+        feeders.audio = feed(audio, session: session, run: run, after: calledOff.audio, flushed: flushed)
+    }
+
     /// (With `lock` held.)
-    private func callOff(audio: Bool = true) {
-        if let feeder = feeders.video { feeder.cancel(); calledOff.video = feeder; feeders.video = nil }
+    private func callOff(video: Bool = true, audio: Bool = true) {
+        if video, let feeder = feeders.video { feeder.cancel(); calledOff.video = feeder; feeders.video = nil }
         if audio, let feeder = feeders.audio { feeder.cancel(); calledOff.audio = feeder; feeders.audio = nil }
     }
 
@@ -139,12 +170,13 @@ final class Receivers {
         }
     }
 
-    private func feed(_ receiver: AVSampleBufferAudioRenderer.Receiver, session: Session, run: Int, after old: Task<Void, Never>?) -> Task<Void, Never> {
+    private func feed(_ receiver: AVSampleBufferAudioRenderer.Receiver, session: Session, run: Int, after old: Task<Void, Never>?,
+                      flushed: Bool = false) -> Task<Void, Never> {
         Task.detached { [weak self, weak session] in
             if let old {
                 await old.value
                 if Task.isCancelled { return }
-                receiver.flush()
+                if !flushed { receiver.flush() }
             }
             while !Task.isCancelled {
                 guard let session else { return }

@@ -355,6 +355,7 @@ final class PlayerModel {
 
     private func preferencesChanged() {
         session.subtitleLook = Preferences.shared.subtitleLook
+        session.setSound(Self.soundChoice)
     }
 
     // MARK: Playing
@@ -758,6 +759,7 @@ final class PlayerModel {
     private func adopt(_ session: Session) {
         box.session = session
         session.subtitleLook = Preferences.shared.subtitleLook
+        if Self.soundChoice.isOn { session.setSound(Self.soundChoice) }
         session.audioRenderer.volume = volume
         session.audioRenderer.isMuted = muted
         session.setSpeed(speed)

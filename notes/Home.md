@@ -108,8 +108,14 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] 1.9.1 out, with that (30 Dec, D117)
   - [x] What Infuse has and Tunnel lacks, IntroDB, and the open issues studied; Notion up to date again (30 Dec, D118)
   - [x] What goes in 1.10 and what follows it, chosen by the owner (30 Dec, D119)
-  - [ ] 1.10, the sound: clearer dialogue and quieter nights, with samples to listen to first; moving the sound, a better Skip Intro, and issues #6, #10, #15 and #17
-  - [ ] IntroDB's times tried on a real season
+  - [ ] 1.10, the sound, piece by piece:
+    - [x] Samples of clearer dialogue and quieter nights, heard by the owner, who wants both (30 Dec)
+    - [x] Dialogue Boost and Night Mode in the player, Settings and the menu bar (31 Dec, D120)
+    - [ ] Moving the sound earlier or later
+    - [ ] Issues #6, #10, #15 and #17
+    - [ ] A 7.1 Dolby Digital Plus track is called "4 channels" in the panel (it plays right)
+    - [ ] A better Skip Intro, with IntroDB's help
+  - [x] IntroDB's times tried on a real season of eight episodes: all endings right, seven of eight intros within 2 seconds, one 11 seconds early (30 Dec)
   - [ ] Film series, versions, extras and posters; AirPlay to a TV
   - [ ] One thorough check of everything, with the fixes
 

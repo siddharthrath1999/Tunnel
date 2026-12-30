@@ -292,18 +292,18 @@ extension SelfTest {
         model.menuChoose()
         let settings = NSApp.windows.first { $0.windowController is SettingsWindowController }
         if inCorner { settings?.alphaValue = 0.02; settings?.ignoresMouseEvents = true }
-        let tabs = settings?.contentViewController as? NSTabViewController
+        let pages = (settings?.windowController as? SettingsWindowController)?.model
         let library = NSApp.windows.contains { $0.windowController is LibraryWindowController && $0.isVisible }
-        check(settings?.isVisible == true && tabs.map { $0.tabViewItems[$0.selectedTabViewItemIndex].label } == "Subtitles" && !library && !model.menuOpen,
+        check(settings?.isVisible == true && pages?.page == .subtitles && !library && !model.menuOpen,
               "“Font, Size and Position…” opens Settings at Subtitles, beside the film")
-        if let folder = ProcessInfo.processInfo.environment["TUNNEL_SHOTS"], let tabs { // pictures of these pages
-            for (index, item) in tabs.tabViewItems.enumerated() where ["Subtitles", "Playback"].contains(item.label) {
-                tabs.selectedTabViewItemIndex = index
+        if let folder = ProcessInfo.processInfo.environment["TUNNEL_SHOTS"], let pages { // pictures of these pages
+            for page in [SettingsPage.subtitles, .playback] {
+                pages.page = page
                 await pause(1.5)
                 guard let view = settings?.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }
                 view.cacheDisplay(in: view.bounds, to: bitmap)
-                try? bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: folder).appendingPathComponent("settings-\(item.label.lowercased()).png"))
-                print("self-test: \(item.label) is \(Int(view.bounds.width)) × \(Int(view.bounds.height))")
+                try? bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: folder).appendingPathComponent("settings-\(page.rawValue.lowercased()).png"))
+                print("self-test: \(page.rawValue) is \(Int(view.bounds.width)) × \(Int(view.bounds.height))")
             }
         }
         settings?.close()

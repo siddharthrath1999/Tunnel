@@ -1198,6 +1198,15 @@ final class LibraryModel {
         }
     }
 
+    /// "Remove…" in Settings: asks first. The switch goes off with it, or everything would come straight back.
+    func askToForgetOnline() {
+        confirm("Remove posters and details from the internet?", "Artwork, stories, casts and scores Tunnel fetched leave this Mac, and fetching them is switched off. Your own posters and NFO files stay.",
+                button: "Remove") { [weak self] in
+            self?.tmdbOn = false
+            self?.forgetTMDB()
+        }
+    }
+
     // MARK: Posters and details online (D30, D43)
 
     /// Asks about the films and shows whose own files leave out a poster or a story, one at a

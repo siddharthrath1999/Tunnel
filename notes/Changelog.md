@@ -2,6 +2,14 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
+## Next (1.9.1)
+
+- Settings is new: its pages are down the side, every page scrolls, and the window takes any size. The foot of a long page was out of reach on a laptop.
+- Every setting says what it does right under its name, and choices that belong to another are set in under it and fold away with it.
+- Updates, folders, and posters and previews have pages of their own. Privacy lists everything that goes online, and whether it's on.
+- Settings is at the foot of the library's sidebar too.
+- Removing the posters and details from the internet asks first, and they don't come straight back.
+
 ## 1.9 · 30 December 2026
 
 - Home is new: a framed banner that lights the page in its film's colours, with small pictures to change its film.

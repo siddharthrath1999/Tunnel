@@ -2,7 +2,7 @@
 // looks for a new version about once a day, downloads it quietly, and shows one line in the
 // library's sidebar: "Relaunch to Update". It never opens a window by itself, so nothing lands on
 // a film. Without that yes it can still look and only say so there, or not look at all (Settings >
-// Privacy); Tunnel > Check for Updates… always asks at once. The list of versions (the appcast) is
+// Updates); Tunnel > Check for Updates… always asks at once. The list of versions (the appcast) is
 // on Tunnel's website, and every update is signed with Tunnel's own key (SUPublicEDKey in
 // Info.plist), so only genuine updates install. Nothing about the viewer goes out: Sparkle's
 // system profile stays off, and test copies never check unless a test gives them a list
@@ -180,6 +180,9 @@ final class Updates: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate
 /// Sparkle's window names versions as Tunnel does, "0.1.0 Beta 6", where it would say just
 /// "0.1.0" (every beta so far is 0.1.0).
 final class VersionNames: NSObject, SUVersionDisplay {
+    /// "1.9" for 1.9.0, as What's New says it.
+    static var short: String { installed.hasSuffix(".0") && installed.split(separator: ".").count == 3 ? String(installed.dropLast(2)) : installed }
+
     /// This copy's version, as About shows it.
     static var installed: String {
         let info = Bundle.main.infoDictionary ?? [:]

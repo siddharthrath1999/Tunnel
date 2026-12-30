@@ -166,7 +166,11 @@ private struct LibrarySidebar: View {
                     }
                     .transition(.opacity)
                 }
-                AddFilmsButton(chosen: chosen == .addFilms) { model.choose(.addFilms) }
+                VStack(spacing: 0) {
+                    FootButton(name: "Add Films and Shows", symbol: "plus", help: "From a folder, a drive, the cloud, a NAS or a server", chosen: chosen == .addFilms) { model.choose(.addFilms) }
+                    // (Nobody should have to know it's in the menu bar.)
+                    FootButton(name: "Settings", symbol: "gearshape", help: "Settings (⌘,)") { (NSApp.delegate as? AppDelegate)?.showSettings(nil) }
+                }
                 SidebarNews()
             }
             .padding(14)
@@ -179,7 +183,7 @@ private struct LibrarySidebar: View {
 
 /// One line of the sidebar. The chosen one is quiet, a little lighter than the rest, and the only one whose symbol is
 /// amber: the Play button stays the one solid amber thing on the page.
-private struct SidebarRow: View {
+struct SidebarRow: View {
     let name: String
     let symbol: String
     /// A cloud service's own, in place of the symbol.
@@ -210,15 +214,21 @@ private struct SidebarRow: View {
     }
 }
 
-/// The way to the page for adding films, at the sidebar's foot. It looks like a row, and lights up like one.
-private struct AddFilmsButton: View {
-    let chosen: Bool
+/// The ways to the page for adding films and to Settings, at the sidebar's foot. They look like rows, and light up like them.
+private struct FootButton: View {
+    let name: String
+    let symbol: String
+    let help: String
+    var chosen = false
     let act: () -> Void
     @State private var hovering = false
 
     var body: some View {
         Button(action: act) {
-            Label { Text("Add Films and Shows").fontWeight(chosen ? .semibold : .regular).lineLimit(1) } icon: { Image(systemName: "plus").foregroundStyle(chosen ? Color.lamp : .white.opacity(0.78)) }
+            HStack(spacing: 4) { // (its symbol and its name stand right under the rows' own)
+                Image(systemName: symbol).foregroundStyle(chosen ? Color.lamp : .white.opacity(0.78)).frame(width: 26)
+                Text(name).fontWeight(chosen ? .semibold : .regular).lineLimit(1)
+            }
                 .padding(.horizontal, 8).padding(.vertical, 6)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.white.opacity(chosen ? 0.13 : hovering ? 0.06 : 0)))
@@ -227,7 +237,8 @@ private struct AddFilmsButton: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .padding(.horizontal, -6)
-        .help("From a folder, a drive, the cloud, a NAS or a server")
+        .help(help)
+        .accessibilityLabel(name)
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
@@ -1110,6 +1121,7 @@ private struct AwayView: View {
 struct TMDBCredit: View {
     /// Whether TVmaze and AniList had a part in it.
     var withBackups = true
+    var centred = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -1124,7 +1136,7 @@ struct TMDBCredit: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .frame(maxWidth: 520, alignment: withBackups ? .center : .leading)
+        .frame(maxWidth: 520, alignment: withBackups && centred ? .center : .leading)
     }
 }
 

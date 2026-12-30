@@ -14,7 +14,7 @@ Tunnel 1.9 is out (30 December 2026): what it does, and what's coming. Bugs and 
 | A new look | Full-width backdrops behind the glass sidebar, depth and gentle motion, rows that fit the window (D44) |
 | Automatic posters and info | Your own artwork and NFO files first, then TMDB, with TVmaze and AniList as backups; untidy file names match (D43) |
 | Your library, your way | Remove or change any drive or folder, and hide a film and put it back; files are never touched (D40) |
-| Settings | Playback, Subtitles, Library, Privacy and About, and every choice reaches a playing film at once (D40) |
+| Settings | Pages down the side for watching, the library and Tunnel itself; every choice reaches a playing film at once (D40, D116) |
 | Now Playing and media keys | Control Center, keyboard media keys and headphone buttons |
 | Sync to the Speech | Lines up subtitles that run early or late, or were made for another frame rate |
 | Make Subtitles in your language | Writes subtitles by listening, or translates a film's own, all on the Mac (D35) |

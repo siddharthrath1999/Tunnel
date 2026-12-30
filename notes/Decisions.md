@@ -2,6 +2,21 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D116 · Settings made anew
+30 Dec 2026 · App, for the next small version. The owner couldn't reach the foot of the Library page, and the two choices under silent previews didn't look as if they belonged to them: "make the menu options and buttons clear and modern like Claude's desktop app", and find the rest.
+
+- **What was wrong:** each page had a height worked out in advance, in a window nobody could resize, and Library's was taller than a laptop's screen. Everything else followed from too much on five pages: explanations in long grey blocks far from their switch, updates inside About, posters from the internet inside Privacy, and button names that said little ("Look Through Everything Again", "Back to Standard").
+- **The window** has its pages down the side, like the library's own: Playback and Subtitles; Folders, Posters and Previews, Details and Scores; Updates, Privacy, About. It takes any size from 720 × 420, opens whole on whatever screen there is, and every page scrolls, fading at the foot while there's more. The arrow keys go from page to page, and Escape closes it.
+- **A setting says what it does right under its name.** What only matters while another is on hangs under that one, set in on an amber line, and folds away with it: the two kinds of preview, the countdown to the next episode, downloading updates, and how the posters from the internet are doing.
+- **Privacy** lists everything that goes online, with On or Off and the way to its switch, and what's kept on the Mac.
+- **"Remove…" for posters from the internet asks first now,** and switches fetching off. Before, one click removed them all, and they all came back.
+- **Settings is in the library's sidebar too,** at its foot. It was only in the menu bar.
+- **More scores** says what it needs while posters are off, where it used to vanish.
+
+**Checked** in a corner of the screen, with a new check (`TUNNEL_PROBE=settings`, 37): every page in three sizes, eight folders with long names, the choices by mouse, the questions, the keys. Then the library's layout in three window sizes, its lists and shelves, previews, and the player's way into Subtitles.
+
+**Not yet:** the window in front of others, with real keys and its switches in their colour: with the next release's checks, which need the screen.
+
 ### D115 · Tunnel 1.9 goes out
 30 Dec 2026 · Release. The owner said "Check, then publish".
 

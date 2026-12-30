@@ -11,14 +11,23 @@ enum MouseTest {
     /// Something on screen that says what it is, and where (window coordinates, from the bottom left).
     struct Thing { let label: String, role: String, frame: NSRect, element: AnyObject }
 
+    /// What an element says it is, or "". (Plain words say themselves as their value, not as a label; a menu's
+    /// label may come as styled text, which Swift won't take for a String by itself.)
+    static func name(of element: AnyObject) -> String {
+        guard let object = element as? NSObject else { return "" }
+        for what in ["accessibilityLabel", "accessibilityTitle", "accessibilityValue"] where object.responds(to: Selector((what))) {
+            let said = object.value(forKey: what)
+            if let name = said as? String ?? (said as? NSAttributedString)?.string, !name.isEmpty { return name }
+        }
+        return ""
+    }
+
     static func things(in window: NSWindow) -> [Thing] {
         var found: [Thing] = []
         // (SwiftUI's own elements answer the same questions without saying they're accessibility elements.)
         func look(_ element: AnyObject, _ depth: Int) {
             guard depth < 80 else { return }
-            // (Plain words say themselves as their value, not as a label.)
-            let value = (element as? NSObject).flatMap { $0.responds(to: Selector(("accessibilityValue"))) ? $0.value(forKey: "accessibilityValue") as? String : nil }
-            let label = [element.accessibilityLabel?(), element.accessibilityTitle?(), value].compactMap { $0 ?? nil }.first { !$0.isEmpty } ?? ""
+            let label = name(of: element)
             let frame = element.accessibilityFrame?() ?? .zero, role = (element.accessibilityRole?() ?? nil)?.rawValue ?? ""
             if !label.isEmpty || role == "AXTextField", frame.width > 0 { found.append(Thing(label: label, role: role, frame: window.convertFromScreen(frame), element: element)) }
             var children = (element.accessibilityChildren?() ?? nil) ?? []
@@ -243,6 +252,11 @@ enum MouseTest {
             await check("Home in the sidebar, after it", row("Home")) { model.section == .home }
             await check("Add Films and Shows, from Home", { $0.label == "Add Films and Shows" && $0.role == "AXButton" }) { model.section == .addFilms }
             await check("and Home leaves it", row("Home")) { model.section == .home }
+
+            await check("Settings, at the sidebar's foot", { $0.label == "Settings" && $0.role == "AXButton" }) { NSApp.windows.contains { $0.windowController is SettingsWindowController && $0.isVisible } }
+            NSApp.windows.first { $0.windowController is SettingsWindowController }?.close()
+            window.makeKeyAndOrderFront(nil)
+            await wait(0.5)
 
             // Tunnel's own line, when there's something to say (TUNNEL_NEWS=new).
             if WhatsNew.shared.fresh != nil {

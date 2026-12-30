@@ -21,8 +21,7 @@ enum LayoutTest {
         var found: [Piece] = []
         func look(_ element: AnyObject, _ depth: Int, _ inShelf: Bool, _ around: [Int]) {
             guard depth < 90 else { return }
-            let value = (element as? NSObject).flatMap { $0.responds(to: Selector(("accessibilityValue"))) ? $0.value(forKey: "accessibilityValue") as? String : nil }
-            let label = [element.accessibilityLabel?(), element.accessibilityTitle?(), value].compactMap { $0 ?? nil }.first { !$0.isEmpty } ?? ""
+            let label = MouseTest.name(of: element)
             let frame = window.convertFromScreen(element.accessibilityFrame?() ?? .zero), role = (element.accessibilityRole?() ?? nil)?.rawValue ?? ""
             var around = around, inShelf = inShelf
             if role == "AXScrollArea", frame.height < window.frame.height * 0.7 { inShelf = true }
@@ -44,12 +43,12 @@ enum LayoutTest {
     }
 
     /// What's wrong with the page as it stands, in words.
-    private static func faults(in window: NSWindow, atTop: Bool) -> (measured: Int, faults: [String]) {
+    static func faults(in window: NSWindow, atTop: Bool, titleBar: CGFloat = 52) -> (measured: Int, faults: [String]) {
         guard let split = split(in: window), let page = split.arrangedSubviews.last else { return (0, ["no page to measure"]) }
         let space = page.convert(page.bounds, to: nil), all = pieces(in: window)
         // (The page may lie under a sidebar of glass: what counts is where the sidebar ends.)
         let sidebar = split.isSubviewCollapsed(split.arrangedSubviews[0]) ? 0 : split.arrangedSubviews[0].convert(split.arrangedSubviews[0].bounds, to: nil).maxX
-        let left = max(space.minX, sidebar), right = space.maxX, bar = window.frame.height - 52
+        let left = max(space.minX, sidebar), right = space.maxX, bar = window.frame.height - titleBar
         // (A page scrolled down passes under the title bar, whose own buttons lie on it.)
         func isBars(_ piece: Piece) -> Bool { piece.role != "AXStaticText" && piece.role != "AXHeading" && piece.frame.minY > bar - 4 && piece.frame.height < 60 }
         let shown = all.filter { $0.frame.midX > left && $0.frame.maxY > 0 && !isBars($0) && (atTop || $0.frame.minY < bar - 20) }

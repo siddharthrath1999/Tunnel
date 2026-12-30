@@ -104,6 +104,8 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
     - [x] My List and Genres, and more rows on Home (30 Dec, D112)
     - [x] More tags in plain words, and previews for films in the cloud (30 Dec, D113)
     - [x] The last checks (keyboard, smooth playing, the whole player) and 1.9 out (30 Dec, D115)
+  - [x] Settings made anew: pages down the side that scroll, in a window of any size (30 Dec, D116)
+  - [ ] That out, as 1.9.1
   - [ ] 1.10, the sound: clearer dialogue and quieter nights, with samples to listen to first
 
 ## The notes

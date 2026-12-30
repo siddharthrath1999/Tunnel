@@ -227,7 +227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// "Font, Size and Position…" in the player's Audio and Subtitles panel.
     func showSubtitleSettings() {
         showSettings(nil)
-        settings?.show(tab: "Subtitles")
+        settings?.show(page: "Subtitles")
         settings?.window?.makeKeyAndOrderFront(nil)
     }
 

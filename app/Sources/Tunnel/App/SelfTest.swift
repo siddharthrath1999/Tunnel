@@ -1776,6 +1776,7 @@ enum SelfTest {
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "mouse" { MouseTest.run(controller) }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "lists" { after(1) { Task { await ListTest.run(controller) } } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "shelves" { after(1) { Task { await ShelfTest.run(controller) } } }
+            if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "settings" { after(1) { Task { await SettingsTest.run(controller) } } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "posters" { after(1) { Task { await PosterTest.run(controller) } } }
             guard let image = ProcessInfo.processInfo.environment["TUNNEL_DEMO_AWAY"] else { return }
             let attached = hdiutil(["attach", "-nobrowse", "-readonly", image])
@@ -1866,7 +1867,7 @@ enum SelfTest {
                 (NSApp.delegate as? AppDelegate)?.showSettings(nil)
                 after(0.5) {
                     guard let settings = NSApp.windows.compactMap({ $0.windowController as? SettingsWindowController }).first else { return }
-                    settings.show(tab: parts[1])
+                    settings.show(page: parts[1])
                     if inCorner, let window = settings.window { takeCorner(window, size: window.frame.size) }
                 }
             case "person": if let person = model.people(named: parts[1]).first { model.pages = [.person(person.credit.id)] }

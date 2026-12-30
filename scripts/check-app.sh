@@ -105,6 +105,7 @@ windows() {
   ditto testdata/demo "$copies/demo"
   FRONT=1 TUNNEL_DEMO="$copies/demo" TUNNEL_NEWS=new run 0 whatsnew 60 library-demo whatsnew
   FRONT=1 TUNNEL_DEMO="$copies/demo" run 0 keys 60 library-demo keys
+  FRONT=1 TUNNEL_DEMO="$copies/demo" run 0 settings-in-front 120 library-demo settings
   TUNNEL_DEMO="$copies/demo" TUNNEL_NEWS=new FRONT=1 run 0 mouse 100 library-demo mouse
   run 0 new-files 150 library new-files
   FRONT=1 run 0 clicks 200 qa clicks "$episode"

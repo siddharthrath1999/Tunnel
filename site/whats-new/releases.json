@@ -2,6 +2,18 @@
   "about": "What each version of Tunnel brought. scripts/make-whats-new.py makes the website's page from this list, and the app shows its own version's stories from it (Help > What's New). In a story's text, [[W]] is a key; clips are in site/assets.",
   "releases": [
     {
+      "version": "1.9.1",
+      "date": "2026-12-30",
+      "summary": "Settings made anew: clear pages that scroll, in a window of any size.",
+      "more": [
+        "Settings has its pages down the side. Every page scrolls and the window takes any size, so nothing is out of reach on a small screen.",
+        "Every setting says what it does right under its name. Choices that belong to another setting are set in under it, and fold away with it.",
+        "Updates, folders, and posters and previews have pages of their own, and Privacy lists everything that goes online and whether it’s on.",
+        "Settings is at the foot of the library’s sidebar too.",
+        "Removing the posters and details from the internet asks first, and they don’t come straight back."
+      ]
+    },
+    {
       "version": "1.9",
       "date": "2026-12-30",
       "summary": "A richer library: a new Home, filters, My List and Genres.",

@@ -2,6 +2,16 @@
   "about": "What each version of Tunnel brought. scripts/make-whats-new.py makes the website's page from this list, and the app shows its own version's stories from it (Help > What's New). In a story's text, [[W]] is a key; clips are in site/assets.",
   "releases": [
     {
+      "version": "1.8.2",
+      "date": "2026-12-30",
+      "summary": "No more blank cards for films in the cloud.",
+      "more": [
+        "Films in the cloud or on a server that you haven’t played on this Mac show their artwork on Continue Watching, and so do a show’s episodes in its list. Before, you only saw it under the pointer.",
+        "Tunnel still doesn’t read or fetch any of the film to do it.",
+        "In the player, “Ends at” makes way while Skip Intro or Next Episode stands above it."
+      ]
+    },
+    {
       "version": "1.8.1",
       "date": "2026-12-29",
       "summary": "A film’s quality in one plain line.",

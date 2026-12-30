@@ -94,6 +94,11 @@ enum MainMenu {
             boost.items.last?.representedObject = choice.rawValue
         }
         item(playback, "Night Mode", #selector(PlayerWindowController.toggleNightMode(_:)), "", [])
+        let sync = submenu(in: playback, title: "Lip Sync")
+        item(sync, "Sound Earlier", #selector(PlayerWindowController.soundEarlier(_:)), "[", [])
+        item(sync, "Sound Later", #selector(PlayerWindowController.soundLater(_:)), "]", [])
+        sync.addItem(.separator())
+        item(sync, "In Time", #selector(PlayerWindowController.soundInTime(_:)), "", []) // says how far off it is when it's moved
         playback.addItem(.separator())
         item(playback, "What Did They Say?", #selector(PlayerWindowController.whatDidTheySay(_:)), "w", [])
         item(playback, "Subtitles On", #selector(PlayerWindowController.toggleSubtitles(_:)), "c", [])

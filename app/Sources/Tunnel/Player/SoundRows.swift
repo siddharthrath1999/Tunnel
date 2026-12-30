@@ -1,5 +1,6 @@
-// Dialogue Boost and Night Mode in the Audio and Subtitles panel (D120), below the film's audio tracks.
-// They stay as they're set for every film (Preferences.swift); SoundStage.swift does the work.
+// Dialogue Boost, Night Mode (D120) and Lip Sync (D121) in the Audio and Subtitles panel, below the film's
+// audio tracks. The first two stay as they're set for every film (Preferences.swift); Lip Sync belongs to a
+// film or to the speakers (LipSync.swift).
 import SwiftUI
 
 extension SoundChoice.Dialogue {
@@ -49,8 +50,10 @@ struct SoundRows: View {
                 Text("With either on, Dolby Atmos plays as ordinary surround sound.")
                     .font(.system(size: 11.5)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.leading, 36).padding(.trailing, 10).padding(.top, 2)
+                    .padding(.leading, 36).padding(.trailing, 10).padding(.top, 2).padding(.bottom, 4)
             }
+            LipSyncRow(model: model, focused: model.menuCursor == MenuSpot(column: .audio, row: model.lipSyncRow),
+                       scopeFocused: model.menuCursor == MenuSpot(column: .audio, row: model.lipSyncRow + 1))
         }
         .disabled(!model.hasSound)
         .opacity(model.hasSound ? 1 : 0.45)
@@ -98,6 +101,103 @@ private struct StrengthChoice: View {
         }
         .buttonStyle(PressStyle())
         .onHover { hovering = $0 }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// The sound earlier or later, in steps; what it's at in between, which puts it back in time. Below that, whether
+/// it's for this film or for these speakers.
+private struct LipSyncRow: View {
+    let model: PlayerModel
+    let focused: Bool
+    let scopeFocused: Bool
+
+    var body: some View {
+        let moved = model.lipSync.total
+        SoundRow(title: "Lip Sync", detail: nil, symbol: "mouth", focused: focused) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 4) {
+                    StepButton(symbol: "minus", label: "Sound earlier", enabled: moved > -LipSync.reach) { model.moveSound(later: false) }
+                    StrengthChoice(title: LipSync.words(moved), selected: moved != 0) { model.moveSound(later: nil) }
+                        .contentTransition(.numericText(value: moved))
+                        .accessibilityLabel(moved == 0 ? "The sound is in time" : "The sound is \(LipSync.words(moved)). Put it back in time")
+                    StepButton(symbol: "plus", label: "Sound later", enabled: moved < LipSync.reach) { model.moveSound(later: true) }
+                }
+                // (One or the other, and always as tall: the buttons stay under the pointer.)
+                ZStack(alignment: .leading) {
+                    Text("When lips and voices don’t match").font(.system(size: 11)).foregroundStyle(.secondary).fixedSize()
+                        .opacity(moved == 0 ? 1 : 0).accessibilityHidden(moved != 0)
+                    HStack(spacing: 4) {
+                        ForEach(LipSync.Scope.allCases, id: \.self) { scope in
+                            ScopeChoice(title: title(scope), selected: model.lipSync.scope == scope, focused: scopeFocused && model.lipSync.scope == scope) { model.keepLipSync(for: scope) }
+                        }
+                    }
+                    .opacity(moved == 0 ? 0 : 1).disabled(moved == 0).accessibilityHidden(moved == 0)
+                }
+                .frame(height: 20)
+            }
+            .padding(.leading, 26)
+        }
+        .animation(.easeOut(duration: 0.18), value: moved == 0)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Lip Sync")
+    }
+
+    private func title(_ scope: LipSync.Scope) -> String {
+        switch scope {
+        case .film: EpisodeNumber.parse(model.url) == nil ? "This film" : "This episode"
+        case .speakers: "These speakers"
+        }
+    }
+}
+
+/// − and +: a step for every click, and more while it's held down.
+private struct StepButton: View {
+    let symbol: String
+    let label: String
+    let enabled: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(.white.opacity(enabled ? 1 : 0.35))
+                .frame(width: 38, height: 26)
+                .background(Capsule().fill(.white.opacity(hovering && enabled ? 0.16 : 0.06)))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(PressStyle())
+        .buttonRepeatBehavior(.enabled)
+        .disabled(!enabled)
+        .onHover { hovering = $0 }
+        .accessibilityLabel(label)
+        .help(label)
+    }
+}
+
+private struct ScopeChoice: View {
+    let title: String
+    let selected: Bool
+    let focused: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 11, weight: selected ? .semibold : .regular))
+                .foregroundStyle(selected ? Color.lamp : .white.opacity(hovering ? 0.9 : 0.6))
+                .fixedSize()
+                .padding(.horizontal, 8).frame(height: 20)
+                .background(Capsule().fill(selected ? Color.lamp.opacity(0.16) : .white.opacity(hovering ? 0.08 : 0)))
+                .overlay(Capsule().strokeBorder(Color.lamp.opacity(focused ? 0.8 : 0), lineWidth: 1))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .accessibilityLabel("Keep it for \(title.lowercased())")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

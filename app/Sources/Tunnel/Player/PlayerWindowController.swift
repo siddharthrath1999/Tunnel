@@ -335,8 +335,8 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         guard flags.isEmpty else { return false }
         if model.menuOpen { // the Audio and Subtitles panel's keys: the film's place and volume stay put
             switch event.keyCode {
-            case 123: model.menuMove(columns: -1)          // ←
-            case 124: model.menuMove(columns: 1)           // →
+            case 123: model.menuSideways(-1)               // ←
+            case 124: model.menuSideways(1)                // →
             case 125: model.menuMove(rows: 1)              // ↓
             case 126: model.menuMove(rows: -1)             // ↑
             case 36, 76, 49: model.menuChoose()            // return, enter, space
@@ -381,6 +381,8 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
             case "w": if !event.isARepeat { model.whatDidTheySay() }
             case "p": model.togglePictureInPicture()
             case "0": model.startOver()
+            case "[": model.moveSound(later: false, pulse: true)
+            case "]": model.moveSound(later: true, pulse: true)
             case "<": model.changeSpeed(faster: false, pulse: true)
             case ">": model.changeSpeed(faster: true, pulse: true)
             case ",": model.stepFrame(forward: false, held: event.isARepeat)
@@ -414,6 +416,9 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         (sender.representedObject as? String).flatMap(SoundChoice.Dialogue.init).map { Preferences.shared.dialogueBoost = $0 }
     }
     @objc func toggleNightMode(_ sender: Any?) { Preferences.shared.nightMode.toggle() }
+    @objc func soundEarlier(_ sender: Any?) { model.moveSound(later: false, pulse: true) }
+    @objc func soundLater(_ sender: Any?) { model.moveSound(later: true, pulse: true) }
+    @objc func soundInTime(_ sender: Any?) { model.moveSound(later: nil, pulse: true) }
     @objc func nextChapter(_ sender: Any?) { model.changeChapter(forward: true) }
     @objc func previousChapter(_ sender: Any?) { model.changeChapter(forward: false) }
     @objc func chooseChapter(_ sender: NSMenuItem) {
@@ -439,6 +444,13 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
             return model.hasSound
         case #selector(toggleNightMode(_:)):
             item.state = Preferences.shared.nightMode ? .on : .off
+            return model.hasSound
+        case #selector(soundEarlier(_:)): return model.hasSound && model.lipSync.total > -LipSync.reach
+        case #selector(soundLater(_:)): return model.hasSound && model.lipSync.total < LipSync.reach
+        case #selector(soundInTime(_:)):
+            let moved = model.lipSync.total
+            item.title = moved == 0 ? "In Time" : "Back in Time (Now \(LipSync.words(moved)))"
+            item.state = moved == 0 && model.hasSound ? .on : .off
             return model.hasSound
         case #selector(slower(_:)): return model.speed > PlayerModel.speeds.first!
         case #selector(faster(_:)): return model.speed < PlayerModel.speeds.last!

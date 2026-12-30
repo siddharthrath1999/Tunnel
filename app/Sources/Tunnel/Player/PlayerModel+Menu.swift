@@ -1,5 +1,6 @@
 // The Audio and Subtitles panel by keyboard: ←/→ choose a column, ↑/↓ a row (rows that
-// can't be used are passed over), Return or Space chooses, Escape closes. While the panel
+// can't be used are passed over), Return or Space chooses, Escape closes. On Lip Sync, ←/→
+// move the sound, and Return puts it back in time. While the panel
 // is open the arrow keys belong to it, never to the film's place or volume.
 import AppKit
 
@@ -11,14 +12,17 @@ struct MenuSpot: Hashable {
 }
 
 extension PlayerModel {
-    /// A column's rows, in the panel's order: the audio tracks, Dialogue Boost and Night Mode; or Off, the subtitle tracks and
+    /// A column's rows, in the panel's order: the audio tracks, Dialogue Boost, Night Mode and Lip Sync (with whom it's
+    /// kept for once the sound is moved); or Off, the subtitle tracks and
     /// the actions below them (none while subtitles are being made).
     private func menuRows(_ column: MenuSpot.Column) -> [(enabled: Bool, run: @MainActor () -> Void)] {
         switch column {
         case .audio:
             guard !audioTracks.isEmpty else { return [] }
             return audioTracks.map { track in (track.enabled, { [unowned self] in selectAudio(track.id) }) }
-                + [(hasSound, { [unowned self] in nextDialogueBoost() }), (hasSound, { Preferences.shared.nightMode.toggle() })]
+                + [(hasSound, { [unowned self] in nextDialogueBoost() }), (hasSound, { Preferences.shared.nightMode.toggle() }),
+                   (hasSound, { [unowned self] in moveSound(later: nil) }),
+                   (hasSound && lipSync.total != 0, { [unowned self] in keepLipSync(for: lipSync.scope == .film ? .speakers : .film) })]
         case .subtitles:
             var rows: [(enabled: Bool, run: @MainActor () -> Void)] = [(true, { [unowned self] in selectSubtitle(nil) })]
             rows += subtitleTracks.map { track in (track.enabled, { [unowned self] in selectSubtitle(track.id) }) }
@@ -36,6 +40,15 @@ extension PlayerModel {
     func menuStart() -> MenuSpot {
         let row = selectedSubtitle.flatMap { id in subtitleTracks.firstIndex { $0.id == id } }.map { $0 + 1 } ?? 0
         return MenuSpot(column: .subtitles, row: row)
+    }
+
+    /// Lip Sync's row, in the audio column.
+    var lipSyncRow: Int { audioTracks.count + 2 }
+
+    /// ← and →: the sound earlier or later on Lip Sync's row, the other column anywhere else.
+    func menuSideways(_ way: Int) {
+        guard menuOpen, menuCursor == MenuSpot(column: .audio, row: lipSyncRow) else { return menuMove(columns: way) }
+        moveSound(later: way > 0)
     }
 
     /// Moves the keyboard's place: to the other column (onto the track in use there), or up and down.

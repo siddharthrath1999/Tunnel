@@ -13,7 +13,7 @@ enum ShapedSoundTest {
     @MainActor static func run(_ files: [String]) {
         setvbuf(stdout, nil, _IOLBF, 0)
         Task.detached(priority: .userInitiated) {
-            for path in files { await placed(path); await joined(path) }
+            for path in files { if path.contains("/ticking") { await ticking(path) } else { await placed(path); await joined(path) } }
             await MainActor.run {
                 print("self-test: \(SelfTest.failures == 0 ? "all passed" : "\(SelfTest.failures) failed")")
                 exit(SelfTest.failures == 0 ? 0 : 1)
@@ -126,6 +126,122 @@ enum ShapedSoundTest {
 
     private static func through(_ own: [CMSampleBuffer], _ stage: SoundStage) -> [CMSampleBuffer] { own.flatMap { stage.process($0) } + stage.finish() }
 
+    // MARK: Lip Sync (D121)
+
+    /// What the renderer was given from a start or a jump on, less what it has let go of again.
+    private struct Take { var pieces: [CMSampleBuffer] = [], moves: [(from: Double, by: Double)] = [], until = Double.infinity }
+    private final class Takes: @unchecked Sendable {
+        private let lock = NSLock()
+        private var list = [Take()]
+        var all: [Take] { lock.withLock { list } }
+        func cut(at time: CMTime, now: Double, by move: Double) {
+            lock.withLock {
+                guard time.isValid else { // a jump, or all of it anew
+                    list[list.count - 1].until = min(list[list.count - 1].until, now)
+                    return list.append(Take(moves: [(-.infinity, move)]))
+                }
+                list[list.count - 1].pieces.removeAll { $0.presentationTimeStamp >= time }
+                list[list.count - 1].moves.removeAll { $0.from >= time.seconds }
+                list[list.count - 1].moves.append((time.seconds, move))
+            }
+        }
+        func add(_ sample: CMSampleBuffer, by move: Double) {
+            lock.withLock {
+                if list[list.count - 1].pieces.isEmpty { list[list.count - 1].moves = [(-.infinity, move)] }
+                list[list.count - 1].pieces.append(sample)
+            }
+        }
+    }
+
+    /// testdata/shaped/ticking.*: a tick every second over a steady tone, played for real (without a window or a
+    /// sound), and moved about while it plays, is paused and jumps. Of what the renderer was given, every tick
+    /// has to be just as far from its second as the sound was moved, with no gap, and no click at a change.
+    private static func ticking(_ path: String) async {
+        let name = URL(fileURLWithPath: path).lastPathComponent
+        guard let session = try? Session(path: path), let whole = try? await pieces(path, SoundChoice()) else { return await say(false, "\(name) opens") }
+        let film = sound(whole), first = burst(film, 0).at, base = first - first.rounded() // (encoders put a little silence in front)
+        let takes = Takes(), clock = session.synchronizer
+        session.audioRenderer.volume = 0
+        session.traceAudio = { [weak session] time, length, sample in
+            let move = session?.soundMove ?? 0
+            if let sample { takes.add(sample, by: move) } else { takes.cut(at: time, now: clock.currentTime().seconds, by: move) }
+        }
+        func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
+        var steps: [String] = []
+        func move(_ to: Double, for seconds: Double) async {
+            session.moveSound(by: to)
+            await wait(seconds)
+            steps.append(String(format: "%+.2f: %@", to, session.soundReport))
+        }
+        session.moveSound(by: -0.2) // (as a film that was moved before opens)
+        session.start()
+        await wait(1.5)
+        await move(0, for: 2.3)
+        await move(0.1, for: 1.2)
+        for turn in 1...8 { await move(0.1 + 0.05 * Double(turn), for: 0.06) } // the button held down
+        await move(0.5, for: 1.2)
+        await move(-0.35, for: 1.2)
+        session.togglePause()
+        await wait(0.3)
+        await move(0.15, for: 0.3)
+        session.togglePause()
+        await wait(1.2)
+        session.seek(to: 20)
+        await wait(1.2)
+        await move(-3, for: 1.5)
+        await move(1, for: 1.5) // (four seconds back: more than is still here)
+        session.seek(to: 32)
+        await wait(1.5)
+        let still = session.isPlaying && session.audioRenderer.status == .rendering
+        let ended = clock.currentTime().seconds
+        session.close()
+        await say(still && abs(ended - 33.5) < 0.8, String(format: "\(name): it plays on through all that (at %.1f s of the 33.5; %@)", ended, steps.joined(separator: "; ")))
+
+        var ticks = 0, wrong: [String] = [], breaks = 0, worst = 0.0, joint: Float = 0, step: Float = 0, cuts = 0
+        for take in takes.all where !take.pieces.isEmpty {
+            // Decoded as it would be: what's PCM already as it is, the film's own through a stage of its own.
+            var pcm: [CMSampleBuffer] = [], own: [CMSampleBuffer] = []
+            func decode() { if !own.isEmpty { pcm += through(own, SoundStage(SoundChoice())) }; own = [] }
+            for piece in take.pieces {
+                if piece.formatDescription?.audioStreamBasicDescription?.mFormatID == kAudioFormatLinearPCM { decode(); pcm.append(piece) } else { own.append(piece) }
+            }
+            decode()
+            let heard = sound(pcm), plane = heard.planes.first ?? []
+            guard !plane.isEmpty else { wrong.append("nothing to hear"); continue }
+            breaks += heard.breaks
+            let start = heard.start.seconds, end = min(start + Double(plane.count) / heard.rate, take.until)
+            func at(_ time: Double) -> Int { min(max(0, Int(((time - start) * heard.rate).rounded())), plane.count - 1) }
+            for (n, move) in take.moves.enumerated() {
+                let from = max(move.from, start) + (n == 0 ? 0.06 : 0.03), to = min(n + 1 < take.moves.count ? take.moves[n + 1].from : .infinity, end) - 0.03
+                if n > 0, move.from > start, move.from < end {
+                    // The first sample after a change is the one that was to come without it; from there on it's smooth
+                    // (a tick isn't: a change right at one is passed over).
+                    let was = take.moves[n - 1].by, i = Int(((move.from - was - film.start.seconds) * film.rate).rounded())
+                    let nearTick = [was, move.by].contains { abs((move.from + 0.01 - $0 - base).remainder(dividingBy: 1)) < 0.025 }
+                    if !nearTick, film.planes[0].indices.contains(i), was != move.by {
+                        cuts += 1
+                        // (After a jump the sound has the file's time again, which is rounded: up to half a millisecond off.)
+                        let off = start > 15 ? 0 : abs(plane[at(move.from)] - film.planes[0][i])
+                        if off > 0.01 { wrong.append(String(format: "from %+.2f to %+.2f at %.4f s it begins %.3f off", was, move.by, move.from, off)) }
+                        joint = max(joint, off)
+                        for i in at(move.from) + 1...at(move.from + 0.021) { step = max(step, abs(plane[i] - plane[i - 1])) }
+                    }
+                }
+                for second in stride(from: (from - move.by).rounded(.up), through: 40, by: 1) where second >= 1 && second + move.by < to {
+                    ticks += 1
+                    let place = second + base + move.by
+                    var best = at(place)
+                    for i in at(max(from, place - 0.3))...at(min(to, place + 0.3)) where abs(plane[i]) > abs(plane[best]) { best = i }
+                    let off = start + Double(best) / heard.rate - place
+                    worst = max(worst, abs(off))
+                    if abs(off) > 0.002 || abs(plane[best]) < 0.3 { wrong.append(String(format: "the tick of %.0f s, moved %+.2f, is %.3f s off (%.2f high)", second, move.by, off, plane[best])) }
+                }
+            }
+        }
+        await say(ticks > 9 && wrong.isEmpty && breaks == 0, "\(name): every tick is where it should be (\(ticks) ticks, \(String(format: "%.2f", worst * 1000)) ms off at most, \(breaks) breaks)\(wrong.isEmpty ? "" : ": " + wrong.joined(separator: "; "))")
+        await say(cuts > 2 && joint < 0.01 && step < 0.015, String(format: "\(name): no click at the \(cuts) changes (%.4f off as they begin, %.4f from one sample to the next)", joint, step))
+    }
+
     // MARK: In a playing film
 
     /// TUNNEL_PROBE=shaped: Dialogue Boost and Night Mode turned on and off in a film that plays, is
@@ -146,7 +262,7 @@ enum ShapedSoundTest {
             return Double(usage.ru_utime.tv_sec + usage.ru_stime.tv_sec) + Double(usage.ru_utime.tv_usec + usage.ru_stime.tv_usec) / 1e6
         }
         /// Does something, and sees that the film goes on without a break in its sound or its clock.
-        /// `within`: how soon the change is to be heard, in seconds.
+        /// `within`: how soon the change is to be heard, in seconds, on speakers that aren't late.
         func goes(_ what: String, shaped: Bool, for seconds: Double = 1.3, within: Double? = nil, starting: Bool = false, _ act: () -> Void) async {
             let before = trace.summary, cuts = trace.elsewhere
             let from = (model.session.currentTime, CACurrentMediaTime())
@@ -156,25 +272,27 @@ enum ShapedSoundTest {
             let after = trace.summary, renderer = model.session.audioRenderer
             let ahead = Double(model.session.soundReport.split(separator: " ").dropLast(2).last ?? "") ?? 9
             let text = String(format: "%d pieces, %d breaks, the film at %.3f×", after.pieces - before.pieces, after.breaks - before.breaks, rate)
-            SelfTest.check(after.pieces > before.pieces && after.breaks == before.breaks && trace.elsewhere == cuts && (abs(rate - model.speed) < 0.03 * model.speed || starting && rate > 0.75)
-                           && ahead <= within ?? 9 && renderer.status == .rendering && model.session.soundIsShaped == shaped,
+            SelfTest.check(after.pieces > before.pieces && after.breaks == before.breaks && trace.elsewhere == cuts && (abs(rate - model.speed) < 0.03 * model.speed || starting && (1 - rate) * seconds < 0.4 + Speakers.delay)
+                           && ahead / max(1, Double(model.speed)) - Speakers.delay <= within ?? 9 && renderer.status == .rendering && model.session.soundIsShaped == shaped,
                            "\(what): the sound goes on without a gap (\(text); \(model.session.soundReport))")
         }
         SelfTest.check(await until(8) { model.isPlaying && model.time > 0.5 } && !model.session.soundIsShaped, "the film plays, its sound as it is (\(model.session.audioPath ?? "none"))")
         let quiet = work()
         await wait(4)
         let own = (work() - quiet) / 4
-        await goes("Dialogue Boost on Medium", shaped: true) { prefs.dialogueBoost = .medium }
+        await goes("Dialogue Boost on Medium", shaped: true, for: 3.5) { prefs.dialogueBoost = .medium }
         await goes("on High", shaped: true, for: 2) { prefs.dialogueBoost = .high }
-        await goes("Night Mode as well", shaped: true, within: 0.6) { prefs.nightMode = true }
+        await goes("Night Mode as well", shaped: true, within: 0.55) { prefs.nightMode = true }
         let busy = work()
         await wait(4)
         print(String(format: "qa: both on take %.1f%% of a core (%.1f%% with the film's own sound, %.1f%% with both)", ((work() - busy) / 4 - own) * 100, own * 100, (work() - busy) / 4 * 100))
-        await goes("Dialogue Boost off", shaped: true, within: 0.6) { prefs.dialogueBoost = .off }
-        await goes("Night Mode off too", shaped: true, within: 0.6) { prefs.nightMode = false }
-        await goes("and on again, to compare", shaped: true, within: 0.6) { prefs.nightMode = true }
+        await goes("Dialogue Boost off", shaped: true, within: 0.55) { prefs.dialogueBoost = .off }
+        // (With Dolby Atmos the film's own sound is back at once, and Apple gets a little more of that ahead.)
+        let atmos = model.session.playsAtmos
+        await goes("Night Mode off too", shaped: !atmos, within: 0.55) { prefs.nightMode = false }
+        await goes("and on again, to compare", shaped: true, within: atmos ? 0.95 : 0.55) { prefs.nightMode = true }
         SoundStage.usualStay = 0.2 // (for the rest, the film's own sound is back sooner)
-        await goes("off for good, the film's own sound again", shaped: false, for: 2, within: 0.6) { prefs.nightMode = false }
+        await goes("off for good, the film's own sound again", shaped: false, for: 2, within: 0.55) { prefs.nightMode = false }
         prefs.nightMode = true
         await goes("eight changes in a second", shaped: true, for: 1.3) {
             for turn in 0..<8 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.12 * Double(turn)) { MainActor.assumeIsolated { prefs.dialogueBoost = [.high, .off, .medium][turn % 3] } } }
@@ -218,15 +336,29 @@ enum ShapedSoundTest {
         prefs.dialogueBoost = .medium
         SelfTest.check(await until(8) { model.ended } && abs(model.time - model.duration) < 0.6, String(format: "the film ends where it ends (%.2f of %.2f s)", model.time, model.duration))
         model.togglePlay(from: "the sound's check")
+        model.tickForTest() // (the jump is still on its way)
         SelfTest.check(await until(3) { model.isPlaying && model.time > 0.4 && model.time < 5 }, String(format: "and plays from the start again (%.2f s)", model.time))
         await goes("with its sound", shaped: true) {}
         await goes("both off", shaped: false, for: 2) { (prefs.dialogueBoost, prefs.nightMode) = (.off, false) }
+
+        // A feeder that macOS never wakes (once in hundreds of films): the film goes on by itself.
+        if model.session.usesReceivers {
+            for video in [true, false] where !video || model.session.video != nil {
+                let before = trace.summary.pieces, pictures = model.session.enqueuedVideo
+                model.session.loseFeederForTest(video: video)
+                await wait(4.5)
+                let there = model.session.currentTime
+                await wait(1)
+                SelfTest.check(model.session.currentTime > there + 0.9 && trace.summary.pieces > before + 90 && (model.session.video == nil || model.session.enqueuedVideo > pictures + 80),
+                               "macOS stops asking for \(video ? "pictures" : "sound"): the film goes on by itself (\(trace.summary.pieces - before) pieces, \(model.session.enqueuedVideo - pictures) pictures)")
+            }
+        }
         print("qa: sound: \(trace.summary.text)")
     }
 
     // MARK: Where they're switched
 
-    /// TUNNEL_PROBE=sound-panel, on testdata/app-multi-track.mkv: both in the Audio and Subtitles panel, by
+    /// TUNNEL_PROBE=sound-panel, on testdata/app-multi-track.mkv: both, and Lip Sync, in the Audio and Subtitles panel, by
     /// mouse all over their buttons and by keyboard, and in the menu bar; and another audio track keeps them.
     /// Works in a corner of the screen; TUNNEL_BEHIND=1 with TUNNEL_LOOK=<folder> keeps pictures. On a film
     /// without sound (`formats/…`), it only looks that there's nothing to press.
@@ -253,6 +385,7 @@ enum ShapedSoundTest {
                     nonisolated(unsafe) let popover = note.object as? NSPopover
                     MainActor.assumeIsolated {
                         popover?.animates = false
+                        popover?.behavior = .applicationDefined // (or a click of whoever is using the Mac closes it)
                         popover?.contentViewController?.view.window?.alphaValue = ProcessInfo.processInfo.environment["TUNNEL_BEHIND"] == nil ? 0.02 : 1
                     }
                 }
@@ -311,7 +444,8 @@ enum ShapedSoundTest {
         check(!prefs.nightMode && model.menuOpen, "and on Night Mode, one row on, switches it")
         let last = model.menuCursor
         model.menuMove(rows: 1)
-        check(model.menuCursor == last, "which is the last row")
+        check(model.menuCursor != last && model.menuCursor?.row == model.lipSyncRow, "and Lip Sync is below it")
+        await lipSync(player, window, thing, clicks)
         model.menuOpen = false
         await wait(0.6)
 
@@ -321,11 +455,109 @@ enum ShapedSoundTest {
         if let other = model.audioTracks.first(where: { $0.id != model.selectedAudio && $0.enabled }) {
             model.selectAudio(other.id)
             await wait(2)
+            check(model.session.soundMove == model.lipSync.total && model.lipSync.total != 0, String(format: "another audio track is moved as well (%+.2f s)", model.session.soundMove))
             check(model.selectedAudio == other.id && model.session.soundIsShaped && model.isPlaying, "another audio track plays with them as well (\(model.session.audioPath ?? "none"))")
         }
         let kept = ViewerMemory.defaults
         check(kept.string(forKey: "dialogueBoost") == "medium" && kept.bool(forKey: "nightMode"), "and they're kept for the next film")
         (prefs.dialogueBoost, prefs.nightMode) = (.off, false)
         await wait(0.3)
+    }
+
+    /// Lip Sync's row (D121): its buttons and keys, whom it's kept for, other speakers, and the menu bar.
+    /// The panel is open, and the keyboard on it. Leaves the sound 0.10 s later.
+    @MainActor private static func lipSync(_ player: PlayerWindowController, _ window: NSWindow, _ thing: (String) -> MouseTest.Thing?,
+                                           _ clicks: (String, () -> Void, () -> Bool) async -> Void) async {
+        let model = player.model, check = SelfTest.check
+        func wait(_ seconds: Double) async { try? await Task.sleep(for: .seconds(seconds)) }
+        func plug(_ name: String) async {
+            Speakers.pretend = name
+            NotificationCenter.default.post(name: Speakers.changed, object: nil)
+            await wait(0.1)
+        }
+        func now() -> String { String(format: "%+.2f for the film, %+.2f for the speakers", model.lipSync.film, model.lipSync.speakers) }
+        await plug("the television")
+        model.keepLipSync(for: .film)
+        let still = thing("Sound later")?.frame, tall = window.frame.height
+
+        await clicks("Sound later", { model.moveSound(later: nil) }) { model.lipSync.total == 0.05 }
+        await clicks("Sound earlier", { model.moveSound(later: nil) }) { model.lipSync.total == -0.05 }
+        await NetworkTest.photograph(window, "panel-sync")
+        check(thing("Sound later")?.frame == still && window.frame.height == tall, "the buttons stay where they were when the sound is moved")
+        model.moveSound(later: nil)
+        model.moveSound(later: true)
+        await wait(0.3)
+        await clicks("The sound is 0.05 s later. Put it back in time", { if model.lipSync.total == 0 { model.moveSound(later: true) } }) { model.lipSync.total == 0 }
+        if let frame = thing("Sound later")?.frame { // held down: more and more
+            let middle = NSPoint(x: frame.midX, y: frame.midY)
+            MouseTest.post(.leftMouseDown, middle, in: window)
+            await wait(1.6)
+            MouseTest.post(.leftMouseUp, middle, in: window)
+            await wait(0.2)
+            let held = model.lipSync.total
+            await wait(0.5)
+            check(held >= 0.2 && held == model.lipSync.total, "held down, it goes on, and stops when let go of (\(LipSync.words(held)))")
+            for _ in 0..<40 where model.session.soundMove != held { await wait(0.1) }
+            check(model.session.soundMove == held && model.isPlaying, String(format: "and the sound follows (%+.2f s, %@)", model.session.soundMove, model.session.soundReport))
+        }
+
+        // For the film alone, or for the speakers.
+        model.seek(to: 2) // (a short film)
+        model.moveSound(later: nil)
+        model.moveSound(later: true)
+        await wait(0.3)
+        await clicks("Keep it for these speakers", { model.keepLipSync(for: .film) }) { model.lipSync.scope == .speakers && model.lipSync.speakers == 0.05 && model.lipSync.film == 0 }
+        await clicks("Keep it for this film", { model.keepLipSync(for: .speakers) }) { model.lipSync.scope == .film && model.lipSync.speakers == 0 && model.lipSync.film == 0.05 }
+        MouseTest.move(NSPoint(x: 4, y: 4), in: window)
+
+        // By keyboard.
+        model.moveSound(later: nil)
+        model.menuCursor = MenuSpot(column: .audio, row: model.lipSyncRow)
+        model.menuMove(rows: 1)
+        check(model.menuCursor?.row == model.lipSyncRow, "in time, it's the last row")
+        for way in [1, 1, 1, -1] { model.menuSideways(way) }
+        check(model.lipSync.total == 0.1 && model.menuCursor?.row == model.lipSyncRow, "← and → move the sound there (\(now()))")
+        model.menuMove(rows: 1)
+        model.menuChoose()
+        check(model.lipSync.speakers == 0.1 && model.lipSync.film == 0, "a row on, Return keeps it for the speakers (\(now()))")
+        await wait(0.2)
+        await NetworkTest.photograph(window, "panel-sync-keys")
+
+        // Other speakers have a time of their own, and these keep theirs.
+        await plug("headphones")
+        check(model.lipSync.total == 0, "on other speakers it's in time (\(now()))")
+        check(model.menuCursor?.row == model.lipSyncRow, "and the keyboard isn't left on a row that's gone")
+        model.moveSound(later: false)
+        check(model.lipSync.film == -0.05 && ViewerMemory.lipSync(for: model.url).total == -0.05, "there the film can have its own (\(now()))")
+        await plug("the television")
+        check(model.lipSync.film == -0.05 && model.lipSync.speakers == 0.1 && model.lipSync.total == 0.05, "and back on the first, both count (\(now()))")
+        let other = ViewerMemory.lipSync(for: model.url.deletingLastPathComponent().appendingPathComponent("Another Film.mkv"))
+        check(other.film == 0 && other.speakers == 0.1 && other.scope == .speakers, "another film has only the speakers' part")
+        model.menuCursor = MenuSpot(column: .audio, row: model.lipSyncRow)
+        model.menuChoose()
+        check(model.lipSync.total == 0, "Return puts it in time (\(now()))")
+
+        // The menu bar, and its keys.
+        model.seek(to: 2)
+        let playback = NSApp.mainMenu?.items.compactMap(\.submenu).first { $0.title == "Playback" }
+        let sync = (playback?.items.first { $0.title == "Lip Sync" }?.submenu?.items ?? []).filter { !$0.isSeparatorItem }
+        func bar() -> String { sync.map { player.validateMenuItem($0) ? $0.title + ($0.state == .on ? " ✓" : "") + ($0.keyEquivalent.isEmpty ? "" : " \($0.keyEquivalent)") : "(\($0.title))" }.joined(separator: ", ") }
+        check(bar() == "Sound Earlier [, Sound Later ], In Time ✓", "the menu bar has it too (\(bar()))")
+        await plug("a third pair") // (nothing kept for it)
+        model.moveSound(later: nil)
+        for item in sync where item.title == "Sound Later" { for _ in 0..<2 { NSApp.sendAction(item.action!, to: player, from: item) } }
+        check(bar() == "Sound Earlier [, Sound Later ], Back in Time (Now 0.10 s later)" && model.lipSync.total == 0.1, "and says how far it's moved (\(bar()))")
+        if case .lipSync(0.1)? = model.pulse?.kind { check(true, "with a word on screen") } else { check(false, "with a word on screen") }
+        for _ in 0..<40 where model.session.soundMove != 0.1 { await wait(0.1) }
+        check(model.session.soundMove == 0.1 && model.isPlaying, String(format: "and the sound follows (%+.2f s)", model.session.soundMove))
+        for _ in 0..<130 { model.moveSound(later: true) }
+        check(model.lipSync.total == LipSync.reach && !player.validateMenuItem(sync[1]), "it goes no further than \(LipSync.words(LipSync.reach))")
+        model.moveSound(later: nil)
+        for _ in 0..<2 { model.moveSound(later: true) }
+
+        // Subtitles made from the voices go with the film's part, and no others.
+        let made = SubtitleFile(id: 10_000, url: URL(filePath: "/made.srt"), language: "en", origin: .made), beside = SubtitleFile(id: 10_001, url: URL(filePath: "/beside.srt"), language: "en", origin: .beside)
+        let both = LipSync(film: 0.2, speakers: 0.1)
+        check(PlayerModel.timing(of: made, among: [made, beside], both).offset == 0.2 && PlayerModel.timing(of: beside, among: [made, beside], both).offset == 0, "subtitles made by listening move with the film's voices, others stay")
     }
 }

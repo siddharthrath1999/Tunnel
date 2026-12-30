@@ -111,6 +111,7 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [ ] 1.10, the sound, piece by piece:
     - [x] Samples of clearer dialogue and quieter nights, heard by the owner, who wants both (30 Dec)
     - [x] Dialogue Boost and Night Mode in the player, Settings and the menu bar (31 Dec, D120)
+    - [x] Lip Sync: moving the sound a little earlier or later (31 Dec, D121)
     - [ ] Moving the sound earlier or later
     - [ ] Issues #6, #10, #15 and #17
     - [ ] A 7.1 Dolby Digital Plus track is called "4 channels" in the panel (it plays right)

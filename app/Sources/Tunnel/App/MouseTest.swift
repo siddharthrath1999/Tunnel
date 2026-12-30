@@ -49,7 +49,7 @@ enum MouseTest {
         return rows.map { row in said.first { row.contains(NSPoint(x: window.convertToScreen($0.frame).midX, y: window.convertToScreen($0.frame).midY)) && $0.frame.height <= row.height + 1 }?.label ?? "" }
     }
 
-    private static func post(_ type: NSEvent.EventType, _ point: NSPoint, in window: NSWindow) {
+    static func post(_ type: NSEvent.EventType, _ point: NSPoint, in window: NSWindow) {
         NSApp.postEvent(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                            windowNumber: window.windowNumber, context: nil, eventNumber: SelfTest.testEventNumber,
                                            clickCount: type == .mouseMoved ? 0 : 1, pressure: type == .leftMouseDown ? 1 : 0)!, atStart: false)

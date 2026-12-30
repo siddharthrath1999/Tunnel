@@ -88,7 +88,7 @@ player() { # (more than two at a time, and a busy Mac's late clock fails Up Next
     run 5 episodes 240 qa episodes "$episode"
     run 5 credits 120 qa credits "credits/The Night Ferry (2024).mkv"
     run 5 menu 180 qa menu "tracks/Many Tracks.mkv"
-    run 5 sound-panel 60 qa sound-panel app-multi-track.mkv
+    run 5 sound-panel 100 qa sound-panel app-multi-track.mkv
     run 5 subtitle-place 60 qa subtitle-place p3-sdr-srt.mkv
     run 5 subtitle-look 40 qa subtitle-look p3-sdr-srt.mkv
     run 5 subtitle-seek-srt 120 qa subtitle-seek p3-sdr-srt.mkv
@@ -137,10 +137,16 @@ others() {
     run 2 matching 900 qa matching "season/Lighthouse S01E02.mkv"
     run 2 subtitles-translate 600 qa subtitles-translate "subs/Quiet Words.mkv" ) &
   ( export TUNNEL_SLOT=2
+    # Lip Sync: a clock that ticks, and where each tick ends up as its sound is moved about.
+    for film in aac dts eac3 flac; do
+      run 3 "lip-sync-$film" 60 shaped "" "shaped/ticking/$film.mka" &
+      TUNNEL_FEED=callbacks run 3 "lip-sync-$film-callbacks" 60 shaped "" "shaped/ticking/$film.mka" &
+    done
+    wait
     # Dialogue Boost and Night Mode: every speaker of every format, then a film they're switched on and off in, by both ways of feeding Apple.
     TUNNEL_SHAPED=1 run 3 shaped-formats 150 shaped "" ""
-    run 3 shaped 75 qa shaped "open-films/Charge (2022).mp4"
-    TUNNEL_FEED=callbacks run 3 shaped-callbacks 75 qa shaped "open-films/Charge (2022).mp4"
+    run 3 shaped 110 qa shaped "open-films/Charge (2022).mp4"
+    TUNNEL_FEED=callbacks run 3 shaped-callbacks 90 qa shaped "open-films/Charge (2022).mp4"
     for film in testdata/sound-*.*; do run 3 "$(basename "$film")" 120 sound "" "$(basename "$film")"; done
     for film in testdata/damaged/*.*; do run 3 "damaged $(basename "$film")" 60 qa damaged-play "damaged/$(basename "$film")"; done ) &
   wait

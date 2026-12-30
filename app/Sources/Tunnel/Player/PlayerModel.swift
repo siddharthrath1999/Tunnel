@@ -29,6 +29,8 @@ struct Pulse: Equatable {
         case chapter(String, forward: Bool)
         /// "What did they say?", or that there's nothing to show for it.
         case sayAgain(String)
+        /// The sound earlier or later, by so many seconds.
+        case lipSync(Double)
     }
     let kind: Kind
 }
@@ -85,6 +87,7 @@ final class PlayerModel {
                 Trace.note("audio and subtitles menu \(menuOpen ? "opened" : "closed")")
                 menuCursor = menuOpen ? menuStart() : nil
                 if !menuOpen { panelClosed = ProcessInfo.processInfo.systemUptime }
+                session.soundMayChange(menuOpen)
             }
             touch()
         }
@@ -112,6 +115,8 @@ final class PlayerModel {
     /// keeps the last one's.
     private(set) var speed: Double = 1
     static let speeds: [Double] = [0.5, 0.75, 1, 1.25, 1.5, 2]
+    /// How far the sound is moved, for lips and voices that don't match (LipSync.swift).
+    var lipSync = LipSync()
     /// Going frame by frame: the picture stays clear until the film plays again.
     @ObservationIgnored private var stepping = false
     @ObservationIgnored private var lastStep = Date.distantPast
@@ -248,6 +253,7 @@ final class PlayerModel {
     @ObservationIgnored private var autoSkipped = Set<Double>()
     @ObservationIgnored private var preferencesObserver: NSObjectProtocol?
     @ObservationIgnored private var lateSubtitlesObserver: NSObjectProtocol?
+    @ObservationIgnored private var speakersObserver: NSObjectProtocol?
 
     /// `opened`: a film on a network drive or in the cloud, opened already (`NetworkOpening`).
     init(url: URL, opened: OpenedFilm? = nil) throws {
@@ -255,13 +261,15 @@ final class PlayerModel {
         let session = try Session(path: url.filmPath, opened: opened, audioPick: { PlayerModel.keptSound(for: url, in: $0) }, audioLanguage: Preferences.shared.audioLanguage)
         let files = SubtitleFiles.find(for: url)
         subtitleFiles = files
+        let keptSync = ViewerMemory.lipSync(for: url)
+        lipSync = keptSync
         switch PlayerModel.startingSubtitles(for: url, tracks: session.subtitleTracks, files: files, audio: session.audio) {
         case .off: session.chooseSubtitles(nil)
         case .track(let index): session.chooseSubtitles(index)
         case .file(let id):
             session.chooseSubtitles(nil)
             if let file = files.first(where: { $0.id == id }), let content = SubtitleFiles.content(of: file) {
-                let timing = ViewerMemory.subtitleTiming(for: file.url) ?? (1, 0)
+                let timing = PlayerModel.timing(of: file, among: files, keptSync)
                 _ = session.chooseSubtitleFile(id: file.id, content: content, scale: timing.scale, offset: timing.offset)
             }
         }
@@ -291,6 +299,10 @@ final class PlayerModel {
         // A change in Settings reaches the film playing now.
         preferencesObserver = NotificationCenter.default.addObserver(forName: Preferences.changed, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.preferencesChanged() }
+        }
+        Speakers.watch()
+        speakersObserver = NotificationCenter.default.addObserver(forName: Speakers.changed, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.speakersChanged() }
         }
         if !url.isFileURL { // big subtitle files from beside a film on a server come in while it plays
             lateSubtitlesObserver = NotificationCenter.default.addObserver(forName: ServerFiles.cameLate, object: nil, queue: .main) { [weak self] news in
@@ -334,8 +346,8 @@ final class PlayerModel {
     }
 
     func stop() {
-        for observer in [preferencesObserver, lateSubtitlesObserver] { if let observer { NotificationCenter.default.removeObserver(observer) } }
-        (preferencesObserver, lateSubtitlesObserver) = (nil, nil)
+        for observer in [preferencesObserver, lateSubtitlesObserver, speakersObserver] { if let observer { NotificationCenter.default.removeObserver(observer) } }
+        (preferencesObserver, lateSubtitlesObserver, speakersObserver) = (nil, nil, nil)
         cancelSubtitleWork()
         rememberPlace()
         timer?.invalidate()
@@ -712,7 +724,7 @@ final class PlayerModel {
         guard let id else { return .off }
         guard let file = subtitleFiles.first(where: { $0.id == id }) else { return .stream(id) }
         guard let content = SubtitleFiles.content(of: file) else { return .off }
-        let timing = ViewerMemory.subtitleTiming(for: file.url) ?? (1, 0)
+        let timing = timing(of: file)
         return .file(id: id, content: content, scale: timing.scale, offset: timing.offset)
     }
 
@@ -760,6 +772,8 @@ final class PlayerModel {
         box.session = session
         session.subtitleLook = Preferences.shared.subtitleLook
         if Self.soundChoice.isOn { session.setSound(Self.soundChoice) }
+        if lipSync.total != 0 { session.moveSound(by: lipSync.total) }
+        if menuOpen { session.soundMayChange(true) }
         session.audioRenderer.volume = volume
         session.audioRenderer.isMuted = muted
         session.setSpeed(speed)
@@ -829,6 +843,8 @@ final class PlayerModel {
         if shownTime != time { shownTime = time }
     }
 
+    private var lastLook = 0.0
+    func tickForTest() { tick() }
     private func tick() {
         let now = session.currentTime
         if scrubbing == nil, seekTarget == nil { time = min(max(0, now), duration) }
@@ -839,7 +855,8 @@ final class PlayerModel {
             playIntent = nil
             if isPlaying != session.isPlaying { isPlaying = session.isPlaying }
         }
-        if isPlaying, duration > 0, now >= duration - 0.2 {
+        // (Not while a jump is on its way: played again right after its end, it was over again before it had begun.)
+        if isPlaying, seekTarget == nil, duration > 0, now >= duration - 0.2 {
             session.setPlaying(false)
             isPlaying = false
             ended = true
@@ -852,6 +869,10 @@ final class PlayerModel {
         autoSkip()
         updateSaidAgain()
         if isPlaying { stepping = false }
+        if isPlaying, ProcessInfo.processInfo.systemUptime - lastLook > 0.9 {
+            lastLook = ProcessInfo.processInfo.systemUptime
+            session.wakeFeeders()
+        }
         if isPlaying != wasPlaying { NowPlaying.shared.update(self) }
         if isPlaying, Date().timeIntervalSince(lastSaved) > 10 { rememberPlace() }
         if let notice, notice.clearsItself, Date().timeIntervalSince(noticeShownAt) > notice.lasts { self.notice = pictureNotice }

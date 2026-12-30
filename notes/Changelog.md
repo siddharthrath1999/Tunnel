@@ -7,6 +7,9 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 - New: Dialogue Boost brings the talk out from under music and effects. Medium holds the rest back while somebody speaks, High more so.
 - New: Night Mode evens out loud and quiet, so the volume can stay where it is.
 - Both are in the Audio and Subtitles panel, in the Playback menu and in Settings, off until you turn them on. They can be switched while a film plays, without a gap, and stay as you set them for every film.
+- New: Lip Sync moves the sound a little earlier or later when lips and voices don't match: in the Audio and Subtitles panel, the Playback menu, or with `[` and `]`. Tunnel keeps it for the film, or for the speakers you're using.
+- Fixed: Play right after a film's end could leave it stopped at the beginning.
+- Fixed: very rarely, on macOS 27, the picture stood still and the sound stopped a little later. Tunnel now goes on by itself.
 
 ## 1.9.1 · 30 December 2026
 

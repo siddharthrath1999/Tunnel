@@ -5,6 +5,9 @@
 //
 // Shaping takes a tenth of a second, to hear what's coming. That's taken off the times again, so
 // voices stay with lips: a piece of sound goes in with its time, and comes out later with the same one.
+//
+// It's also how the sound moves a little earlier or later while a film plays (Lip Sync, D121): what's
+// playing fades into the same sound at its new place (`opening`), without a gap or a click.
 import AudioToolbox
 import CoreMedia
 
@@ -39,10 +42,18 @@ final class SoundStage {
     private var expected: CMTime = .invalid // when the next piece should start
     private(set) var isFinished = false
 
+    /// The first moment of a sound from its cut on: the one that's leaving, faded out in here.
+    struct Opening { var samples: [Float], channels: Int, rate: Int32 }
+    private var opening: Opening?
+    static let fade = 0.02
+
     /// `before` and `cut`: for a change while the film plays. Sound from a moment earlier goes in
     /// first, so all is as it was when the change comes. `old`: the one it takes over from, which knows
-    /// how loud the film usually is; it mustn't be used again.
-    init(_ choice: SoundChoice, before: SoundChoice? = nil, cut: CMTime? = nil, stays: Double = SoundStage.usualStay, after old: SoundStage? = nil) {
+    /// how loud the film usually is; it mustn't be used again. `from`: what was to be heard at the cut, if
+    /// that's another place in the sound.
+    init(_ choice: SoundChoice, before: SoundChoice? = nil, cut: CMTime? = nil, stays: Double = SoundStage.usualStay, after old: SoundStage? = nil,
+         from opening: Opening? = nil) {
+        self.opening = opening
         self.choice = choice
         self.before = before ?? choice
         self.cut = cut
@@ -83,6 +94,26 @@ final class SoundStage {
         guard !isFinished else { return [] }
         isFinished = true
         return rest()
+    }
+
+    /// The film's sound from the cut on, for as long as a fade takes; silence where there's no more of it.
+    func opening(of sound: some Sequence<CMSampleBuffer>) -> Opening? {
+        var samples: [Float] = []
+        func enough() -> Bool { channels > 0 && samples.count >= Int(Self.fade * Double(rate)) * channels }
+        func add(_ pieces: [CMSampleBuffer]) {
+            for piece in pieces { (try? piece.dataBuffer?.dataBytes())?.withUnsafeBytes { samples += $0.bindMemory(to: Float.self) } }
+        }
+        for piece in sound {
+            let made = process(piece)
+            guard shaper != nil else { return nil }
+            add(made)
+            if enough() { break }
+        }
+        if !enough() { add(finish()) }
+        guard channels > 0 else { return nil }
+        let whole = Int(Self.fade * Double(rate)) * channels
+        samples = Array(samples.prefix(whole)) + Array(repeating: 0, count: max(0, whole - samples.count))
+        return Opening(samples: samples, channels: channels, rate: rate)
     }
 
     // MARK: Steps
@@ -171,12 +202,26 @@ final class SoundStage {
         let count = channels > 0 ? done.count / channels : 0
         guard count > 0, let output else { return nil }
         let end = leavesAt.map { min(next, frames($0)) } ?? next
+        fadeIn(from: end - Int64(count), count)
         guard let data = done.withUnsafeBytes({ makeBlockBuffer($0.baseAddress!.assumingMemoryBound(to: UInt8.self), $0.count) }) else { return nil }
         var sample: CMSampleBuffer?
         CMAudioSampleBufferCreateReadyWithPacketDescriptions(
             allocator: kCFAllocatorDefault, dataBuffer: data, formatDescription: output, sampleCount: count,
             presentationTimeStamp: CMTime(value: end - Int64(count), timescale: rate), packetDescriptions: nil, sampleBufferOut: &sample)
         return sample
+    }
+
+    /// The sound that was playing gives way to this one, in the first moment after the cut.
+    private func fadeIn(from start: Int64, _ count: Int) {
+        guard let leaving = opening, let cut else { return }
+        let at = Int(start - frames(cut)), length = leaving.samples.count / max(1, leaving.channels)
+        guard leaving.channels == channels, leaving.rate == rate, at >= 0, at < length else { opening = nil; return }
+        for i in 0..<min(count, length - at) {
+            let turn = Float(i + at) / Float(length) * .pi / 2
+            for c in 0..<channels {
+                done[i * channels + c] = done[i * channels + c] * sin(turn) + leaving.samples[(i + at) * channels + c] * cos(turn)
+            }
+        }
     }
 
     /// What's still inside, followed by silence, up to where the sound stopped.

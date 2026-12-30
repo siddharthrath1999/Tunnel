@@ -598,8 +598,8 @@ struct TrackMenu: View {
             switch press.key {
             case .upArrow: model.menuMove(rows: -1)
             case .downArrow: model.menuMove(rows: 1)
-            case .leftArrow: model.menuMove(columns: -1)
-            case .rightArrow: model.menuMove(columns: 1)
+            case .leftArrow: model.menuSideways(-1)
+            case .rightArrow: model.menuSideways(1)
             case .escape: model.menuOpen = false
             default: model.menuChoose()
             }

@@ -60,6 +60,8 @@ struct KeptTracks: Codable, Equatable {
     var subtitles: Subtitles?
     /// The subtitle file the viewer added from somewhere else: always this film's or episode's own.
     var added: String?
+    /// How far the viewer moved this very film's or episode's sound, in seconds (LipSync.swift).
+    var soundMove: Double?
     var saved = Date().timeIntervalSince1970
 }
 
@@ -86,6 +88,13 @@ extension ViewerMemory {
     }
 
     static func rememberAddedSubtitles(_ file: URL, for url: URL) { keepTracks(key(for: url)) { $0.added = file.path } }
+
+    static func soundMove(for url: URL) -> Double { allTracks[key(for: url)]?.soundMove ?? 0 }
+
+    static func rememberSoundMove(_ seconds: Double, for url: URL) {
+        guard seconds != soundMove(for: url) else { return }
+        keepTracks(key(for: url)) { $0.soundMove = seconds == 0 ? nil : seconds }
+    }
 
     private static func keepTracks(_ key: String, _ change: (inout KeptTracks) -> Void) {
         var all = allTracks, kept = all[key] ?? KeptTracks()

@@ -463,6 +463,14 @@ private struct PulseView: View {
                 Text(words).font(.system(size: 21, weight: .bold))
             }
             .foregroundStyle(.white)
+        case .lipSync(let seconds):
+            HStack(spacing: 10) {
+                Image(systemName: "mouth.fill").font(.system(size: 22, weight: .semibold))
+                Text("Sound \(seconds == 0 ? "in time" : LipSync.words(seconds))")
+                    .font(.system(size: 21, weight: .bold).monospacedDigit())
+                    .contentTransition(.numericText(value: seconds))
+            }
+            .foregroundStyle(.white)
         case .frame(let time, let forward):
             HStack(spacing: 10) {
                 Image(systemName: forward ? "forward.frame.fill" : "backward.frame.fill").font(.system(size: 20, weight: .semibold))
@@ -492,7 +500,7 @@ private struct PulseView: View {
         case .chapter(_, let forward): forward ? .trailing : .leading
         case .sayAgain: .leading
         case .frame: .topTrailing // out of the way of the picture being looked at
-        case .skipped, .volume, .speed: .trailing
+        case .skipped, .volume, .speed, .lipSync: .trailing
         }
     }
 }

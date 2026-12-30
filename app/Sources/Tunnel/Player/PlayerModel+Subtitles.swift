@@ -108,7 +108,8 @@ extension PlayerModel {
             Trace.note(String(format: "subtitles: lined up, scale %.5f, offset %.3f s, score %.3f (next best %.3f)",
                               fit.scale, fit.offset, fit.score, fit.runnerUp))
             ViewerMemory.rememberSubtitleTiming((fit.scale, fit.offset), for: file.url)
-            if selectedSubtitle == file.id { session.setSubtitleTiming(scale: fit.scale, offset: fit.offset) }
+            let timing = timing(of: file)
+            if selectedSubtitle == file.id { session.setSubtitleTiming(scale: timing.scale, offset: timing.offset) }
             lastSync = fit
             say("Subtitles lined up with the speech", SubtitleSync.describe(fit) + ".", symbol: "waveform")
         case .success(let fit?):

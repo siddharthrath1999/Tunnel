@@ -11,7 +11,7 @@ work=$(mktemp -d "$out/.work.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 python3 - "$work" <<'P'
 import struct, sys, wave
-from math import exp, pi, sin
+from math import cos, exp, pi, sin
 def write(name, rate, channels, bass=None):
     n = int(rate * 6)
     data = [0.0] * (n * channels)
@@ -23,6 +23,18 @@ def write(name, rate, channels, bass=None):
     with wave.open(f"{sys.argv[1]}/{name}.wav", "wb") as f:
         f.setnchannels(channels); f.setsampwidth(2); f.setframerate(rate)
         f.writeframes(b"".join(struct.pack("<h", round(v * 32767)) for v in data))
+def ticking(name, rate, channels):
+    n = int(rate * 40)
+    data = [0.0] * (n * channels)
+    for i in range(n): data[i * channels] = 0.1 * sin(2 * pi * 331 * i / rate)
+    for at in range(1, 40):
+        for i in range(int((at - 0.012) * rate), int((at + 0.012) * rate)):
+            t = i / rate - at
+            data[i * channels] += 0.5 * exp(-(t / 0.002) ** 2 / 2) * cos(2 * pi * 1000 * t)
+    with wave.open(f"{sys.argv[1]}/{name}.wav", "wb") as f:
+        f.setnchannels(channels); f.setsampwidth(2); f.setframerate(rate)
+        f.writeframes(b"".join(struct.pack("<h", round(v * 32767)) for v in data))
+ticking("ticking", 48000, 2); ticking("ticking44", 44100, 2); ticking("ticking51", 48000, 6)
 write("mono", 48000, 1); write("stereo", 48000, 2); write("stereo44", 44100, 2)
 write("50", 48000, 5); write("51", 48000, 6, 3); write("71", 48000, 8, 3); write("stereo96", 96000, 2)
 P
@@ -47,6 +59,12 @@ make flac-71 71 7.1 -c:a flac &
 make flac-96k stereo96 stereo -c:a flac &
 make dts-51 51 "5.1(side)" -c:a dca -strict -2 -b:a 1509k &
 make opus stereo stereo -c:a libopus -b:a 160k &
+# A tick every second over a steady tone, for Lip Sync (D121). (Dolby's encoder starts 256 samples early.)
+mkdir -p "$out/ticking"
+make ticking/aac ticking44 stereo -c:a aac -b:a 256k &
+make ticking/flac ticking stereo -c:a flac &
+make ticking/eac3 ticking51 5.1 -c:a eac3 -b:a 640k &
+make ticking/dts ticking51 "5.1(side)" -c:a dca -strict -2 -b:a 1509k &
 wait
 # The older 7.1, which says its extra pair is in front and means ordinary 7.1: the same sound under that number (7 for 12).
 python3 - "$out" <<'P'

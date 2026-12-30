@@ -23,20 +23,17 @@ final class SoundTrace: @unchecked Sendable {
     private var counts = (pieces: 0, breaks: 0)
     private var worstGap = 0.0
     private var examples: [String] = []
-    private var starts: [CMTime] = []
-    /// Changes that didn't take over where a piece starts.
+    /// Changes that didn't take over where the last piece ends.
     private(set) var elsewhere = 0
 
     func add(_ start: CMTime, _ length: CMTime) {
         lock.lock(); defer { lock.unlock() }
         guard start.isValid else { end = .invalid; return } // a seek
-        guard length.isValid else { // handed over again from here on (Dialogue Boost and Night Mode)
-            if !starts.contains(start) { elsewhere += 1 }
+        guard length.isValid else { // another sound from here on (Dialogue Boost, Night Mode, Lip Sync)
+            if !end.isValid || abs((start - end).seconds) > 0.000001 { elsewhere += 1 }
             end = start
             return
         }
-        starts.append(start)
-        if starts.count > 1000 { starts.removeFirst(500) }
         counts.pieces += 1
         if end.isValid {
             let gap = (start - end).seconds * 1000
@@ -80,7 +77,7 @@ enum SelfTest {
         }
         if inCorner { takeCorner(player) }
         let trace = self.trace
-        player.model.session.traceAudio = { trace.add($0, $1) }
+        player.model.session.traceAudio = { time, length, _ in trace.add(time, length) }
         // The matching probe starts with no fingerprints kept (the tests' own folder, never the viewer's).
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "matching" { try? FileManager.default.removeItem(at: IntroFinder.cacheFolder) }
     }

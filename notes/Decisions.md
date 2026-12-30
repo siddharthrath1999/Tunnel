@@ -2,6 +2,19 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D121 · Lip Sync: moving the sound a little earlier or later
+31 Dec 2026 · App, for 1.10. For films whose lips and voices don't match, and for speakers that are late.
+
+- **Earlier or later in steps of 0.05 s,** up to 5 seconds, in the Audio and Subtitles panel, the Playback menu and with `[` and `]`. A click on the number puts it back in time. It changes while the film plays, without a gap, a click or a stop.
+- **Kept for this film, or for these speakers.** Each film (or show) has its own; what's kept for speakers counts for every film on them and goes when others are plugged in. Both add up.
+- **Subtitles stay with the picture,** except those Tunnel made by listening or lined up with the speech: they move with the film's own part, as they were timed by the sound.
+- **A crash inside macOS, found while checking this.** D120 asked Apple's renderer to give back sound it already had (`flush(fromSourceTime:)`). Once in a thousand changes or so macOS then reads a piece its own playing thread has just freed, and Tunnel is gone; small programs of nothing but that request showed it. No release has it: D120 was never published. Tunnel no longer asks. It makes the change in the next piece it hands over, and hands over less in advance while the panel is open or somebody is changing the sound. The first change is heard sooner than before too: about a second instead of two.
+- **Two older faults, found on the way:** Play right after a film's end sometimes left it stopped at its beginning; and once in hundreds of films macOS 27 never asked for the next picture, so the picture stood still and the sound was gone ten seconds later. Tunnel now notices within about a second and goes on by itself.
+
+**Checked:** a ticking clock in four kinds of sound, by both ways of feeding Apple: every tick lands within half a thousandth of a second of where it should, with no gap and no click (24 checks); moving, jumping, pausing, double speed and the film's end in playing films (28 and 26); the panel by mouse, keys and menu bar (38); every speaker in 19 kinds of sound (38); both features on with real DTS 5.1 and Dolby Atmos sound, in a release build (28 and 26 each). The two older faults are brought about on purpose in the check. With these, the player's and the other self-tests that run beside somebody using the Mac: all pass.
+
+**Not tried:** nobody has used it on a film that's really out of time yet. AirPlay speakers and real surround speakers, VoiceOver by ear, and macOS 26 itself (its way of feeding is checked on macOS 27). Smooth playback off the screen and the checks that need the Mac left alone are for before the release.
+
 ### D120 · Dialogue Boost and Night Mode in the player
 31 Dec 2026 · App, for 1.10. The owner listened to the samples (prototype 8) and said "Build both", so both went in sounding as they did there.
 
@@ -9,7 +22,7 @@ Settled choices, newest first. Each has a number so it can be referred to; to ch
 - **Night Mode:** quiet talk comes up and loud moments come down, measured against how loud the film usually is.
 - **Off until switched on, then kept for every film.** They're in the Audio and Subtitles panel, the Playback menu and Settings. A film without sound shows neither.
 - **With both off nothing changes:** the film's own sound goes to Apple untouched, as before. With either on, Tunnel decodes and shapes it itself and hands it on with the same speakers. Dolby Atmos is then ordinary surround, and the panel and Settings say so.
-- **Switching while a film plays has no gap** and touches neither picture nor clock. It's heard after about half a second; the first time after about two, because Apple has decoded that much of the film's own sound ahead and won't let go of it sooner. So that going back and forth to compare stays quick, Tunnel keeps the sound for 20 seconds after both are off, unchanged, before the film's own goes to Apple again. With Dolby Atmos that comes back at once.
+- **Switching while a film plays has no gap** and touches neither picture nor clock. It's heard after about half a second; the first time after about one (two at first; D121 changed how it's done). So that going back and forth to compare stays quick, Tunnel keeps the sound for 20 seconds after both are off, unchanged, before the film's own goes to Apple again. With Dolby Atmos that comes back at once.
 - **Nothing was added to the download:** no new library or model.
 
 **Checked:** in 19 kinds of sound, every speaker's sound comes out of the right speaker, on time, and follows on sample by sample at a change (38 checks); switching, jumping, pausing and double speed in playing films, by both ways of feeding Apple (26 each); the panel, the menu bar and the keys (14); and with them the player's and the other self-tests that run beside somebody using the Mac. Both on cost 1.5% to 3.9% of one processor core in 5.1 films. The numbers for how much clearer the talk gets are in `docs/prototypes.md`.

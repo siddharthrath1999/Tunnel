@@ -1,5 +1,5 @@
 # The demos themselves, for scripts/make-demos.sh: what each shows, where the camera goes and what the pointer does.
-DEMOS="skip said pause credits next first chapters chapters_phone make library library_phone sync speed"
+DEMOS="skip said pause credits next first chapters chapters_phone make library library_phone sync speed library_home library_lists library_mine"
 GUIDES="folder external_drive google_drive dropbox onedrive icloud_drive box proton_drive nas server web_link names shelf"
 
 # ---------- The moments of an evening: small on the page, so the camera goes close ----------
@@ -78,21 +78,44 @@ make() {
     "pointer": [[0.9, 830, 450], [1.85, 1017, 659], [2.2, 1017, 659], [2.8, 1150, 556], [5.3, 1150, 556], [6.2, 944, 490]], "clicks": [1.97, 2.97] }'
 }
 
-# The library: posters open under the pointer, and one opens its page. (A film of the real window, 1600 wide.)
-LIBRARY='"size": 0.72, "fps": 30, "points": 1600, "width": 1600, "height": 1030, "length": 13,
-    "focus": [[0.8, 3.0, 1112, 138, 476, 438, 16, 0.42], [3.0, 7.3, 1112, 576, 476, 440, 16, 0.42], [7.7, 9.9, 868, 138, 476, 438, 16, 0.42]],
-    "pointer": [[0.3, 1060, 640], [0.95, 1420, 400], [2.4, 1420, 400], [3.05, 1420, 780], [6.85, 1420, 780], [7.6, 1130, 380], [8.05, 1130, 380], [8.45, 1295, 440], [10.4, 1295, 440], [11.35, 346, 40], [11.7, 346, 40]],
-    "clicks": [9.55, 11.5]'
+# The library: posters open under the pointer, and one opens its page. (Its own window, recorded by
+# scripts/make-library-pictures.sh stories, like the three for What's New below; places are points of it, 1180 wide.)
+LIBRARY='"fps": 30, "points": 1180, "width": 2360, "height": 1520, "size": 0.75, "length": 13,
+    "focus": [[0.9, 2.8, 764, 82, 403, 362, 14, 0.42], [3.4, 7.1, 764, 385, 403, 362, 14, 0.42], [7.8, 9.0, 612, 82, 403, 362, 14, 0.42]],
+    "pointer": [[0.2, 760, 470], [0.7, 1044, 300], [2.4, 1044, 300], [3.1, 1044, 580], [6.8, 1044, 580], [7.5, 850, 290], [8.1, 850, 290], [8.85, 977, 408], [9.9, 977, 408], [11.3, 236, 27], [11.7, 236, 27]],
+    "clicks": [9.0, 11.42]'
 library() {
   demo $HOMEPAGE/library 1600 988 27 0 2.2 yes "{ $LIBRARY,
-    \"camera\": [[0.2, 800, 494, 1.0], [1.5, 1130, 420, 1.3], [2.5, 1130, 420, 1.3], [3.7, 1130, 700, 1.3], [6.8, 1130, 700, 1.3], [8.1, 1090, 420, 1.3], [9.5, 1090, 420, 1.3], [10.4, 800, 494, 1.0]] }" site/assets/library/posters.mp4
+    \"camera\": [[0.2, 590, 366, 1.0], [1.4, 850, 300, 1.3], [2.5, 850, 300, 1.3], [3.7, 850, 510, 1.3], [6.8, 850, 510, 1.3], [8.0, 800, 300, 1.3], [8.9, 800, 300, 1.3], [9.9, 590, 366, 1.0]] }" build/demos/window/story-posters.mp4
 }
 library_phone() {
   demo $HOMEPAGE/library-phone 1010 900 27 0 2.2 yes "{ $LIBRARY,
-    \"camera\": [[0.2, 1095, 530, 1.5], [1.5, 1200, 420, 1.9], [2.5, 1200, 420, 1.9], [3.7, 1200, 740, 1.9], [6.8, 1200, 740, 1.9], [8.1, 1140, 420, 1.9], [9.5, 1140, 420, 1.9], [10.4, 640, 515, 1.42], [12.4, 1095, 530, 1.5]] }" site/assets/library/posters.mp4
+    \"camera\": [[0.2, 808, 391, 1.5], [1.4, 900, 300, 1.95], [2.5, 900, 300, 1.95], [3.7, 900, 550, 1.95], [6.8, 900, 550, 1.95], [8.0, 830, 300, 1.95], [8.9, 830, 300, 1.95], [9.9, 472, 380, 1.42], [12.4, 808, 391, 1.5]] }" build/demos/window/story-posters.mp4
 }
 
 # ---------- For What's New alone ----------
+
+STORY='"fps": 30, "points": 1180, "width": 2360, "height": 1520, "size": 0.8'
+
+# 1.9: Home in its films' colours, a card that opens; filters and orders; and My List with Genres.
+library_home() {
+  demo site/assets/player/library-home 1600 1030 27 0 6.4 yes "{ $STORY, \"length\": 14.6,
+    \"camera\": [[7.4, 590, 380, 1.0], [9.2, 640, 520, 1.32], [11.7, 640, 520, 1.32], [13.2, 590, 380, 1.0]],
+    \"focus\": [[9.2, 12.0, 454, 359, 450, 388, 14, 0.4]],
+    \"pointer\": [[0.6, 640, 500], [2.2, 905, 400], [3.9, 905, 400], [4.9, 974, 397], [7.2, 974, 397], [8.8, 678, 640], [11.9, 678, 640], [13.2, 640, 500]], \"clicks\": [2.7, 5.5] }" build/demos/window/story-home.mp4
+}
+library_lists() {
+  demo site/assets/player/library-lists 1600 1030 27 0 3.4 yes "{ $STORY, \"length\": 11.6,
+    \"camera\": [[0.4, 590, 380, 1.0], [1.7, 560, 240, 1.4], [4.7, 560, 240, 1.4], [5.9, 800, 240, 1.4], [7.9, 800, 240, 1.4], [9.2, 590, 380, 1.0]],
+    \"focus\": [[1.7, 4.7, 323, 54, 404, 220, 14, 0.4], [6.0, 7.9, 883, 54, 268, 248, 14, 0.4]],
+    \"pointer\": [[0.5, 640, 480], [1.5, 366, 72], [2.1, 366, 72], [2.8, 392, 119], [3.2, 392, 119], [3.75, 392, 153], [4.05, 392, 153], [4.7, 800, 400], [4.9, 800, 400], [5.75, 1110, 72], [6.2, 1110, 72], [6.95, 945, 184], [7.25, 945, 184], [7.85, 800, 400], [8.3, 800, 400], [10.2, 640, 480]],
+    \"clicks\": [1.57, 2.92, 3.84, 4.75, 5.81, 7.02, 7.93] }" build/demos/window/story-lists.mp4
+}
+library_mine() {
+  demo site/assets/player/library-mine 1600 1030 27 0 2.6 yes "{ $STORY, \"length\": 12,
+    \"camera\": [[0.2, 590, 380, 1.0], [1.4, 560, 390, 1.4], [2.4, 560, 390, 1.4], [3.5, 590, 380, 1.0]],
+    \"pointer\": [[0.3, 820, 560], [1.6, 612, 422], [2.4, 612, 422], [3.25, 80, 243], [4.0, 80, 243], [5.2, 385, 184], [6.4, 385, 184], [7.55, 80, 210], [8.5, 80, 210], [10.4, 820, 560]], \"clicks\": [1.69, 3.31, 5.32, 7.66] }" build/demos/window/story-mine.mp4
+}
 
 # Sync to the Speech: subtitles that come too early, back in step.
 sync() {

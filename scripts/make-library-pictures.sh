@@ -8,6 +8,7 @@
 # folder on a pretend one), unprotected (an FTP server that can't protect its connections), sources (the page with
 # every place films can come from) and look (titles that wait for a look). And for the guides (site/guides), as big as
 # the window really is, in build/demos/window: guide-<service> for the six cloud services, guide-folder, guide-cloud, guide-nas and guide-server;
+# and for What's New and the home page, story-posters, story-home, story-lists and story-mine;
 # scripts/make-demos.sh adds the pointer and the camera. Those work behind other windows: TUNNEL_BEHIND=1 TUNNEL_SLOT=0.
 #
 #   scripts/build-app.sh && scripts/make-demo-library.sh && scripts/make-library-pictures.sh [name...]
@@ -27,6 +28,7 @@ ff() { "$FFMPEG" -nostdin -hide_banner -loglevel error -y "$@"; }
 ONLY=" $* "
 want() { [ "$ONLY" = "  " ] || [[ "$ONLY" == *" $1 "* ]]; }
 [ "$ONLY" != " guides " ] || ONLY=" guide-folder guide-google-drive guide-onedrive guide-dropbox guide-icloud-drive guide-box guide-proton-drive guide-cloud guide-nas guide-server "
+[ "$ONLY" != " stories " ] || ONLY=" story-posters story-home story-lists story-mine "
 [ -d testdata/demo/Films ] || { echo "Run scripts/make-demo-library.sh first." >&2; exit 1; }
 mkdir -p "$WORK" "$FILMED" "$SHOTS" "$CLIPS"
 WORK="$(cd "$WORK" && pwd -P)" # (written the one way: the pretend cloud is known by its path)
@@ -44,7 +46,7 @@ JOBS=()
 film() { # film <name> <seconds> <page> <tour>: the window, from the tour's start, in $FILMED/<name>.mov
   for _ in 1 2 3; do
     take "$@"
-    [[ " nas link server unprotected sources " != *" $1 "* && "$1" != guide-* ]] || return 0
+    [[ " nas link server unprotected sources " != *" $1 "* && "$1" != guide-* && "$1" != story-* ]] || return 0
     [ -z "${TUNNEL_BEHIND:-}" ] || return 0 # (a rehearsal, behind the other windows)
     grep -q "took the keyboard" "$WORK/$1.log" || return 0
     echo "$1: another window came in front, so it's filmed again" >&2
@@ -83,10 +85,10 @@ clip() { # clip <name> <seconds> <page> <when its still is> <tour> [crop]: a loo
   } & JOBS+=($!)
 }
 
-guide() { # guide <name> <seconds> <tour>: a recording for a guide's film, from Home, at 30 pictures a second
+guide() { # guide <name> <seconds> <tour> [page]: a recording for a guide's film, from Home, at 30 pictures a second
   want "$1" || return 0
   local name="$1" seconds="$2"
-  film "$name" "$seconds" home "$3"
+  film "$name" "$seconds" "${4:-home}" "$3"
   mkdir -p "$ROOT/build/demos/window"
   ff -i "$FILMED/$name.mov" -vf "fps=30,tpad=stop_mode=clone:stop_duration=$seconds,trim=duration=$seconds,scale=out_color_matrix=bt709,format=yuv420p" \
      -c:v libx264 -preset fast -crf 12 -colorspace bt709 -an "$ROOT/build/demos/window/$name.mp4" & JOBS+=($!)
@@ -118,7 +120,7 @@ fi
 clip updates 6 home 4 "wait:1.8 news wait:5" "960:618:0:902"
 
 # Blender Studio's films join the made-up ones, or stand alone; their ratings and genres are made up for the picture.
-if want posters || want previews || want opening; then
+if want posters || want story-posters || want previews || want opening; then
   [ -d testdata/open-films ] || { echo "Run scripts/fetch-open-films.sh first." >&2; exit 1; }
   open() { # open <library> <file> <title> <year> <rating> <genres> <story>
     local to="$WORK/$1/Films/$3 ($4)"
@@ -135,6 +137,12 @@ if want posters || want previews || want opening; then
 fi
 # A poster opens up, then one with a preview, then a third, whose own page opens and is left again.
 DEMO="$WORK/DemoOpen" clip posters 13 movies 5.6 "preview:Sprite_Fright | wait:0.7 open:Paper_Moons wait:2 leave wait:0.35 open:Sprite_Fright wait:4 leave wait:0.35 open:Northbound wait:1.4 info wait:2.4 back wait:3"
+DEMO="$WORK/DemoOpen" guide story-posters 14 "preview:Sprite_Fright | wait:0.7 open:Paper_Moons wait:2 leave wait:0.35 open:Sprite_Fright wait:4 leave wait:0.35 open:Northbound wait:1.4 info wait:2.4 back wait:3" movies
+# 1.9's library: Home's banner changes its film and lights the page, and a card opens; Films narrowed down; and a film
+# kept for later, with a genre's page.
+TUNNEL_DEMO_SEEN="The Last Lighthouse|Salt and Copper" guide story-home 15 "wait:1.8 banner:Golden_Hour_Diner wait:1.8 banner:The_Glass_Garden wait:1.9 scroll:400 wait:1.5 open:Northbound wait:3 leave wait:0.8 scroll:0 wait:4"
+guide story-lists 14 "wait:1.5 menu:genre wait:1.3 pick:Drama wait:0.9 pick:Thriller wait:0.9 shut wait:1 menu:order wait:1.2 sort:year wait:0.9 shut wait:4" movies
+guide story-mine 13 "list:The_Glass_Garden list:Golden_Hour_Diner list:Signal_Fires | wait:1.6 list:Northbound wait:1.6 section:genres wait:2 genre:Drama wait:2.2 section:mine wait:5" film:Northbound
 # Home's banner starts to move.
 DEMO="$WORK/DemoFilms" clip previews 11 home 3.4 "preview:Sprite_Fright section:movies | section:home wait:12"
 # A film starts, with its card.

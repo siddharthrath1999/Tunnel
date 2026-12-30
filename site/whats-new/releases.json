@@ -2,6 +2,48 @@
   "about": "What each version of Tunnel brought. scripts/make-whats-new.py makes the website's page from this list, and the app shows its own version's stories from it (Help > What's New). In a story's text, [[W]] is a key; clips are in site/assets.",
   "releases": [
     {
+      "version": "1.9",
+      "date": "2026-12-30",
+      "summary": "A richer library: a new Home, filters, My List and Genres.",
+      "stories": [
+        {
+          "title": "Home takes its colour from your films.",
+          "text": "A large banner shows a few of your films and shows, and the whole page is lit in the colours of the one you’re looking at. Below it, wide cards carry each title’s own lettering, in rows such as Because You Watched. Rest the pointer on a card and it opens, with its story and Play.",
+          "clip": "player/library-home",
+          "still": 6.4,
+          "shape": "1600 / 1030",
+          "alt": "Tunnel’s Home page. The banner changes from a map to a diner at sunset and a green glass garden, and the page takes on their colours. Further down, a card opens with its story and a Play button",
+          "made": "Our own made-up films"
+        },
+        {
+          "title": "Find the one for tonight.",
+          "text": "Films and Shows have filters on one line at the top: genre, quality, year, length, where a film is, and what you haven’t watched. Every choice says how many films it leaves. Sort them by title, year, score, length, or what came last, and Tunnel remembers.",
+          "clip": "player/library-lists",
+          "still": 3.4,
+          "shape": "1600 / 1030",
+          "alt": "The Films page. A menu of genres opens, Drama and Thriller are chosen, and fewer posters are left. Another menu sorts them by year",
+          "made": "Our own made-up films"
+        },
+        {
+          "title": "Keep it for later.",
+          "text": "The bookmark on any film or show puts it on My List, a page of its own and a row on Home. And Genres opens everything of one kind, films and shows together.",
+          "clip": "player/library-mine",
+          "still": 2.6,
+          "shape": "1600 / 1030",
+          "alt": "A film’s bookmark is clicked and turns amber. The Genres page opens, then its drama films and shows, and at last My List with four posters",
+          "made": "Our own made-up films"
+        }
+      ],
+      "more": [
+        "Films in Google Drive and Dropbox can have silent previews too. Tunnel asks you once, as it has to fetch small pieces of a film for them. Films in OneDrive get theirs once you’ve played them.",
+        "A film’s page and its card say what’s good about the file in a few words: “Dolby Atmos”, “Audio description”, “Subtitles in 6 languages”, “Director’s cut”.",
+        "Films and Shows can be narrowed down to those with audio description, or with subtitles for the deaf and hard of hearing.",
+        "The sidebar is calmer, and keeps your drives, clouds and folders together under Places.",
+        "Episodes in the cloud show a picture of their own, if you use TMDB.",
+        "Fixed: a page that was open while its details arrived didn’t show them until you opened it again."
+      ]
+    },
+    {
       "version": "1.8.2",
       "date": "2026-12-30",
       "summary": "No more blank cards for films in the cloud.",

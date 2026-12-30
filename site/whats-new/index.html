@@ -50,6 +50,7 @@
       <h1 class="display reveal d1">See what each version brought.</h1>
       <p class="lede reveal d2">Every picture here is Tunnel itself, playing.</p>
       <nav class="jumps reveal d2" aria-label="Versions">
+        <a href="#v1-9">1.9</a>
         <a href="#v1-8">1.8</a>
         <a href="#v1-7">1.7</a>
         <a href="#v1-6">1.6</a>
@@ -62,9 +63,57 @@
       </nav>
     </div>
 
-      <section class="release small" id="v1-8-2">
+      <section class="release" id="v1-9">
         <header class="reveal">
           <p class="when">30 December 2026<b>Latest</b></p>
+          <h2 class="display">Tunnel 1.9</h2>
+          <p class="summary">A richer library: a new Home, filters, My List and Genres.</p>
+        </header>
+        <article class="split">
+          <div class="copy reveal">
+            <h3 class="display">Home takes its colour from your films.</h3>
+            <p>A large banner shows a few of your films and shows, and the whole page is lit in the colours of the one you’re looking at. Below it, wide cards carry each title’s own lettering, in rows such as Because You Watched. Rest the pointer on a card and it opens, with its story and Play.</p>
+          </div>
+          <figure class="reveal d1">
+            <div class="stage" style="--shape: 1600 / 1030"><div class="shot" data-film="../assets/player/library-home.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/player/library-home-still.jpg"><img src="../assets/player/library-home.jpg" fetchpriority="low" alt="Tunnel’s Home page. The banner changes from a map to a diner at sunset and a green glass garden, and the page takes on their colours. Further down, a card opens with its story and a Play button"></picture></div></div>
+            <figcaption class="caption"><small>Our own made-up films</small></figcaption>
+          </figure>
+        </article>
+        <article class="split flip">
+          <div class="copy reveal">
+            <h3 class="display">Find the one for tonight.</h3>
+            <p>Films and Shows have filters on one line at the top: genre, quality, year, length, where a film is, and what you haven’t watched. Every choice says how many films it leaves. Sort them by title, year, score, length, or what came last, and Tunnel remembers.</p>
+          </div>
+          <figure class="reveal d1">
+            <div class="stage" style="--shape: 1600 / 1030"><div class="shot" data-film="../assets/player/library-lists.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/player/library-lists-still.jpg"><img src="../assets/player/library-lists.jpg" fetchpriority="low" alt="The Films page. A menu of genres opens, Drama and Thriller are chosen, and fewer posters are left. Another menu sorts them by year"></picture></div></div>
+            <figcaption class="caption"><small>Our own made-up films</small></figcaption>
+          </figure>
+        </article>
+        <article class="split">
+          <div class="copy reveal">
+            <h3 class="display">Keep it for later.</h3>
+            <p>The bookmark on any film or show puts it on My List, a page of its own and a row on Home. And Genres opens everything of one kind, films and shows together.</p>
+          </div>
+          <figure class="reveal d1">
+            <div class="stage" style="--shape: 1600 / 1030"><div class="shot" data-film="../assets/player/library-mine.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="../assets/player/library-mine-still.jpg"><img src="../assets/player/library-mine.jpg" fetchpriority="low" alt="A film’s bookmark is clicked and turns amber. The Genres page opens, then its drama films and shows, and at last My List with four posters"></picture></div></div>
+            <figcaption class="caption"><small>Our own made-up films</small></figcaption>
+          </figure>
+        </article>
+        <details class="every reveal"><summary>Also in 1.9</summary>
+          <ul class="list">
+            <li>Films in Google Drive and Dropbox can have silent previews too. Tunnel asks you once, as it has to fetch small pieces of a film for them. Films in OneDrive get theirs once you’ve played them.</li>
+            <li>A film’s page and its card say what’s good about the file in a few words: “Dolby Atmos”, “Audio description”, “Subtitles in 6 languages”, “Director’s cut”.</li>
+            <li>Films and Shows can be narrowed down to those with audio description, or with subtitles for the deaf and hard of hearing.</li>
+            <li>The sidebar is calmer, and keeps your drives, clouds and folders together under Places.</li>
+            <li>Episodes in the cloud show a picture of their own, if you use TMDB.</li>
+            <li>Fixed: a page that was open while its details arrived didn’t show them until you opened it again.</li>
+          </ul>
+          <p class="notes"><a href="https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.9.0">Release notes on GitHub</a></p>
+        </details>
+      </section>
+      <section class="release small" id="v1-8-2">
+        <header class="reveal">
+          <p class="when">30 December 2026</p>
           <h2 class="display">Tunnel 1.8.2</h2>
           <p class="summary">No more blank cards for films in the cloud.</p>
         </header>

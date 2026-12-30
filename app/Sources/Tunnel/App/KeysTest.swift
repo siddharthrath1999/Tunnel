@@ -13,7 +13,7 @@ enum KeysTest {
 
     /// For pictures: TUNNEL_DEMO_KEYS="right down down" goes that way from the sidebar. Moving pictures
     /// (scripts/make-library-pictures.sh) also use wait:<seconds>, film:<title> and show:<title> (with _ for
-    /// a space), back, scroll:<points>, banner:<title> (Home's banner changes to it), sidebar (hides it), menu:<genre, quality, year, length, place or order>, pick:<Drama> and sort:<title, added, year, score, length or watched> (on a page of titles), news (an update is ready), section:<home, movies, shows, mine, genres, look or add>, genre:<Drama> (its page), list:<title> (puts it on My List), open:<title> (its
+    /// a space), back, scroll:<points>, banner:<title> (Home's banner changes to it), sidebar (hides it), menu:<genre, quality, year, length, place or order>, shut, pick:<Drama> and sort:<title, added, year, score, length or watched> (on a page of titles), news (an update is ready), section:<home, movies, shows, mine, genres, look or add>, genre:<Drama> (its page), list:<title> (puts it on My List), open:<title> (its
     /// poster opens up), leave and info (that closes, or goes on to its page), preview:<title> (waits until it has one),
     /// play:<title>, seek:<seconds>, card (the opening card) and pause, drive:<name> (its page), nas (the page for
     /// connecting to one, with made-up servers), connect:<server> and link:<address> (typed into Open Web Link); and
@@ -38,9 +38,11 @@ enum KeysTest {
             print("tour: ready")
             fflush(stdout)
             if tour.contains("wait:") { try? await Task.sleep(for: .seconds(3.5)) } // the recorder gets going
-            print("tour: from \(ProcessInfo.processInfo.systemUptime)")
+            let began = ProcessInfo.processInfo.systemUptime
+            print("tour: from \(began)")
             for step in tour.split(separator: " ") {
                 if !front.isKeyWindow { print("tour: another window took the keyboard") }
+                if !step.hasPrefix("wait") { print(String(format: "step: %.2f %@", ProcessInfo.processInfo.systemUptime - began, String(step))) } // (for the camera and the pointer)
                 if await show(step, controller) { continue }
                 let parts = step.split(separator: ":", maxSplits: 1).map { $0.replacingOccurrences(of: "_", with: " ") }
                 switch parts[0] {
@@ -81,6 +83,7 @@ enum KeysTest {
             guard let window = controller.window, let small = MouseTest.things(in: window).first(where: { $0.label == "Show \(what) here" }) else { print("tour: no \(what) in the banner"); break }
             await MouseTest.click(NSPoint(x: small.frame.midX, y: small.frame.midY), in: window)
         case "sidebar": _ = controller.window?.firstResponder?.tryToPerform(#selector(NSSplitViewController.toggleSidebar(_:)), with: nil)
+        case "shut": model.closeMenu()
         case "menu": if let menu = ListMenu(rawValue: what) { model.open(menu) } // on a page of titles
         case "pick", "sort":
             let list = model.listOnShow

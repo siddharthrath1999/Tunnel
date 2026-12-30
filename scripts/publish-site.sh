@@ -36,6 +36,7 @@ if [ "${1:-}" != "--check" ]; then
     echo "The website here isn't what's on GitHub's main: push it first." >&2; exit 1
   fi
   (cd "$out" && WRANGLER_SEND_METRICS=false npx --yes --prefer-offline wrangler deploy)
+  export JUST_PUBLISHED=1
 fi
 
 url="${SITE_URL:-https://tunnellabs.online}"
@@ -43,12 +44,16 @@ same() { # one file: the page's own address for a page, as a visitor would ask f
   path="${1#site/}"; path="${path%index.html}"
   # Asked for as Safari would: Cloudflare adds its tracking script only for real browsers.
   # Into a file, so that a try cut short by a slow connection leaves nothing behind for the next.
+  # Just after publishing, Cloudflare still hands out some old files: those are asked for again for half a minute.
   live=$(mktemp)
+  for try in 1 2 3 4 5 6 7; do
   if ! curl -sf --retry 3 --retry-all-errors --speed-limit 1000 --speed-time 30 -o "$live" -H "Accept: text/html,*/*" \
     -A "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15" \
     "$2/$path?check=$RANDOM"; then echo "  couldn't be fetched: $path"; rm -f "$live"; exit 1; fi
-  if ! cmp -s "$live" "$1"; then echo "  differs: $path"; rm -f "$live"; exit 1; fi
-  rm -f "$live"
+  if cmp -s "$live" "$1"; then rm -f "$live"; return 0; fi
+  [ -z "${JUST_PUBLISHED:-}" ] || sleep 5
+  done
+  echo "  differs: $path"; rm -f "$live"; exit 1
 }
 export -f same
 cd "$out"

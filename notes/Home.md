@@ -107,8 +107,10 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] Settings made anew: pages down the side that scroll, in a window of any size (30 Dec, D116)
   - [x] 1.9.1 out, with that (30 Dec, D117)
   - [x] What Infuse has and Tunnel lacks, IntroDB, and the open issues studied; Notion up to date again (30 Dec, D118)
-  - [ ] The owner's answers on what goes in 1.10
-  - [ ] 1.10, the sound: clearer dialogue and quieter nights, with samples to listen to first; and issues #6, #10, #15 and #17
+  - [x] What goes in 1.10 and what follows it, chosen by the owner (30 Dec, D119)
+  - [ ] 1.10, the sound: clearer dialogue and quieter nights, with samples to listen to first; moving the sound, a better Skip Intro, and issues #6, #10, #15 and #17
+  - [ ] IntroDB's times tried on a real season
+  - [ ] Film series, versions, extras and posters; AirPlay to a TV
   - [ ] One thorough check of everything, with the fixes
 
 ## The notes

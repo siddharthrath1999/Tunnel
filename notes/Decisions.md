@@ -2,6 +2,17 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D119 · What goes in 1.10, and what follows it
+30 Dec 2026 · Product. The owner's answers after the study in D118.
+
+- **1.10:** Dialogue Boost, Night Mode, moving the sound earlier or later, a better Skip Intro, and issues [#6](https://github.com/siddharthrath1999/Tunnel/issues/6), [#10](https://github.com/siddharthrath1999/Tunnel/issues/10), [#15](https://github.com/siddharthrath1999/Tunnel/issues/15) and [#17](https://github.com/siddharthrath1999/Tunnel/issues/17). Sound samples for the owner come first.
+- **After it:** films of one series together, several versions of a film as one title, extras and choosing a poster; and AirPlay, after a small trial of how well it works with every format. Older file types, more subtitle files, disc folders and other languages weren't picked for now.
+- **IntroDB: yes, if its times fit real files.** Its whole list is fetched and looked up on the Mac, off until the viewer says yes, after the file's chapters and Tunnel's own listening.
+
+**The list, looked at the same day:** 172,088 times for 103,479 episodes of 3,943 shows, and 1,177 films. 96% of them were sent in by one person each. In seasons with four or more episodes, 6.5% of the intros are over 5 seconds longer or shorter than the season's usual one. So it can fill gaps but isn't to be trusted blindly: nothing skips by itself on its word alone.
+
+**Not tried yet:** whether its times fit real files. There was no show at hand to compare with.
+
 ### D118 · What comes after 1.9.1, and Notion is the owner's board again
 30 Dec 2026 · Project. The owner asked for a study of what Infuse does that Tunnel doesn't, of IntroDB for Skip Intro and of the open GitHub issues, and for Notion to show where everything stands.
 

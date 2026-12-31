@@ -10,6 +10,17 @@ Settled choices, newest first. Each has a number so it can be referred to; to ch
 - **Very big libraries** are added a third sooner: a new film is no longer compared with every other one.
 - **Every button has a name for VoiceOver,** and the self-tests now look for one that hasn't.
 
+### D130 · Tunnel 1.11 goes out
+31 Dec 2026 · Release. The owner asked for it once the whole-screen checks had passed.
+
+- **What's in it:** AirPlay to a TV (D129), several files as one title, and extras (D125), film series (D126), Change Artwork (D127).
+- **Safer:** updates are checked before they're unpacked, and only disk images are taken. Sparkle is 2.11.2, with its fix of 30 December. The engine leaves out packets of a stream that turns up in the middle of a file, and was fed about fifty thousand broken films (`scripts/shake-engine.sh`). NFO and subtitle files are read only up to a sensible size.
+- **Its number** is 1.11.0 on the files, 1.11 everywhere else, and 30 for the updater.
+
+**Checked on the very build that went out:** the player's buttons, clicks beside a panel, the player with a pretend TV, previews, every page's layout, the library by mouse, smooth playback (17 of 17 kinds of film, no picture missing), and Tunnel updating itself. Everything else on the same code one build earlier. macOS's own list of TVs opens over a playing film. With the Mac's firewall on, macOS then asks whether Tunnel may accept connections, as expected.
+
+**Not tried:** a real TV.
+
 ### D129 · AirPlay to a TV, in the app
 31 Dec 2026 · App, for 1.11 (the owner's choice, after D128's trial).
 

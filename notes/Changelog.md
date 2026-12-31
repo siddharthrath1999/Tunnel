@@ -8,7 +8,7 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 - Faster: a very big library is added a third sooner. 4,800 films and episodes take 13 seconds on an M1, where they took 19.
 - Better: "Fix the Match…" and "Change Artwork…" fit the rest of the app, and the arrow keys always bring them into sight.
 
-## Next (built, not out yet)
+## 1.11 · 31 December 2026
 
 - New: several files of one film are one title, on however many drives. Play starts the one you were watching, else the best picture it can reach. A small menu beside Play has the others, and Tunnel remembers your choice. Episodes too.
 - New: trailers, deleted scenes, interviews and other extras have a row on their film's or show's page, instead of turning up as films.

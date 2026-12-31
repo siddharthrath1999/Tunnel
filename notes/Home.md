@@ -2,7 +2,7 @@
 
 A free, open-source video player for Apple silicon Macs: a great player plus your own library, built from folders on your Mac, external drives and network drives.
 
-**Latest: 1.10 · 31 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.10.0), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
+**Latest: 1.11 · 31 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.11.0), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
 
 ## Where we are
 
@@ -117,15 +117,17 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
     - [x] The last checks, and 1.10 out (31 Dec, D124)
     - [x] The checks on GitHub seen passing once (31 Dec): its runners were stuck for a day
   - [x] IntroDB's times tried on a real season of eight episodes: all endings right, seven of eight intros within 2 seconds, one 11 seconds early (30 Dec)
-  - [ ] Film series, versions, extras and posters, in three parts:
+  - [x] Film series, versions, extras and posters, in three parts:
     - [x] Several files as one title, with a menu beside Play, and a row for extras (31 Dec, D125)
     - [x] A page for every film series, with Play Next, and the next film on Home (31 Dec, D126)
     - [x] Change Artwork: the poster and the wide picture (31 Dec, D127)
-    - [ ] With the release: What's New, and the guide about naming files
+    - [x] With the release: What's New, and the guides about versions and the TV
   - [x] AirPlay to a TV, a small trial first (31 Dec, D128)
   - [x] AirPlay in the app (31 Dec, D129)
+  - [x] 1.11 out, with all of that (31 Dec, D130)
   - [ ] AirPlay on a real TV
-  - [ ] One thorough check of everything, with the fixes
+  - [ ] One thorough check of everything, with the fixes: done but for the last full run of the self-tests (D131)
+  - [ ] The website: a Help section for everything Tunnel does, and a shorter home page
 
 ## The notes
 

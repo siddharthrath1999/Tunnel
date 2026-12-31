@@ -8,6 +8,23 @@
     <language>en</language>
     <!-- versions -->
     <item>
+      <title>Tunnel 1.11</title>
+      <pubDate>Thu, 31 Dec 2026 13:03:32 +0000</pubDate>
+      <sparkle:version>30</sparkle:version>
+      <sparkle:shortVersionString>1.11</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p><b>Tunnel 1.11</b>: your films, on the TV too.</p>
+<ul>
+<li>The new TV button sends a film to an Apple TV or a TV with AirPlay, from the same moment on. Tunnel’s window becomes its remote control. It’s AirPlay’s first version here, so please tell us how it does on your TV.</li>
+<li>Several files of one film are one title now. Play takes the one you were watching, or the best picture within reach, and a small menu has the others.</li>
+<li>Trailers, deleted scenes and other extras have a row on their film’s page.</li>
+<li>Every film series has a page, and when you finish a film, Home offers the next one.</li>
+<li>Change Artwork, at the foot of a film’s or show’s page: another poster or wide picture, from TMDB or your Mac.</li>
+<li>Fixed: words over a silent preview could be hard to read, and some AVI files played wrongly. Updates are checked before they’re unpacked.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.11.0/Tunnel-1.11.0.dmg" length="12984886" type="application/x-apple-diskimage" sparkle:edSignature="iPpwAo9lHpHVD4b0Y97u/BTk10Dq6+o4/2bT8GNefCXTiTE9z+nzf9zjY7Qg9IiCmUlYGOzluNXT4kXiQaUyBA=="/>
+    </item>
+    <item>
       <title>Tunnel 1.10</title>
       <pubDate>Wed, 30 Dec 2026 22:36:45 +0000</pubDate>
       <sparkle:version>29</sparkle:version>

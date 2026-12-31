@@ -71,8 +71,8 @@ struct LibraryShow: Identifiable, Equatable {
 @MainActor @Observable
 final class LibraryModel {
     enum Section: Hashable { case home, films, shows, mine, genres, needsALook, addFilms, drive(Int64), folder(Int64) }
-    /// A page opened from a card: a film's, a show's, a person's, or a genre's.
-    enum Page: Hashable { case film(Int64), show(String), person(String), genre(String) }
+    /// A page opened from a card: a film's, a show's, a person's, a genre's, or that of a series of films.
+    enum Page: Hashable { case film(Int64), show(String), person(String), genre(String), series(String) }
 
     private(set) var entries: [LibraryEntry] = [] { didSet { organise() } }
     private(set) var drives: [DriveSummary] = []
@@ -172,7 +172,7 @@ final class LibraryModel {
     /// Home's rows that Tunnel thinks of (Suggestions.swift): worked out when the library changes or the viewer comes to
     /// Home, not under their pointer as they tick something off.
     private(set) var suggested: [HomeRow] = []
-    @ObservationIgnored private var finishedAt: [Int64: Double] = [:]
+    @ObservationIgnored private(set) var finishedAt: [Int64: Double] = [:]
     private struct SuggestionBasis: Equatable { let day: Int, films: [LibraryEntry], shows: [LibraryShow], finished: [Int64: Double], underWay: Set<Int64>, onShow: [[Int64]] }
     @ObservationIgnored private var suggestedFrom: SuggestionBasis?
     /// How far the viewer got in each film or episode they left part-way (0 to 1).
@@ -193,6 +193,9 @@ final class LibraryModel {
     @ObservationIgnored private var carried: [Int64: (time: Double, duration: Double)] = [:]
     /// What comes with a film or a show.
     private(set) var extrasByOwner: [Extra.Owner: [LibraryEntry]] = [:]
+    /// The series that have a page, and which of them each film is in (by its `titleID`).
+    private(set) var seriesByID: [String: LibrarySeries] = [:]
+    private(set) var seriesOfFilm: [Int64: String] = [:]
     /// Everyone in the library's credits, by `Credit.id`, with their films and shows: made when first asked for.
     @ObservationIgnored private var peopleByID: [String: PersonInLibrary]?
     @ObservationIgnored private var playWhenBack: Int64?
@@ -207,6 +210,8 @@ final class LibraryModel {
             Trace.note("TMDB switched \(tmdbOn ? "on" : "off")")
             askNoSooner = .distantPast
             if tmdbOn { fetchFromTMDB() } else { tmdbRun += 1; tmdbTask?.cancel(); tmdbTask = nil; tmdbActivity = nil }
+            sortSeries()
+            leaveSectionIfGone()
         }
     }
     /// This build has a TMDB key (the build copies it in).
@@ -464,8 +469,16 @@ final class LibraryModel {
         }
         let lost = unplacedForTests?(entries) ?? Unplaced.all(in: entries)
         if lost != unplaced { unplaced = lost }
+        if changed { sortSeries() }
         updateProgress()
         if changed { suggest() }
+    }
+
+    private func sortSeries() {
+        let all = LibrarySeries.all(in: films, online: tmdbOn), byID = Dictionary(uniqueKeysWithValues: all.map { ($0.id, $0) })
+        guard byID != seriesByID else { return }
+        seriesByID = byID
+        seriesOfFilm = Dictionary(all.flatMap { series in series.films.map { ($0.titleID, series.id) } }, uniquingKeysWith: { first, _ in first })
     }
 
     /// What's on My List and in the library, worked out again when either changes.
@@ -523,7 +536,7 @@ final class LibraryModel {
     private func arrange(_ lists: [TitleList]) {
         for list in lists { list.arrange(watched: watchedIDs, underWay: Set(progressByID.keys), lastWatched: lastSeen) }
     }
-    @ObservationIgnored private var lastSeen: [Int64: Double] = [:]
+    @ObservationIgnored private(set) var lastSeen: [Int64: Double] = [:]
 
     /// Continue Watching, each card's progress line and tick, and each show's next episode, from
     /// where the viewer stopped and what they finished: read from what Tunnel kept, by each file's
@@ -577,6 +590,13 @@ final class LibraryModel {
             } else {
                 nextUp[show.name] = (episodes.first { finished[$0.id] == nil } ?? episodes.first)?.id
             }
+        }
+        // The next film of a series waits there too, for a while after the one before it.
+        for series in seriesByID.values {
+            let next = series.next(finished: finished, lastSeen: lastWatched) { progress[$0.id] != nil }
+            guard let when = series.suggests(next, finished: finished, setAside: setAside[series.memoryKey] ?? 0) else { continue }
+            upNext.insert(next.film.id)
+            lastWatched[next.film.id] = when
         }
         let carryOn = (films + shows.flatMap(\.episodes)).filter { progress[$0.id] != nil || upNext.contains($0.id) }
             .sorted { (lastWatched[$0.id] ?? 0, $1.id) > (lastWatched[$1.id] ?? 0, $0.id) } // most recently watched first
@@ -664,9 +684,7 @@ final class LibraryModel {
 
     /// The other films the viewer has of a film's series, in the order they came out.
     func series(of film: LibraryEntry) -> [LibraryEntry] {
-        guard let series = film.info.series.map(TMDB.normalized) else { return [] }
-        return films.filter { $0.titleID != film.titleID && $0.lookup.key != film.lookup.key && $0.info.series.map(TMDB.normalized) == series }
-            .sorted { ($0.year ?? .max, $0.title) < ($1.year ?? .max, $1.title) }
+        series(with: film)?.films.filter { $0.titleID != film.titleID && $0.lookup.key != film.lookup.key } ?? []
     }
 
     /// Someone in the credits, and their films and shows here.
@@ -751,6 +769,7 @@ final class LibraryModel {
             case .show(let name): show(named: name) == nil ? nil : page
             case .person(let id): person(id) == nil ? nil : page
             case .genre: page
+            case .series(let id): series(id).map { .series($0.id) }
             }
         }
         if left != pages { pages = left }
@@ -927,7 +946,7 @@ final class LibraryModel {
         let text = searchText.trimmingCharacters(in: .whitespaces)
         guard !text.isEmpty else { return [] }
         func matches(_ entry: LibraryEntry) -> Bool {
-            entry.title.localizedStandardContains(text) || (entry.plot ?? "").localizedStandardContains(text)
+            entry.title.localizedStandardContains(text) || (entry.info.series ?? "").localizedStandardContains(text) || (entry.plot ?? "").localizedStandardContains(text)
                 || (entry.showPlot ?? "").localizedStandardContains(text)
                 || entry.genres.contains { $0.localizedStandardContains(text) }
                 || (entry.info.directors + entry.info.cast).contains { $0.name.localizedStandardContains(text) }
@@ -1255,6 +1274,7 @@ final class LibraryModel {
     func forgetPlace(_ entry: LibraryEntry) {
         for file in versions(of: entry) { ViewerMemory.forgetPlace(name: file.url.lastPathComponent, size: file.size) }
         if entry.episode != nil { ViewerMemory.setUpNextAside(shows: [entry.title]) }
+        else if let series = series(with: entry) { ViewerMemory.setUpNextAside(shows: [series.memoryKey]) }
         updateProgress()
     }
 
@@ -1316,6 +1336,7 @@ final class LibraryModel {
         for entry in entries where !entry.missing && entry.match != .none {
             var needs = entry.episode == nil ? entry.poster == nil || entry.plot == nil : entry.showPoster == nil || entry.showPlot == nil
             if entry.info.cast.isEmpty || entry.info.scores.isEmpty { needs = true }
+            if entry.episode == nil, entry.info.series != nil, entry.info.wholeSeries == nil { needs = true } // (its own files only name it)
             let lookup = entry.lookup, key = lookup.key
             if case .chosen(let id) = entry.match {
                 chosen[key] = id

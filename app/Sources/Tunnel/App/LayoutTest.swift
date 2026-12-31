@@ -229,6 +229,14 @@ enum LayoutTest {
                     await wait(0.4)
                     await look("its foot", size, atTop: false)
                 }
+                if let series = model.seriesByID.values.first {
+                    model.pages = [.series(series.id)]
+                    await wait(1)
+                    await look("a series", size)
+                    scroll(nil)
+                    await wait(0.4)
+                    await look("its films", size, atTop: false)
+                }
                 if let person = model.people(named: "Ada").first ?? model.people(named: "Max").first {
                     model.pages = [.person(person.credit.id)]
                     await wait(0.8)

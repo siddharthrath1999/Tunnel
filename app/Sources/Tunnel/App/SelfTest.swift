@@ -119,6 +119,7 @@ enum SelfTest {
     private static func rules() {
         IntroListTest.rules()
         VersionTest.rules()
+        SeriesTest.rules()
         // Asking to keep Tunnel up to date (D73): what they said about looking, opened before, asked before, downloads already on.
         for (looks, before, asked, on, wanted) in [(true, false, false, false, true), (nil, false, false, false, false), (nil, true, false, false, true),
                                                    (false, true, false, false, false), (true, true, true, false, false), (true, true, false, true, false)] as [(Bool?, Bool, Bool, Bool, Bool)] {
@@ -1777,6 +1778,7 @@ enum SelfTest {
         ViewerMemory.remember(2460, duration: 6900, for: ferry)
         ViewerMemory.remember(1130, duration: 3000, for: episode)
         if ProcessInfo.processInfo.environment["TUNNEL_DEMO_ONLINE"] == "1" { model.tmdbOn = true } // real titles, real answers
+        if ProcessInfo.processInfo.environment["TUNNEL_DEMO_SERIES"] == "1" { SeriesTest.standIn(); model.tmdbOn = true } // testdata/series, with what TMDB would say
         if ProcessInfo.processInfo.environment["TUNNEL_DEMO_SCORES"] == "1" { // made-up scores, to see how they sit on a page
             MDBList.standIn = { _, body, _ in
                 (body?["ids"] as? [Int] ?? []).map { ["id": $0, "ids": ["tmdb": $0], "ratings": [["source": "imdb", "score": 81], ["source": "tomatoes", "score": 88], ["source": "metacritic", "score": 77], ["source": "letterboxd", "score": 84]]] as [String: Any] }
@@ -1795,6 +1797,7 @@ enum SelfTest {
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "mouse" { MouseTest.run(controller) }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "lists" { after(1) { Task { await ListTest.run(controller) } } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "shelves" { after(1) { Task { await ShelfTest.run(controller) } } }
+            if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "series" { after(1) { Task { await SeriesTest.run(controller) } } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "versions" { after(1) { Task { await VersionTest.run(controller) } } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "intro-list" { after(1) { Task { await IntroListTest.run(controller) } } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "settings" { after(1) { Task { await SettingsTest.run(controller) } } }
@@ -1845,7 +1848,7 @@ enum SelfTest {
     private static func demoPage(_ model: LibraryModel) {
         let environment = ProcessInfo.processInfo.environment
         if model.tmdbOn, model.tmdbActivity == nil, !model.films.contains(where: { $0.info.scores.first != nil }) { return after(0.5) { demoPage(model) } }
-        if model.tmdbActivity != nil { return after(0.5) { demoPage(model) } }
+        if model.tmdbActivity != nil || environment["TUNNEL_DEMO_SERIES"] == "1" && model.seriesByID.count < 2 { return after(0.5) { demoPage(model) } }
         for title in (environment["TUNNEL_DEMO_PARTLY"] ?? "").split(separator: "|") {
             guard let film = model.entries.first(where: { $0.title == title }), let duration = film.duration else { continue }
             ViewerMemory.remember(duration * 0.4, duration: duration, for: film.url)
@@ -1891,6 +1894,7 @@ enum SelfTest {
                     settings.show(page: parts[1])
                     if inCorner, let window = settings.window { takeCorner(window, size: window.frame.size) }
                 }
+            case "series": if let series = model.seriesByID.values.first(where: { $0.name.contains(parts[1]) }) { model.section = .films; model.pages = [.series(series.id)] }
             case "person": if let person = model.people(named: parts[1]).first { model.pages = [.person(person.credit.id)] }
             default: break
             }

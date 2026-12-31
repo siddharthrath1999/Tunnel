@@ -180,7 +180,7 @@ private struct HomeBanner: View {
 
     /// "S1 · E2  True North · 31 min left", or "38 min left" for a film under way.
     private var episodeLine: String? {
-        guard let progress = model.progress(entry) else { return entry.episode == nil ? nil : (model.isUpNext(entry) ? "Next: " : "") + (entry.detail ?? "") }
+        guard let progress = model.progress(entry) else { return entry.episode == nil ? model.nextWords(entry).map { $0.prefix(1).uppercased() + $0.dropFirst() } : (model.isUpNext(entry) ? "Next: " : "") + (entry.detail ?? "") }
         return facts(entry, short: entry.episode == nil, progress: progress)
     }
 
@@ -303,7 +303,7 @@ private struct CardRow: View {
     var body: some View {
         let size = RowSize(width: width)
         VStack(alignment: .leading, spacing: 0) {
-            RowTitle(model: model, row: row).padding(.horizontal, RowSize.margin)
+            RowTitle(model: model, title: row.title, leadsTo: row.leadsTo).padding(.horizontal, RowSize.margin)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: RowSize.spacing) {
                     ForEach(row.entries) { entry in
@@ -321,13 +321,15 @@ private struct CardRow: View {
 }
 
 /// A row's name; one that has a page of its own leads there.
-private struct RowTitle: View {
+struct RowTitle: View {
     let model: LibraryModel
-    let row: HomeRow
+    let title: String
+    var leadsTo: HomeRow.Lead?
+    var font = Font.rowTitle
     @State private var hovering = false
 
     var body: some View {
-        if let lead = row.leadsTo {
+        if let lead = leadsTo {
             Button {
                 switch lead {
                 case .section(let section): model.choose(section)
@@ -335,7 +337,7 @@ private struct RowTitle: View {
                 }
             } label: {
                 HStack(spacing: 6) {
-                    Text(row.title).font(.rowTitle).lineLimit(1)
+                    Text(title).font(font).lineLimit(1)
                     Image(systemName: "chevron.right").font(.system(size: 13, weight: .bold)).foregroundStyle(hovering ? Color.lamp : .white.opacity(0.5)).offset(x: hovering ? 2 : 0)
                 }
                 .contentShape(Rectangle())
@@ -343,11 +345,11 @@ private struct RowTitle: View {
             .buttonStyle(.plain)
             .onHover { hovering = $0 }
             .animation(.easeOut(duration: 0.15), value: hovering)
-            .accessibilityLabel(row.title)
+            .accessibilityLabel(title)
             .accessibilityHint("Shows all of it")
             .accessibilityAddTraits(.isHeader)
         } else {
-            Text(row.title).font(.rowTitle).lineLimit(1).accessibilityAddTraits(.isHeader)
+            Text(title).font(font).lineLimit(1).accessibilityAddTraits(.isHeader)
         }
     }
 }
@@ -396,7 +398,7 @@ private struct WideCard: View {
             name = code
             if let title = entry.detail.map({ $0.hasPrefix(code) ? String($0.dropFirst(code.count)) : $0 })?.trimmingCharacters(in: .whitespaces), !title.isEmpty { more.append(title) }
         }
-        let place = model.isUpNext(entry) ? "next" : entry.missing ? "missing" : model.progress(entry).flatMap { at in entry.duration.map { left($0 * (1 - at)) } }
+        let place = model.isUpNext(entry) ? model.nextWords(entry) ?? "next" : entry.missing ? "missing" : model.progress(entry).flatMap { at in entry.duration.map { left($0 * (1 - at)) } }
         let rest = (more.isEmpty ? "" : " " + more[0]) + (place.map { " · " + $0 } ?? "")
         return Text("\(Text(verbatim: name).fontWeight(.semibold))\(Text(verbatim: rest).foregroundStyle(.secondary))")
     }

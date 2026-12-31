@@ -6,6 +6,8 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 
 - New: several files of one film are one title, on however many drives. Play starts the one you were watching, else the best picture it can reach. A small menu beside Play has the others, and Tunnel remembers your choice. Episodes too.
 - New: trailers, deleted scenes, interviews and other extras have a row on their film's or show's page, instead of turning up as films.
+- New: every film series has a page: its films in order, which you've watched, and Play Next. Under them, in one line, the films you don't have. It opens from any of its films and from search.
+- New: when you finish a film, Home offers the next one of its series.
 - Fixed: an episode that's there twice was offered as its own next episode.
 - Fixed: a folder's `poster.jpg` was left out when two versions of its film lay there.
 

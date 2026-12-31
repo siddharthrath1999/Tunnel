@@ -322,6 +322,7 @@ struct EntryMenu: View {
         }
         Button(model.listWords(entry)) { model.setInMyList(entry, !model.isInMyList(entry)) }
         if entry.kind != .server { Button("Show in Finder") { model.showInFinder(entry) }.disabled(!entry.connected || entry.missing) }
+        if let series = model.series(with: entry), model.pages.last != .series(series.id) { Button("Show All of “\(series.name)”") { model.open(.series(series.id)) } }
         if entry.episode == nil, model.tmdbAvailable { Button("Fix the Match…") { model.fixing = entry } }
         if inContinueWatching { Button("Remove from Continue Watching") { model.forgetPlace(entry) } }
         Button("Remove from Library") { model.hide([entry]) }
@@ -362,7 +363,7 @@ private struct LibraryDetail: View {
         NavigationStack(path: $model.pages) {
             Group {
                 if !model.searchText.trimmingCharacters(in: .whitespaces).isEmpty {
-                    EntryGrid(model: model, title: "“\(model.searchText)”", entries: model.searchResults,
+                    EntryGrid(model: model, title: "“\(model.searchText)”", entries: model.searchResults, series: model.seriesResults,
                               people: model.searchText.count > 2 ? model.people(named: model.searchText.trimmingCharacters(in: .whitespaces)) : [])
                 } else {
                 switch model.section ?? .home {
@@ -399,6 +400,7 @@ private struct OpenedPage: View {
         case .film(let id): if let film = model.film(id) { FilmView(model: model, entry: film) }
         case .genre(let name): TitlesView(model: model, list: model.list(ofGenre: name), page: page).id(name)
         case .person(let id): if let person = model.person(id) { PersonView(model: model, person: person) }
+        case .series(let id): if let series = model.series(id) { SeriesView(model: model, series: series) }
         }
     }
 }
@@ -538,7 +540,8 @@ private struct EntryGrid: View {
     @Bindable var model: LibraryModel
     let title: String
     let entries: [LibraryEntry]
-    /// Searching: people whose name was typed.
+    /// Searching: series of films, and people, whose name was typed.
+    var series: [LibrarySeries] = []
     var people: [PersonInLibrary] = []
     @State private var width: CGFloat = 900
 
@@ -553,6 +556,7 @@ private struct EntryGrid: View {
                     Text("Nothing in your library matches. Try part of a title, a genre or someone’s name.").font(.title3).foregroundStyle(.secondary)
                 }
                 LazyVGrid(columns: PosterGrid.columns, alignment: .leading, spacing: 26) {
+                    ForEach(series) { SeriesCard(model: model, series: $0).id("series-\($0.id)") }
                     ForEach(entries) { entry in
                         PosterCard(model: model, entry: entry, subtitle: entry.episode == nil ? nil : model.show(named: entry.title).map(episodeCount))
                             .id("poster-\(entry.titleID)")
@@ -565,7 +569,7 @@ private struct EntryGrid: View {
         .scrollEdgeEffectStyle(.soft, for: .top)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .arrives()
-        .keyboardPage(model) { [model.personStops(people, "cast")] + PosterGrid.rows(model.posterStops(entries), width: width) }
+        .keyboardPage(model) { [model.personStops(people, "cast")] + PosterGrid.rows(model.seriesStops(series) + model.posterStops(entries), width: width) }
     }
 }
 
@@ -574,12 +578,14 @@ struct PosterShelf: View {
     @Bindable var model: LibraryModel
     let title: String
     let entries: [LibraryEntry]
+    /// The page with all of them.
+    var leadsTo: LibraryModel.Page?
     @State private var width: CGFloat = 900
 
     var body: some View {
         let size = ShelfSize(width: width, minimum: 150)
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.shelfTitle).padding(.horizontal, ShelfSize.margin)
+            RowTitle(model: model, title: title, leadsTo: leadsTo.map { .page($0) }, font: .shelfTitle).padding(.horizontal, ShelfSize.margin)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: ShelfSize.spacing) {
                     ForEach(entries) { entry in PosterCard(model: model, entry: entry).frame(width: size.card).id("poster-\(entry.titleID)") }
@@ -704,7 +710,7 @@ struct PosterFace: View {
 
 /// A poster made from the film's own frame when no poster is known (D43): the frame, darkened at
 /// its foot and top, with a short line of Lamp, the title in Tunnel's serif and the year beneath.
-private struct StandInPoster: View {
+struct StandInPoster: View {
     let model: LibraryModel
     let entry: LibraryEntry
 
@@ -927,7 +933,7 @@ func facts(_ entry: LibraryEntry, short: Bool = false, progress: Double? = nil) 
     if let progress = model.progress(entry), let duration = entry.duration, duration > 0 {
         parts.append(left(duration * (1 - progress)))
     } else if model.isUpNext(entry) {
-        parts.append("next episode")
+        parts.append(model.nextWords(entry) ?? "next episode")
     } else if model.isWatched(entry) {
         parts.append("watched")
     }

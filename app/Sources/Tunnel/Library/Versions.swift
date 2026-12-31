@@ -34,6 +34,7 @@ extension LibraryEntry {
         func lend<Value>(_ fields: [WritableKeyPath<LibraryEntry, Value?>]) { for field in fields where self[keyPath: field] == nil { self[keyPath: field] = other[keyPath: field] } }
         func lend<Value>(_ fields: [WritableKeyPath<LibraryEntry, [Value]>]) { for field in fields where self[keyPath: field].isEmpty { self[keyPath: field] = other[keyPath: field] } }
         lend(Self.words + [\.info.series])
+        lend([\.info.wholeSeries])
         lend(Self.pictures + [\.info.logo])
         lend([\.year])
         lend([\.runtime])

@@ -1159,7 +1159,7 @@ extension Library {
         func kept(_ kind: String) -> URL? { pictures.contains(TMDB.pictureName(tmdb, kind)) ? TMDB.picture(tmdb, kind) : nil }
         entry.isUnsure = entry.match == .automatic && (tmdb.matcher ?? 0) < MediaName.version
             && !TitleMatch.isExact(entry.lookup.title, entry.lookup.year, tmdb.title, tmdb.year)
-        entry.asksForMore = tmdb.source == nil && ((tmdb.asked ?? 0) < TMDB.asks(entry.episode == nil ? .movie : .tv) || entry.episode.map { !tmdb.knows(season: $0.season) } ?? false)
+        entry.asksForMore = tmdb.source == nil && (TMDB.knowsLess(tmdb, entry.episode == nil ? .movie : .tv) || entry.episode.map { !tmdb.knows(season: $0.season) } ?? false)
         entry.ratingNotes = tmdb.ratingNotes ?? []
         entry.adultsElsewhere = tmdb.forAdults
         if let episode = entry.episode {
@@ -1209,6 +1209,8 @@ extension Library {
         info.directors = credits(own.directors, tmdb?.directors)
         info.cast = credits(own.cast, tmdb?.cast)
         info.series = (own.series ?? tmdb?.collection).map(TitleInfo.seriesName)
+        // (When the viewer's own files put it in another series, TMDB's films of its own say nothing about that one.)
+        if let theirs = tmdb?.series, let name = info.series, TMDB.normalized(TitleInfo.seriesName(theirs.name)) == TMDB.normalized(name) { info.wholeSeries = theirs }
         info.logo = file(own.logo)
         if info.logo == nil, let tmdb, tmdb.logoPaths != nil, pictures.contains(TMDB.pictureName(tmdb, "logo")) { info.logo = TMDB.picture(tmdb, "logo") }
         if let score = tmdb?.trustedScore ?? own.score { info.scores = [Score(site: .tmdb, hundredths: score * 10)] }

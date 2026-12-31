@@ -119,7 +119,7 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] IntroDB's times tried on a real season of eight episodes: all endings right, seven of eight intros within 2 seconds, one 11 seconds early (30 Dec)
   - [ ] Film series, versions, extras and posters, in three parts:
     - [x] Several files as one title, with a menu beside Play, and a row for extras (31 Dec, D125)
-    - [ ] A page for every film series
+    - [x] A page for every film series, with Play Next, and the next film on Home (31 Dec, D126)
     - [ ] Change Artwork: the poster and the wide picture
     - [ ] With the release: What's New, and the guide about naming files
   - [ ] AirPlay to a TV, a small trial first

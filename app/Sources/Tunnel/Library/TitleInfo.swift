@@ -79,6 +79,8 @@ struct TitleInfo: Equatable, Sendable {
     var cast: [Credit] = []
     /// The series a film belongs to ("Dune"), for the others of it the viewer has.
     var series: String?
+    /// All the films of that series, once TMDB was asked (D126).
+    var wholeSeries: TMDB.Series?
     /// The title as its own posters write it.
     var logo: URL?
 

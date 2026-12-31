@@ -1,7 +1,7 @@
 #!/bin/bash
 # Makes testdata/odd: a small library of films no other test library has, to see that no page comes apart (TUNNEL_PROBE=layout):
 # very wide, old square and upright pictures, without artwork or with artwork of the wrong shape, names and stories far too
-# long, a film nothing is known about, and a show with many seasons. A few seconds, with the Mac's own ffmpeg.
+# long, a film nothing is known about, a series with a name as long, and a show with many seasons. A few seconds, with the Mac's own ffmpeg.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 FFMPEG="${FFMPEG:-/opt/homebrew/bin/ffmpeg}" to=testdata/odd
@@ -33,8 +33,9 @@ film "Wrong Shapes (2018)" 1920x1080 99 &
 film "Tall Letters (2017)" 1920x804 99 &
 wait
 nfo "Long Title (2019)" "$long" 2019 "US:PG-13" 6 "<genre>Science Fiction</genre><genre>Historical Romance</genre><genre>Documentary</genre><genre>Adventure</genre><director>Bartholomew Worthington-Smythe the Younger</director><director>Wilhelmina Abernathy-Fortescue</director><director>Ada Quill</director>$people"
-nfo "Wrong Shapes (2018)" "Wrong Shapes" 2018 "US:R" 4 "<genre>Drama</genre>"
-nfo "Tall Letters (2017)" "Tall Letters" 2017 "US:R" 4 "<genre>Drama</genre>"
+series="<set><name>The Extraordinarily Long and Winding Adventures of the Lighthouse Keeper's Second Cousin</name></set>"
+nfo "Wrong Shapes (2018)" "Wrong Shapes" 2018 "US:R" 4 "<genre>Drama</genre>$series"
+nfo "Tall Letters (2017)" "Tall Letters" 2017 "US:R" 4 "<genre>Drama</genre>$series"
 picture "Films/Wrong Shapes (2018)/poster.jpg" 1600x600 0x802040 0x204080
 picture "Films/Wrong Shapes (2018)/fanart.jpg" 700x1400 0x208040 0x802080
 lettering "Films/Wrong Shapes (2018)/clearlogo.png" 2400x120

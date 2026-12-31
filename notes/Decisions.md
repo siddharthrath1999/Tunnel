@@ -2,6 +2,22 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D126 · A page for every film series
+31 Dec 2026 · App, for the next version. The second of three parts (D119, D125). The owner chose: each film stays on its own in the list, a series gets a page, and what's missing is one quiet line.
+
+- **The page** has the series' films in the order they came out, which of them are watched, and one button for the next one: Play, Play Next, Resume, or Watch Again when all are watched. Its picture is the next film's. Under the films, in words only: "Not in your library: The Sleeping Car (2023)". That line needs posters and details from the internet switched on, and leaves out films that aren't out yet.
+- **A series has a page** when two of its films are here, or one of them and others that are out.
+- **The ways to it:** a line on each of its films' pages ("Night Crossings, film 2 of 4"), the name of the row under it, a right-click, and search, which lists a series before its films once two of them are here.
+- **Home** puts the next film into Continue Watching when the one before it is watched ("Next in Night Crossings"), for two months. Not when a film between them is missing or its drive is away, and not after "Remove from Continue Watching".
+- **Where it comes from:** TMDB's own series, or the one an NFO file names, which wins. Tunnel asks TMDB once more about films that are in a series, and not about others.
+- **Not made: series of the viewer's own.** That's what My List is for; it can be asked again later.
+
+**Checked:** the rules with made-up films; the page, the ways to it, Home and search by mouse and by keyboard in a made-up library, online and offline; and every page in four window sizes, with a series' name far too long.
+
+The real TMDB was asked about six small files named after real films: whole series, series with a gap, a third film alone, and one in no series all came out right.
+
+**Not tried:** a real library with a long series in it.
+
 ### D125 · Several files, one title; and what comes with a film
 31 Dec 2026 · App, for the next version. The first of three parts of "film series, versions, extras and posters" (D119). The owner chose, for all three: every film stays on its own in the list and a series gets a page; the films missing from it in one quiet line; Play takes the best version it can reach; and artwork chosen for both the poster and the wide picture.
 

@@ -59,6 +59,8 @@ enum TMDB {
         var cast: [Person]? = nil
         /// The series a film belongs to, as TMDB names it ("Dune Collection").
         var collection: String? = nil
+        /// That series, with all its films (1.11, D126).
+        var series: Series? = nil
         /// The title as its posters write it (PNGs with nothing behind them), the most liked first: the first
         /// that's easy to read over a dark picture is kept.
         var logoPaths: [String]? = nil
@@ -90,8 +92,26 @@ enum TMDB {
         var photographed: [Person] { ((directors ?? []).prefix(3) + (cast ?? []).prefix(12)).filter { $0.id != nil && $0.photo != nil } }
     }
 
+    /// A series of films ("Alien Collection"), and every film in it.
+    struct Series: Codable, Sendable, Equatable {
+        struct Film: Codable, Sendable, Equatable {
+            var id: Int
+            var title: String
+            /// The day it came out, or will ("1979-05-25"); nil when nobody knows yet.
+            var released: String?
+        }
+        var id: Int
+        var name: String
+        var story: String?
+        var films: [Film]
+    }
+
     /// Raised when Tunnel asks TMDB for more than before.
-    static func asks(_ kind: Kind) -> Int { kind == .movie ? 4 : 5 }
+    static func asks(_ kind: Kind) -> Int { 5 }
+    /// Whether an older Tunnel asked for less than this one would. (A film that's in no series has all there is since 1.10.)
+    static func knowsLess(_ details: Details, _ kind: Kind) -> Bool {
+        (details.asked ?? 0) < (kind == .movie && details.collection == nil ? 4 : asks(kind))
+    }
 
     /// Where fetched posters and backdrops are kept (the tests keep their own).
     static let pictures: URL = {
@@ -298,7 +318,10 @@ enum TMDB {
         details.imdb = ((info["imdb_id"] ?? (info["external_ids"] as? [String: Any])?["imdb_id"]) as? String).flatMap { IntroList.isNumber($0) ? $0 : nil }
         (details.score, details.votes) = (info["vote_average"] as? Double, info["vote_count"] as? Int)
         (details.directors, details.cast) = people(info, kind: kind)
-        details.collection = (info["belongs_to_collection"] as? [String: Any])?["name"] as? String
+        if let its = info["belongs_to_collection"] as? [String: Any] {
+            details.collection = its["name"] as? String
+            if let id = its["id"] as? Int { details.series = try await series(id) }
+        }
         details.logoPaths = logos(info, kind: kind, own: own)
         if kind == .tv, !seasons.isEmpty {
             var episodes: [String: String] = [:], stories: [String: String] = [:], stills: [String: String] = [:]
@@ -319,6 +342,28 @@ enum TMDB {
             details.seasons = seasons.sorted()
         }
         return details
+    }
+
+    /// A series and its films: asked for once, however many of them are here. Nil when TMDB doesn't know it after all.
+    static func series(_ id: Int) async throws -> Series? {
+        if let known = await SeriesAsked.shared.answers[id] { return known }
+        let page: [String: Any]
+        do { page = try await get("collection/\(id)", [URLQueryItem(name: "language", value: language)]) }
+        catch let error as URLError where error.code == .badServerResponse { page = [:] }
+        guard let name = page["name"] as? String, !name.isEmpty else { await SeriesAsked.shared.keep(id, nil); return nil }
+        let films = (page["parts"] as? [[String: Any]] ?? []).compactMap { film -> Series.Film? in
+            guard let id = film["id"] as? Int, let title = film["title"] as? String, !title.isEmpty else { return nil }
+            return Series.Film(id: id, title: title, released: (film["release_date"] as? String).flatMap { $0.isEmpty ? nil : $0 })
+        }
+        let found = Series(id: id, name: name, story: (page["overview"] as? String).flatMap { $0.isEmpty ? nil : $0 }, films: films)
+        await SeriesAsked.shared.keep(id, found)
+        return found
+    }
+    private actor SeriesAsked {
+        static let shared = SeriesAsked()
+        /// (Nil: TMDB doesn't know it.)
+        private(set) var answers: [Int: Series?] = [:]
+        func keep(_ id: Int, _ series: Series?) { answers[id] = .some(series) }
     }
 
     /// Who made it: a film's directors or a show's creators, and the first twenty of the cast.

@@ -270,6 +270,8 @@ let pageTop = "top of the page"
 
 extension LibraryModel {
     func open(_ page: Page) {
+        // From one of its films, that's the way back to a series.
+        if case .series = page, let there = pages.firstIndex(of: page) { pages.removeLast(pages.count - there - 1); return }
         if case .genre(let name) = page {
             // From a film in it, that's the way back; otherwise it opens without the last visit's filters.
             if let there = pages.firstIndex(of: page) { pages.removeLast(pages.count - there - 1); return }

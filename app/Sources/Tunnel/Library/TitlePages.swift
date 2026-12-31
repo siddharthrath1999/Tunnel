@@ -13,7 +13,7 @@ struct TitleArt: View {
 
         /// How large the artwork is, of its size on a page.
         fileprivate var scale: CGFloat { switch self { case .page: 1; case .opened: 0.62; case .card: 0.46; case .tiny: 0.17 } }
-        fileprivate var font: Font {
+        var font: Font {
             switch self {
             case .page: .heroTitle
             case .opened: .system(size: 27, weight: .bold)
@@ -155,7 +155,7 @@ struct FilmView: View {
     let entry: LibraryEntry
 
     var body: some View {
-        let series = model.series(of: entry), extras = model.extras(of: entry), page = LibraryModel.Page.film(entry.titleID)
+        let its = model.series(with: entry), series = model.series(of: entry), extras = model.extras(of: entry), page = LibraryModel.Page.film(entry.titleID)
         TitlePage(hasStory: entry.plot != nil || entry.info.scores.count > 1) {
             HeroHeader(model: model, entry: entry, key: entry.artKey, source: entry.backdrop, poster: entry.poster) {
                 TitleArt(model: model, entry: entry)
@@ -170,13 +170,14 @@ struct FilmView: View {
         } details: {
             Makers(title: entry.info.directors.count > 1 ? "Directors" : "Director", people: entry.info.directors)
             GenreLinks(model: model, entry: entry)
+            if let its { SeriesLink(model: model, series: its, film: entry) }
             if let quality = entry.qualityText { Fact("Quality", quality) }
             if let sound = entry.facts?.soundText { Fact("Sound", sound) }
             if let subtitles = entry.facts?.subtitleText { Fact("Subtitles", subtitles) }
         } shelves: {
             if !extras.isEmpty { ExtrasShelf(model: model, extras: extras) }
             PeopleShelf(model: model, title: "Cast", people: entry.info.cast)
-            if !series.isEmpty, let name = entry.info.series { PosterShelf(model: model, title: "More from \(name)", entries: series) }
+            if !series.isEmpty, let its { PosterShelf(model: model, title: "More from \(its.name)", entries: series, leadsTo: .series(its.id)) }
         } foot: {
             Text("\(entry.place) · \(entry.path)\(entry.size > 0 ? " · \(sizeText(entry.size))" : "")")
                 .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
@@ -187,7 +188,7 @@ struct FilmView: View {
         .toned(model, by: entry)
         .keyboardPage(model, page) {
             if model.menus.opened(on: page) == .version { return model.versionStops() }
-            return [model.buttonStops(entry, withTick: true), CloudQuestion.stops(model, entry), model.personStops(Array(entry.info.directors.prefix(3)), "maker"), model.genreStops(on: entry),
+            return [model.buttonStops(entry, withTick: true), CloudQuestion.stops(model, entry), model.personStops(Array(entry.info.directors.prefix(3)), "maker"), model.genreStops(on: entry), model.seriesStops(on: entry),
                     model.extraStops(extras), model.personStops(entry.info.cast, "cast"), model.posterStops(series)]
         }
         .onAppear { model.lookAtFacts(entry) }
@@ -465,7 +466,7 @@ private struct PersonPicture: View {
 
 /// A title's page: the picture and the words over it, the story with the details beside it (or under it
 /// in a narrow window), shelves, and where it is.
-private struct TitlePage<Hero: View, Question: View, Words: View, Details: View, Shelves: View, Foot: View>: View {
+struct TitlePage<Hero: View, Question: View, Words: View, Details: View, Shelves: View, Foot: View>: View {
     /// Without one, the details move up to where it would be.
     let hasStory: Bool
     @ViewBuilder let hero: Hero
@@ -629,7 +630,7 @@ private struct Fact: View {
 }
 
 /// The directors or creators, each a way to their other films.
-private struct Makers: View {
+struct Makers: View {
     let title: String
     let people: [Credit]
 
@@ -654,7 +655,7 @@ private struct Makers: View {
 }
 
 /// Its genres, each a way to everything of that kind.
-private struct GenreLinks: View {
+struct GenreLinks: View {
     let model: LibraryModel
     let entry: LibraryEntry
 
@@ -688,6 +689,6 @@ private struct UnderlineOnHover: ViewModifier {
     }
 }
 
-private extension View {
+extension View {
     func underlined() -> some View { modifier(UnderlineOnHover()) }
 }

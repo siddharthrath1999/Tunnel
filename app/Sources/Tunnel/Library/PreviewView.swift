@@ -163,6 +163,9 @@ final class PreviewPlayer {
         }
     }
 
+    /// For the self-test: SwiftUI has put it where it plays.
+    var isOnPage: Bool { surface?.window != nil }
+
     /// For the self-test: whether the shades (the only masked layers of its size) really lie over the film.
     var isShaded: Bool {
         guard let surface, var layer = surface.layer else { return false }

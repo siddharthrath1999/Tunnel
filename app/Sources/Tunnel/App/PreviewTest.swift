@@ -82,15 +82,18 @@ enum PreviewTest {
         model.artwork = ArtworkPage(model: model, entry: plain)
         await pause(1.2)
         model.artwork = nil
-        var bare = 0, looked = 0
-        if await wait(8, for: { playing() != nil }) {
-            for _ in 0..<60 where playing() != nil {
+        // (It exists a moment before it's on the page, unseen: the looks start after that.)
+        var bare = 0, looked = 0, story = ""
+        _ = await wait(8) { playing() != nil }
+        if playing()?.isOnPage == false { story = ", met before it was on the page" }
+        if await wait(2, for: { playing()?.isOnPage == true }) {
+            for _ in 0..<60 where playing()?.isOnPage == true {
                 looked += 1
-                if playing()?.isShaded != true { bare += 1 }
+                if playing()?.isShaded != true { bare += 1; story += " · look \(looked): \(playing()?.around ?? "gone")" }
                 try? await Task.sleep(for: .milliseconds(30))
             }
         }
-        check(looked > 20 && bare == 0, "and plays under the page's shades, also after another page lay over it (\(looked) looks, \(bare) bare)")
+        check(looked > 20 && bare == 0, "and plays under the page's shades, also after another page lay over it (\(looked) looks, \(bare) bare\(story))")
         let whole = model.previewClip(plain)?.length ?? 0, scenes = previews.kept[plain.id]?.preview.scenes ?? []
         check(scenes.count >= 2 && whole > 6 && scenes.allSatisfy { $0.until < (plain.duration ?? 0) * 0.45 }, "not started: every scene, all from the film’s early part (\(scenes.count) scenes, \(String(format: "%.1f", whole)) s)")
         if scenes.count >= 3, let length = plain.duration {

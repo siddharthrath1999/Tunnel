@@ -2,6 +2,17 @@
   "about": "What each version of Tunnel brought. scripts/make-whats-new.py makes the website's page from this list, and the app shows its own version's stories from it (Help > What's New). In a story's text, [[W]] is a key; clips are in site/assets.",
   "releases": [
     {
+      "version": "1.11.1",
+      "date": "2026-12-31",
+      "summary": "Your library looks after itself.",
+      "more": [
+        "Tunnel keeps a spare copy of your library on your Mac, made once a day. Should the library’s file ever be damaged, the copy takes its place by itself, and Tunnel tells you.",
+        "Adding a very big library takes about a third less time.",
+        "“Fix the Match…” and “Change Artwork…” fit the rest of the app, and the arrow keys always bring them into sight.",
+        "Every button has a name that VoiceOver can say."
+      ]
+    },
+    {
       "version": "1.11",
       "date": "2026-12-31",
       "summary": "Films on your TV, a film’s versions and extras on one page, film series in order, and the posters you like best.",

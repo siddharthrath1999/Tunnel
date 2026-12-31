@@ -15,7 +15,7 @@ enum KeysTest {
     /// (scripts/make-library-pictures.sh) also use wait:<seconds>, film:<title> and show:<title> (with _ for
     /// a space), back, scroll:<points>, banner:<title> (Home's banner changes to it), sidebar (hides it), menu:<genre, quality, year, length, place or order>, shut, pick:<Drama> and sort:<title, added, year, score, length or watched> (on a page of titles), news (an update is ready), section:<home, movies, shows, mine, genres, look or add>, genre:<Drama> (its page), list:<title> (puts it on My List), open:<title> (its
     /// poster opens up), leave and info (that closes, or goes on to its page), preview:<title> (waits until it has one),
-    /// play:<title>, seek:<seconds>, card (the opening card) and pause, drive:<name> (its page), nas (the page for
+    /// play:<title>, seek:<seconds>, card (the opening card) and pause, touch (the controls), tv and here, click:<name>, drive:<name> (its page), nas (the page for
     /// connecting to one, with made-up servers), connect:<server> and link:<address> (typed into Open Web Link); and
     /// server (the page for adding one), address:, name: and word: (typed there), connect, into:<folder> and add.
     /// For "Needs a Look", guesses (its made-up titles, with artwork from TUNNEL_DEMO_ART) and yes:<what a file calls
@@ -48,6 +48,7 @@ enum KeysTest {
                 switch parts[0] {
                 case "film": if let film = model.films.first(where: { $0.title == parts[1] }) { model.pages.append(.film(film.titleID)) }
                 case "show": model.pages.append(.show(parts[1]))
+                case "series": if let series = model.seriesByID.values.first(where: { $0.name == parts[1] }) { model.pages.append(.series(series.id)) }
                 case "back": model.back()
                 case "scroll": scroll(to: Double(parts[1]) ?? 0, in: window)
                 case "news": Updates.shared.news.pretendForTests("ready")
@@ -82,6 +83,21 @@ enum KeysTest {
             try? await Task.sleep(for: .seconds(0.5))
             guard let window = controller.window, let small = MouseTest.things(in: window).first(where: { $0.label == "Show \(what) here" }) else { print("tour: no \(what) in the banner"); break }
             await MouseTest.click(NSPoint(x: small.frame.midX, y: small.frame.midY), in: window)
+        case "click": // whatever has that name: a click:Change_Artwork…
+            PosterTest.speak()
+            try? await Task.sleep(for: .seconds(0.3))
+            guard let library = controller.window, let window = library.attachedSheet ?? library as NSWindow?, let thing = MouseTest.things(in: window).first(where: { $0.label == what }) else { print("tour: no \(what) to click"); break }
+            print(String(format: "tour: %@ is at %.0f, %.0f of %.0f x %.0f", what, thing.frame.midX, window.frame.height - thing.frame.midY, window.frame.width, window.frame.height))
+            await MouseTest.click(NSPoint(x: thing.frame.midX, y: thing.frame.midY), in: window)
+        case "tv", "here": // the film goes on a pretend TV, or comes back (macOS's own list of TVs isn't opened)
+            guard let player = delegate.players.last?.model else { break }
+            TVPlayer.pretends = true
+            if parts[0] == "here" { player.tv.comeBack(); break }
+            player.tv.menuOpened()
+            player.tv.menuClosed()
+            player.tv.pretend(active: true)
+        case "previews": Preferences.shared.previews = what == "on" // (silent ones, on a film's page)
+        case "touch": delegate.players.last?.model.touch() // the player's controls come up
         case "sidebar": _ = controller.window?.firstResponder?.tryToPerform(#selector(NSSplitViewController.toggleSidebar(_:)), with: nil)
         case "shut": model.closeMenu()
         case "menu": if let menu = ListMenu(rawValue: what) { model.open(menu) } // on a page of titles

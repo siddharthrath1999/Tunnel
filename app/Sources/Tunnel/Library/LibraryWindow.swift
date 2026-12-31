@@ -491,11 +491,14 @@ struct HeroHeader<Words: View>: View {
                 // for the toolbar. They go under the sidebar with the picture, so its colour fades away there too.
                 // (Masks, not gradients of the colour: so it can flow into another.)
                 .overlay {
-                    tone.mask(LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white.opacity(0.72), location: 0.2), .init(color: .clear, location: 0.62)],
-                                             startPoint: .bottom, endPoint: .top))
+                    ZStack {
+                        tone.mask(LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white.opacity(0.72), location: 0.2), .init(color: .clear, location: 0.62)],
+                                                 startPoint: .bottom, endPoint: .top))
+                        tone.mask(LinearGradient(colors: [.white.opacity(0.68), .white.opacity(0.4), .clear], startPoint: .leading, endPoint: UnitPoint(x: 0.8, y: 0.5)))
+                        LinearGradient(colors: [.black.opacity(0.35), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.24))
+                    }
+                    .modifier(OverPreview())
                 }
-                .overlay { tone.mask(LinearGradient(colors: [.white.opacity(0.68), .white.opacity(0.4), .clear], startPoint: .leading, endPoint: UnitPoint(x: 0.8, y: 0.5))) }
-                .overlay { LinearGradient(colors: [.black.opacity(0.35), .clear], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.24)) }
                 .clipped()
                 .backgroundExtensionEffect()
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { model.flights.isAt(key, wide: true, $0) }

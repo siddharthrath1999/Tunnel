@@ -51,6 +51,8 @@ chmod +x ffbuild/find-dav1d
 #     and Windows Media kinds, VC-1, Flash's (Sorenson H.263, VP6), ProRes and Motion JPEG.
 #   Sound: TrueHD/MLP, DTS (including DTS-HD), FLAC, Opus, Vorbis, Apple Lossless, Windows Media
 #     Audio, PCM (Blu-ray's and DVD's too), and what old AVI and Flash files hold.
+#   It makes one sound itself: Dolby Digital Plus, for surround sound on its way to a TV (AirPlay),
+#     where Apple's own formats don't go. The rest of that stream is Tunnel's and macOS's work.
 #   Subtitles kept as pictures: Blu-ray's (PGS), DVD's (VobSub), TV's (DVB) and DivX's (XSUB).
 #   Files: MKV and WebM, MP4 and MOV, transport streams, program streams (.mpg, .vob), AVI,
 #     Windows Media and Flash, and subtitle files beside a film (.sup, .idx with its .sub).
@@ -76,7 +78,8 @@ subtitles=pgssub,dvdsub,dvbsub,xsub
   --enable-demuxer=matroska,mov,mpegts,mpegps,avi,asf,flv,ivf,sup,vobsub,mpegvideo,h264,hevc \
   --enable-parser=hevc,h264,av1,vp8,vp9,mpeg4video,mpegvideo,vc1,ac3,aac,dca,mlp,opus,flac,vorbis,mpegaudio,dvdsub,dvbsub \
   --enable-bsf=extract_extradata,hevc_mp4toannexb,h264_mp4toannexb \
-  --enable-decoder="$pictures,$sound,$subtitles"
+  --enable-decoder="$pictures,$sound,$subtitles" \
+  --enable-encoder=eac3
 
 # Licence guard: Tunnel only ships LGPL-2.1-or-later FFmpeg builds.
 if grep -Eq '^#define CONFIG_(GPL|NONFREE|VERSION3) 1' config.h; then

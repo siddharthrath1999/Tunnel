@@ -217,7 +217,43 @@ GUIDES = [
                ("NFO files", "If another app wrote `.nfo` files beside your films, Tunnel reads their titles and stories."),
                ("Renaming is safe", "Tunnel notices, and keeps your place in the film.")],
          asks=[("A film has the wrong poster.", "Control-click it and choose [[Fix the Match…]], then pick the right one. Tunnel remembers it."),
-               ("Two versions of one film?", "Keep both, with the same title and year. The rest of the name can say what they are."), TROUBLE]),
+               ("Two versions of one film?", "Keep both, with the same title and year. They become <a href=\"../versions/\">one title with a small menu</a>."), TROUBLE]),
+
+    dict(slug="versions", name="Versions, extras and series", group="Good to know", icon=None, title="One film, every version.",
+         lede="Keep a film twice, its trailers and the films that follow it. Tunnel puts each where it belongs.",
+         facts=[("Two versions of a film", "The same title and year"), ("Extras", "A folder called Trailers, for one"), ("A film series", "Tunnel finds it by itself")],
+         film=("versions", "A film’s page: the menu beside Play lists its three versions, and further down is a row of trailers and deleted scenes"),
+         steps=[("Two versions: the same title and year", "They become one title, on one drive or on several. What comes after the year is yours to choose, like the quality or the cut.", "versions"),
+                ("Pick one beside Play", "[[Play]] takes the one you were watching, or the best picture within reach. The small menu beside it has the others, and Tunnel remembers what you pick. Episodes work the same way.", ("versions-1", "The menu beside Play, with three versions of a film")),
+                ("Extras: a folder beside the film", "Folders called Trailers, Behind the Scenes, Deleted Scenes, Featurettes, Interviews or Extras work. So does an ending in the name, like `-trailer` or `-deleted`.", "extras"),
+                ("A series has its own page", "With posters and details from the internet switched on, films of one series know each other. Click the series’ name on a film’s page. [[Play Next]] goes on where you are, and one quiet line says which films you don’t have.", ("series-1", "The page of a film series, with its films in order and Play Next")),
+                ("Another poster, if you like", "Click [[Change Artwork…]] at the foot of a film’s page. Pick one from TMDB or any picture on your Mac. The first one is always the original, so you can go back.", ("artwork-1", "Change Artwork: the original poster and others to choose from"))],
+         know=[("Subtitles belong to a file", "Two versions can differ by a second or two. Name each subtitle file after the version it’s for."),
+               ("Your place in the film", "Each version keeps its own, as cuts have different lengths. Once you’ve watched one, the film counts as watched."),
+               ("Your files stay as they are", "Tunnel moves, renames and deletes nothing, and a poster you choose isn’t written into your folders."),
+               ("Series from NFO files", "If another app wrote the series into an `.nfo` file, Tunnel uses that, without the internet.")],
+         asks=[("Two copies still show as two films.", "Give both the same title and the same year. Without a year, Tunnel can’t be sure they’re one film."),
+               ("A trailer shows up as a film.", "Put it in a folder called Trailers inside the film’s own folder, or end its name with `-trailer`."),
+               ("A film isn’t in its series.", "It may be matched with the wrong film. Control-click it and choose [[Fix the Match…]]."), TROUBLE]),
+
+    dict(slug="tv", name="Watch on your TV", group="Good to know", icon=None, title="Watch on your TV.",
+         lede="Send a film from your Mac to an Apple TV, or to a TV with AirPlay. Your Mac becomes the remote control.",
+         facts=[("You need", "An Apple TV, or a TV with AirPlay"), ("Where", "Both on the same network at home"), ("Your Mac", "Stays on, with its lid open")],
+         film=("tv", "A film plays in Tunnel. The pointer clicks the TV button, the film goes to the TV, and Tunnel’s window becomes its remote control"), shape="1600 / 670",
+         steps=[("Start the film in Tunnel", "Play it on your Mac as always. You can send it to the TV at any moment.", None),
+                ("Click the TV button", "It’s in the player’s controls. The A key does the same. Your Mac lists the TVs it can find: click yours.", ("tv-1", "The TV button in the player’s controls")),
+                ("Say yes, if your Mac asks", "The TV fetches the film from Tunnel. If your Mac’s firewall is on, it may ask once whether Tunnel may accept connections. Click [[Allow]].", None),
+                ("Your Mac is the remote now", "Play, jump, change the volume, skip the intro, start the next episode, or choose subtitles and sound. It all happens on the TV.", ("tv-2", "Tunnel’s window while a film is on the TV: its title and story, and the usual controls")),
+                ("Come back when you like", "Click [[Play on This Mac]]. The film goes on here, at the same place.", None)],
+         tried="This is new in 1.11. We’ve tried it in Apple’s own player on a Mac, but not yet on a real TV.",
+         know=[("The picture stays as good as it is", "Films in H.264 and HEVC go over untouched, with HDR, Dolby Vision and Dolby Atmos. Your TV shows what it can. Anything a TV can’t read is converted while it plays."),
+               ("It stays at home", "The film goes straight from your Mac to the TV, over your own network. Nothing is uploaded, and only that TV gets the address."),
+               ("Sound the way you set it", "Dialogue Boost, Night Mode and Lip Sync go along. The film is then converted to surround sound a TV can play."),
+               ("What stays on the Mac", "Playing faster or slower, stepping picture by picture, and picture in picture.")],
+         asks=[("My TV isn’t in the list.", "Check that the TV and the Mac are on the same network, and that AirPlay is switched on in the TV’s settings. A VPN on the Mac can hide the TV too."),
+               ("The TV is there, but the film doesn’t start.", "Open [[System Settings › Network › Firewall › Options]] and let Tunnel accept incoming connections. If your router keeps guests apart from everyone else, both have to be on the main network."),
+               ("Subtitles look different on the TV.", "Text subtitles are shown in the TV’s own style. On an Apple TV you can change it in [[Settings › Accessibility › Subtitles & Captioning]]."),
+               ("The film stopped when I closed the Mac.", "The Mac sends the film while you watch. Leave it on, with its lid open. Its screen may go dark."), TROUBLE]),
 ]
 
 # ---------- Pictures made of words: where a switch is, and how files are laid out ----------
@@ -234,6 +270,8 @@ TABLES = {
 TREES = {
     "film": [(0, "Films", 1), (1, "Northbound (2026)", 1), (2, "Northbound (2026).mkv", 0), (1, "Paper Moons (2024).mp4", 0)],
     "show": [(0, "Shows", 1), (1, "The Cartographers", 1), (2, "Season 1", 1), (3, "The Cartographers S01E01.mkv", 0), (3, "The Cartographers S01E02.mkv", 0), (2, "Season 2", 1)],
+    "versions": [(0, "Northbound (2026)", 1), (1, "Northbound (2026) - 2160p HDR.mkv", 0), (1, "Northbound (2026) - 1080p.mkv", 0), (1, "Northbound (2026) - Extended Cut.mkv", 0)],
+    "extras": [(0, "Northbound (2026)", 1), (1, "Northbound (2026).mkv", 0), (1, "Northbound (2026)-trailer.mkv", 0), (1, "Deleted Scenes", 1), (2, "The Dinner.mkv", 0), (1, "Behind the Scenes", 1), (2, "The Last Sleeper North.mkv", 0)],
     "subtitles": [(0, "Northbound (2026)", 1), (1, "Northbound (2026).mkv", 0), (1, "Northbound (2026).en.srt", 0), (1, "Northbound (2026).es.srt", 0)],
 }
 
@@ -327,7 +365,7 @@ def guide(g):
       <p class="lede reveal d2">{words(g['lede'])}</p>
     </div>
     <dl class="facts reveal">{facts}</dl>
-    <figure class="reveal"><div class="stage" style="--shape: 1600 / 1030"><div class="shot" data-film="{up}assets/guides/{film}.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="{up}assets/guides/{film}-still.jpg"><img src="{up}assets/guides/{film}.jpg" width="1600" height="1030" alt="{html.escape(alt)}"></picture></div></div></figure>
+    <figure class="reveal"><div class="stage" style="--shape: {g.get('shape', '1600 / 1030')}"><div class="shot" data-film="{up}assets/guides/{film}.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="{up}assets/guides/{film}-still.jpg"><img src="{up}assets/guides/{film}.jpg" width="1600" height="{g.get('shape', '1600 / 1030')[7:]}" alt="{html.escape(alt)}"></picture></div></div></figure>
 
     <ol class="guide-steps">{steps}
     </ol>{tried}
@@ -360,7 +398,7 @@ LINES = {
     "google-drive": "Starts in moments, comes in as you watch.", "dropbox": "Starts in moments, comes in as you watch.", "onedrive": "Brings the whole film first, then plays.",
     "icloud-drive": "Part of your Mac already.", "box": "Through Box’s own Mac app.", "proton-drive": "Through Proton’s own Mac app.",
     "nas": "A box of drives at home, or another computer.", "server": "By its address, a name and a password.", "web-link": "Paste a link to a film’s file, and watch.",
-    "names": "How to name films, shows and subtitles.",
+    "names": "How to name films, shows and subtitles.", "versions": "A film twice, its trailers, and the films that follow it.", "tv": "With AirPlay, from your Mac to the big screen.",
 }
 CHOOSE = [("They’re on this Mac, or on a drive I plug in.", "folder", "Start with a folder."), ("They’re in the cloud.", "google-drive", "Each service has its own guide. Google Drive and Dropbox start quickest."),
           ("They’re on a box at home that others watch from too.", "nas", "That’s a NAS."), ("Somebody gave me an address, a name and a password.", "server", "That’s a server."),
@@ -372,7 +410,7 @@ WORDS = [("NAS", "Network-attached storage: a small box with drives in it, plugg
          ("Address", "Where to find a computer on a network. A name, like nas.local, or a number, like 192.168.1.20."),
          ("Stream", "To play a film while it comes in, instead of downloading all of it first."),
          ("Keychain", "Where your Mac keeps passwords, locked. Tunnel puts a server’s password there if you ask it to.")]
-ASKED = [("Does Tunnel copy or upload my films?", "No. They stay where they are, and Tunnel only reads them. It never sends a film anywhere."),
+ASKED = [("Does Tunnel copy or upload my films?", "No. They stay where they are, and Tunnel only reads them. A film leaves your Mac only when you <a href=\"../../guides/tv/\">send it to your own TV</a>, and then it goes straight there."),
          ("Do I need an account?", "Not for Tunnel. A cloud service needs its own, which you have already if your films are there."),
          ("Can I mix places?", "Yes, all of them. Films from a drive, Google Drive and a NAS stand on one shelf, and a small mark on the poster says where each one lives."),
          ("Which place plays best?", "A film on your Mac or on a drive starts at once and needs no connection. From far away, the film’s size and your connection decide. Tunnel always plays it at its own quality."),

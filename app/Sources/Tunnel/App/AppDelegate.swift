@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if SelfTest.enabled { ViewerMemory.resetForTests() }
         if SelfTest.mode == "previews" { return PreviewTest.make(Array(CommandLine.arguments.dropFirst())) }
         if SelfTest.mode == "shaped" { return ShapedSoundTest.run(Array(CommandLine.arguments.dropFirst())) }
+        if SelfTest.mode == "tv" { return TVTest.run(Array(CommandLine.arguments.dropFirst())) }
         NSApp.mainMenu = MainMenu.make()
         WhatsNew.shared.start() // (before the updater, whose first start would look like an older Tunnel's)
         Updates.shared.closeFilms = { [weak self] in self?.closeFilms() ?? true }

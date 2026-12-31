@@ -75,6 +75,7 @@ extension PlayerModel {
     /// One step, or back to where the film has it (nil). `pulse` says it on screen, for keys and the menu bar.
     func moveSound(later: Bool?, pulse: Bool = false) {
         guard hasSound else { return }
+        if onTV { lipSync.keep(for: .film) } // (the speakers' part is this Mac's)
         lipSync.set(later.map { lipSync.total + ($0 ? LipSync.step : -LipSync.step) } ?? 0)
         soundMoved()
         if pulse { showPulse(.lipSync(lipSync.total)) }
@@ -104,6 +105,7 @@ extension PlayerModel {
         ViewerMemory.rememberSoundMove(lipSync.film, for: url)
         if ViewerMemory.speakersMove != lipSync.speakers { ViewerMemory.rememberSpeakersMove(lipSync.speakers) }
         session.moveSound(by: lipSync.total)
+        tv.choiceMayHaveChanged()
         if let file = selectedSubtitleFile, followsSpeech(file) {
             let timing = timing(of: file)
             session.setSubtitleTiming(scale: timing.scale, offset: timing.offset)

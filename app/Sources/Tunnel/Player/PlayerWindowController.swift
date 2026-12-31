@@ -41,7 +41,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     /// and everything on the end screen.
     private func controlsOwn(_ point: CGPoint) -> Bool {
         guard let content = window?.contentView else { return false }
-        if model.ended { return true }
+        if model.ended || model.onTV { return true }
         if model.cornerShowing, !model.showPauseScreen, PlayerModel.cornerArea(in: content.bounds.size).contains(point) { return true }
         guard model.controlsVisible, !model.showPauseScreen else { return false }
         return point.y >= content.bounds.height - model.controlsBandHeight
@@ -182,6 +182,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
             return
         }
         let previous = model
+        previous.handTV(to: next)
         previous.stop()
         model = next
         wire(next)
@@ -380,6 +381,7 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
             case "c": model.toggleSubtitles()
             case "w": if !event.isARepeat { model.whatDidTheySay() }
             case "p": model.togglePictureInPicture()
+            case "a": if !event.isARepeat { model.chooseTV() }
             case "0": model.startOver()
             case "[": model.moveSound(later: false, pulse: true)
             case "]": model.moveSound(later: true, pulse: true)
@@ -408,6 +410,8 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     @objc func syncSubtitles(_ sender: Any?) { model.syncSubtitles() }
     @objc func makeSubtitles(_ sender: Any?) { model.makeSubtitles() }
     @objc func togglePictureInPicture(_ sender: Any?) { model.togglePictureInPicture() }
+    @objc func playOnTV(_ sender: Any?) { model.chooseTV() }
+    @objc func playHere(_ sender: Any?) { model.tv.comeBack() }
     @objc func startOver(_ sender: Any?) { model.startOver() }
     @objc func chooseSpeed(_ sender: NSMenuItem) { model.setSpeed(Double(sender.tag) / 100, pulse: true) }
     @objc func slower(_ sender: Any?) { model.changeSpeed(faster: false, pulse: true) }
@@ -438,7 +442,13 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
             return model.selectedSubtitle != nil || model.subtitleTracks.contains { $0.enabled }
         case #selector(togglePictureInPicture(_:)):
             item.title = model.pictureInPictureActive ? "Exit Picture in Picture" : "Picture in Picture"
-        case #selector(chooseSpeed(_:)): item.state = Double(item.tag) / 100 == model.speed ? .on : .off
+            return !model.onTV
+        case #selector(playHere(_:)):
+            item.isHidden = !model.onTV
+            return model.onTV
+        case #selector(chooseSpeed(_:)):
+            item.state = Double(item.tag) / 100 == model.speed ? .on : .off
+            return !model.onTV
         case #selector(chooseDialogueBoost(_:)):
             item.state = item.representedObject as? String == Preferences.shared.dialogueBoost.rawValue ? .on : .off
             return model.hasSound
@@ -452,11 +462,11 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
             item.title = moved == 0 ? "In Time" : "Back in Time (Now \(LipSync.words(moved)))"
             item.state = moved == 0 && model.hasSound ? .on : .off
             return model.hasSound
-        case #selector(slower(_:)): return model.speed > PlayerModel.speeds.first!
-        case #selector(faster(_:)): return model.speed < PlayerModel.speeds.last!
+        case #selector(slower(_:)): return !model.onTV && model.speed > PlayerModel.speeds.first!
+        case #selector(faster(_:)): return !model.onTV && model.speed < PlayerModel.speeds.last!
         case #selector(nextChapter(_:)): return model.chapters.contains { $0.start > model.time }
         case #selector(previousChapter(_:)): return !model.chapters.isEmpty
-        case #selector(nextFrame(_:)), #selector(previousFrame(_:)): return model.session.video != nil
+        case #selector(nextFrame(_:)), #selector(previousFrame(_:)): return model.session.video != nil && !model.onTV
         case #selector(makeSubtitles(_:)):
             item.title = model.makeSubtitlesTitle
             return model.subtitleWork == nil && model.canMakeSubtitles

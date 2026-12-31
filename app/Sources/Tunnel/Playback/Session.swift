@@ -590,6 +590,13 @@ final class Session: @unchecked Sendable {
         }
     }
 
+    /// Where the film is while it plays on a TV (nil: it's here), for when its drive goes away. Set from any thread.
+    var elsewhere: Double? {
+        get { seekLock.withLock { onTVAt } }
+        set { seekLock.withLock { onTVAt = newValue } }
+    }
+    private var onTVAt: Double? // guarded by `seekLock`
+
     /// How fast the film plays: 1 is as it was made. Voices keep their pitch at any speed.
     private var speed: Float = 1 // on `queue`
     func setSpeed(_ value: Double) {
@@ -1231,7 +1238,7 @@ final class Session: @unchecked Sendable {
     /// Runs on `queue`.
     private func lostDrive(ejected: Bool) {
         guard away == nil, let handle = demuxer else { return }
-        let time = place
+        let time = elsewhere ?? place
         away = (time, isPlaying)
         runClock(false)
         tn_demuxer_close(handle)
@@ -1347,13 +1354,13 @@ final class Session: @unchecked Sendable {
 
     /// Opens a film's file. On a network drive the engine reads it well ahead, on a thread of its
     /// own, so that a pause in the Wi-Fi isn't a pause in the film.
-    private static func open(_ path: String, on drive: Drive?, _ handle: inout OpaquePointer?) -> Int32 {
+    static func open(_ path: String, on drive: Drive?, _ handle: inout OpaquePointer?) -> Int32 {
         drive?.readsAhead == true ? tn_demuxer_open_ahead(path, OpenedFilm.firstAhead, OpenedFilm.patience(for: path), &handle) : tn_demuxer_open(path, &handle)
     }
 
     /// Once the film's length is known: reads about 40 seconds of it ahead, in 64 to 256 MB. Gives
     /// how much of the file a second of the film takes (0 for one that isn't read ahead).
-    @discardableResult private static func readFurtherAhead(_ demuxer: OpaquePointer, duration: Double) -> Double {
+    @discardableResult static func readFurtherAhead(_ demuxer: OpaquePointer, duration: Double) -> Double {
         var there = TNBuffered()
         guard tn_demuxer_buffered(demuxer, &there) == 0 else { return 0 }
         let rate = duration > 0 ? Double(there.file_size) / duration : 2_000_000

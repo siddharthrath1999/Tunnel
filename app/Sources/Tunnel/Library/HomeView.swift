@@ -164,10 +164,13 @@ private struct HomeBanner: View {
                     }
                 }
                 .overlay {
-                    tone.mask(LinearGradient(stops: [.init(color: .white.opacity(0.94), location: 0), .init(color: .white.opacity(0.6), location: 0.26), .init(color: .clear, location: 0.7)],
-                                             startPoint: .bottom, endPoint: .top))
+                    ZStack {
+                        tone.mask(LinearGradient(stops: [.init(color: .white.opacity(0.94), location: 0), .init(color: .white.opacity(0.6), location: 0.26), .init(color: .clear, location: 0.7)],
+                                                 startPoint: .bottom, endPoint: .top))
+                        tone.mask(LinearGradient(colors: [.white.opacity(0.62), .white.opacity(0.34), .clear], startPoint: .leading, endPoint: UnitPoint(x: 0.7, y: 0.45)))
+                    }
+                    .modifier(OverPreview())
                 }
-                .overlay { tone.mask(LinearGradient(colors: [.white.opacity(0.62), .white.opacity(0.34), .clear], startPoint: .leading, endPoint: UnitPoint(x: 0.7, y: 0.45))) }
         }
         .clipShape(shape)
         .overlay { shape.strokeBorder(.white.opacity(0.16), lineWidth: 1).allowsHitTesting(false) }

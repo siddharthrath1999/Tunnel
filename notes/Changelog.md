@@ -9,6 +9,9 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 - New: every film series has a page: its films in order, which you've watched, and Play Next. Under them, in one line, the films you don't have. It opens from any of its films and from search.
 - New: when you finish a film, Home offers the next one of its series.
 - New: Change Artwork, at the foot of a film's or a show's page. Pick another poster or wide picture from TMDB, from the film's folder or from anywhere on your Mac. One click puts the original back, and your own files stay as they are.
+- New: AirPlay. The TV button in the player, or the A key, sends the film to an Apple TV or a TV with AirPlay, from the same moment on. Tunnel's window becomes its remote control, with Skip Intro, Up Next, subtitles and sound choices. Most films go over just as they are; what a TV can't read is converted while it plays. Not tried on a real TV yet.
+- Fixed: while a silent preview played, macOS could put it over the shades under the words, on a film's page above all. On a bright picture the words were hard to read.
+- Fixed: some AVI files that hold H.264 played wrongly or couldn't be jumped in.
 - Fixed: an episode that's there twice was offered as its own next episode.
 - Fixed: a folder's `poster.jpg` was left out when two versions of its film lay there.
 

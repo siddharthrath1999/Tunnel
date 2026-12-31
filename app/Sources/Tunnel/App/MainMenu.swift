@@ -70,6 +70,9 @@ enum MainMenu {
         item(playback, skipTitle(back: false), #selector(PlayerWindowController.skipForward(_:)), arrow(NSRightArrowFunctionKey), [])
         item(playback, "Start Over", #selector(PlayerWindowController.startOver(_:)), "0", [])
         playback.addItem(.separator())
+        item(playback, "Play on a TV…", #selector(PlayerWindowController.playOnTV(_:)), "a", [])
+        item(playback, "Play on This Mac", #selector(PlayerWindowController.playHere(_:)), "", []) // only while a film is on a TV
+        playback.addItem(.separator())
         let chapters = submenu(in: playback, title: "Chapters")
         item(chapters, "Next Chapter", #selector(PlayerWindowController.nextChapter(_:)), arrow(NSRightArrowFunctionKey), [.shift])
         item(chapters, "Previous Chapter", #selector(PlayerWindowController.previousChapter(_:)), arrow(NSLeftArrowFunctionKey), [.shift])

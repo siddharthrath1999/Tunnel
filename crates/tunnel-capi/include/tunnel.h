@@ -141,6 +141,11 @@ int32_t tn_demuxer_chapter(const TNDemuxer *demuxer, int32_t index, TNChapter *o
 int32_t tn_demuxer_read(TNDemuxer *demuxer, TNPacket *out);
 /* Moves to the keyframe at or before `seconds`. */
 int32_t tn_demuxer_seek(TNDemuxer *demuxer, double seconds);
+/* When the pictures a player can begin at are (seconds, in order), by the file's own index: how many,
+   with the first `capacity` of them in `out` (which may be null). 0 when the file has no index that
+   reaches across the film. In MP4 these are the times they're decoded, a moment before they show.
+   Moves the reader to the start. */
+int32_t tn_demuxer_keyframes(TNDemuxer *demuxer, double *out, int32_t capacity);
 /* Reads only `stream_index` from now on, plus the keyframes of the stream seeks go by (they say
    how far reading has got); other packets are skipped, and seeks stay as quick as before. For a
    second reader of one subtitle track. */
@@ -275,6 +280,14 @@ int32_t tn_video_decoder_receive(TNVideoDecoder *decoder, TNVideoFrame *out);
  * and sizes are in bytes. */
 int32_t tn_video_decoder_copy(const TNVideoDecoder *decoder, uint8_t *luma, size_t luma_stride, size_t luma_size,
                               uint8_t *chroma, size_t chroma_stride, size_t chroma_size);
+
+/* Surround sound for a TV (AirPlay): Dolby Digital Plus made from 5.1 sound at 48 kHz, 1,536 samples of
+ * left, right, centre, bass, back left and back right at a time, interleaved. The sound comes 256 samples
+ * late: the encoder's own padding. The packet is good until the next call; null when it can't be made. */
+typedef struct TNSurroundEncoder TNSurroundEncoder;
+TNSurroundEncoder *tn_surround_encoder_open(int64_t bit_rate);
+void tn_surround_encoder_close(TNSurroundEncoder *encoder);
+const uint8_t *tn_surround_encoder_encode(TNSurroundEncoder *encoder, const float *samples, int32_t *size);
 
 /* Dolby Digital Plus (prototype 4): the true layout and the Atmos flag, read
  * from a packet's frame headers, and a dec3 box saying the same for Apple. */

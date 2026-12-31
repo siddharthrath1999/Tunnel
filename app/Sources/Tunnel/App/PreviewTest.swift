@@ -66,6 +66,7 @@ enum PreviewTest {
         check(await wait(40) { previews.kept[hero.id] != nil }, "Home’s banner gets a preview by itself (\(String(format: "%.0f", Date().timeIntervalSince(began))) s)")
         check(await wait(6) { (playing()?.player.currentTime().seconds ?? 0) > 1 }, "it plays, once the page has rested")
         check(playing()?.player.isMuted == true && playing()?.player.preventsDisplaySleepDuringVideoPlayback == false, "without sound, and without keeping the screen awake")
+        check(playing()?.isShaded == true, "under the shades the words lie on")
         if let folder = ProcessInfo.processInfo.environment["TUNNEL_SHOTS"] { print("qa: picture now (\(folder))"); fflush(stdout); await pause(4) }
 
         // A film opens: it has the Mac to itself.
@@ -77,6 +78,19 @@ enum PreviewTest {
         model.section = .films
         model.pages = [.film(plain.id)]
         check(await wait(40) { previews.kept[plain.id] != nil }, "a film’s page gets one when it’s opened")
+        // A page that opened over it and closed again: AppKit sorts the window's views anew.
+        model.artwork = ArtworkPage(model: model, entry: plain)
+        await pause(1.2)
+        model.artwork = nil
+        var bare = 0, looked = 0
+        if await wait(8, for: { playing() != nil }) {
+            for _ in 0..<60 where playing() != nil {
+                looked += 1
+                if playing()?.isShaded != true { bare += 1 }
+                try? await Task.sleep(for: .milliseconds(30))
+            }
+        }
+        check(looked > 20 && bare == 0, "and plays under the page's shades, also after another page lay over it (\(looked) looks, \(bare) bare)")
         let whole = model.previewClip(plain)?.length ?? 0, scenes = previews.kept[plain.id]?.preview.scenes ?? []
         check(scenes.count >= 2 && whole > 6 && scenes.allSatisfy { $0.until < (plain.duration ?? 0) * 0.45 }, "not started: every scene, all from the film’s early part (\(scenes.count) scenes, \(String(format: "%.1f", whole)) s)")
         if scenes.count >= 3, let length = plain.duration {

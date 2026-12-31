@@ -166,6 +166,120 @@ impl Drop for AudioDecoder {
     }
 }
 
+/// Makes Dolby Digital Plus of 5.1 sound, for a TV (AirPlay): the one surround format every Apple TV
+/// passes on, and one macOS can't make. FFmpeg's encoder.
+pub struct SurroundEncoder {
+    ctx: *mut ff::AVCodecContext,
+    frame: *mut ff::AVFrame,
+    packet: *mut ff::AVPacket,
+}
+
+// SAFETY: all three belong to this value alone and are only used through `&mut self`.
+unsafe impl Send for SurroundEncoder {}
+
+impl SurroundEncoder {
+    /// Samples a channel in one packet.
+    pub const FRAMES: usize = 1536;
+    /// Left, right, centre, bass, back left, back right.
+    pub const CHANNELS: usize = 6;
+    pub const RATE: i32 = 48_000;
+    /// What the encoder puts before the first sample it's given.
+    pub const PADDING: usize = 256;
+
+    pub fn new(bit_rate: i64) -> Result<Self, Error> {
+        // SAFETY: every allocation is checked; Drop frees what `new` holds, on the error paths too.
+        unsafe {
+            let codec = ff::avcodec_find_encoder(ff::AV_CODEC_ID_EAC3);
+            if codec.is_null() {
+                return Err(Error::other(
+                    "no Dolby Digital Plus encoder in Tunnel's FFmpeg",
+                ));
+            }
+            let me = Self {
+                ctx: ff::avcodec_alloc_context3(codec),
+                frame: ff::av_frame_alloc(),
+                packet: ff::av_packet_alloc(),
+            };
+            if me.ctx.is_null() || me.frame.is_null() || me.packet.is_null() {
+                return Err(Error::other("out of memory"));
+            }
+            let ctx = &mut *me.ctx;
+            ctx.sample_fmt = ff::AV_SAMPLE_FMT_FLTP;
+            ctx.sample_rate = Self::RATE;
+            ctx.bit_rate = bit_rate;
+            ctx.time_base = ff::AVRational {
+                num: 1,
+                den: Self::RATE,
+            };
+            ff::av_channel_layout_default(&mut ctx.ch_layout, Self::CHANNELS as i32);
+            let rc = ff::avcodec_open2(me.ctx, codec, ptr::null_mut());
+            if rc < 0 {
+                return Err(Error::from_av(rc));
+            }
+            let frame = &mut *me.frame;
+            frame.format = ctx.sample_fmt;
+            frame.sample_rate = ctx.sample_rate;
+            frame.nb_samples = Self::FRAMES as i32;
+            let rc = ff::av_channel_layout_copy(&mut frame.ch_layout, &ctx.ch_layout);
+            if rc < 0 {
+                return Err(Error::from_av(rc));
+            }
+            let rc = ff::av_frame_get_buffer(me.frame, 0);
+            if rc < 0 {
+                return Err(Error::from_av(rc));
+            }
+            Ok(me)
+        }
+    }
+
+    /// One packet of `FRAMES` samples of all `CHANNELS`, interleaved. The bytes are good until the next call.
+    pub fn encode(&mut self, samples: &[f32]) -> Result<&[u8], Error> {
+        if samples.len() != Self::FRAMES * Self::CHANNELS {
+            return Err(Error::other("the wrong number of samples"));
+        }
+        // SAFETY: the frame has a buffer of `FRAMES` floats for each of `CHANNELS` planes, made
+        // writable first; the packet's bytes live until it's unreferenced, at the next call.
+        unsafe {
+            ff::av_packet_unref(self.packet);
+            let rc = ff::av_frame_make_writable(self.frame);
+            if rc < 0 {
+                return Err(Error::from_av(rc));
+            }
+            for c in 0..Self::CHANNELS {
+                let plane = (*(*self.frame).extended_data.add(c)).cast::<f32>();
+                let plane = std::slice::from_raw_parts_mut(plane, Self::FRAMES);
+                for (out, sample) in plane.iter_mut().zip(samples[c..].iter().step_by(6)) {
+                    *out = *sample;
+                }
+            }
+            let rc = ff::avcodec_send_frame(self.ctx, self.frame);
+            if rc < 0 {
+                return Err(Error::from_av(rc));
+            }
+            let rc = ff::avcodec_receive_packet(self.ctx, self.packet);
+            if rc < 0 {
+                return Err(Error::from_av(rc));
+            }
+            let packet = &*self.packet;
+            Ok(std::slice::from_raw_parts(
+                packet.data,
+                packet.size.max(0) as usize,
+            ))
+        }
+    }
+}
+
+impl Drop for SurroundEncoder {
+    fn drop(&mut self) {
+        // SAFETY: made in `new`, freed once; FFmpeg takes null for "nothing to free".
+        unsafe {
+            ff::av_packet_free(&mut self.packet);
+            ff::av_frame_free(&mut self.frame);
+            ff::avcodec_free_context(&mut self.ctx);
+        }
+    }
+}
+
 /// The channel bits of a layout, falling back to FFmpeg's default layout for
 /// that many channels when the stream gives no positions.
 fn channel_mask(layout: &ff::AVChannelLayout) -> u64 {
@@ -237,4 +351,31 @@ unsafe fn interleave(
         other => return Err(Error::other(format!("unexpected sample format {other}"))),
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SurroundEncoder;
+    use crate::eac3;
+
+    #[test]
+    fn surround_sound_becomes_dolby_digital_plus() {
+        let mut encoder = SurroundEncoder::new(640_000).expect("an encoder");
+        let mut loudest = 0;
+        for block in 0..8 {
+            let samples: Vec<f32> = (0..SurroundEncoder::FRAMES * SurroundEncoder::CHANNELS)
+                .map(|i| {
+                    let time = (block * SurroundEncoder::FRAMES + i / 6) as f32 / 48_000.0;
+                    (time * 440.0 * std::f32::consts::TAU * (1 + i % 6) as f32).sin() * 0.3
+                })
+                .collect();
+            let packet = encoder.encode(&samples).expect("a packet").to_vec();
+            loudest = loudest.max(packet.len());
+            let sound = eac3::describe(&packet).expect("Dolby Digital Plus");
+            assert_eq!((sound.channels, sound.sample_rate), (6, 48_000));
+            assert!(!sound.atmos);
+        }
+        assert_eq!(loudest, 640_000 / 8 * 1536 / 48_000);
+        assert!(encoder.encode(&[0.0; 7]).is_err());
+    }
 }

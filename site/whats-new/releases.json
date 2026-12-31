@@ -2,6 +2,55 @@
   "about": "What each version of Tunnel brought. scripts/make-whats-new.py makes the website's page from this list, and the app shows its own version's stories from it (Help > What's New). In a story's text, [[W]] is a key; clips are in site/assets.",
   "releases": [
     {
+      "version": "1.11",
+      "date": "2026-12-31",
+      "summary": "Films on your TV, a film’s versions and extras on one page, film series in order, and the posters you like best.",
+      "stories": [
+        {
+          "title": "Your film, on the TV.",
+          "text": "Click the TV button and the film goes on where it was, on an Apple TV or a TV with AirPlay. Your Mac becomes the remote control: play, jump, skip the intro, change the subtitles. Most films go over as they are, and what a TV can’t read is converted while it plays. This is AirPlay’s first version in Tunnel, so please tell us how it does on your TV.",
+          "clip": "guides/tv",
+          "still": 5.2,
+          "shape": "1600 / 670",
+          "alt": "A film plays. The pointer clicks the TV button, the film goes to the TV, and Tunnel’s window shows what’s on, with a button to play it on this Mac again",
+          "made": "Spring, by Blender Studio"
+        },
+        {
+          "title": "One film, every version.",
+          "text": "The 4K copy, the smaller one for travelling, the extended cut: they’re one title now, wherever they are. Play takes the one you were watching, or the best picture within reach. A small menu beside it has the others. Trailers, deleted scenes and interviews have a row of their own, on the page of the film they belong to.",
+          "clip": "guides/versions",
+          "still": 3.2,
+          "shape": "1600 / 1030",
+          "alt": "A film’s page. The menu beside Play opens with three versions of the film. Further down is a row of extras",
+          "made": "Our own made-up library"
+        },
+        {
+          "title": "Every series, in order.",
+          "text": "A film series has a page: its films from first to last, the ones you’ve watched, and Play Next. The ones you don’t have are named in one quiet line. And when you finish a film, Home offers the next.",
+          "clip": "player/library-series",
+          "still": 7.6,
+          "shape": "1600 / 1030",
+          "alt": "The pointer clicks a series’ name on a film’s page. Its own page opens, with three films in order and the first one marked as watched",
+          "made": "Our own made-up library"
+        },
+        {
+          "title": "The poster you like best.",
+          "text": "Change Artwork, at the foot of a film’s or show’s page, has more posters and wide pictures from TMDB, and takes any picture on your Mac. The page takes on its colours. One click puts the original back, and your own files stay as they are.",
+          "clip": "player/library-artwork",
+          "still": 10.6,
+          "shape": "1600 / 1030",
+          "alt": "The Change Artwork page over a film’s page. Another poster is chosen, then another wide picture, and the film’s page has both, in new colours",
+          "made": "Our own made-up library"
+        }
+      ],
+      "more": [
+        "Fixed: while a silent preview played, the words over it could be hard to read on a bright picture.",
+        "Fixed: some AVI files played wrongly, or couldn’t be jumped in.",
+        "Fixed: an episode that’s there twice was offered as its own next episode.",
+        "Fixed: a folder’s own poster was left out when two versions of its film lay there."
+      ]
+    },
+    {
       "version": "1.10",
       "date": "2026-12-31",
       "summary": "Clearer talk, quieter nights, sound in step with the picture, and Skip Intro on time.",

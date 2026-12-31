@@ -465,3 +465,80 @@ fn reading_ahead_changes_nothing() {
         assert!(!ahead.buffered().unwrap().gave_up);
     }
 }
+
+/// The times a film can be cut at for a TV: every full picture the index lists, and jumps to them
+/// land there. None for TV recordings, which have no index.
+#[test]
+fn keyframes_are_where_the_index_says() {
+    for (name, apart) in [
+        ("H.264 in MKV.mkv", 2.0),
+        ("HEVC in MP4.mp4", 2.0),
+        ("H.264 in AVI.avi", 2.0),
+        ("AV1.mkv", 2.1),
+    ] {
+        let Some(path) = film(name) else { continue };
+        let mut demuxer = Demuxer::open(&path).expect(name);
+        let times = demuxer.keyframes().expect(name);
+        assert!((5..=7).contains(&times.len()), "{name}: {times:?}");
+        let picture = demuxer
+            .streams()
+            .iter()
+            .position(|s| s.kind == MediaKind::Video)
+            .expect(name);
+        let (num, den) = demuxer.streams()[picture].time_base;
+        for pair in times.windows(2) {
+            assert!(pair[1] - pair[0] < apart + 0.2, "{name}: {times:?}");
+        }
+        for &time in &times {
+            demuxer.seek(time + 0.1).expect(name);
+            let found = loop {
+                let packet = demuxer.read().expect(name).expect(name);
+                if packet.stream_index == picture {
+                    break packet;
+                }
+            };
+            let unit = num as f64 / den as f64;
+            let near = |t: i64| (t as f64 * unit - time).abs() < 0.01;
+            assert!(
+                found.keyframe && (near(found.pts) || near(found.dts)),
+                "{name}: at {time} there is a picture of {} ({})",
+                found.pts as f64 * unit,
+                found.dts as f64 * unit
+            );
+        }
+    }
+    for name in ["H.264 in TS, AAC.ts", "Blu-ray M2TS.m2ts"] {
+        let Some(path) = film(name) else { continue };
+        assert!(Demuxer::open(&path).expect(name).keyframes().is_none());
+    }
+}
+
+/// An AVI that claims 600 pictures a second and leaves most of them empty: its 24 are shown one after
+/// another, as far apart as they really are. (scripts/make-sound-format-clips.sh)
+#[test]
+fn an_avi_full_of_empty_pictures_keeps_its_time() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../testdata/sound-mp3-44k.avi");
+    if !path.exists() {
+        eprintln!("skipped: {} not found", path.display());
+        return;
+    }
+    let mut demuxer = Demuxer::open(&path).expect("opens");
+    let (picture, unit) = stream(&demuxer, MediaKind::Video).expect("a picture");
+    assert_eq!(demuxer.streams()[picture].frame_rate, (24, 1));
+    let mut times = Vec::new();
+    while let Some(packet) = demuxer.read().expect("reads") {
+        if packet.stream_index == picture {
+            times.push(packet.pts as f64 * unit);
+            let long = packet.duration as f64 * unit;
+            assert!((long - 1.0 / 24.0).abs() < 0.002, "{}: {long}", times.len());
+        }
+    }
+    times.sort_by(f64::total_cmp);
+    assert_eq!(times.len(), 720);
+    for (i, time) in times.iter().enumerate() {
+        assert!(
+            (time - times[0] - i as f64 / 24.0).abs() < 0.002,
+            "{i}: {time}"
+        );
+    }
+}

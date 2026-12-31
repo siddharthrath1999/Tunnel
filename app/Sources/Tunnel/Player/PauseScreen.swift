@@ -40,10 +40,27 @@ struct FilmStory: Equatable {
     }
 }
 
+/// While a film is on a TV, the window says so the way the pause screen says what's on, with its controls below.
+struct TVPage: View {
+    let model: PlayerModel
+    var story: FilmStory?
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.55).ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) { model.toggleFullScreen() }
+            PauseScreen(model: model, story: story, onTV: true)
+        }
+    }
+}
+
 struct PauseScreen: View {
     @Bindable var model: PlayerModel
     /// Set to draw one in a picture (the self-test's).
     var story: FilmStory?
+    /// It's on a TV: where it plays instead of the time, which the controls under it say.
+    var onTV = false
     @State private var shown = false
 
     var body: some View {
@@ -59,23 +76,24 @@ struct PauseScreen: View {
                     .padding(.top, -window.safeAreaInsets.top) // up to the window's very edge, under its title bar
                 VStack(alignment: .leading, spacing: 0) {
                     words(story, size: size, roomy: roomy)
-                    if roomy, !story.cast.isEmpty { Cast(story: story, size: size).padding(.top, 30 * size).modifier(Arrives(shown: shown, order: 3)) }
+                    if roomy, !onTV, !story.cast.isEmpty { Cast(story: story, size: size).padding(.top, 30 * size).modifier(Arrives(shown: shown, order: 3)) }
                 }
                 .foregroundStyle(.white)
                 .padding(.leading, max(30, window.size.width * 0.056))
                 .padding(.trailing, 30)
+                .padding(.bottom, onTV ? min(150, window.size.height * 0.32) : 0) // (clear of the controls)
             }
             .frame(width: window.size.width, height: window.size.height)
         }
-        .allowsHitTesting(false)
+        .allowsHitTesting(onTV)
         .onAppear { shown = true }
     }
 
     @ViewBuilder private func words(_ story: FilmStory, size: CGFloat, roomy: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 9 * size) {
-                Image(systemName: "pause.fill").font(.system(size: 12 * size, weight: .bold)).foregroundStyle(Color.lamp)
-                Text("PAUSED").font(.system(size: max(11, 13 * size), weight: .semibold)).tracking(2.5 * size).foregroundStyle(.white.opacity(0.7))
+                Image(systemName: onTV ? "tv" : "pause.fill").font(.system(size: (onTV ? 15 : 12) * size, weight: .bold)).foregroundStyle(Color.lamp)
+                Text(onTV ? "ON YOUR TV" : "PAUSED").font(.system(size: max(11, 13 * size), weight: .semibold)).tracking(2.5 * size).foregroundStyle(.white.opacity(0.7))
             }
             .padding(.bottom, 16 * size)
             Group {
@@ -106,18 +124,33 @@ struct PauseScreen: View {
             Group {
                 if roomy, let plot = story.plot {
                     Text(plot).font(.system(size: max(13, 17 * size))).lineSpacing(4 * size)
-                        .foregroundStyle(.white.opacity(0.9)).lineLimit(5).padding(.top, 16 * size)
+                        .foregroundStyle(.white.opacity(0.9)).lineLimit(onTV ? 3 : 5).padding(.top, 16 * size)
                 }
-                TimelineView(.periodic(from: .now, by: 5)) { _ in
-                    Text("\(timeText(model.shownTime)) of \(timeText(model.duration))  ·  \(endsAtText(remaining: (model.duration - model.shownTime) / model.speed))")
-                }
-                .font(.system(size: max(13, 15 * size), weight: .medium).monospacedDigit())
-                .foregroundStyle(.white.opacity(0.66))
-                .padding(.top, 16 * size)
+                Group { if onTV { fromHere(size) } else { time } }
+                    .font(.system(size: max(13, 15 * size), weight: .medium).monospacedDigit())
+                    .foregroundStyle(.white.opacity(0.66))
+                    .padding(.top, 16 * size)
             }
             .modifier(Arrives(shown: shown, order: 2))
         }
         .frame(maxWidth: 620 * size, alignment: .leading)
+    }
+
+    private var time: some View {
+        TimelineView(.periodic(from: .now, by: 5)) { _ in
+            Text("\(timeText(model.shownTime)) of \(timeText(model.duration))  ·  \(endsAtText(remaining: (model.duration - model.shownTime) / model.speed))")
+        }
+    }
+
+    /// On a TV: where the film comes from, and the way back.
+    private func fromHere(_ size: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 18 * size) {
+            VStack(alignment: .leading, spacing: 4 * size) {
+                Text("This Mac sends the film: leave it on, with its lid open.")
+                if model.tv.leavesOutWords { Text("These subtitles are pictures, and can’t go with this film.") }
+            }
+            Button { model.tv.comeBack() } label: { Label("Play on This Mac", systemImage: "macbook") }.buttonStyle(PillButtonStyle())
+        }
     }
 
     /// Who's in it: their photos, names and parts.

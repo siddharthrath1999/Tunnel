@@ -8,7 +8,7 @@ use std::ptr;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use tunnel_media::audio::AudioDecoder;
+use tunnel_media::audio::{AudioDecoder, SurroundEncoder};
 use tunnel_media::captions::{Captions, milliseconds};
 use tunnel_media::h264::Fields;
 use tunnel_media::video::{Chroma, VideoDecoder};
@@ -525,6 +525,28 @@ pub unsafe extern "C" fn tn_demuxer_seek(demuxer: *mut TNDemuxer, seconds: f64) 
 }
 
 /// # Safety
+/// `demuxer` must be a live demuxer; `out` must have room for `capacity` numbers, or be null.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_demuxer_keyframes(
+    demuxer: *mut TNDemuxer,
+    out: *mut f64,
+    capacity: i32,
+) -> i32 {
+    guarded(ERR_ENGINE_FAULT, || {
+        let Some(d) = (unsafe { demuxer.as_mut() }) else {
+            return ERR_INVALID_ARGUMENT;
+        };
+        let times = d.inner.keyframes().unwrap_or_default();
+        let room = usize::try_from(capacity).unwrap_or(0).min(times.len());
+        if !out.is_null() {
+            // SAFETY: `out` has room for `capacity` numbers.
+            unsafe { ptr::copy_nonoverlapping(times.as_ptr(), out, room) };
+        }
+        times.len() as i32
+    })
+}
+
+/// # Safety
 /// `demuxer` must be a live demuxer.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn tn_demuxer_seek_listed(
@@ -698,6 +720,67 @@ pub unsafe extern "C" fn tn_audio_decoder_flush(decoder: *mut TNAudioDecoder) {
 pub unsafe extern "C" fn tn_audio_decoder_is_atmos(decoder: *const TNAudioDecoder) -> i32 {
     guarded(ERR_ENGINE_FAULT, || {
         unsafe { decoder.as_ref() }.is_some_and(|a| a.inner.is_atmos()) as i32
+    })
+}
+
+// MARK: Surround sound for a TV
+
+/// Makes Dolby Digital Plus of 5.1 sound. Opaque to C; used on one queue.
+pub struct TNSurroundEncoder {
+    inner: SurroundEncoder,
+}
+
+/// Null when it can't be made.
+#[unsafe(no_mangle)]
+pub extern "C" fn tn_surround_encoder_open(bit_rate: i64) -> *mut TNSurroundEncoder {
+    guarded(ptr::null_mut(), || {
+        SurroundEncoder::new(bit_rate).map_or(ptr::null_mut(), |inner| {
+            Box::into_raw(Box::new(TNSurroundEncoder { inner }))
+        })
+    })
+}
+
+/// # Safety
+/// `encoder` must come from `tn_surround_encoder_open` and not be used afterwards.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_surround_encoder_close(encoder: *mut TNSurroundEncoder) {
+    guarded((), || {
+        if !encoder.is_null() {
+            // SAFETY: created by Box::into_raw in tn_surround_encoder_open.
+            drop(unsafe { Box::from_raw(encoder) });
+        }
+    })
+}
+
+/// # Safety
+/// `encoder` must be live, `samples` hold 1,536 samples of six channels, and `size` be a valid pointer.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tn_surround_encoder_encode(
+    encoder: *mut TNSurroundEncoder,
+    samples: *const f32,
+    size: *mut i32,
+) -> *const u8 {
+    guarded(ptr::null(), || {
+        let (Some(e), false, false) = (
+            unsafe { encoder.as_mut() },
+            samples.is_null(),
+            size.is_null(),
+        ) else {
+            return ptr::null();
+        };
+        let count = SurroundEncoder::FRAMES * SurroundEncoder::CHANNELS;
+        // SAFETY: the caller guarantees that many samples.
+        match e
+            .inner
+            .encode(unsafe { std::slice::from_raw_parts(samples, count) })
+        {
+            Ok(packet) => {
+                // SAFETY: `size` is a valid pointer (checked above).
+                unsafe { *size = packet.len() as i32 };
+                packet.as_ptr()
+            }
+            Err(_) => ptr::null(),
+        }
     })
 }
 

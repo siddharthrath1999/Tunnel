@@ -605,7 +605,9 @@ impl Demuxer {
             let missing = bare && info.extradata.is_empty();
             match info.codec {
                 Codec::H264 | Codec::Hevc
-                    if missing || pictures::has_start_code(&info.extradata) =>
+                    if missing
+                        || pictures::has_start_code(&info.extradata)
+                        || bare && info.codec == Codec::H264 =>
                 {
                     let frame = one_frame(info.frame_rate, info.time_base);
                     conversion.pictures = Some(Pictures::new(
@@ -803,6 +805,28 @@ impl Demuxer {
             last: None,
         });
         Ok(())
+    }
+
+    /// When the pictures a player can begin at are (seconds, in order), by the file's own index.
+    /// None when it has no index, or one that doesn't reach across the film. In MP4 these are the
+    /// times they're decoded, a moment before they show.
+    pub fn keyframes(&mut self) -> Option<Vec<f64>> {
+        if self.look_back.is_some() {
+            return None;
+        }
+        self.seek(0.0).ok()?; // (FFmpeg reads Matroska's index at the first jump)
+        let picture = self.picture_stream().and_then(|i| self.av_stream(i))?;
+        let mut times: Vec<f64> = (0..index_length(picture))
+            .filter_map(|i| {
+                // SAFETY: `picture` belongs to the open `ctx`, and `i` is below its index's length.
+                let flags = unsafe { (*ff::avformat_index_get_entry(picture, i)).flags() };
+                (flags & AVINDEX_KEYFRAME != 0).then(|| self.index_entry(picture, i).1)
+            })
+            .collect();
+        times.sort_by(f64::total_cmp);
+        times.dedup();
+        let far = self.duration_seconds() - 60.0;
+        (*times.last()? >= far.min(self.duration_seconds() / 2.0)).then_some(times)
     }
 
     /// An entry of a stream's index: the place in the file, and the time in seconds.
@@ -1265,6 +1289,9 @@ impl Demuxer {
     }
 }
 
+/// Marks a full picture in FFmpeg's index (a macro the bindings leave out).
+const AVINDEX_KEYFRAME: i32 = 1;
+
 /// How many places FFmpeg's index of a stream lists.
 fn index_length(st: *mut ff::AVStream) -> i32 {
     // SAFETY: called with streams of an open demuxer only.
@@ -1537,10 +1564,16 @@ unsafe fn stream_info(st: &ff::AVStream, index: usize) -> StreamInfo {
     }
 }
 
-/// Frames a second: the average, or the codec's own word where the file gives no average.
+/// Frames a second: the average, or the codec's own word where the file gives no average. Some AVI
+/// files claim 600, and fill the gaps between their pictures with empty ones: there FFmpeg's
+/// other number, from how far apart the pictures really are, is the right one.
 fn frame_rate(st: &ff::AVStream) -> (i32, i32) {
     let known = |r: ff::AVRational| (r.num > 0 && r.den > 0).then_some((r.num, r.den));
-    known(st.avg_frame_rate)
+    let average = known(st.avg_frame_rate).filter(|a| {
+        let rate = |r: (i32, i32)| f64::from(r.0) / f64::from(r.1);
+        known(st.r_frame_rate).is_none_or(|real| rate(*a) <= rate(real) * 2.5)
+    });
+    average
         .or_else(|| known(st.r_frame_rate))
         .unwrap_or((st.avg_frame_rate.num, st.avg_frame_rate.den))
 }

@@ -49,6 +49,10 @@ run() { # copy, name, seconds at most, mode, probe, film
   touch "$copies/ran"
   [[ -n "${6:-}" ]] && film=("testdata/$6")
   [[ -n "${TUNNEL_SHAPED:-}" ]] && film=(testdata/shaped/*.mka) # (scripts/make-shaped-sound-clips.sh)
+  if [[ -n "${TUNNEL_TV:-}" ]]; then
+    film=()
+    while IFS= read -r -d '' word; do film+=("$word"); done < <(find testdata/formats -name "$TUNNEL_TV" ! -name "*.srt" ! -name "either*" -print0)
+  fi
   local code=0 passed failed
   rm -f "$log" # (a run that never starts mustn't be read off the last one's)
   if [[ -n "${FRONT:-}" ]]; then
@@ -152,6 +156,12 @@ others() {
       TUNNEL_FEED=callbacks run 3 "lip-sync-$film-callbacks" 60 shaped "" "shaped/ticking/$film.mka" &
     done
     wait
+    # A film on a TV (AirPlay), without one: the stream made of every format, read back and played in Apple's player; then the player's own side of it.
+    for part in "tv-formats-1 plays - [A-F]*" "tv-formats-2 plays - [HX]*" "tv-formats-3 plays - [MPT]*" "tv-formats-4 plays - [VWi]*"; do
+      TUNNEL_TV="${part#* }" run 3 "${part%% *}" 150 tv "" "" &
+    done
+    wait
+    run 3 tv-player 100 qa tv-player "$episode"
     # Dialogue Boost and Night Mode: every speaker of every format, then a film they're switched on and off in, by both ways of feeding Apple.
     TUNNEL_SHAPED=1 run 3 shaped-formats 150 shaped "" ""
     run 3 shaped 110 qa shaped "open-films/Charge (2022).mp4"

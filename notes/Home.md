@@ -123,7 +123,8 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
     - [x] Change Artwork: the poster and the wide picture (31 Dec, D127)
     - [ ] With the release: What's New, and the guide about naming files
   - [x] AirPlay to a TV, a small trial first (31 Dec, D128)
-  - [ ] That trial on a real TV, and then AirPlay in the app
+  - [x] AirPlay in the app (31 Dec, D129)
+  - [ ] AirPlay on a real TV
   - [ ] One thorough check of everything, with the fixes
 
 ## The notes

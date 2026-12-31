@@ -270,6 +270,11 @@ pub(crate) struct Pictures {
     clock: Clock,
     /// One frame's length in the stream's time base.
     frame: i64,
+    /// The file gives its pictures no times.
+    untimed: bool,
+    /// Its units come after their lengths, of so many bytes, rather than after start codes
+    /// (H.264 copied into an AVI from an MKV or MP4).
+    length_size: Option<usize>,
 }
 
 impl Pictures {
@@ -280,12 +285,19 @@ impl Pictures {
             sps: BTreeMap::new(),
             pps: BTreeMap::new(),
         };
-        for unit in hevc::split_annex_b(extradata) {
+        let record = (codec == Codec::H264 && !has_start_code(extradata))
+            .then(|| h264::avcc_units(extradata))
+            .flatten();
+        let (length_size, units) = match record {
+            Some((size, units)) => (Some(size), units),
+            None => (None, hevc::split_annex_b(extradata)),
+        };
+        for unit in units {
             sets.learn(unit);
         }
         Self {
             sets,
-            new_sets: false,
+            new_sets: length_size.is_some(), // (they're handed over with other lengths)
             enters_anywhere,
             waiting: enters_anywhere.then_some(0),
             entry: None,
@@ -295,6 +307,16 @@ impl Pictures {
                 ..Clock::default()
             },
             frame,
+            untimed: false,
+            length_size,
+        }
+    }
+
+    /// The units in one of its packets.
+    fn units<'a>(&self, packet: &'a [u8]) -> Vec<&'a [u8]> {
+        match self.length_size {
+            Some(size) => hevc::split_length_prefixed(packet, size).unwrap_or_default(),
+            None => hevc::split_annex_b(packet),
         }
     }
 
@@ -304,7 +326,7 @@ impl Pictures {
 
     /// Learns the parameter sets in a packet that will be read again later.
     pub fn learn(&mut self, data: &[u8]) {
-        for unit in hevc::split_annex_b(data) {
+        for unit in self.units(data) {
             self.sets.learn(unit);
         }
     }
@@ -312,10 +334,11 @@ impl Pictures {
     /// Learns how far apart pictures are in display order, from the first
     /// ones of a stream that doesn't give them times.
     pub fn learn_step<'a>(&mut self, packets: impl Iterator<Item = &'a [u8]>) {
+        self.untimed = true;
         let mut places = Vec::new();
         let mut clock = Clock::default();
         for data in packets {
-            let units = hevc::split_annex_b(data);
+            let units = self.units(data);
             let Some(slice) = units.iter().find_map(|u| self.sets.slice(u)) else {
                 continue;
             };
@@ -343,7 +366,7 @@ impl Pictures {
 
     /// Takes one packet as FFmpeg read it, and adds the pictures it completes to `out`.
     pub fn take(&mut self, mut packet: Picture, raw: &[u8], out: &mut VecDeque<Picture>) {
-        let units = hevc::split_annex_b(raw);
+        let units = self.units(raw);
         let mut has_sps = false;
         for unit in &units {
             self.new_sets |= self.sets.learn(unit);
@@ -364,6 +387,9 @@ impl Pictures {
         // AVI's index marks some that aren't full.
         packet.keyframe &= self.enters_anywhere || slice.is_none_or(|s| s.intra);
 
+        if self.untimed {
+            packet.duration = packet.duration.max(self.frame); // (such files may claim any rate)
+        }
         if let Some(slice) = &slice {
             let known = packet.pts != NO_TIMESTAMP;
             packet.pts = self.clock.time(packet.pts, packet.dts, self.frame, slice);

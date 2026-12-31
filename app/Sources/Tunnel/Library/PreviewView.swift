@@ -121,6 +121,7 @@ final class PreviewPlayer {
     let player = AVPlayer()
     /// The one playing now, for the self-test.
     private(set) static weak var current: PreviewPlayer?
+    fileprivate(set) weak var surface: NSView?
     let length: Double
     private(set) var stopped = false
     var isAway = false { didSet { follow() } }
@@ -162,6 +163,18 @@ final class PreviewPlayer {
         }
     }
 
+    /// For the self-test: whether the shades (the only masked layers of its size) really lie over the film.
+    var isShaded: Bool {
+        guard let surface, var layer = surface.layer else { return false }
+        let own = surface.convert(surface.bounds, to: nil).size
+        func hasMask(_ layer: CALayer) -> Bool { layer.mask != nil || (layer.sublayers ?? []).contains(where: hasMask) }
+        while let up = layer.superlayer, let place = up.sublayers?.firstIndex(where: { $0 === layer }) {
+            if (up.sublayers ?? []).dropFirst(place + 1).contains(where: { abs($0.bounds.width - own.width) < 60 && abs($0.bounds.height - own.height) < 60 && hasMask($0) }) { return true }
+            layer = up
+        }
+        return false
+    }
+
     func stop() {
         stopped = true
         player.pause()
@@ -171,6 +184,24 @@ final class PreviewPlayer {
     private func follow() {
         guard started, !stopped else { return }
         if isAway || isHidden { player.pause() } else { player.play() }
+    }
+}
+
+/// What lies over a preview: the shades under the words, and on a card the words themselves. A preview is an AppKit
+/// view and they aren't, and when AppKit sorts its views anew it can put the film over all of them, where SwiftUI
+/// leaves it (words on a bare bright picture). With a view of their own they stay on top.
+struct OverPreview: ViewModifier {
+    func body(content: Content) -> some View {
+        content.background { Place().allowsHitTesting(false).accessibilityHidden(true) }.compositingGroup()
+    }
+
+    private struct Place: NSViewRepresentable {
+        func makeNSView(context: Context) -> NSView { Nothing() }
+        func updateNSView(_ view: NSView, context: Context) {}
+    }
+
+    private final class Nothing: NSView {
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }
 }
 
@@ -193,6 +224,7 @@ private struct PreviewSurface: NSViewRepresentable {
             picture.videoGravity = .resizeAspectFill
             layer?.masksToBounds = true
             layer?.addSublayer(picture)
+            preview.surface = self
         }
 
         required init?(coder: NSCoder) { fatalError("not used") }

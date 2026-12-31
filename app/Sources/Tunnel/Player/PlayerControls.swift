@@ -20,6 +20,7 @@ struct PlayerOverlay: View {
         let paused = (model.showPauseScreen || preview.pauseScreen) && !ended
         let controls = model.controlsVisible && !ended && !paused && !preview.controlsHidden
         ZStack {
+            if (model.onTV || preview.onTV) && !ended { TVPage(model: model, story: preview.story).transition(.opacity) }
             Shade(visible: controls || model.notice != nil)
             if let facts = preview.opening ?? model.openingFacts { OpeningCard(facts: facts, shown: preview.opening != nil || model.showsOpeningCard) }
             if paused { PauseScreen(model: model, story: preview.story).transition(.opacity) }
@@ -38,6 +39,7 @@ struct PlayerOverlay: View {
         .animation(.easeOut(duration: 0.3), value: controls)
         .animation(.easeInOut(duration: 0.5), value: paused)
         .animation(.easeInOut(duration: 0.35), value: ended)
+        .animation(.easeInOut(duration: 0.5), value: model.onTV)
         .animation(.easeOut(duration: 0.25), value: model.notice)
         .animation(.easeInOut(duration: 0.4), value: model.loading)
         .environment(\.colorScheme, .dark)
@@ -115,7 +117,7 @@ private struct GlassBarControls: View {
             VStack(alignment: .leading, spacing: 12) {
                 ResumeOffer(model: model, active: active)
                 HStack(alignment: .lastTextBaseline, spacing: 16) {
-                    TitleBlock(model: model)
+                    TitleBlock(model: model).opacity(model.onTV || preview.onTV ? 0 : 1) // (the page over them says it)
                     EndsAtLabel(model: model, showsSpeed: width < WindowButtons.speedNeeds)
                         .opacity(model.cornerShowing || preview.skip != nil || preview.upNext != nil ? 0 : 1) // Skip Intro and Up Next stand there
                 }
@@ -232,16 +234,21 @@ private struct WindowButtons: View {
     let barWidth: CGFloat
     /// The narrowest bar with room for a speed other than normal; the button alone needs more.
     static let speedNeeds: CGFloat = 640
+    @Environment(\.overlayPreview) private var preview
 
     var body: some View {
-        if barWidth >= 820 || model.speed != 1 && barWidth >= Self.speedNeeds || model.speedOpen {
+        let onTV = model.onTV || preview.onTV // (what a TV doesn't do isn't there)
+        if !onTV, barWidth >= 874 || model.speed != 1 && barWidth >= Self.speedNeeds || model.speedOpen {
             ControlButton(symbol: "gauge.with.dots.needle.67percent", label: "Speed",
                           words: model.speed == 1 ? nil : speedText(model.speed)) { model.speedOpen.toggle() }
                 .popover(isPresented: $model.speedOpen, arrowEdge: .top) { SpeedMenu(model: model) }
         }
         ControlButton(symbol: "captions.bubble.fill", label: "Audio and subtitles") { model.menuOpen.toggle() }
             .popover(isPresented: $model.menuOpen, arrowEdge: .top) { TrackMenu(model: model) }
-        if barWidth >= 700 || model.pictureInPictureActive {
+        // (Always there, if too small to see: the key and the menu bar open its list.)
+        TVButton(model: model)
+            .frame(width: barWidth >= 760 || onTV ? 50 : 1, height: 50).clipped().opacity(barWidth >= 760 || onTV ? 1 : 0)
+        if !onTV, barWidth >= 700 || model.pictureInPictureActive {
             ControlButton(symbol: model.pictureInPictureActive ? "pip.exit" : "pip.enter", label: "Picture in picture") {
                 model.togglePictureInPicture()
             }

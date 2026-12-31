@@ -2,6 +2,21 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D129 · AirPlay to a TV, in the app
+31 Dec 2026 · App, for 1.11 (the owner's choice, after D128's trial).
+
+- **A TV button in the player's controls,** and "Play on a TV…" in the Playback menu (or the A key), open macOS's own list of TVs. The film goes on there from the same moment. Tunnel's window becomes its remote control: a calm page with the film's title and story, and the usual controls. Play, jumps, volume, Skip Intro, Up Next, subtitles and sound choices all work from the Mac. A press on the TV's own remote shows in Tunnel too.
+- **Coming back:** "Play on This Mac", or this Mac in the same list. If the TV goes away or stops, Tunnel says so in a sentence and waits, paused, at the place where the TV was.
+- **Most films go over just as they are,** Dolby Vision, HDR and Dolby Atmos included. What a TV can't read is converted while it plays, without writing anything to the disk. Dialogue Boost, Night Mode and Lip Sync go along.
+- **If the network at home is too slow** for a big film, Tunnel sends it smaller instead of letting it stop. Nothing on screen talks about networks (the owner's rule).
+- **Not on a TV:** changing the speed, stepping picture by picture, and picture in picture. "What did they say?" only goes back ten seconds there.
+- **Privacy and safety.** The film goes straight from the Mac to the TV, over the network at home. The TV fetches it from Tunnel, which listens only while a film is on a TV or the list is open, and hands out only that film, at an address nobody can guess. A Mac with its firewall on may ask once whether Tunnel may accept connections; without that, the TV can't fetch the film.
+- **FFmpeg's encoder for Dolby Digital Plus** is now part of the build (LGPL like the rest).
+
+**Checked:** the streams of 58 made-up films in every format, 113 with different kinds of sound, and bigger ones, read back and played with jumps in Apple's own player on the Mac; the player's side with a pretend TV; and 25 real films, played and jumped in the same way.
+
+**Not tried: a real TV.** Tunnel's help pages say what to do if one doesn't play.
+
 ### D128 · AirPlay to a TV: a trial says it can be done well
 31 Dec 2026 · A trial, not in the app (`docs/prototypes.md`, prototype 9). The owner asked for a small trial before deciding how to build it (D119).
 

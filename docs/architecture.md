@@ -92,6 +92,19 @@ Pause the synchronizer, flush both renderers (through their receivers on macOS 2
 
 Each playback session has one serial queue in the render layer that pulls packets from the engine. On macOS 27 one Swift task per renderer asks that queue for its next sample and awaits the receiver's enqueue, which returns when the renderer wants more; on macOS 26 the renderers' callbacks run on the queue. Packets for a renderer that is full wait in a small per-stream queue; reading pauses when any queue is full. Each seek starts a new run, so samples read before it are never shown. On macOS 27 the new run's tasks first wait for the old ones to end and for a second flush to finish (`flush(removingDisplayedImage:)`, which can be awaited): an old task may still hand over the sample it holds just after the first flush, and the renderer then passes over newer ones that come before it. A step on, which hands decoded pictures over again, moves the clock only after that flush. When Apple reports that queued audio should be redone (for example after a change of headphones), playback restarts from the current time.
 
+## AirPlay to a TV (decision D129)
+
+On a Mac only `AVPlayer` may play on an AirPlay TV, and it takes HTTP Live Streaming. So for a TV Tunnel makes a stream from the film, with its own engine, while it plays:
+
+- **`TVStream`** opens the film a second time and plans it: which picture and sound tracks go, how, and where each piece of about six seconds begins. H.264 and HEVC are cut where the film has whole pictures (from the file's own index, `tn_demuxer_keyframes`) and go over as they are, Dolby Vision's and HDR's notes included. Every other picture is decoded, and made into H.264 or HEVC by the Mac's own encoder, half-height TV pictures put together first (`TVPictures`). If the network can't keep up, the same is done to a big film at 1080p, then 720p.
+- **`TVSound`**: Dolby Digital, Dolby Digital Plus (with Atmos) and AAC go as they are. Surround sound in other formats becomes Dolby Digital Plus 5.1 with FFmpeg's encoder, stereo becomes AAC. Dialogue Boost, Night Mode and Lip Sync are worked in first.
+- **Subtitles** that are text go beside the picture as WebVTT, in the TV's own look. Subtitles that are pictures (Blu-ray, DVD) are drawn into the film, which is then made anew. Only Dolby Vision profile 5 can't have that.
+- **`TVBoxes`** writes the fragmented MP4 pieces. Nothing touches the disk: a piece is made when it's asked for, and a few are kept in memory.
+- **`TVServer`** is a small HTTP server that runs only while a film is on a TV or macOS's list is open. It answers only paths that start with a long random word made for that film, only for the stream's own files, and says nothing about anything else.
+- **`TVPlayer`** is the player's side: the button (Apple's own list of TVs), going over and coming back at the right place, and what the keys, Skip Intro and Up Next do meanwhile. Tunnel's own playback waits, paused.
+
+A real TV has not been tried by us yet; the streams are checked in Apple's own player on the Mac.
+
 ## Drives and the library (prototype 6)
 
 - **Drives are known by their volume ID** (`volumeUUIDString`), which survived renaming and re-plugging on APFS, Mac OS Extended, exFAT and FAT32; for the last two macOS makes it from the drive's serial number. Each file is stored as drive ID plus its path inside the drive, with a bookmark and a quick content hash (size and the first and last 64 KB).

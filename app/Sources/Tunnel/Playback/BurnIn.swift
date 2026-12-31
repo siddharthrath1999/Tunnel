@@ -28,6 +28,9 @@ final class BurnIn {
         wrapper.sample(burn(image, at: pts), pts: pts, duration: duration)
     }
 
+    /// The same without the wrapping, for an encoder (AirPlay).
+    func drawn(_ image: CVImageBuffer, at pts: CMTime) -> CVPixelBuffer { burn(image, at: pts) }
+
     /// Draws the subtitles showing at `pts` into a copy of the frame.
     private func burn(_ image: CVImageBuffer, at pts: CMTime) -> CVImageBuffer {
         frames += 1

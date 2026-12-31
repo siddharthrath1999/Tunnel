@@ -43,6 +43,11 @@ final class SessionBox: @unchecked Sendable {
     private var reader: Thumbnails?
     private var finder: CreditsFinder?
     private var ear: Listening?
+    private var toTV: TVStream?
+    var tvStream: TVStream? {
+        get { lock.lock(); defer { lock.unlock() }; return toTV }
+        set { lock.lock(); toTV = newValue; lock.unlock() }
+    }
     var creditsFinder: CreditsFinder? {
         get { lock.lock(); defer { lock.unlock() }; return finder }
         set { lock.lock(); finder = newValue; lock.unlock() }
@@ -122,6 +127,11 @@ final class PlayerModel {
     static let speeds: [Double] = [0.5, 0.75, 1, 1.25, 1.5, 2]
     /// How far the sound is moved, for lips and voices that don't match (LipSync.swift).
     var lipSync = LipSync()
+    /// Playing on a TV (TVPlayer.swift).
+    private(set) var tv = TVPlayer()
+    var onTV: Bool { tv.isOn }
+    /// The speed to go back to here: a TV plays a film as it was made.
+    @ObservationIgnored private var speedHere = 1.0
     /// Going frame by frame: the picture stays clear until the film plays again.
     @ObservationIgnored private var stepping = false
     @ObservationIgnored private var lastStep = Date.distantPast
@@ -332,6 +342,7 @@ final class PlayerModel {
         } else {
             videoSize = nil
         }
+        tv.model = self
         adopt(session)
         if let problem = session.pictureProblem {
             pictureCantShow(PlayerModel.pictureNotice(problem, sound: session.audio != nil))
@@ -368,6 +379,7 @@ final class PlayerModel {
                     box.thumbnails?.letGo(now: waits)
                     box.creditsFinder?.stop(now: waits)
                     box.listening?.stop(now: waits)
+                    box.tvStream?.close(waiting: waits ? 10 : 1)
                     box.session?.driveUnmounting(volume)
                 })
         }
@@ -383,10 +395,11 @@ final class PlayerModel {
             resumedFrom = point
             resumeOfferUntil = Date().addingTimeInterval(10)
             time = point
-            session.start(at: point)
+            session.start(at: point, playing: !onTV)
         } else {
-            session.start()
+            session.start(playing: !onTV)
         }
+        if onTV { tv.nextStarted(at: time) }
         timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
@@ -401,6 +414,7 @@ final class PlayerModel {
         rememberPlace()
         timer?.invalidate()
         timer = nil
+        tv.stop()
         session.close()
         NowPlaying.shared.clear(self)
         creditsFinder?.stop()
@@ -409,6 +423,7 @@ final class PlayerModel {
         box.session = nil
         box.thumbnails = nil
         box.creditsFinder = nil
+        box.tvStream = nil
         driveWatcher = nil
         pictureInPicture = nil
     }
@@ -419,19 +434,66 @@ final class PlayerModel {
     private func preferencesChanged() {
         session.subtitleLook = Preferences.shared.subtitleLook
         session.setSound(Self.soundChoice)
+        tv.choiceMayHaveChanged()
+    }
+
+    // MARK: On a TV
+
+    /// The film has gone over to a TV: here it waits, paused, under a page that says so.
+    func tvBegan() {
+        if pictureInPictureActive { pictureInPicture?.toggle() }
+        endSaidAgain("the film is on a TV")
+        speedHere = speed
+        if speed != 1 { speed = 1; session.setSpeed(1) }
+        session.setPlaying(false)
+        opening = .done
+        (playIntent, speedOpen, showPauseScreen, stepping) = (nil, false, false, false)
+        if notice?.clearsItself == true { notice = pictureNotice }
+        touch()
+        NowPlaying.shared.update(self)
+    }
+
+    /// And it's back, where it was on the TV.
+    func tvEnded(at place: Double, playing: Bool, notice: PlaybackNotice?) {
+        session.elsewhere = nil
+        if speedHere != 1 { setSpeed(speedHere) }
+        if !ended { seek(to: place) }
+        if playing, !ended { session.setPlaying(true) }
+        isPlaying = playing && !ended
+        playIntent = (isPlaying, Date().addingTimeInterval(0.6))
+        if let notice { post(notice) }
+        rememberPlace()
+        touch()
+        NowPlaying.shared.update(self)
+    }
+
+    /// The file the TV's stream reads has to be let go of before its drive is.
+    func tvReads(_ stream: TVStream?) { box.tvStream = stream }
+
+    /// Up Next on a TV: `next` takes it over.
+    func handTV(to next: PlayerModel) {
+        guard onTV else { return }
+        (next.tv, next.speedHere) = (tv, speedHere)
+        tv.move(to: next)
+        tv = TVPlayer()
+        tv.model = self
+        box.tvStream = nil
     }
 
     // MARK: Playing
+
+    /// Plays or pauses, wherever the film is.
+    private func run(_ playing: Bool) { if onTV { tv.setPlaying(playing) } else { session.setPlaying(playing) } }
 
     func togglePlay(from source: String = "other") {
         Trace.note("togglePlay from \(source): was \(isPlaying ? "playing" : "paused")")
         if ended {
             ended = false
             seek(to: 0)
-            session.setPlaying(true)
+            run(true)
             isPlaying = true
         } else {
-            session.togglePause()
+            if onTV { tv.setPlaying(!isPlaying) } else { session.togglePause() }
             isPlaying.toggle()
             if !isPlaying { rememberPlace() }
         }
@@ -465,15 +527,12 @@ final class PlayerModel {
         seekTarget = target
         seekGeneration += 1
         let generation = seekGeneration
-        session.seek(to: target) { [weak self] in
-            DispatchQueue.main.async {
-                MainActor.assumeIsolated {
-                    guard let self, self.seekGeneration == generation else { return }
-                    self.seekTarget = nil
-                    NowPlaying.shared.update(self)
-                }
-            }
+        let there: @MainActor () -> Void = { [weak self] in
+            guard let self, self.seekGeneration == generation else { return }
+            self.seekTarget = nil
+            NowPlaying.shared.update(self)
         }
+        if onTV { tv.seek(to: target, done: there) } else { session.seek(to: target) { DispatchQueue.main.async { MainActor.assumeIsolated(there) } } }
         touch()
     }
 
@@ -489,6 +548,7 @@ final class PlayerModel {
     func setVolume(_ value: Float, pulse: Bool = false) {
         volume = min(1, max(0, value))
         session.audioRenderer.volume = volume
+        tv.hear()
         ViewerMemory.volume = volume
         if muted, volume > 0 { setMuted(false) }
         if pulse { showPulse(.volume(volume, muted: muted)) }
@@ -498,12 +558,14 @@ final class PlayerModel {
     func setMuted(_ on: Bool, pulse: Bool = false) {
         muted = on
         session.audioRenderer.isMuted = on
+        tv.hear()
         if pulse { showPulse(.volume(volume, muted: on)) }
         touch()
     }
 
     /// Sets the speed; `pulse` shows it for a moment (for keys and the menu bar).
     func setSpeed(_ value: Double, pulse: Bool = false) {
+        guard !onTV else { return speedHere = value } // (for when it's back)
         speed = value
         session.setSpeed(value)
         if pulse { showPulse(.speed(value)) }
@@ -520,7 +582,7 @@ final class PlayerModel {
     /// Pauses, and moves one picture on or back. The controls stay as they are, so they never come
     /// up over the picture being looked at. `held`: the key repeats, no faster than pictures come.
     func stepFrame(forward: Bool, held: Bool = false) {
-        guard session.video != nil, pictureNotice == nil, !(ended && forward) else { return }
+        guard session.video != nil, pictureNotice == nil, !onTV, !(ended && forward) else { return }
         if held, Date().timeIntervalSince(lastStep) < (forward ? 0.04 : 0.12) { return }
         lastStep = Date()
         lastActivity = Date()
@@ -812,8 +874,8 @@ final class PlayerModel {
     }
 
     private func replaceSession(audio: Int32?, subtitle: Int32?, opened: Result<OpenedFilm, any Error>?) {
-        let at = scrubbing ?? seekTarget ?? session.currentTime
-        let playing = session.isPlaying
+        let at = scrubbing ?? seekTarget ?? (onTV ? time : session.currentTime)
+        let playing = !onTV && session.isPlaying
         do {
             let next = try Session(path: url.filmPath, opened: opened?.get(), audio: audio, audioLanguage: Preferences.shared.audioLanguage, subtitles: subtitleChoice(subtitle))
             session.close()
@@ -822,6 +884,7 @@ final class PlayerModel {
             adopt(next)
             onSessionChange?(next)
             next.start(at: at, playing: playing)
+            tv.choiceMayHaveChanged()
             if notice?.clearsItself == true { notice = pictureNotice }
         } catch {
             notice = PlaybackNotice(title: "That track can’t be played", message: (error as? PlayerError)?.forViewer ?? "\(error)", detail: nil,
@@ -862,7 +925,7 @@ final class PlayerModel {
 
     // MARK: Window
 
-    func togglePictureInPicture() { pictureInPicture?.toggle() }
+    func togglePictureInPicture() { if !onTV { pictureInPicture?.toggle() } }
     func toggleFullScreen() { onToggleFullScreen?() }
     func setFullScreen(_ on: Bool) {
         isFullScreen = on
@@ -885,7 +948,7 @@ final class PlayerModel {
 
     /// The pointer left the window: hide the controls now if the film is playing.
     func pointerLeft() {
-        if isPlaying, !panelOpen, scrubbing == nil { setControls(false, "pointer left the window") }
+        if isPlaying, !onTV, !tv.isChoosing, !panelOpen, scrubbing == nil { setControls(false, "pointer left the window") }
     }
 
     func hideControlsForTest() { setControls(false, "the self-test") }
@@ -908,18 +971,20 @@ final class PlayerModel {
     private var lastLook = 0.0
     func tickForTest() { tick() }
     private func tick() {
-        let now = session.currentTime
+        tv.tick()
+        let now = onTV ? tv.time : session.currentTime, itPlays = onTV ? tv.isPlaying : session.isPlaying
+        if onTV { session.elsewhere = now }
         if scrubbing == nil, seekTarget == nil { time = min(max(0, now), duration) }
         let wasPlaying = isPlaying
         if let intent = playIntent, Date() < intent.until {
             if isPlaying != intent.playing { isPlaying = intent.playing }
         } else {
             playIntent = nil
-            if isPlaying != session.isPlaying { isPlaying = session.isPlaying }
+            if isPlaying != itPlays { isPlaying = itPlays }
         }
         // (Not while a jump is on its way: played again right after its end, it was over again before it had begun.)
         if isPlaying, seekTarget == nil, duration > 0, now >= duration - 0.2 {
-            session.setPlaying(false)
+            run(false)
             isPlaying = false
             ended = true
             ViewerMemory.remember(duration, duration: duration, for: url) // finished: nothing to resume
@@ -931,7 +996,7 @@ final class PlayerModel {
         autoSkip()
         updateSaidAgain()
         if isPlaying { stepping = false }
-        if isPlaying, ProcessInfo.processInfo.systemUptime - lastLook > 0.9 {
+        if isPlaying, !onTV, ProcessInfo.processInfo.systemUptime - lastLook > 0.9 {
             lastLook = ProcessInfo.processInfo.systemUptime
             session.wakeFeeders()
         }
@@ -944,7 +1009,7 @@ final class PlayerModel {
         updateOpeningCard()
         if resumedFrom != nil, Date() > resumeOfferUntil { resumedFrom = nil } // the offer has passed
         if pulse != nil, Date().timeIntervalSince(pulseShownAt) > 0.9 { pulse = nil }
-        let waiting = !ended && notice == nil && !pictureInPictureActive
+        let waiting = onTV ? !ended && notice == nil && tv.isWaiting : !ended && notice == nil && !pictureInPictureActive
             && (seekTarget != nil || !session.isShowingPicture || (isPlaying && session.isWaitingForDrive))
         if !waiting { waitingSince = nil } else if waitingSince == nil { waitingSince = Date() }
         let showLoading = waitingSince.map { Date().timeIntervalSince($0) > 0.5 } ?? false
@@ -953,14 +1018,14 @@ final class PlayerModel {
             Trace.note(showLoading ? "loading light on: waiting for the picture" : "loading light off")
         }
         let idle = Date().timeIntervalSince(lastActivity)
-        let pauseScreen = !isPlaying && !stepping && !ended && idle > 6 && !panelOpen && scrubbing == nil && notice == nil
+        let pauseScreen = !isPlaying && !onTV && !tv.isChoosing && !stepping && !ended && idle > 6 && !panelOpen && scrubbing == nil && notice == nil
         if pauseScreen != showPauseScreen {
             showPauseScreen = pauseScreen
             if pauseScreen { setControls(false, "pause screen") }
         }
         // Not while macOS asks the viewer for translation languages: hiding the controls
         // (and the pointer) closes its question.
-        if controlsVisible, isPlaying || stepping, !hoveringControls, !panelOpen, scrubbing == nil, resumedFrom == nil, languageRequest == nil, idle > 3 {
+        if controlsVisible, isPlaying || stepping, !onTV, !tv.isChoosing, !hoveringControls, !panelOpen, scrubbing == nil, resumedFrom == nil, languageRequest == nil, idle > 3 {
             setControls(false, "3 s without movement")
         }
     }
@@ -1026,7 +1091,7 @@ final class PlayerModel {
     static func canDraw(_ info: TNStreamInfo) -> Bool { info.codec != 0 }
 
     /// Subtitles kept as pictures, as on a disc: no text to read, and one size.
-    static func isPictures(_ info: TNStreamInfo) -> Bool {
+    nonisolated static func isPictures(_ info: TNStreamInfo) -> Bool {
         ["hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle", "xsub"].contains(cString(info.codec_name))
     }
 

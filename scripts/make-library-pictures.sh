@@ -8,7 +8,7 @@
 # folder on a pretend one), unprotected (an FTP server that can't protect its connections), sources (the page with
 # every place films can come from) and look (titles that wait for a look). And for the guides (site/guides), as big as
 # the window really is, in build/demos/window: guide-<service> for the six cloud services, guide-folder, guide-cloud, guide-nas and guide-server;
-# and for What's New and the home page, story-posters, story-home, story-lists and story-mine;
+# and for What's New and the home page, story-posters, story-home, story-lists, story-mine, story-series, story-versions, story-artwork and story-tv;
 # scripts/make-demos.sh adds the pointer and the camera. Those work behind other windows: TUNNEL_BEHIND=1 TUNNEL_SLOT=0.
 #
 #   scripts/build-app.sh && scripts/make-demo-library.sh && scripts/make-library-pictures.sh [name...]
@@ -28,13 +28,13 @@ ff() { "$FFMPEG" -nostdin -hide_banner -loglevel error -y "$@"; }
 ONLY=" $* "
 want() { [ "$ONLY" = "  " ] || [[ "$ONLY" == *" $1 "* ]]; }
 [ "$ONLY" != " guides " ] || ONLY=" guide-folder guide-google-drive guide-onedrive guide-dropbox guide-icloud-drive guide-box guide-proton-drive guide-cloud guide-nas guide-server guide-link guide-names "
-[ "$ONLY" != " stories " ] || ONLY=" story-posters story-home story-lists story-mine "
+[ "$ONLY" != " stories " ] || ONLY=" story-posters story-home story-lists story-mine story-series story-versions story-artwork story-tv "
 [ -d testdata/demo/Films ] || { echo "Run scripts/make-demo-library.sh first." >&2; exit 1; }
 mkdir -p "$WORK" "$FILMED" "$SHOTS" "$CLIPS"
 WORK="$(cd "$WORK" && pwd -P)" # (written the one way: the pretend cloud is known by its path)
 
 rm -rf "$WORK/Tunnel.app"
-ditto build/Tunnel.app "$WORK/Tunnel.app"
+ditto "${TUNNEL_APP:-build/Tunnel.app}" "$WORK/Tunnel.app"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier app.tunnel.Tunnel.picture" "$WORK/Tunnel.app/Contents/Info.plist"
 codesign --force --deep --options runtime --entitlements app/Tunnel.entitlements --sign - "$WORK/Tunnel.app" 2>/dev/null
 rsync -a --delete testdata/demo/Films testdata/demo/Shows "$WORK/Demo/"
@@ -120,7 +120,7 @@ fi
 clip updates 6 home 4 "wait:1.8 news wait:5" "960:618:0:902"
 
 # Blender Studio's films join the made-up ones, or stand alone; their ratings and genres are made up for the picture.
-if want posters || want story-posters || want previews || want opening; then
+if want posters || want story-posters || want previews || want opening || want story-tv; then
   [ -d testdata/open-films ] || { echo "Run scripts/fetch-open-films.sh first." >&2; exit 1; }
   open() { # open <library> <file> <title> <year> <rating> <genres> <story>
     local to="$WORK/$1/Films/$3 ($4)"
@@ -143,6 +143,19 @@ DEMO="$WORK/DemoOpen" guide story-posters 14 "preview:Sprite_Fright | wait:0.7 o
 TUNNEL_DEMO_SEEN="The Last Lighthouse|Salt and Copper" guide story-home 15 "wait:1.8 banner:Golden_Hour_Diner wait:1.8 banner:The_Glass_Garden wait:1.9 scroll:400 wait:1.5 open:Northbound wait:3 leave wait:0.8 scroll:0 wait:4"
 guide story-lists 14 "wait:1.5 menu:genre wait:1.3 pick:Drama wait:0.9 pick:Thriller wait:0.9 shut wait:1 menu:order wait:1.2 sort:year wait:0.9 shut wait:4" movies
 guide story-mine 13 "list:The_Glass_Garden list:Golden_Hour_Diner list:Signal_Fires | wait:1.6 list:Northbound wait:1.6 section:genres wait:2 genre:Drama wait:2.2 section:mine wait:5" film:Northbound
+# 1.11: a series' page, from one of its films; a film's versions, and its extras; another poster; and a film on a pretend TV.
+# (The small libraries come from scripts/make-series-clips.sh and make-version-clips.sh.)
+small() { rsync -a --delete "testdata/$1/" "$WORK/Demo-$1/"; }
+if want story-series; then small series; TUNNEL_DEMO_SERIES=1 TUNNEL_DEMO_SEEN="Midnight Ferry" DEMO="$WORK/Demo-series" guide story-series 11 "previews:off | wait:1.6 click:Night_Crossings wait:4 scroll:300 wait:2.4 scroll:0 wait:3" "film:Midnight Ferry"; fi
+if want story-versions; then
+  small versions
+  # (As big as such films are: the made-up ones are tiny. The rest of each file is empty and takes no room.)
+  films="$WORK/Demo-versions/Films/Northbound (2026)/Northbound (2026)"
+  dd if=/dev/null of="$films - 2160p HDR.mkv" bs=1000000 seek=41300 2>/dev/null; dd if=/dev/null of="$films - 1080p.mkv" bs=1000000 seek=9800 2>/dev/null; dd if=/dev/null of="$films - Extended Cut 1080p.mkv" bs=1000000 seek=11200 2>/dev/null
+  DEMO="$WORK/Demo-versions" guide story-versions 12 "previews:off | wait:1.6 menu:version wait:2.6 shut wait:0.6 scroll:270 wait:3 scroll:0 wait:4" film:Northbound
+fi
+if want story-artwork; then mkdir -p "$WORK/Demo/art" && cp -R testdata/demo/art/ "$WORK/Demo/art/"; TUNNEL_DEMO_ART=1 guide story-artwork 13 "previews:off | wait:1.4 click:Poster_3_from_TMDB wait:1.6 click:Wide_Picture wait:1.6 click:Wide_picture_2_from_TMDB wait:1.6 click:Done wait:4" "artwork:Northbound"; fi
+DEMO="$WORK/DemoFilms" guide story-tv 13 "play:Spring seek:58 wait:4 touch | wait:0.4 touch wait:1.8 tv wait:6 here wait:6"
 # Home's banner starts to move.
 DEMO="$WORK/DemoFilms" clip previews 11 home 3.4 "preview:Sprite_Fright section:movies | section:home wait:12"
 # A film starts, with its card.

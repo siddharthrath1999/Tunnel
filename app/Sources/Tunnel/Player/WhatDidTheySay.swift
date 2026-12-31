@@ -18,6 +18,7 @@ extension PlayerModel {
 
     func whatDidTheySay() {
         guard duration > 0 else { return }
+        if onTV { return skip(-Self.sayAgainLength) } // (subtitles for a moment are drawn here, not on the TV)
         let asked = scrubbing ?? seekTarget ?? time
         let moment = SaidAgain(from: max(0, asked - Self.sayAgainLength), until: max(asked, saidAgain?.until ?? 0))
         Trace.note(String(format: "what did they say? from %.1f s back to %.1f s", asked, moment.from))

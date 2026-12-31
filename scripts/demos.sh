@@ -1,6 +1,6 @@
 # The demos themselves, for scripts/make-demos.sh: what each shows, where the camera goes and what the pointer does.
-DEMOS="skip said pause credits next first chapters chapters_phone make library library_phone sound lips sync speed library_home library_lists library_mine"
-GUIDES="folder external_drive google_drive dropbox onedrive icloud_drive box proton_drive nas server web_link names shelf"
+DEMOS="skip said pause credits next first chapters chapters_phone make library library_phone sound lips sync speed library_home library_lists library_mine library_series library_artwork"
+GUIDES="folder external_drive google_drive dropbox onedrive icloud_drive box proton_drive nas server web_link names shelf versions tv"
 
 # ---------- The moments of an evening: small on the page, so the camera goes close ----------
 
@@ -117,6 +117,20 @@ library_mine() {
     \"pointer\": [[0.3, 820, 560], [1.6, 612, 422], [2.4, 612, 422], [3.25, 80, 243], [4.0, 80, 243], [5.2, 385, 184], [6.4, 385, 184], [7.55, 80, 210], [8.5, 80, 210], [10.4, 820, 560]], \"clicks\": [1.69, 3.31, 5.32, 7.66] }" build/demos/window/story-mine.mp4
 }
 
+# 1.11: a series in order; and another poster and wide picture. (The guide "Versions, extras and series" shows a picture of each.)
+library_series() {
+  demo site/assets/player/library-series 1600 1030 27 0 7.6 yes "{ $STORY, \"length\": 11,
+    \"camera\": [[0.2, 590, 380, 1.0], [1.5, 800, 500, 1.4], [2.45, 800, 500, 1.4], [3.7, 590, 380, 1.0]],
+    \"pointer\": [[0.3, 640, 430], [1.7, 913, 562], [2.6, 913, 562], [4.2, 760, 430], [9.4, 760, 430], [10.4, 640, 430]], \"clicks\": [2.42] }" build/demos/window/story-series.mp4
+  ff -ss 7.6 -i site/assets/player/library-series.mp4 -frames:v 1 -vf scale=1200:-2:flags=lanczos:in_color_matrix=bt709:in_range=tv:out_color_matrix=bt601:out_range=pc,format=yuvj420p -q:v 3 $GUIDE/series-1.jpg
+}
+library_artwork() {
+  demo site/assets/player/library-artwork 1600 1030 27 0 10.6 yes "{ $STORY, \"length\": 12.6,
+    \"camera\": [[0.2, 590, 380, 1.0], [1.4, 590, 400, 1.3], [8.9, 590, 400, 1.3], [10.2, 590, 380, 1.0]],
+    \"pointer\": [[0.3, 760, 330], [1.6, 590, 534], [2.7, 590, 534], [3.9, 869, 144], [4.8, 869, 144], [6.0, 590, 439], [7.4, 590, 439], [8.7, 892, 630], [9.5, 892, 630], [11.2, 760, 330]], \"clicks\": [2.0, 4.45, 6.68, 9.12] }" build/demos/window/story-artwork.mp4
+  ff -ss 2.5 -i site/assets/player/library-artwork.mp4 -frames:v 1 -vf scale=1200:-2:flags=lanczos:in_color_matrix=bt709:in_range=tv:out_color_matrix=bt601:out_range=pc,format=yuvj420p -q:v 3 $GUIDE/artwork-1.jpg
+}
+
 # 1.10: Dialogue Boost, Medium and then High, and Night Mode; and the sound a little later with Lip Sync.
 sound() {
   demo site/assets/player/sound 1600 900 26 0 6.7 yes '{ "size": 0.78, "frames": "@/sound", "fps": 30, "length": 10.2,
@@ -226,4 +240,21 @@ shelf() {
   demo $GUIDE/shelf 1600 1030 24 none 2.6 no "{ $WINDOW, \"length\": 3.4, \"time\": [[0, 7.0]], \"camera\": [[0, 860, 270, 1.7]],
     \"focus\": [[0, 9, 763, 82, 404, 362, 14, 0.35]], \"pointer\": [[0, 1000, 220]] }" build/demos/window/guide-cloud.mp4
   steps shelf 2.6; mv $GUIDE/shelf-1.jpg $GUIDE/google-drive-3.jpg; rm $GUIDE/shelf.mp4 $GUIDE/shelf-still.jpg
+}
+
+# One film in three files: the menu beside Play, and further down what came with it. What's New shows it too.
+versions() {
+  demo $GUIDE/versions 1600 1030 27 0 3.2 yes "{ $WINDOW, \"length\": 11.6,
+    \"camera\": [[0.2, $WHOLE], [1.5, 640, 470, 1.45], [4.4, 640, 470, 1.45], [5.6, $WHOLE]],
+    \"focus\": [[1.9, 4.3, 536, 450, 402, 166, 14, 0.35]],
+    \"pointer\": [[0.3, 760, 330], [1.45, 580, 422], [2.0, 580, 422], [2.7, 692, 580], [3.1, 692, 580], [3.8, 692, 482], [4.7, 692, 482], [6.0, 800, 420], [9.6, 800, 420], [10.8, 760, 330]], \"clicks\": [1.72, 4.38] }" build/demos/window/story-versions.mp4
+  steps versions 3.2
+}
+
+# The TV button, and the Mac as the remote control. (The TV is a pretend one: what's on this window is what a real one gives.) What's New shows it too.
+tv() {
+  demo $GUIDE/tv 1600 670 26 0 5.2 yes '{ "fps": 30, "points": 1280, "width": 2560, "height": 1072, "size": 0.8, "length": 12.4,
+    "camera": [[0.6, 640, 268, 1.0], [1.8, 860, 370, 1.5], [2.5, 860, 370, 1.5], [3.6, 480, 220, 1.35], [6.4, 480, 220, 1.35], [7.6, 640, 268, 1.0]],
+    "pointer": [[0.5, 760, 300], [1.75, 1017, 474], [2.6, 1017, 474], [4.6, 420, 330], [6.9, 420, 330], [7.9, 175, 297], [8.8, 175, 297], [10.4, 760, 300]], "clicks": [2.33, 8.4] }' build/demos/window/story-tv.mp4
+  steps tv 1.5 5.2
 }

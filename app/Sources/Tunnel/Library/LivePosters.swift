@@ -294,10 +294,14 @@ private struct LiveCard: View {
                         Backdrop(model: model, entry: entry, key: art.key, source: art.source).modifier(Drift(model: model, entry: model.previewed(playing), rest: 0.6))
                         PreviewView(model: model, entry: model.previewed(playing), isPlaying: $plays, isAway: false, rest: 0.3, byPointer: true)
                     }
-                    .overlay { tone.card.mask(LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white.opacity(0.62), location: 0.16), .init(color: .clear, location: 0.58)], startPoint: .bottom, endPoint: .top)) }
                     .clipped()
-                    .overlay(alignment: .bottomLeading) { TitleArt(model: model, entry: entry, style: .opened).padding(.leading, 20).padding(.trailing, 40).padding(.bottom, 10) }
-                    .overlay(alignment: .topLeading) { SourceBadge(source: place, named: true).padding(6) }
+                    .overlay {
+                        Color.clear
+                            .overlay { tone.card.mask(LinearGradient(stops: [.init(color: .white, location: 0), .init(color: .white.opacity(0.62), location: 0.16), .init(color: .clear, location: 0.58)], startPoint: .bottom, endPoint: .top)) }
+                            .overlay(alignment: .bottomLeading) { TitleArt(model: model, entry: entry, style: .opened).padding(.leading, 20).padding(.trailing, 40).padding(.bottom, 10) }
+                            .overlay(alignment: .topLeading) { SourceBadge(source: place, named: true).padding(6) }
+                            .modifier(OverPreview())
+                    }
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

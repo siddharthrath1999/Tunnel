@@ -735,6 +735,7 @@ enum SelfTest {
             }
         }
         if environment["TUNNEL_PROBE"] == "sound-panel" { return after(1) { Task { await ShapedSoundTest.panel(player); finish() } } }
+        if environment["TUNNEL_PROBE"] == "tv-player" { return after(1.5) { Task { await TVTest.player(player); finish() } } }
         if environment["TUNNEL_PROBE"] == "shaped" { return after(1) { Task { await ShapedSoundTest.play(player); finish() } } }
         if environment["TUNNEL_PROBE"] == "speakers" { return after(1) { Task { await ShapedSoundTest.otherSpeakers(player); finish() } } }
         if environment["TUNNEL_PROBE"] == "steps" { return after(1.5) { probeSteps(player) } }
@@ -3078,6 +3079,11 @@ enum SelfTest {
                 }.frame(width: width, height: height).clipped().environment(\.glassRendering, .drawn)
                     .environment(\.overlayPreview, OverlayPreview(pauseScreen: true, story: story)),
                       to: pictures.appendingPathComponent("pause-\(story.title.prefix(20))-\(Int(width)).png"))
+                model.touch() // (on a TV, its controls are there all the time)
+                write(PlayerOverlay(model: model).background { Image(nsImage: image).resizable().aspectRatio(contentMode: .fill) }
+                    .frame(width: width, height: height).clipped().environment(\.glassRendering, .drawn)
+                    .environment(\.overlayPreview, OverlayPreview(onTV: true, story: story)),
+                      to: pictures.appendingPathComponent("tv-\(story.title.prefix(20))-\(Int(width)).png"))
             }
         }
     }

@@ -5,11 +5,11 @@ const find = document.querySelector("#find"), found = document.querySelector("#f
 const every = document.querySelector(".every"), pages = document.querySelector("#pages");
 let all = null, picked = -1;
 
-every.addEventListener("click", () => every.setAttribute("aria-expanded", String(pages.classList.toggle("open"))));
+every?.addEventListener("click", () => every.setAttribute("aria-expanded", String(pages.classList.toggle("open"))));
 
 const simple = (text) => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f’']/g, "");
 const fetchAll = async () => {
-  all ??= fetch(find.dataset.index).then((answer) => answer.json()).then((list) => list.map((one) => ({ ...one, P: simple(one.p), H: simple(one.h), T: simple(one.t) })));
+  all ??= fetch(find.dataset.index).then((answer) => answer.json()).then((list) => list.map((one) => ({ ...one, P: simple(one.p), H: simple(one.h), T: simple(one.t), W: simple(one.w || "") })));
   try { return await all; } catch { all = null; return []; }
 };
 const safe = (text) => text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -29,7 +29,7 @@ const look = async () => {
   const hits = list.map((one, i) => {
     let score = 0;
     for (const word of words) {
-      const here = (start(one.H, word) ? 6 : 0) + (start(one.P, word) ? (one.h ? 2 : 9) : 0) + (start(one.T, word) ? 1.5 : 0);
+      const here = (start(one.H, word) ? 6 : 0) + (start(one.P, word) ? (one.h ? 2 : 9) : 0) + (start(one.T, word) ? 1.5 : 0) + (start(one.W, word) ? 5 : 0);
       if (!here) return null;
       score += here;
     }
@@ -77,7 +77,7 @@ const follow = () => {
 addEventListener("scroll", follow, { passive: true });
 follow();
 const here = document.querySelector("#pages [aria-current]"), side = document.querySelector(".help aside"); // the list opens at this page
-if (here && side.scrollHeight > side.clientHeight) side.scrollTop = here.offsetTop - side.clientHeight / 2;
+if (here && side && side.scrollHeight > side.clientHeight) side.scrollTop = here.offsetTop - side.clientHeight / 2;
 const asked = () => { const d = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1))); if (d?.tagName === "DETAILS") d.open = true; };
 addEventListener("hashchange", asked);
 asked();

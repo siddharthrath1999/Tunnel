@@ -25,8 +25,8 @@ if [ "${1:-}" != "--check" ]; then
   if ! scripts/make-whats-new.py --check > /dev/null; then
     echo "What's New is out of date: run scripts/make-whats-new.py, commit and push." >&2; exit 1
   fi
-  if ! scripts/make-guides.py --check > /dev/null; then
-    echo "The guides are out of date: run scripts/make-guides.py, commit and push." >&2; exit 1
+  if ! scripts/make-help.py --check > /dev/null; then
+    echo "Help is out of date: run scripts/make-help.py, commit and push." >&2; exit 1
   fi
   git fetch -q origin main
   if ! git diff --quiet HEAD -- site wrangler.jsonc; then
@@ -57,5 +57,12 @@ same() { # one file: the page's own address for a page, as a visitor would ask f
 }
 export -f same
 cd "$out"
-find site -type f ! -name _headers -print0 | xargs -0 -P 8 -I{} bash -c 'same "$1" "$2"' _ {} "$url" \
-  && echo "Every file at $url is ours ($(find site -type f ! -name _headers | wc -l | tr -d ' ') files)."
+# (Two files are for Cloudflare, and the third is what it shows for an address that isn't there.)
+ours() { find site -type f ! -name _headers ! -name _redirects ! -name 404.html "$@"; }
+lost() { curl -s "$url/nothing-here-$RANDOM/" | cmp -s - site/404.html; }
+moved() { [ "$(curl -s -o /dev/null -w '%{redirect_url}' "$url/guides/nas/")" = "$url/help/nas/" ]; }
+soon() { for try in 1 2 3 4 5 6; do "$1" && return 0; [ -n "${JUST_PUBLISHED:-}" ] || return 1; sleep 5; done; return 1; }
+soon lost || { echo "  an address that isn't there doesn't show ours"; exit 1; }
+soon moved || { echo "  the guides' old addresses don't lead to Help"; exit 1; }
+ours -print0 | xargs -0 -P 8 -I{} bash -c 'same "$1" "$2"' _ {} "$url" \
+  && echo "Every file at $url is ours ($(ours | wc -l | tr -d ' ') files)."

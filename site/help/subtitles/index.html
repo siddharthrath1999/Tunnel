@@ -1,0 +1,230 @@
+<!doctype html>
+<!-- Made by scripts/make-help.py from help/*.md: change those, not this page. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="canonical" href="https://tunnellabs.online/help/subtitles/">
+  <script>if (location.hostname.endsWith(".github.io")) location.replace("https://tunnellabs.online/help/subtitles/" + location.search + location.hash);</script>
+  <title>Subtitles in Tunnel for Mac: add files, sync them to the speech, change their look · Tunnel</title>
+  <meta name="description" content="How subtitles work in Tunnel for Mac: choosing a track, adding a file, syncing subtitles to the speech, their font, size and place, and which formats play.">
+  <meta name="theme-color" content="#0b090b">
+  <link rel="icon" href="../../assets/icon.png">
+  <meta property="og:title" content="Subtitles in Tunnel for Mac: add files, sync them to the speech, change their look · Tunnel">
+  <meta property="og:description" content="How subtitles work in Tunnel for Mac: choosing a track, adding a file, syncing subtitles to the speech, their font, size and place, and which formats play.">
+  <meta property="og:image" content="https://tunnellabs.online/assets/share.jpg">
+  <meta property="og:url" content="https://tunnellabs.online/help/subtitles/">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Tunnel", "item": "https://tunnellabs.online/"}, {"@type": "ListItem", "position": 2, "name": "Help", "item": "https://tunnellabs.online/help/"}, {"@type": "ListItem", "position": 3, "name": "Subtitles", "item": "https://tunnellabs.online/help/subtitles/"}]}</script>
+  <link rel="preload" href="../../assets/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/style.css?v=15">
+  <link rel="stylesheet" href="../../assets/help.css?v=1">
+  <script src="../../assets/main.js?v=15" defer></script>
+  <script src="../../assets/help.js?v=1" defer></script>
+</head>
+<body class="help">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-apple" viewBox="0 0 24 24"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="up" d="M4 8.5h16"/><path class="down" d="M4 15.5h16"/></g></symbol>
+  </svg>
+
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="../../" aria-label="Tunnel home"><img src="../../assets/tunnel-small.svg" alt="Tunnel" width="130" height="38"></a>
+      <nav id="menu" aria-label="Main">
+        <a href="../../#places">Your films</a>
+        <a href="../../#player">The player</a>
+        <a href="../../#evening">Comforts</a>
+        <a href="../../help/">Help</a>
+        <a href="../../whats-new/">What’s new</a>
+        <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>GitHub</a>
+      </nav>
+      <a class="download small" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.11.1/Tunnel-1.11.1.dmg"><svg aria-hidden="true"><use href="#i-apple"/></svg>Download</a>
+      <button class="menu" type="button" aria-label="Menu" aria-controls="menu" aria-expanded="false"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
+    </div>
+  </header>
+
+  <div class="desk wrap">
+    <aside>
+      <form class="search" role="search">
+        <label for="find">Search Help</label>
+        <input id="find" type="search" placeholder="Search Help" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="found" data-index="../../help/search.json" data-up="../../">
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" role="listbox" aria-label="What was found" hidden></div>
+      </form>
+      <button class="every" type="button" aria-expanded="false" aria-controls="pages">All pages</button>
+      <nav id="pages" aria-label="Help">
+          <h2>Start here</h2>
+          <ul>
+            <li><a href="../../install/">Install Tunnel</a></li>
+            <li><a href="../../help/add-films/">Add your films</a></li>
+            <li><a href="../../help/first-evening/">Your first evening</a></li>
+          </ul>
+          <h2>Watching</h2>
+          <ul>
+            <li><a href="../../help/player/">The player</a></li>
+            <li><a href="../../help/keys/">Keys and gestures</a></li>
+            <li><a href="../../help/skip-intro/">Skip Intro, Credits and Up Next</a></li>
+            <li><a href="../../help/subtitles/" aria-current=page>Subtitles</a></li>
+            <li><a href="../../help/make-subtitles/">Make and translate subtitles</a></li>
+            <li><a href="../../help/sound/">Clearer voices, quieter nights</a></li>
+            <li><a href="../../help/lip-sync/">Lip Sync</a></li>
+            <li><a href="../../help/tv/">Watch on your TV</a></li>
+          </ul>
+          <h2>Your library</h2>
+          <ul>
+            <li><a href="../../help/home/">Home and Continue Watching</a></li>
+            <li><a href="../../help/lists/">Filters, genres and My List</a></li>
+            <li><a href="../../help/names/">How to name files</a></li>
+            <li><a href="../../help/match/">A wrong or missing title</a></li>
+            <li><a href="../../help/versions/">Versions and extras</a></li>
+            <li><a href="../../help/series/">Film series</a></li>
+            <li><a href="../../help/artwork/">Posters and artwork</a></li>
+          </ul>
+          <h2>Where films live</h2>
+          <ul>
+            <li><a href="../../help/folder/"><img src="../../assets/marks/folder.svg" width="18" height="18" alt="">On your Mac</a></li>
+            <li><a href="../../help/external-drive/"><img src="../../assets/marks/drive.svg" width="18" height="18" alt="">An external drive</a></li>
+            <li><a href="../../help/google-drive/"><img src="../../assets/marks/google-drive.png" width="18" height="18" alt="">Google Drive</a></li>
+            <li><a href="../../help/dropbox/"><img src="../../assets/marks/dropbox.png" width="18" height="18" alt="">Dropbox</a></li>
+            <li><a href="../../help/onedrive/"><img src="../../assets/marks/onedrive.png" width="18" height="18" alt="">OneDrive</a></li>
+            <li><a href="../../help/icloud-drive/"><img src="../../assets/marks/icloud-drive.png" width="18" height="18" alt="">iCloud Drive</a></li>
+            <li><a href="../../help/box/"><img src="../../assets/marks/box.png" width="18" height="18" alt="">Box</a></li>
+            <li><a href="../../help/proton-drive/"><img src="../../assets/marks/proton-drive.svg" width="18" height="18" alt="">Proton Drive</a></li>
+            <li><a href="../../help/nas/"><img src="../../assets/marks/nas.svg" width="18" height="18" alt="">A NAS or shared folder</a></li>
+            <li><a href="../../help/server/"><img src="../../assets/marks/server.svg" width="18" height="18" alt="">Your own server</a></li>
+            <li><a href="../../help/web-link/"><img src="../../assets/marks/link.svg" width="18" height="18" alt="">A web link</a></li>
+          </ul>
+          <h2>Good to know</h2>
+          <ul>
+            <li><a href="../../help/formats/">What Tunnel plays</a></li>
+            <li><a href="../../help/hdr/">HDR, Dolby Vision and Atmos</a></li>
+            <li><a href="../../help/settings/">Every setting</a></li>
+            <li><a href="../../help/privacy/">What goes online</a></li>
+            <li><a href="../../help/updates/">Updates, and removing Tunnel</a></li>
+            <li><a href="../../help/how/">How Tunnel works</a></li>
+            <li><a href="../../help/trouble/">Something’s wrong</a></li>
+          </ul>
+      </nav>
+    </aside>
+
+    <main>
+      
+      <p class="eyebrow"><a href="../">Help</a> <i aria-hidden="true">›</i> Watching</p>
+      <h1 class="display">Subtitles</h1>
+      <p class="lede">Tunnel finds them, remembers which ones you like, and puts them back in step when they run early or late.</p>
+        <h2 id="switch-them-on"><a href="#switch-them-on">Switch them on</a></h2>
+        <figure class="picture"><img src="../../assets/help/panel-subtitles.jpg" width="1400" height="810" loading="lazy" alt="The Audio and Subtitles panel over a film: sound on the left, subtitles on the right"></figure>
+        <p>Click the speech bubble in the bar, and pick a language. <kbd>C</kbd> switches them off and on again.</p>
+        <p>Tunnel remembers your choice for that film. In a show, it’s for all the episodes.</p>
+        <p>Missed only one line? <kbd>W</kbd> plays the last ten seconds again, with subtitles for just that moment.</p>
+        <h2 id="add-a-file"><a href="#add-a-file">Add a file</a></h2>
+        <p>Put the file beside the film with the same name, and Tunnel finds it by itself:</p>
+        <p class="files"><code>Northbound (2026).mkv</code><code>Northbound (2026).en.srt</code></p>
+        <p>Is it somewhere else? Choose <span class="ui">Add a Subtitle File…</span> in the panel. Tunnel remembers it for that film.</p>
+        <h2 id="bring-them-back-in-step"><a href="#bring-them-back-in-step">Bring them back in step</a></h2>
+        <figure><div class="stage"><div class="shot" data-film="../../assets/player/sync.mp4"><img src="../../assets/player/sync-still.jpg" width="1600" height="900" alt="Subtitles come 2.4 seconds early. One click on Sync to the Speech, and they’re in time with the voices"></div></div></figure>
+        <p>When the words come before or after the voices, choose <span class="ui">Sync to the Speech</span>. Tunnel listens to the film, finds where people talk, and moves the subtitles there. It tells you how far, and remembers it.</p>
+        <p>There’s nothing to set. It also mends files that drift further and further off, because they were made for a version that runs a little faster.</p>
+        <h2 id="make-them-look-right"><a href="#make-them-look-right">Make them look right</a></h2>
+        <p>Choose <span class="ui">Font, Size and Position…</span> in the panel, or open <span class="ui">Settings › Subtitles</span>. The film changes while you choose.</p>
+        <figure class="picture"><img src="../../assets/help/settings-look.jpg" width="1284" height="777" loading="lazy" alt="Settings for how subtitles look, with an example over a film"></figure>
+        <table>
+          <thead><tr><th scope=col>Setting</th><th scope=col>To choose from</th></tr></thead>
+          <tbody>
+            <tr><th scope=row data-label="Setting">Font</th><td data-label="To choose from">Every font on your Mac, those that read well first</td></tr>
+            <tr><th scope=row data-label="Setting">Size</th><td data-label="To choose from">Small, Standard, Large, Largest</td></tr>
+            <tr><th scope=row data-label="Setting">Colour</th><td data-label="To choose from">White, cream, grey, yellow, green, blue, or any other</td></tr>
+            <tr><th scope=row data-label="Setting">Edge</th><td data-label="To choose from">Outline, Thick, Shadow, None</td></tr>
+            <tr><th scope=row data-label="Setting">Box behind</th><td data-label="To choose from">None, See-through, Solid</td></tr>
+            <tr><th scope=row data-label="Setting">Height</th><td data-label="To choose from">From the bottom edge to the middle</td></tr>
+          </tbody>
+        </table>
+        <h2 id="none-in-your-language"><a href="#none-in-your-language">None in your language?</a></h2>
+        <p>Then your Mac can make them, from the film’s other subtitles or by listening. <a href="../make-subtitles/">Make and translate subtitles</a> shows how.</p>
+      <section class="deep" id="the-details">
+        <header><h2>The details</h2><p>Which ones come up by themselves, and which kinds there are.</p></header>
+        <h3 id="which-subtitles-show-at-first"><a href="#which-subtitles-show-at-first">Which subtitles show at first</a></h3>
+        <p><span class="ui">Settings › Subtitles › Show subtitles</span> decides, until you pick something in a film.</p>
+        <ul>
+          <li><strong>Automatic</strong> shows them when the film asks for them, for example where somebody speaks another language. It also shows them when the sound isn’t in your language.</li>
+          <li><strong>Off</strong> shows none.</li>
+          <li><strong>A language</strong> shows that one wherever a film has it.</li>
+        </ul>
+        <p>With <span class="ui">Prefer subtitles for the deaf (SDH)</span> on, Tunnel takes the ones that also say who’s speaking and what can be heard.</p>
+        <h3 id="the-kinds-it-plays"><a href="#the-kinds-it-plays">The kinds it plays</a></h3>
+        <table>
+          <thead><tr><th scope=col>Kind</th><th scope=col>In the film</th><th scope=col>As a file beside it</th></tr></thead>
+          <tbody>
+            <tr><th scope=row data-label="Kind">SRT, WebVTT</th><td data-label="In the film">Yes</td><td data-label="As a file beside it"><code>.srt</code> <code>.vtt</code></td></tr>
+            <tr><th scope=row data-label="Kind">ASS and SSA, styled</th><td data-label="In the film">Yes, exactly as they were made</td><td data-label="As a file beside it"><code>.ass</code> <code>.ssa</code></td></tr>
+            <tr><th scope=row data-label="Kind">Blu-ray (PGS)</th><td data-label="In the film">Yes</td><td data-label="As a file beside it"><code>.sup</code></td></tr>
+            <tr><th scope=row data-label="Kind">DVD (VobSub)</th><td data-label="In the film">Yes</td><td data-label="As a file beside it"><code>.idx</code> with its <code>.sub</code></td></tr>
+            <tr><th scope=row data-label="Kind">TV broadcasts (DVB), DivX (XSUB)</th><td data-label="In the film">Yes</td><td data-label="As a file beside it">No</td></tr>
+          </tbody>
+        </table>
+        <p>Your own look goes for plain text. Styled subtitles and a disc’s keep the look their makers gave them, signs and songs included.</p>
+        <h3 id="names-tunnel-understands"><a href="#names-tunnel-understands">Names Tunnel understands</a></h3>
+        <p>What stands between the film’s name and the ending says what the file is:</p>
+        <table>
+          <thead><tr><th scope=col>Name</th><th scope=col>Tunnel shows it as</th></tr></thead>
+          <tbody>
+            <tr><th scope=row data-label="Name"><code>Film.srt</code></th><td data-label="Tunnel shows it as">A file beside the film</td></tr>
+            <tr><th scope=row data-label="Name"><code>Film.en.srt</code></th><td data-label="Tunnel shows it as">English</td></tr>
+            <tr><th scope=row data-label="Name"><code>Film.English.forced.srt</code></th><td data-label="Tunnel shows it as">English, only for the parts in another language</td></tr>
+          </tbody>
+        </table>
+        <p>If you have a film in two versions, name each file after the version it’s for: they can differ by a second or two.</p>
+        <h3 id="how-syncing-works"><a href="#how-syncing-works">How syncing works</a></h3>
+        <p>Tunnel goes through the soundtrack once and notes, for every hundredth of a second, whether somebody speaks. Then it tries the subtitles against that at every shift of up to ten minutes, and at every usual picture rate, and takes the one place where they fit clearly best. A film of two hours takes some seconds.</p>
+        <p>If nothing fits clearly, it says so and changes nothing. That happens when a file belongs to another cut of the film, or when advertisements were cut out of it: one shift can’t mend that. A few lines alone aren’t enough either, it needs three.</p>
+        <p>It works for files. Subtitles inside the film were timed with it already.</p>
+      </section>
+      <section class="asks" id="if-something-isnt-right">
+        <header><h2>If something isn’t right</h2></header>
+        <details id="the-subtitles-i-added-dont-show-in-the-list"><summary><span>The subtitles I added don’t show in the list.</span></summary><p>Check that the name begins exactly like the film’s, and that the ending is one from the table above. A DVD’s <code>.sub</code> needs its <code>.idx</code> beside it.</p></details>
+        <details id="sync-to-the-speech-is-greyed-out"><summary><span>Sync to the Speech is greyed out.</span></summary><p>It’s only there for a subtitle file, and only while that file is showing. Pick the file in the list first.</p></details>
+        <details id="tunnel-says-they-dont-seem-to-match"><summary><span>Tunnel says they don’t seem to match.</span></summary><p>Then the file is most likely for another version of the film. Look for one made for yours, or let your Mac <a href="../make-subtitles/">make them</a>.</p></details>
+        <details id="the-letters-look-strange"><summary><span>The letters look strange.</span></summary><p>The file was saved in an old way of writing letters. Tunnel reads the usual ones, UTF-8 and UTF-16, and the old one for Western Europe. For others, such as old Russian, Greek or Arabic files, open the file in a text editor that can choose, such as LibreOffice, and save it as UTF-8.</p></details>
+        <details id="changing-the-font-does-nothing"><summary><span>Changing the font does nothing.</span></summary><p>The subtitles are styled ones or a disc’s, which keep their own look. If the film has plain ones too, pick those.</p></details>
+      </section>
+      <nav class="steps" aria-label="Before and after"><a href="../../help/skip-intro/"><small>Before</small>Skip Intro, Credits and Up Next</a><a href="../../help/make-subtitles/"><small>Next</small>Make and translate subtitles</a></nav>
+    </main>
+
+    <nav class="toc" aria-label="On this page">
+      <div>
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#switch-them-on">Switch them on</a></li>
+          <li><a href="#add-a-file">Add a file</a></li>
+          <li><a href="#bring-them-back-in-step">Bring them back in step</a></li>
+          <li><a href="#make-them-look-right">Make them look right</a></li>
+          <li><a href="#none-in-your-language">None in your language?</a></li>
+          <li class=part><a href="#the-details">The details</a></li>
+          <li><a href="#which-subtitles-show-at-first">Which subtitles show at first</a></li>
+          <li><a href="#the-kinds-it-plays">The kinds it plays</a></li>
+          <li><a href="#names-tunnel-understands">Names Tunnel understands</a></li>
+          <li><a href="#how-syncing-works">How syncing works</a></li>
+          <li class=part><a href="#if-something-isnt-right">If something isn’t right</a></li>
+        </ul>
+      </div>
+    </nav>
+  </div>
+
+  <footer>
+    <div class="wrap">
+      <nav aria-label="More">
+        <a href="../../">Tunnel home</a>
+        <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>Source code</a>
+        <a href="../../help/">Help</a>
+        <a href="../../whats-new/">What’s new</a>
+        <a href="https://github.com/siddharthrath1999/Tunnel/blob/main/LEGAL.md">Licences</a>
+        <!--email_off--><a href="mailto:hello@tunnellabs.online">hello@tunnellabs.online</a><!--/email_off-->
+      </nav>
+      <p>Tunnel is free and open source under the Mozilla Public License 2.0. This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
+      <p>The names and icons of Google Drive, OneDrive, Dropbox, iCloud Drive, Box and Proton Drive belong to their owners. Tunnel isn’t affiliated with, certified or endorsed by any of them; they’re here only to say what Tunnel works with.</p>
+    </div>
+  </footer>
+</body>
+</html>

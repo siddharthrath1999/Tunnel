@@ -2,6 +2,11 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
+## The website · 31 December 2026
+
+- New: Help. Everything Tunnel does has a page: how to, in plain words with pictures, and the details further down. Search finds the page and the paragraph.
+- The picture guides are part of it. Their old addresses still work.
+
 ## 1.11.1 · 31 December 2026
 
 - New: Tunnel keeps a spare copy of your library. Should its file ever be damaged, the library is back by itself, and Tunnel tells you. Until now it would have opened empty, without a word.

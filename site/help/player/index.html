@@ -1,0 +1,211 @@
+<!doctype html>
+<!-- Made by scripts/make-help.py from help/*.md: change those, not this page. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="canonical" href="https://tunnellabs.online/help/player/">
+  <script>if (location.hostname.endsWith(".github.io")) location.replace("https://tunnellabs.online/help/player/" + location.search + location.hash);</script>
+  <title>Tunnel’s video player for Mac: controls, timeline, speed and picture in picture · Tunnel</title>
+  <meta name="description" content="Every control in Tunnel’s player on a Mac: timeline with previews and chapters, speed, picture by picture, picture in picture, full screen and the pause screen.">
+  <meta name="theme-color" content="#0b090b">
+  <link rel="icon" href="../../assets/icon.png">
+  <meta property="og:title" content="Tunnel’s video player for Mac: controls, timeline, speed and picture in picture · Tunnel">
+  <meta property="og:description" content="Every control in Tunnel’s player on a Mac: timeline with previews and chapters, speed, picture by picture, picture in picture, full screen and the pause screen.">
+  <meta property="og:image" content="https://tunnellabs.online/assets/share.jpg">
+  <meta property="og:url" content="https://tunnellabs.online/help/player/">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Tunnel", "item": "https://tunnellabs.online/"}, {"@type": "ListItem", "position": 2, "name": "Help", "item": "https://tunnellabs.online/help/"}, {"@type": "ListItem", "position": 3, "name": "The player", "item": "https://tunnellabs.online/help/player/"}]}</script>
+  <link rel="preload" href="../../assets/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/style.css?v=15">
+  <link rel="stylesheet" href="../../assets/help.css?v=1">
+  <script src="../../assets/main.js?v=15" defer></script>
+  <script src="../../assets/help.js?v=1" defer></script>
+</head>
+<body class="help">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-apple" viewBox="0 0 24 24"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="up" d="M4 8.5h16"/><path class="down" d="M4 15.5h16"/></g></symbol>
+  </svg>
+
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="../../" aria-label="Tunnel home"><img src="../../assets/tunnel-small.svg" alt="Tunnel" width="130" height="38"></a>
+      <nav id="menu" aria-label="Main">
+        <a href="../../#places">Your films</a>
+        <a href="../../#player">The player</a>
+        <a href="../../#evening">Comforts</a>
+        <a href="../../help/">Help</a>
+        <a href="../../whats-new/">What’s new</a>
+        <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>GitHub</a>
+      </nav>
+      <a class="download small" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.11.1/Tunnel-1.11.1.dmg"><svg aria-hidden="true"><use href="#i-apple"/></svg>Download</a>
+      <button class="menu" type="button" aria-label="Menu" aria-controls="menu" aria-expanded="false"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
+    </div>
+  </header>
+
+  <div class="desk wrap">
+    <aside>
+      <form class="search" role="search">
+        <label for="find">Search Help</label>
+        <input id="find" type="search" placeholder="Search Help" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="found" data-index="../../help/search.json" data-up="../../">
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" role="listbox" aria-label="What was found" hidden></div>
+      </form>
+      <button class="every" type="button" aria-expanded="false" aria-controls="pages">All pages</button>
+      <nav id="pages" aria-label="Help">
+          <h2>Start here</h2>
+          <ul>
+            <li><a href="../../install/">Install Tunnel</a></li>
+            <li><a href="../../help/add-films/">Add your films</a></li>
+            <li><a href="../../help/first-evening/">Your first evening</a></li>
+          </ul>
+          <h2>Watching</h2>
+          <ul>
+            <li><a href="../../help/player/" aria-current=page>The player</a></li>
+            <li><a href="../../help/keys/">Keys and gestures</a></li>
+            <li><a href="../../help/skip-intro/">Skip Intro, Credits and Up Next</a></li>
+            <li><a href="../../help/subtitles/">Subtitles</a></li>
+            <li><a href="../../help/make-subtitles/">Make and translate subtitles</a></li>
+            <li><a href="../../help/sound/">Clearer voices, quieter nights</a></li>
+            <li><a href="../../help/lip-sync/">Lip Sync</a></li>
+            <li><a href="../../help/tv/">Watch on your TV</a></li>
+          </ul>
+          <h2>Your library</h2>
+          <ul>
+            <li><a href="../../help/home/">Home and Continue Watching</a></li>
+            <li><a href="../../help/lists/">Filters, genres and My List</a></li>
+            <li><a href="../../help/names/">How to name files</a></li>
+            <li><a href="../../help/match/">A wrong or missing title</a></li>
+            <li><a href="../../help/versions/">Versions and extras</a></li>
+            <li><a href="../../help/series/">Film series</a></li>
+            <li><a href="../../help/artwork/">Posters and artwork</a></li>
+          </ul>
+          <h2>Where films live</h2>
+          <ul>
+            <li><a href="../../help/folder/"><img src="../../assets/marks/folder.svg" width="18" height="18" alt="">On your Mac</a></li>
+            <li><a href="../../help/external-drive/"><img src="../../assets/marks/drive.svg" width="18" height="18" alt="">An external drive</a></li>
+            <li><a href="../../help/google-drive/"><img src="../../assets/marks/google-drive.png" width="18" height="18" alt="">Google Drive</a></li>
+            <li><a href="../../help/dropbox/"><img src="../../assets/marks/dropbox.png" width="18" height="18" alt="">Dropbox</a></li>
+            <li><a href="../../help/onedrive/"><img src="../../assets/marks/onedrive.png" width="18" height="18" alt="">OneDrive</a></li>
+            <li><a href="../../help/icloud-drive/"><img src="../../assets/marks/icloud-drive.png" width="18" height="18" alt="">iCloud Drive</a></li>
+            <li><a href="../../help/box/"><img src="../../assets/marks/box.png" width="18" height="18" alt="">Box</a></li>
+            <li><a href="../../help/proton-drive/"><img src="../../assets/marks/proton-drive.svg" width="18" height="18" alt="">Proton Drive</a></li>
+            <li><a href="../../help/nas/"><img src="../../assets/marks/nas.svg" width="18" height="18" alt="">A NAS or shared folder</a></li>
+            <li><a href="../../help/server/"><img src="../../assets/marks/server.svg" width="18" height="18" alt="">Your own server</a></li>
+            <li><a href="../../help/web-link/"><img src="../../assets/marks/link.svg" width="18" height="18" alt="">A web link</a></li>
+          </ul>
+          <h2>Good to know</h2>
+          <ul>
+            <li><a href="../../help/formats/">What Tunnel plays</a></li>
+            <li><a href="../../help/hdr/">HDR, Dolby Vision and Atmos</a></li>
+            <li><a href="../../help/settings/">Every setting</a></li>
+            <li><a href="../../help/privacy/">What goes online</a></li>
+            <li><a href="../../help/updates/">Updates, and removing Tunnel</a></li>
+            <li><a href="../../help/how/">How Tunnel works</a></li>
+            <li><a href="../../help/trouble/">Something’s wrong</a></li>
+          </ul>
+      </nav>
+    </aside>
+
+    <main>
+      
+      <p class="eyebrow"><a href="../">Help</a> <i aria-hidden="true">›</i> Watching</p>
+      <h1 class="display">The player</h1>
+      <p class="lede">One bar that comes when you move the pointer and leaves when you stop. Here’s what’s in it.</p>
+        <figure><div class="stage" style="--shape: 1600 / 670"><div class="shot" data-film="../../assets/home/first.mp4"><img src="../../assets/home/first-still.jpg" width="1600" height="670" alt="Spring plays. The pointer moves, one bar of glass appears, and it fades away again"></div></div><figcaption>Spring · <a href="https://studio.blender.org">Blender Studio</a></figcaption></figure>
+        <h2 id="whats-in-the-bar"><a href="#whats-in-the-bar">What’s in the bar</a></h2>
+        <figure class="picture"><img src="../../assets/help/player-bar.jpg" width="1600" height="283" loading="lazy" alt="The player’s bar, from play on the left to full screen on the right"><figcaption>Spring · <a href="https://studio.blender.org">Blender Studio</a></figcaption></figure>
+        <table>
+          <thead><tr><th scope=col>From left to right</th><th scope=col>What it does</th></tr></thead>
+          <tbody>
+            <tr><th scope=row data-label="From left to right">Play or pause</th><td data-label="What it does">The same as <kbd>Space</kbd>, or a click on the picture</td></tr>
+            <tr><th scope=row data-label="From left to right">Back and on</th><td data-label="What it does">Ten seconds each. <span class="ui">Settings › Playback</span> has 5, 15 and 30 as well</td></tr>
+            <tr><th scope=row data-label="From left to right">The timeline</th><td data-label="What it does">Where you are. Click or drag to go somewhere else</td></tr>
+            <tr><th scope=row data-label="From left to right">Volume</th><td data-label="What it does">Click to mute, or rest the pointer there for the slider</td></tr>
+            <tr><th scope=row data-label="From left to right">Speed</th><td data-label="What it does">From half to twice as fast</td></tr>
+            <tr><th scope=row data-label="From left to right">Audio and subtitles</th><td data-label="What it does">Tracks, Dialogue Boost, Night Mode, Lip Sync, and more</td></tr>
+            <tr><th scope=row data-label="From left to right">TV</th><td data-label="What it does">Sends the film to <a href="../tv/">an Apple TV or a TV with AirPlay</a></td></tr>
+            <tr><th scope=row data-label="From left to right">Picture in picture</th><td data-label="What it does">A small window that stays on top of everything</td></tr>
+            <tr><th scope=row data-label="From left to right">Full screen</th><td data-label="What it does">The same as <kbd>F</kbd></td></tr>
+          </tbody>
+        </table>
+        <p>Above the bar is the film’s name, and when it will end.</p>
+        <h2 id="look-before-you-jump"><a href="#look-before-you-jump">Look before you jump</a></h2>
+        <figure><div class="stage" style="--shape: 1600 / 670"><div class="shot" data-film="../../assets/home/chapters.mp4"><img src="../../assets/home/chapters-still.jpg" width="1600" height="670" alt="The pointer runs along a timeline with chapters. Each chapter’s name and picture show above it"></div></div><figcaption>Sprite Fright · <a href="https://studio.blender.org">Blender Studio</a></figcaption></figure>
+        <p>Move the pointer along the timeline to see the scene you’d land on. When a film has chapters, small gaps show where they begin, and their names come up too. <kbd>⇧ →</kbd> goes to the next chapter, <kbd>⇧ ←</kbd> to the one before.</p>
+        <h2 id="faster-slower-picture-by-picture"><a href="#faster-slower-picture-by-picture">Faster, slower, picture by picture</a></h2>
+        <figure><div class="stage"><div class="shot" data-film="../../assets/player/speed.mp4"><img src="../../assets/player/speed-still.jpg" width="1440" height="810" alt="The row of speeds opens in the bar. One and a half times is chosen, and the film runs faster"></div></div><figcaption>Caminandes 3: Llamigos · <a href="https://studio.blender.org">Blender Studio</a></figcaption></figure>
+        <p>Click the speed button and pick one, or press <kbd>&lt;</kbd> and <kbd>&gt;</kbd>. Voices keep their pitch.</p>
+        <p>For a closer look, pause and press <kbd>.</kbd> to go one picture on, or <kbd>,</kbd> to go one back. Hold the key down to run through them.</p>
+        <h2 id="a-small-window-while-you-do-something-else"><a href="#a-small-window-while-you-do-something-else">A small window while you do something else</a></h2>
+        <p>Click picture in picture, or press <kbd>P</kbd>. The film moves to a small window that stays above your other apps, and on every desktop. Subtitles come along.</p>
+        <h2 id="the-pause-screen"><a href="#the-pause-screen">The pause screen</a></h2>
+        <figure><div class="stage"><div class="shot" data-film="../../assets/home/pause.mp4"><img src="../../assets/home/pause-still.jpg" width="1280" height="720" alt="A paused film dims, and its title, story and cast appear over it"></div></div></figure>
+        <p>Pause, leave the pointer still for a few seconds, and Tunnel tells you what you’re watching: the story, the cast with their faces, and when it will end if you go on now. Move the pointer, and you’re back at the picture.</p>
+        <h2 id="a-few-facts-as-it-starts"><a href="#a-few-facts-as-it-starts">A few facts as it starts</a></h2>
+        <figure><div class="stage" style="--shape: 1600 / 670"><div class="shot" data-film="../../assets/library/opening.mp4"><img src="../../assets/library/opening-still.jpg" width="1600" height="670" alt="A film begins, and its age rating, genres, year and length slide in at the top left"></div></div><figcaption>Spring · <a href="https://studio.blender.org">Blender Studio</a></figcaption></figure>
+        <p>When a film begins, its age rating and what it’s for slide in for a moment, with the genre, year and length. You can switch that off: <span class="ui">Settings › Playback › Show the age rating</span>.</p>
+      <section class="deep" id="the-details">
+        <header><h2>The details</h2><p>Small things that are good to know.</p></header>
+        <h3 id="when-theres-little-room"><a href="#when-theres-little-room">When there’s little room</a></h3>
+        <p>In a small window the bar keeps what you need most. Speed goes first, then TV, then picture in picture. The keys and the menus still have them.</p>
+        <h3 id="how-the-preview-pictures-are-made"><a href="#how-the-preview-pictures-are-made">How the preview pictures are made</a></h3>
+        <p>A second reader opens the film beside the one that plays, so playback never waits for it. It keeps one picture for every four seconds. For a film that comes from far away, that means small pieces of it, and only of the places you point at. From a web link they wait until the film itself is well ahead.</p>
+        <p>HDR films are brought into ordinary colours for these small pictures. Dolby Vision profile 5 has no ordinary picture underneath, so there you see the time alone.</p>
+        <h3 id="your-place-in-a-film"><a href="#your-place-in-a-film">Your place in a film</a></h3>
+        <ul>
+          <li><strong>It’s kept from half a minute on,</strong> until the credits are near.</li>
+          <li><strong>Past that the film counts as watched,</strong> and gets its tick.</li>
+          <li><strong>It goes by the file’s name and size.</strong> So it’s still there when you move the film, or plug the drive in somewhere else.</li>
+        </ul>
+        <h3 id="picture-in-picture-and-subtitles"><a href="#picture-in-picture-and-subtitles">Picture in picture, and subtitles</a></h3>
+        <p>macOS shows only the film in that small window, nothing of what lies over it. So Tunnel draws the subtitles into the picture while it’s open. In Dolby Vision films it can’t, and they play there without subtitles.</p>
+      </section>
+      <section class="asks" id="if-something-isnt-right">
+        <header><h2>If something isn’t right</h2></header>
+        <details id="the-bar-doesnt-go-away"><summary><span>The bar doesn’t go away.</span></summary><p>It stays while the pointer rests on it, and while a panel is open. Move the pointer onto the picture, and wait three seconds.</p></details>
+        <details id="there-are-no-pictures-on-the-timeline"><summary><span>There are no pictures on the timeline.</span></summary><p>In Dolby Vision profile 5 there are none to show, only the time. When a film comes over a slow connection, they can take a moment: the film itself goes first.</p></details>
+        <details id="a-click-only-closed-the-panel"><summary><span>A click only closed the panel.</span></summary><p>That’s on purpose. While a panel is open, a click beside it closes it, and the film goes on playing.</p></details>
+      </section>
+      <nav class="steps" aria-label="Before and after"><a href="../../help/first-evening/"><small>Before</small>Your first evening</a><a href="../../help/keys/"><small>Next</small>Keys and gestures</a></nav>
+    </main>
+
+    <nav class="toc" aria-label="On this page">
+      <div>
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#whats-in-the-bar">What’s in the bar</a></li>
+          <li><a href="#look-before-you-jump">Look before you jump</a></li>
+          <li><a href="#faster-slower-picture-by-picture">Faster, slower, picture by picture</a></li>
+          <li><a href="#a-small-window-while-you-do-something-else">A small window while you do something else</a></li>
+          <li><a href="#the-pause-screen">The pause screen</a></li>
+          <li><a href="#a-few-facts-as-it-starts">A few facts as it starts</a></li>
+          <li class=part><a href="#the-details">The details</a></li>
+          <li><a href="#when-theres-little-room">When there’s little room</a></li>
+          <li><a href="#how-the-preview-pictures-are-made">How the preview pictures are made</a></li>
+          <li><a href="#your-place-in-a-film">Your place in a film</a></li>
+          <li><a href="#picture-in-picture-and-subtitles">Picture in picture, and subtitles</a></li>
+          <li class=part><a href="#if-something-isnt-right">If something isn’t right</a></li>
+        </ul>
+      </div>
+    </nav>
+  </div>
+
+  <footer>
+    <div class="wrap">
+      <nav aria-label="More">
+        <a href="../../">Tunnel home</a>
+        <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>Source code</a>
+        <a href="../../help/">Help</a>
+        <a href="../../whats-new/">What’s new</a>
+        <a href="https://github.com/siddharthrath1999/Tunnel/blob/main/LEGAL.md">Licences</a>
+        <!--email_off--><a href="mailto:hello@tunnellabs.online">hello@tunnellabs.online</a><!--/email_off-->
+      </nav>
+      <p>Tunnel is free and open source under the Mozilla Public License 2.0. This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
+      <p>The names and icons of Google Drive, OneDrive, Dropbox, iCloud Drive, Box and Proton Drive belong to their owners. Tunnel isn’t affiliated with, certified or endorsed by any of them; they’re here only to say what Tunnel works with.</p>
+    </div>
+  </footer>
+</body>
+</html>

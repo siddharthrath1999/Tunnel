@@ -1,0 +1,187 @@
+<!doctype html>
+<!-- Made by scripts/make-help.py from help/*.md: change those, not this page. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="canonical" href="https://tunnellabs.online/help/web-link/">
+  <script>if (location.hostname.endsWith(".github.io")) location.replace("https://tunnellabs.online/help/web-link/" + location.search + location.hash);</script>
+  <title>Play a video file from a link (URL) on a Mac without downloading it · Tunnel</title>
+  <meta name="description" content="Paste a link to a film’s file into Tunnel for Mac and watch it without downloading: which links work, links that run out and private servers.">
+  <meta name="theme-color" content="#0b090b">
+  <link rel="icon" href="../../assets/icon.png">
+  <meta property="og:title" content="Play a video file from a link (URL) on a Mac without downloading it · Tunnel">
+  <meta property="og:description" content="Paste a link to a film’s file into Tunnel for Mac and watch it without downloading: which links work, links that run out and private servers.">
+  <meta property="og:image" content="https://tunnellabs.online/assets/share.jpg">
+  <meta property="og:url" content="https://tunnellabs.online/help/web-link/">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Tunnel", "item": "https://tunnellabs.online/"}, {"@type": "ListItem", "position": 2, "name": "Help", "item": "https://tunnellabs.online/help/"}, {"@type": "ListItem", "position": 3, "name": "A web link", "item": "https://tunnellabs.online/help/web-link/"}]}</script>
+  <link rel="preload" href="../../assets/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/style.css?v=15">
+  <link rel="stylesheet" href="../../assets/help.css?v=1">
+  <script src="../../assets/main.js?v=15" defer></script>
+  <script src="../../assets/help.js?v=1" defer></script>
+</head>
+<body class="help">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-apple" viewBox="0 0 24 24"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="up" d="M4 8.5h16"/><path class="down" d="M4 15.5h16"/></g></symbol>
+  </svg>
+
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="../../" aria-label="Tunnel home"><img src="../../assets/tunnel-small.svg" alt="Tunnel" width="130" height="38"></a>
+      <nav id="menu" aria-label="Main">
+        <a href="../../#places">Your films</a>
+        <a href="../../#player">The player</a>
+        <a href="../../#evening">Comforts</a>
+        <a href="../../help/">Help</a>
+        <a href="../../whats-new/">What’s new</a>
+        <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>GitHub</a>
+      </nav>
+      <a class="download small" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.11.1/Tunnel-1.11.1.dmg"><svg aria-hidden="true"><use href="#i-apple"/></svg>Download</a>
+      <button class="menu" type="button" aria-label="Menu" aria-controls="menu" aria-expanded="false"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
+    </div>
+  </header>
+
+  <div class="desk wrap">
+    <aside>
+      <form class="search" role="search">
+        <label for="find">Search Help</label>
+        <input id="find" type="search" placeholder="Search Help" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="found" data-index="../../help/search.json" data-up="../../">
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" role="listbox" aria-label="What was found" hidden></div>
+      </form>
+      <button class="every" type="button" aria-expanded="false" aria-controls="pages">All pages</button>
+      <nav id="pages" aria-label="Help">
+          <h2>Start here</h2>
+          <ul>
+            <li><a href="../../install/">Install Tunnel</a></li>
+            <li><a href="../../help/add-films/">Add your films</a></li>
+            <li><a href="../../help/first-evening/">Your first evening</a></li>
+          </ul>
+          <h2>Watching</h2>
+          <ul>
+            <li><a href="../../help/player/">The player</a></li>
+            <li><a href="../../help/keys/">Keys and gestures</a></li>
+            <li><a href="../../help/skip-intro/">Skip Intro, Credits and Up Next</a></li>
+            <li><a href="../../help/subtitles/">Subtitles</a></li>
+            <li><a href="../../help/make-subtitles/">Make and translate subtitles</a></li>
+            <li><a href="../../help/sound/">Clearer voices, quieter nights</a></li>
+            <li><a href="../../help/lip-sync/">Lip Sync</a></li>
+            <li><a href="../../help/tv/">Watch on your TV</a></li>
+          </ul>
+          <h2>Your library</h2>
+          <ul>
+            <li><a href="../../help/home/">Home and Continue Watching</a></li>
+            <li><a href="../../help/lists/">Filters, genres and My List</a></li>
+            <li><a href="../../help/names/">How to name files</a></li>
+            <li><a href="../../help/match/">A wrong or missing title</a></li>
+            <li><a href="../../help/versions/">Versions and extras</a></li>
+            <li><a href="../../help/series/">Film series</a></li>
+            <li><a href="../../help/artwork/">Posters and artwork</a></li>
+          </ul>
+          <h2>Where films live</h2>
+          <ul>
+            <li><a href="../../help/folder/"><img src="../../assets/marks/folder.svg" width="18" height="18" alt="">On your Mac</a></li>
+            <li><a href="../../help/external-drive/"><img src="../../assets/marks/drive.svg" width="18" height="18" alt="">An external drive</a></li>
+            <li><a href="../../help/google-drive/"><img src="../../assets/marks/google-drive.png" width="18" height="18" alt="">Google Drive</a></li>
+            <li><a href="../../help/dropbox/"><img src="../../assets/marks/dropbox.png" width="18" height="18" alt="">Dropbox</a></li>
+            <li><a href="../../help/onedrive/"><img src="../../assets/marks/onedrive.png" width="18" height="18" alt="">OneDrive</a></li>
+            <li><a href="../../help/icloud-drive/"><img src="../../assets/marks/icloud-drive.png" width="18" height="18" alt="">iCloud Drive</a></li>
+            <li><a href="../../help/box/"><img src="../../assets/marks/box.png" width="18" height="18" alt="">Box</a></li>
+            <li><a href="../../help/proton-drive/"><img src="../../assets/marks/proton-drive.svg" width="18" height="18" alt="">Proton Drive</a></li>
+            <li><a href="../../help/nas/"><img src="../../assets/marks/nas.svg" width="18" height="18" alt="">A NAS or shared folder</a></li>
+            <li><a href="../../help/server/"><img src="../../assets/marks/server.svg" width="18" height="18" alt="">Your own server</a></li>
+            <li><a href="../../help/web-link/" aria-current=page><img src="../../assets/marks/link.svg" width="18" height="18" alt="">A web link</a></li>
+          </ul>
+          <h2>Good to know</h2>
+          <ul>
+            <li><a href="../../help/formats/">What Tunnel plays</a></li>
+            <li><a href="../../help/hdr/">HDR, Dolby Vision and Atmos</a></li>
+            <li><a href="../../help/settings/">Every setting</a></li>
+            <li><a href="../../help/privacy/">What goes online</a></li>
+            <li><a href="../../help/updates/">Updates, and removing Tunnel</a></li>
+            <li><a href="../../help/how/">How Tunnel works</a></li>
+            <li><a href="../../help/trouble/">Something’s wrong</a></li>
+          </ul>
+      </nav>
+    </aside>
+
+    <main>
+      <img class="mark" src="../../assets/marks/link.svg" width="72" height="72" alt="">
+      <p class="eyebrow"><a href="../">Help</a> <i aria-hidden="true">›</i> Where films live</p>
+      <h1 class="display">Films from a web link</h1>
+      <p class="lede">Paste a link to a film’s file, and watch it. No download, and nothing left behind on your Mac.</p>
+        <dl class="facts"><div><dt>You need</dt><dd>A link to the file itself</dd></div><div><dt>Playing</dt><dd>Starts in moments, comes in as you watch</dd></div><div><dt>Afterwards</dt><dd>Tunnel forgets the link, not your place</dd></div></dl>
+        <figure><div class="stage" style="--shape: 1280 / 824"><div class="shot" data-film="../../assets/guides/web-link.mp4"><img src="../../assets/guides/web-link-still.jpg" width="1280" height="824" alt="Tunnel’s window Open Web Link: a link is typed, and Play is clicked"></div></div></figure>
+        <h2 id="open-a-link"><a href="#open-a-link">Open a link</a></h2>
+        <ol class="walk">
+          <li><h3>Copy the link to the film</h3><p>Where there’s a Download button, control-click it and choose <span class="ui">Copy Link</span>. A good link often ends in the film’s kind of file, like <code>.mkv</code> or <code>.mp4</code>.</p></li>
+          <li><h3>Open the window for it</h3><p>Choose <span class="ui">File › Open Web Link…</span> in Tunnel, or press <kbd>⌘ U</kbd>. It’s on the page Add Films and Shows as well.</p></li>
+          <li><h3>Paste, and press Play</h3><p>The window stays until the film plays, so if something’s wrong with the link you can put it right there.</p>
+        <figure class="picture"><img src="../../assets/guides/web-link-1.jpg" width="1200" height="772" loading="lazy" alt="A link in Tunnel’s window, with the pointer on Play"></figure></li>
+        </ol>
+        <h2 id="good-to-know"><a href="#good-to-know">Good to know</a></h2>
+        <ul>
+          <li><strong>What works.</strong> Links to a file: from your own server, a friend’s, or a site that lets you download films.</li>
+          <li><strong>What doesn’t.</strong> Pages you watch on, like YouTube’s or Netflix’s. They hold a player, not a file. Live streams don’t work either.</li>
+          <li><strong>If it asks for a name and password.</strong> Tunnel asks you only when the server does, and keeps neither.</li>
+          <li><strong>Not in the library.</strong> A film from a link plays, and Tunnel remembers where you stopped. For films you want on the shelf, use one of the other places.</li>
+        </ul>
+      <section class="deep" id="the-details">
+        <header><h2>The details</h2><p>What a link needs, and how Tunnel reads it.</p></header>
+        <h3 id="what-the-server-has-to-allow"><a href="#what-the-server-has-to-allow">What the server has to allow</a></h3>
+        <p>Tunnel reads a film in pieces, so the server must hand out pieces (it’s called range requests). Nearly all do. If one doesn’t, Tunnel says so, because no jump would work.</p>
+        <p>It begins with the first megabyte. That tells how big the film is and what’s in it. Then it reads on in stretches of 1 to 8 MB, about 40 seconds ahead of you. If one breaks off, only the rest of it is asked for again.</p>
+        <h3 id="protected-links-only"><a href="#protected-links-only">Protected links only</a></h3>
+        <p>From the web, Tunnel plays <code>https</code> links only. Your own network at home is the exception: <code>http://192.168.1.20/film.mkv</code> works.</p>
+        <h3 id="links-that-run-out"><a href="#links-that-run-out">Links that run out</a></h3>
+        <p>Some links lead on to another that works for an hour or so. If that one runs out in the middle of a film, Tunnel goes back to the link you pasted and gets a new one.</p>
+        <h3 id="whats-remembered"><a href="#whats-remembered">What’s remembered</a></h3>
+        <p>Your place in the film, by its name and size. The link itself is forgotten when the film closes, and it doesn’t show up in <span class="ui">Open Recent</span>.</p>
+      </section>
+      <section class="asks" id="if-something-isnt-right">
+        <header><h2>If something isn’t right</h2></header>
+        <details id="tunnel-says-the-link-is-a-web-page"><summary><span>Tunnel says the link is a web page.</span></summary><p>Then it leads to a page about the film, not to the film. Look for a Download button there and copy that link.</p></details>
+        <details id="it-worked-yesterday-and-doesnt-today"><summary><span>It worked yesterday and doesn’t today.</span></summary><p>Many sites make links that run out. Fetch a new one from the same place: Tunnel still knows where you stopped.</p></details>
+        <details id="the-link-begins-with-http-without-the-s"><summary><span>The link begins with http, without the s.</span></summary><p>Such links aren’t protected on the way, so Tunnel only plays them from your own network at home.</p></details>
+        <details id="its-something-else"><summary><span>It’s something else.</span></summary><p>Look at <a href="../trouble/">Something’s wrong</a>. It has more to try, and says how to reach us.</p></details>
+      </section>
+      <nav class="steps" aria-label="Before and after"><a href="../../help/server/"><small>Before</small>Your own server</a><a href="../../help/formats/"><small>Next</small>What Tunnel plays</a></nav>
+    </main>
+
+    <nav class="toc" aria-label="On this page">
+      <div>
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#open-a-link">Open a link</a></li>
+          <li><a href="#good-to-know">Good to know</a></li>
+          <li class=part><a href="#the-details">The details</a></li>
+          <li><a href="#what-the-server-has-to-allow">What the server has to allow</a></li>
+          <li><a href="#protected-links-only">Protected links only</a></li>
+          <li><a href="#links-that-run-out">Links that run out</a></li>
+          <li><a href="#whats-remembered">What’s remembered</a></li>
+          <li class=part><a href="#if-something-isnt-right">If something isn’t right</a></li>
+        </ul>
+      </div>
+    </nav>
+  </div>
+
+  <footer>
+    <div class="wrap">
+      <nav aria-label="More">
+        <a href="../../">Tunnel home</a>
+        <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>Source code</a>
+        <a href="../../help/">Help</a>
+        <a href="../../whats-new/">What’s new</a>
+        <a href="https://github.com/siddharthrath1999/Tunnel/blob/main/LEGAL.md">Licences</a>
+        <!--email_off--><a href="mailto:hello@tunnellabs.online">hello@tunnellabs.online</a><!--/email_off-->
+      </nav>
+      <p>Tunnel is free and open source under the Mozilla Public License 2.0. This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
+      <p>The names and icons of Google Drive, OneDrive, Dropbox, iCloud Drive, Box and Proton Drive belong to their owners. Tunnel isn’t affiliated with, certified or endorsed by any of them; they’re here only to say what Tunnel works with.</p>
+    </div>
+  </footer>
+</body>
+</html>

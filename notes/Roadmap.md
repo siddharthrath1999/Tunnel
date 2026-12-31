@@ -68,7 +68,7 @@ Tunnel 1.11.1 is out (31 December 2026): what it does, and what's coming. Bugs a
 17. **1.10**, the sound: Dialogue Boost and Night Mode (built after the owner heard samples, D120); Lip Sync, moving the sound earlier or later (built, D121); Skip Intro on time on a busy drive too ([#15](https://github.com/siddharthrath1999/Tunnel/issues/15)), with IntroDB's list for the gaps (both built, D122), updates that download at once ([#17](https://github.com/siddharthrath1999/Tunnel/issues/17)), a headphone change without a hiccup ([#6](https://github.com/siddharthrath1999/Tunnel/issues/6)) and checks that run on GitHub ([#10](https://github.com/siddharthrath1999/Tunnel/issues/10)) (D119; all built, D123). Out (D124).
 18. **After it**: several versions of a film as one title, and extras (both built, D125); a page for every film series (built, D126); choosing artwork (built, D127); and AirPlay to a TV (tried in D128, built in D129). All of it is 1.11. Out (D130).
 19. **One thorough check** of everything: does it work, look and feel right, run fast and stay safe, with the fixes (D118, D131). Its fixes are 1.11.1. Out.
-20. **The website's Help**: everything Tunnel does, guided and with pictures, each page with the details at its end; and a home page with fewer words and the newest features.
+20. **The website's Help**: everything Tunnel does, guided and with pictures, each page with the details at its end. Live since 31 Dec (D132). Next: a home page with fewer words and the newest features, and honest comparisons with VLC, IINA and Infuse.
 
 ## Later in 1.x
 

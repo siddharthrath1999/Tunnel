@@ -1,0 +1,199 @@
+<!doctype html>
+<!-- Made by scripts/make-help.py from help/*.md: change those, not this page. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="canonical" href="https://tunnellabs.online/help/lists/">
+  <script>if (location.hostname.endsWith(".github.io")) location.replace("https://tunnellabs.online/help/lists/" + location.search + location.hash);</script>
+  <title>Sort and filter your own film library on a Mac by genre, year, length or quality · Tunnel</title>
+  <meta name="description" content="Find a film in your own library on a Mac: filter by genre, quality, year, length and place, sort by score or date, browse genres and keep a list for later.">
+  <meta name="theme-color" content="#0b090b">
+  <link rel="icon" href="../../assets/icon.png">
+  <meta property="og:title" content="Sort and filter your own film library on a Mac by genre, year, length or quality · Tunnel">
+  <meta property="og:description" content="Find a film in your own library on a Mac: filter by genre, quality, year, length and place, sort by score or date, browse genres and keep a list for later.">
+  <meta property="og:image" content="https://tunnellabs.online/assets/share.jpg">
+  <meta property="og:url" content="https://tunnellabs.online/help/lists/">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Tunnel", "item": "https://tunnellabs.online/"}, {"@type": "ListItem", "position": 2, "name": "Help", "item": "https://tunnellabs.online/help/"}, {"@type": "ListItem", "position": 3, "name": "Filters, genres and My List", "item": "https://tunnellabs.online/help/lists/"}]}</script>
+  <link rel="preload" href="../../assets/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/style.css?v=15">
+  <link rel="stylesheet" href="../../assets/help.css?v=1">
+  <script src="../../assets/main.js?v=15" defer></script>
+  <script src="../../assets/help.js?v=1" defer></script>
+</head>
+<body class="help">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-apple" viewBox="0 0 24 24"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="up" d="M4 8.5h16"/><path class="down" d="M4 15.5h16"/></g></symbol>
+  </svg>
+
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="../../" aria-label="Tunnel home"><img src="../../assets/tunnel-small.svg" alt="Tunnel" width="130" height="38"></a>
+      <nav id="menu" aria-label="Main">
+        <a href="../../#places">Your films</a>
+        <a href="../../#player">The player</a>
+        <a href="../../#evening">Comforts</a>
+        <a href="../../help/">Help</a>
+        <a href="../../whats-new/">What’s new</a>
+        <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>GitHub</a>
+      </nav>
+      <a class="download small" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.11.1/Tunnel-1.11.1.dmg"><svg aria-hidden="true"><use href="#i-apple"/></svg>Download</a>
+      <button class="menu" type="button" aria-label="Menu" aria-controls="menu" aria-expanded="false"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
+    </div>
+  </header>
+
+  <div class="desk wrap">
+    <aside>
+      <form class="search" role="search">
+        <label for="find">Search Help</label>
+        <input id="find" type="search" placeholder="Search Help" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="found" data-index="../../help/search.json" data-up="../../">
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" role="listbox" aria-label="What was found" hidden></div>
+      </form>
+      <button class="every" type="button" aria-expanded="false" aria-controls="pages">All pages</button>
+      <nav id="pages" aria-label="Help">
+          <h2>Start here</h2>
+          <ul>
+            <li><a href="../../install/">Install Tunnel</a></li>
+            <li><a href="../../help/add-films/">Add your films</a></li>
+            <li><a href="../../help/first-evening/">Your first evening</a></li>
+          </ul>
+          <h2>Watching</h2>
+          <ul>
+            <li><a href="../../help/player/">The player</a></li>
+            <li><a href="../../help/keys/">Keys and gestures</a></li>
+            <li><a href="../../help/skip-intro/">Skip Intro, Credits and Up Next</a></li>
+            <li><a href="../../help/subtitles/">Subtitles</a></li>
+            <li><a href="../../help/make-subtitles/">Make and translate subtitles</a></li>
+            <li><a href="../../help/sound/">Clearer voices, quieter nights</a></li>
+            <li><a href="../../help/lip-sync/">Lip Sync</a></li>
+            <li><a href="../../help/tv/">Watch on your TV</a></li>
+          </ul>
+          <h2>Your library</h2>
+          <ul>
+            <li><a href="../../help/home/">Home and Continue Watching</a></li>
+            <li><a href="../../help/lists/" aria-current=page>Filters, genres and My List</a></li>
+            <li><a href="../../help/names/">How to name files</a></li>
+            <li><a href="../../help/match/">A wrong or missing title</a></li>
+            <li><a href="../../help/versions/">Versions and extras</a></li>
+            <li><a href="../../help/series/">Film series</a></li>
+            <li><a href="../../help/artwork/">Posters and artwork</a></li>
+          </ul>
+          <h2>Where films live</h2>
+          <ul>
+            <li><a href="../../help/folder/"><img src="../../assets/marks/folder.svg" width="18" height="18" alt="">On your Mac</a></li>
+            <li><a href="../../help/external-drive/"><img src="../../assets/marks/drive.svg" width="18" height="18" alt="">An external drive</a></li>
+            <li><a href="../../help/google-drive/"><img src="../../assets/marks/google-drive.png" width="18" height="18" alt="">Google Drive</a></li>
+            <li><a href="../../help/dropbox/"><img src="../../assets/marks/dropbox.png" width="18" height="18" alt="">Dropbox</a></li>
+            <li><a href="../../help/onedrive/"><img src="../../assets/marks/onedrive.png" width="18" height="18" alt="">OneDrive</a></li>
+            <li><a href="../../help/icloud-drive/"><img src="../../assets/marks/icloud-drive.png" width="18" height="18" alt="">iCloud Drive</a></li>
+            <li><a href="../../help/box/"><img src="../../assets/marks/box.png" width="18" height="18" alt="">Box</a></li>
+            <li><a href="../../help/proton-drive/"><img src="../../assets/marks/proton-drive.svg" width="18" height="18" alt="">Proton Drive</a></li>
+            <li><a href="../../help/nas/"><img src="../../assets/marks/nas.svg" width="18" height="18" alt="">A NAS or shared folder</a></li>
+            <li><a href="../../help/server/"><img src="../../assets/marks/server.svg" width="18" height="18" alt="">Your own server</a></li>
+            <li><a href="../../help/web-link/"><img src="../../assets/marks/link.svg" width="18" height="18" alt="">A web link</a></li>
+          </ul>
+          <h2>Good to know</h2>
+          <ul>
+            <li><a href="../../help/formats/">What Tunnel plays</a></li>
+            <li><a href="../../help/hdr/">HDR, Dolby Vision and Atmos</a></li>
+            <li><a href="../../help/settings/">Every setting</a></li>
+            <li><a href="../../help/privacy/">What goes online</a></li>
+            <li><a href="../../help/updates/">Updates, and removing Tunnel</a></li>
+            <li><a href="../../help/how/">How Tunnel works</a></li>
+            <li><a href="../../help/trouble/">Something’s wrong</a></li>
+          </ul>
+      </nav>
+    </aside>
+
+    <main>
+      
+      <p class="eyebrow"><a href="../">Help</a> <i aria-hidden="true">›</i> Your library</p>
+      <h1 class="display">Filters, genres and My List</h1>
+      <p class="lede">Two hours free, something funny, not seen yet. Tell Tunnel, and see what’s left.</p>
+        <figure><div class="stage" style="--shape: 1600 / 1030"><div class="shot" data-film="../../assets/player/library-lists.mp4"><img src="../../assets/player/library-lists-still.jpg" width="1600" height="1030" alt="The Films page. Drama and Thriller are chosen from a menu, and fewer posters are left"></div></div></figure>
+        <h2 id="narrow-it-down"><a href="#narrow-it-down">Narrow it down</a></h2>
+        <p>On the pages <span class="ui">Films</span> and <span class="ui">Shows</span> there’s a line of menus at the top. Click one, and choose. Each choice says how many films it leaves.</p>
+        <ul>
+          <li><strong>More of the same kind add up:</strong> Drama and Thriller shows both.</li>
+          <li><strong>Different kinds narrow down:</strong> Drama, and under 90 minutes.</li>
+        </ul>
+        <p><span class="ui">Clear All</span> brings everything back. So does closing Tunnel: it never opens with half your films hidden.</p>
+        <table>
+          <thead><tr><th scope=col>Menu</th><th scope=col>What you can choose</th></tr></thead>
+          <tbody>
+            <tr><th scope=row data-label="Menu">Genre</th><td data-label="What you can choose">Every genre in your library</td></tr>
+            <tr><th scope=row data-label="Menu">Quality</th><td data-label="What you can choose">4K, 1080p and others, Dolby Vision, HDR, Dolby Atmos, surround sound, audio description, subtitles for the deaf</td></tr>
+            <tr><th scope=row data-label="Menu">Year</th><td data-label="What you can choose">Single years, or decades in a larger library</td></tr>
+            <tr><th scope=row data-label="Menu">Length</th><td data-label="What you can choose">Under 90 minutes, 90 minutes to 2 hours, over 2 hours</td></tr>
+            <tr><th scope=row data-label="Menu">Where It Is</th><td data-label="What you can choose">Each drive, cloud and server</td></tr>
+            <tr><th scope=row data-label="Menu">Not Watched</th><td data-label="What you can choose">Only what you haven’t seen</td></tr>
+          </tbody>
+        </table>
+        <p>A menu is only there when it has something to choose between.</p>
+        <h2 id="put-them-in-order"><a href="#put-them-in-order">Put them in order</a></h2>
+        <p>At the right end of the line is the order: Title, Recently Added, Year, Score, Length or Last Watched. Choose the same one again, and it turns round. Tunnel remembers it.</p>
+        <h2 id="browse-by-genre"><a href="#browse-by-genre">Browse by genre</a></h2>
+        <p><span class="ui">Genres</span> in the sidebar shows a large picture for each. Click one for its films and shows together. The genres on a film’s own page lead there too.</p>
+        <h2 id="keep-one-for-later"><a href="#keep-one-for-later">Keep one for later</a></h2>
+        <figure><div class="stage" style="--shape: 1600 / 1030"><div class="shot" data-film="../../assets/player/library-mine.mp4"><img src="../../assets/player/library-mine-still.jpg" width="1600" height="1030" alt="The bookmark on a film’s page is clicked and turns amber, and later the film waits on My List"></div></div></figure>
+        <p>Click the bookmark on a film or show, and it’s on <span class="ui">My List</span>. The list is in the sidebar, and on Home. Click the bookmark again to take it off.</p>
+        <h2 id="search"><a href="#search">Search</a></h2>
+        <p>Press <kbd>⌘ F</kbd> and type part of a title. A name works as well, or a genre, or a word from the story. Click somebody in a film’s cast, and you get everything of theirs that you have.</p>
+      <section class="deep" id="the-details">
+        <header><h2>The details</h2><p>What the filters go by.</p></header>
+        <h3 id="where-a-films-quality-comes-from"><a href="#where-a-films-quality-comes-from">Where a film’s quality comes from</a></h3>
+        <p>From the file itself, once Tunnel has read it. For a film in the cloud that you haven’t played yet, it goes by the name: <code>Harbour.2024.2160p.HDR.mkv</code> says enough. Once you’ve played it, the file has the last word.</p>
+        <p>Dolby Vision counts as HDR too. For a show, a quality counts when one of its episodes has it.</p>
+        <h3 id="where-genres-years-and-scores-come-from"><a href="#where-genres-years-and-scores-come-from">Where genres, years and scores come from</a></h3>
+        <p>From NFO files beside your films, if there are any, and otherwise from TMDB, if you switched on <span class="ui">Fetch posters and details online</span>. Without either there are no genres to choose.</p>
+        <h3 id="what-my-list-remembers"><a href="#what-my-list-remembers">What My List remembers</a></h3>
+        <p>It’s kept on this Mac only. It knows a film by its file and by its title, so when a better copy takes the place of the old one, it stays on your list. A film whose drive is away waits there too. What you’ve watched stays until you take it off.</p>
+      </section>
+      <section class="asks" id="if-something-isnt-right">
+        <header><h2>If something isn’t right</h2></header>
+        <details id="there-are-no-genres"><summary><span>There are no genres.</span></summary><p>Switch on <span class="ui">Fetch posters and details online</span>, on the page Genres or in <span class="ui">Settings › Details and Scores</span>.</p></details>
+        <details id="a-menu-is-missing"><summary><span>A menu is missing.</span></summary><p>Then all your films are the same there. A library that’s all on one drive has no Where It Is.</p></details>
+        <details id="a-film-isnt-under-the-genre-id-expect"><summary><span>A film isn’t under the genre I’d expect.</span></summary><p>Genres come from TMDB. If the film’s story is wrong too, it’s matched with another film: <a href="../match/">fix the match</a>.</p></details>
+      </section>
+      <nav class="steps" aria-label="Before and after"><a href="../../help/home/"><small>Before</small>Home and Continue Watching</a><a href="../../help/names/"><small>Next</small>How to name files</a></nav>
+    </main>
+
+    <nav class="toc" aria-label="On this page">
+      <div>
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#narrow-it-down">Narrow it down</a></li>
+          <li><a href="#put-them-in-order">Put them in order</a></li>
+          <li><a href="#browse-by-genre">Browse by genre</a></li>
+          <li><a href="#keep-one-for-later">Keep one for later</a></li>
+          <li><a href="#search">Search</a></li>
+          <li class=part><a href="#the-details">The details</a></li>
+          <li><a href="#where-a-films-quality-comes-from">Where a film’s quality comes from</a></li>
+          <li><a href="#where-genres-years-and-scores-come-from">Where genres, years and scores come from</a></li>
+          <li><a href="#what-my-list-remembers">What My List remembers</a></li>
+          <li class=part><a href="#if-something-isnt-right">If something isn’t right</a></li>
+        </ul>
+      </div>
+    </nav>
+  </div>
+
+  <footer>
+    <div class="wrap">
+      <nav aria-label="More">
+        <a href="../../">Tunnel home</a>
+        <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>Source code</a>
+        <a href="../../help/">Help</a>
+        <a href="../../whats-new/">What’s new</a>
+        <a href="https://github.com/siddharthrath1999/Tunnel/blob/main/LEGAL.md">Licences</a>
+        <!--email_off--><a href="mailto:hello@tunnellabs.online">hello@tunnellabs.online</a><!--/email_off-->
+      </nav>
+      <p>Tunnel is free and open source under the Mozilla Public License 2.0. This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
+      <p>The names and icons of Google Drive, OneDrive, Dropbox, iCloud Drive, Box and Proton Drive belong to their owners. Tunnel isn’t affiliated with, certified or endorsed by any of them; they’re here only to say what Tunnel works with.</p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,2 @@
+# The guides moved into Help (31 December 2026).
+/guides/* /help/:splat 301

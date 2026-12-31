@@ -6,7 +6,7 @@
 # Films), away (a drive that's been unplugged), titles, updates, posters, previews, opening, pause, clouds
 # (films in a pretend Google Drive), nas (connecting to a made-up one), link (Open Web Link), server (adding a
 # folder on a pretend one), unprotected (an FTP server that can't protect its connections), sources (the page with
-# every place films can come from) and look (titles that wait for a look). And for the guides (site/guides), as big as
+# every place films can come from) and look (titles that wait for a look). And for Help's pages about places (help/), as big as
 # the window really is, in build/demos/window: guide-<service> for the six cloud services, guide-folder, guide-cloud, guide-nas and guide-server;
 # and for What's New and the home page, story-posters, story-home, story-lists, story-mine, story-series, story-versions, story-artwork and story-tv;
 # scripts/make-demos.sh adds the pointer and the camera. Those work behind other windows: TUNNEL_BEHIND=1 TUNNEL_SLOT=0.

@@ -4,7 +4,7 @@
 {
   "name": "tunnel-site",
   "compatibility_date": "2026-12-18",
-  "assets": { "directory": "./site" },
+  "assets": { "directory": "./site", "not_found_handling": "404-page" },
   // The domain's own record is a stand-in (192.0.2.1, through Cloudflare); this route answers for it.
   "routes": [{ "pattern": "tunnellabs.online/*", "zone_name": "tunnellabs.online" }],
   "workers_dev": false,

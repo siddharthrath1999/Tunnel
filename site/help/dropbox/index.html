@@ -1,0 +1,191 @@
+<!doctype html>
+<!-- Made by scripts/make-help.py from help/*.md: change those, not this page. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="canonical" href="https://tunnellabs.online/help/dropbox/">
+  <script>if (location.hostname.endsWith(".github.io")) location.replace("https://tunnellabs.online/help/dropbox/" + location.search + location.hash);</script>
+  <title>Play films from Dropbox on a Mac without downloading them · Tunnel</title>
+  <meta name="description" content="Watch films from Dropbox on your Mac in full quality, without downloading them first: setting up, offline films and what to do when it stops.">
+  <meta name="theme-color" content="#0b090b">
+  <link rel="icon" href="../../assets/icon.png">
+  <meta property="og:title" content="Play films from Dropbox on a Mac without downloading them · Tunnel">
+  <meta property="og:description" content="Watch films from Dropbox on your Mac in full quality, without downloading them first: setting up, offline films and what to do when it stops.">
+  <meta property="og:image" content="https://tunnellabs.online/assets/share.jpg">
+  <meta property="og:url" content="https://tunnellabs.online/help/dropbox/">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Tunnel", "item": "https://tunnellabs.online/"}, {"@type": "ListItem", "position": 2, "name": "Help", "item": "https://tunnellabs.online/help/"}, {"@type": "ListItem", "position": 3, "name": "Dropbox", "item": "https://tunnellabs.online/help/dropbox/"}]}</script>
+  <link rel="preload" href="../../assets/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/style.css?v=15">
+  <link rel="stylesheet" href="../../assets/help.css?v=1">
+  <script src="../../assets/main.js?v=15" defer></script>
+  <script src="../../assets/help.js?v=1" defer></script>
+</head>
+<body class="help">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-apple" viewBox="0 0 24 24"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="up" d="M4 8.5h16"/><path class="down" d="M4 15.5h16"/></g></symbol>
+  </svg>
+
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="../../" aria-label="Tunnel home"><img src="../../assets/tunnel-small.svg" alt="Tunnel" width="130" height="38"></a>
+      <nav id="menu" aria-label="Main">
+        <a href="../../#places">Your films</a>
+        <a href="../../#player">The player</a>
+        <a href="../../#evening">Comforts</a>
+        <a href="../../help/">Help</a>
+        <a href="../../whats-new/">What’s new</a>
+        <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>GitHub</a>
+      </nav>
+      <a class="download small" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.11.1/Tunnel-1.11.1.dmg"><svg aria-hidden="true"><use href="#i-apple"/></svg>Download</a>
+      <button class="menu" type="button" aria-label="Menu" aria-controls="menu" aria-expanded="false"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
+    </div>
+  </header>
+
+  <div class="desk wrap">
+    <aside>
+      <form class="search" role="search">
+        <label for="find">Search Help</label>
+        <input id="find" type="search" placeholder="Search Help" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="found" data-index="../../help/search.json" data-up="../../">
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" role="listbox" aria-label="What was found" hidden></div>
+      </form>
+      <button class="every" type="button" aria-expanded="false" aria-controls="pages">All pages</button>
+      <nav id="pages" aria-label="Help">
+          <h2>Start here</h2>
+          <ul>
+            <li><a href="../../install/">Install Tunnel</a></li>
+            <li><a href="../../help/add-films/">Add your films</a></li>
+            <li><a href="../../help/first-evening/">Your first evening</a></li>
+          </ul>
+          <h2>Watching</h2>
+          <ul>
+            <li><a href="../../help/player/">The player</a></li>
+            <li><a href="../../help/keys/">Keys and gestures</a></li>
+            <li><a href="../../help/skip-intro/">Skip Intro, Credits and Up Next</a></li>
+            <li><a href="../../help/subtitles/">Subtitles</a></li>
+            <li><a href="../../help/make-subtitles/">Make and translate subtitles</a></li>
+            <li><a href="../../help/sound/">Clearer voices, quieter nights</a></li>
+            <li><a href="../../help/lip-sync/">Lip Sync</a></li>
+            <li><a href="../../help/tv/">Watch on your TV</a></li>
+          </ul>
+          <h2>Your library</h2>
+          <ul>
+            <li><a href="../../help/home/">Home and Continue Watching</a></li>
+            <li><a href="../../help/lists/">Filters, genres and My List</a></li>
+            <li><a href="../../help/names/">How to name files</a></li>
+            <li><a href="../../help/match/">A wrong or missing title</a></li>
+            <li><a href="../../help/versions/">Versions and extras</a></li>
+            <li><a href="../../help/series/">Film series</a></li>
+            <li><a href="../../help/artwork/">Posters and artwork</a></li>
+          </ul>
+          <h2>Where films live</h2>
+          <ul>
+            <li><a href="../../help/folder/"><img src="../../assets/marks/folder.svg" width="18" height="18" alt="">On your Mac</a></li>
+            <li><a href="../../help/external-drive/"><img src="../../assets/marks/drive.svg" width="18" height="18" alt="">An external drive</a></li>
+            <li><a href="../../help/google-drive/"><img src="../../assets/marks/google-drive.png" width="18" height="18" alt="">Google Drive</a></li>
+            <li><a href="../../help/dropbox/" aria-current=page><img src="../../assets/marks/dropbox.png" width="18" height="18" alt="">Dropbox</a></li>
+            <li><a href="../../help/onedrive/"><img src="../../assets/marks/onedrive.png" width="18" height="18" alt="">OneDrive</a></li>
+            <li><a href="../../help/icloud-drive/"><img src="../../assets/marks/icloud-drive.png" width="18" height="18" alt="">iCloud Drive</a></li>
+            <li><a href="../../help/box/"><img src="../../assets/marks/box.png" width="18" height="18" alt="">Box</a></li>
+            <li><a href="../../help/proton-drive/"><img src="../../assets/marks/proton-drive.svg" width="18" height="18" alt="">Proton Drive</a></li>
+            <li><a href="../../help/nas/"><img src="../../assets/marks/nas.svg" width="18" height="18" alt="">A NAS or shared folder</a></li>
+            <li><a href="../../help/server/"><img src="../../assets/marks/server.svg" width="18" height="18" alt="">Your own server</a></li>
+            <li><a href="../../help/web-link/"><img src="../../assets/marks/link.svg" width="18" height="18" alt="">A web link</a></li>
+          </ul>
+          <h2>Good to know</h2>
+          <ul>
+            <li><a href="../../help/formats/">What Tunnel plays</a></li>
+            <li><a href="../../help/hdr/">HDR, Dolby Vision and Atmos</a></li>
+            <li><a href="../../help/settings/">Every setting</a></li>
+            <li><a href="../../help/privacy/">What goes online</a></li>
+            <li><a href="../../help/updates/">Updates, and removing Tunnel</a></li>
+            <li><a href="../../help/how/">How Tunnel works</a></li>
+            <li><a href="../../help/trouble/">Something’s wrong</a></li>
+          </ul>
+      </nav>
+    </aside>
+
+    <main>
+      <img class="mark" src="../../assets/marks/dropbox.png" width="72" height="72" alt="">
+      <p class="eyebrow"><a href="../">Help</a> <i aria-hidden="true">›</i> Where films live</p>
+      <h1 class="display">Films from Dropbox</h1>
+      <p class="lede">Films in your Dropbox start in moments, and the rest comes in as you watch.</p>
+        <dl class="facts"><div><dt>You need</dt><dd>Dropbox’s Mac app, free</dd></div><div><dt>Playing</dt><dd>Starts in moments, comes in as you watch</dd></div><div><dt>Your password</dt><dd>Stays with Dropbox</dd></div></dl>
+        <figure><div class="stage" style="--shape: 1600 / 1030"><div class="shot" data-film="../../assets/guides/dropbox.mp4"><img src="../../assets/guides/dropbox-still.jpg" width="1600" height="1030" alt="Tunnel’s steps for adding Dropbox tick themselves off, one after another, until Choose a Folder waits"></div></div></figure>
+        <h2 id="connect-dropbox"><a href="#connect-dropbox">Connect Dropbox</a></h2>
+        <ol class="walk">
+          <li><h3>Get Dropbox’s own Mac app</h3><p>It’s free, from <a href="https://www.dropbox.com/install">dropbox.com/install</a>. Open what you downloaded and follow it. If you use Dropbox on this Mac already, go on to step 3.</p></li>
+          <li><h3>Open it and sign in</h3><p>Use the account that has your films. Dropbox then stands in Finder’s sidebar.</p></li>
+          <li><h3>In Tunnel, choose Dropbox</h3><p>Click <span class="ui">Add Films and Shows</span> at the foot of the sidebar, then <span class="ui">Dropbox</span>. If Dropbox isn’t on this Mac yet, the same button shows these steps, and ticks each one as you finish it.</p>
+        <figure class="picture"><img src="../../assets/guides/dropbox-1.jpg" width="1200" height="772" loading="lazy" alt="Tunnel’s page Add Films and Shows, with the pointer on Dropbox"></figure></li>
+          <li><h3>Choose the folder with your films</h3><p>Pick the folder in your Dropbox and press <span class="ui">Add</span>. macOS may ask whether Tunnel may use files managed by Dropbox. Say <span class="ui">Allow</span>: without it, Tunnel can’t see your films.</p>
+        <figure class="picture"><img src="../../assets/guides/dropbox-2.jpg" width="1200" height="772" loading="lazy" alt="Dropbox is here: both steps are ticked, and Choose a Folder waits"></figure></li>
+        </ol>
+        <h2 id="good-to-know"><a href="#good-to-know">Good to know</a></h2>
+        <ul>
+          <li><strong>Tunnel never sees your Dropbox password.</strong> You sign in to Dropbox’s own app. Tunnel only plays from the folder it keeps on your Mac, so there’s no account to link and nothing to pay.</li>
+          <li><strong>Only what you watch comes down.</strong> Tunnel never fetches a film by itself. The film stays in Dropbox until you press play.</li>
+          <li><strong>For a train or a plane.</strong> In Finder, control-click the film and choose <span class="ui">Make available offline</span>. A green tick says it’s on your Mac.</li>
+          <li><strong>Jumping ahead.</strong> A jump to a part that isn’t here yet takes a few seconds, while Dropbox brings it in.</li>
+          <li><strong>A small cloud on the poster.</strong> It tells you at a glance that a film lives in the cloud. Open the poster and it says which one.</li>
+        </ul>
+      <section class="deep" id="the-details">
+        <header><h2>The details</h2><p>What happens between Dropbox and your screen.</p></header>
+        <h3 id="how-dropbox-hands-over-a-film"><a href="#how-dropbox-hands-over-a-film">How Dropbox hands over a film</a></h3>
+        <p>Everything in your Dropbox folder is on your Mac by name, though most of it isn’t there yet. When Tunnel reads a piece of a film, macOS asks Dropbox’s app for it, and Dropbox fetches just that piece. Tunnel reads about 40 seconds ahead of what you see, so there’s something in hand when the connection dips.</p>
+        <p>A jump goes to a part that may not be here yet. Then it takes a few seconds.</p>
+        <h3 id="when-the-line-is-slower-than-the-film"><a href="#when-the-line-is-slower-than-the-film">When the line is slower than the film</a></h3>
+        <p>Tunnel never lowers a film’s quality. If it runs dry, it stops for a moment, waits until enough is there, and goes on by itself. Each time it happens, it waits for a little more.</p>
+        <p>As a rule of thumb: a 4K film of 60 GB needs about 70 megabits a second, one of 15 GB about 17, and a 1080p film of 4 GB about 5.</p>
+        <h3 id="what-stays-on-your-mac"><a href="#what-stays-on-your-mac">What stays on your Mac</a></h3>
+        <p>What was fetched is kept by Dropbox’s app, which clears it out when it needs the room. Tunnel keeps no copy. We tried it with a film of 110 MB: it played after 3 seconds, with 19 MB of it here.</p>
+        <h3 id="what-tunnel-reads-without-being-asked"><a href="#what-tunnel-reads-without-being-asked">What Tunnel reads without being asked</a></h3>
+        <p>Nothing of a film. It knows the names and sizes, and takes posters from TMDB if you switched that on. Small files beside a film, such as a poster or an <code>.nfo</code> file, are read once they’re on your Mac. <a href="../home/#how-the-silent-previews-are-made">Silent previews</a> fetch small pieces only after you’ve said yes.</p>
+      </section>
+      <section class="asks" id="if-something-isnt-right">
+        <header><h2>If something isn’t right</h2></header>
+        <details id="what-if-dropbox-isnt-running"><summary><span>What if Dropbox isn’t running?</span></summary><p>Your films stay in the library. When you play one, Tunnel says that Dropbox isn’t open and offers to open it.</p></details>
+        <details id="where-can-i-read-more-about-dropboxs-app"><summary><span>Where can I read more about Dropbox’s app?</span></summary><p>On Dropbox’s page about <a href="https://help.dropbox.com/sync/access-files-offline">keeping files on your Mac</a>.</p></details>
+        <details id="a-film-isnt-in-the-library-why"><summary><span>A film isn’t in the library. Why?</span></summary><p>Control-click the folder in the sidebar and choose <span class="ui">Look Through Again</span>. If it still isn’t there, check that it’s a kind of file <a href="../formats/">Tunnel plays</a>. Films Tunnel couldn’t name wait on a page called <span class="ui">Needs a Look</span>, and <a href="../names/">a clearer name</a> helps.</p></details>
+        <details id="its-something-else"><summary><span>It’s something else.</span></summary><p>Look at <a href="../trouble/">Something’s wrong</a>. It has more to try, and says how to reach us.</p></details>
+      </section>
+      <nav class="steps" aria-label="Before and after"><a href="../../help/google-drive/"><small>Before</small>Google Drive</a><a href="../../help/onedrive/"><small>Next</small>OneDrive</a></nav>
+    </main>
+
+    <nav class="toc" aria-label="On this page">
+      <div>
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#connect-dropbox">Connect Dropbox</a></li>
+          <li><a href="#good-to-know">Good to know</a></li>
+          <li class=part><a href="#the-details">The details</a></li>
+          <li><a href="#how-dropbox-hands-over-a-film">How Dropbox hands over a film</a></li>
+          <li><a href="#when-the-line-is-slower-than-the-film">When the line is slower than the film</a></li>
+          <li><a href="#what-stays-on-your-mac">What stays on your Mac</a></li>
+          <li><a href="#what-tunnel-reads-without-being-asked">What Tunnel reads without being asked</a></li>
+          <li class=part><a href="#if-something-isnt-right">If something isn’t right</a></li>
+        </ul>
+      </div>
+    </nav>
+  </div>
+
+  <footer>
+    <div class="wrap">
+      <nav aria-label="More">
+        <a href="../../">Tunnel home</a>
+        <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>Source code</a>
+        <a href="../../help/">Help</a>
+        <a href="../../whats-new/">What’s new</a>
+        <a href="https://github.com/siddharthrath1999/Tunnel/blob/main/LEGAL.md">Licences</a>
+        <!--email_off--><a href="mailto:hello@tunnellabs.online">hello@tunnellabs.online</a><!--/email_off-->
+      </nav>
+      <p>Tunnel is free and open source under the Mozilla Public License 2.0. This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
+      <p>The names and icons of Google Drive, OneDrive, Dropbox, iCloud Drive, Box and Proton Drive belong to their owners. Tunnel isn’t affiliated with, certified or endorsed by any of them; they’re here only to say what Tunnel works with.</p>
+    </div>
+  </footer>
+</body>
+</html>

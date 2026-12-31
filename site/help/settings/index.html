@@ -1,0 +1,231 @@
+<!doctype html>
+<!-- Made by scripts/make-help.py from help/*.md: change those, not this page. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="canonical" href="https://tunnellabs.online/help/settings/">
+  <script>if (location.hostname.endsWith(".github.io")) location.replace("https://tunnellabs.online/help/settings/" + location.search + location.hash);</script>
+  <title>All settings in Tunnel, a video player for Mac, explained · Tunnel</title>
+  <meta name="description" content="Every setting in Tunnel for Mac explained: playback, subtitles, folders, posters and previews, details and scores, updates and privacy.">
+  <meta name="theme-color" content="#0b090b">
+  <link rel="icon" href="../../assets/icon.png">
+  <meta property="og:title" content="All settings in Tunnel, a video player for Mac, explained · Tunnel">
+  <meta property="og:description" content="Every setting in Tunnel for Mac explained: playback, subtitles, folders, posters and previews, details and scores, updates and privacy.">
+  <meta property="og:image" content="https://tunnellabs.online/assets/share.jpg">
+  <meta property="og:url" content="https://tunnellabs.online/help/settings/">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Tunnel", "item": "https://tunnellabs.online/"}, {"@type": "ListItem", "position": 2, "name": "Help", "item": "https://tunnellabs.online/help/"}, {"@type": "ListItem", "position": 3, "name": "Every setting", "item": "https://tunnellabs.online/help/settings/"}]}</script>
+  <link rel="preload" href="../../assets/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/style.css?v=15">
+  <link rel="stylesheet" href="../../assets/help.css?v=1">
+  <script src="../../assets/main.js?v=15" defer></script>
+  <script src="../../assets/help.js?v=1" defer></script>
+</head>
+<body class="help">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-apple" viewBox="0 0 24 24"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="up" d="M4 8.5h16"/><path class="down" d="M4 15.5h16"/></g></symbol>
+  </svg>
+
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="../../" aria-label="Tunnel home"><img src="../../assets/tunnel-small.svg" alt="Tunnel" width="130" height="38"></a>
+      <nav id="menu" aria-label="Main">
+        <a href="../../#places">Your films</a>
+        <a href="../../#player">The player</a>
+        <a href="../../#evening">Comforts</a>
+        <a href="../../help/">Help</a>
+        <a href="../../whats-new/">What’s new</a>
+        <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>GitHub</a>
+      </nav>
+      <a class="download small" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.11.1/Tunnel-1.11.1.dmg"><svg aria-hidden="true"><use href="#i-apple"/></svg>Download</a>
+      <button class="menu" type="button" aria-label="Menu" aria-controls="menu" aria-expanded="false"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
+    </div>
+  </header>
+
+  <div class="desk wrap">
+    <aside>
+      <form class="search" role="search">
+        <label for="find">Search Help</label>
+        <input id="find" type="search" placeholder="Search Help" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="found" data-index="../../help/search.json" data-up="../../">
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" role="listbox" aria-label="What was found" hidden></div>
+      </form>
+      <button class="every" type="button" aria-expanded="false" aria-controls="pages">All pages</button>
+      <nav id="pages" aria-label="Help">
+          <h2>Start here</h2>
+          <ul>
+            <li><a href="../../install/">Install Tunnel</a></li>
+            <li><a href="../../help/add-films/">Add your films</a></li>
+            <li><a href="../../help/first-evening/">Your first evening</a></li>
+          </ul>
+          <h2>Watching</h2>
+          <ul>
+            <li><a href="../../help/player/">The player</a></li>
+            <li><a href="../../help/keys/">Keys and gestures</a></li>
+            <li><a href="../../help/skip-intro/">Skip Intro, Credits and Up Next</a></li>
+            <li><a href="../../help/subtitles/">Subtitles</a></li>
+            <li><a href="../../help/make-subtitles/">Make and translate subtitles</a></li>
+            <li><a href="../../help/sound/">Clearer voices, quieter nights</a></li>
+            <li><a href="../../help/lip-sync/">Lip Sync</a></li>
+            <li><a href="../../help/tv/">Watch on your TV</a></li>
+          </ul>
+          <h2>Your library</h2>
+          <ul>
+            <li><a href="../../help/home/">Home and Continue Watching</a></li>
+            <li><a href="../../help/lists/">Filters, genres and My List</a></li>
+            <li><a href="../../help/names/">How to name files</a></li>
+            <li><a href="../../help/match/">A wrong or missing title</a></li>
+            <li><a href="../../help/versions/">Versions and extras</a></li>
+            <li><a href="../../help/series/">Film series</a></li>
+            <li><a href="../../help/artwork/">Posters and artwork</a></li>
+          </ul>
+          <h2>Where films live</h2>
+          <ul>
+            <li><a href="../../help/folder/"><img src="../../assets/marks/folder.svg" width="18" height="18" alt="">On your Mac</a></li>
+            <li><a href="../../help/external-drive/"><img src="../../assets/marks/drive.svg" width="18" height="18" alt="">An external drive</a></li>
+            <li><a href="../../help/google-drive/"><img src="../../assets/marks/google-drive.png" width="18" height="18" alt="">Google Drive</a></li>
+            <li><a href="../../help/dropbox/"><img src="../../assets/marks/dropbox.png" width="18" height="18" alt="">Dropbox</a></li>
+            <li><a href="../../help/onedrive/"><img src="../../assets/marks/onedrive.png" width="18" height="18" alt="">OneDrive</a></li>
+            <li><a href="../../help/icloud-drive/"><img src="../../assets/marks/icloud-drive.png" width="18" height="18" alt="">iCloud Drive</a></li>
+            <li><a href="../../help/box/"><img src="../../assets/marks/box.png" width="18" height="18" alt="">Box</a></li>
+            <li><a href="../../help/proton-drive/"><img src="../../assets/marks/proton-drive.svg" width="18" height="18" alt="">Proton Drive</a></li>
+            <li><a href="../../help/nas/"><img src="../../assets/marks/nas.svg" width="18" height="18" alt="">A NAS or shared folder</a></li>
+            <li><a href="../../help/server/"><img src="../../assets/marks/server.svg" width="18" height="18" alt="">Your own server</a></li>
+            <li><a href="../../help/web-link/"><img src="../../assets/marks/link.svg" width="18" height="18" alt="">A web link</a></li>
+          </ul>
+          <h2>Good to know</h2>
+          <ul>
+            <li><a href="../../help/formats/">What Tunnel plays</a></li>
+            <li><a href="../../help/hdr/">HDR, Dolby Vision and Atmos</a></li>
+            <li><a href="../../help/settings/" aria-current=page>Every setting</a></li>
+            <li><a href="../../help/privacy/">What goes online</a></li>
+            <li><a href="../../help/updates/">Updates, and removing Tunnel</a></li>
+            <li><a href="../../help/how/">How Tunnel works</a></li>
+            <li><a href="../../help/trouble/">Something’s wrong</a></li>
+          </ul>
+      </nav>
+    </aside>
+
+    <main>
+      
+      <p class="eyebrow"><a href="../">Help</a> <i aria-hidden="true">›</i> Good to know</p>
+      <h1 class="display">Every setting</h1>
+      <p class="lede">You never need to go in here. But if you like things your way, this is all of it on one page.</p>
+        <figure class="picture"><img src="../../assets/help/settings-window.jpg" width="1400" height="1058" loading="lazy" alt="Tunnel’s Settings, with its pages at the side"></figure>
+        <p>Press <kbd>⌘ ,</kbd> or click <span class="ui">Settings</span> at the foot of the sidebar. Whatever you change counts at once, for a film that’s playing too.</p>
+        <h2 id="playback"><a href="#playback">Playback</a></h2>
+        <table>
+          <thead><tr><th scope=col>Setting</th><th scope=col>What it does</th><th scope=col>At first</th></tr></thead>
+          <tbody>
+            <tr><th scope=row data-label="Setting">Carry on where you left off</th><td data-label="What it does">Films go on where you stopped. When off, they start at the beginning; Resume still carries on</td><td data-label="At first">On</td></tr>
+            <tr><th scope=row data-label="Setting">Open films in full screen</th><td data-label="What it does">Every film fills the screen as it opens</td><td data-label="At first">Off</td></tr>
+            <tr><th scope=row data-label="Setting">Show the age rating</th><td data-label="What it does">It slides in for a moment, with a few facts</td><td data-label="At first">On</td></tr>
+            <tr><th scope=row data-label="Setting">Skip back and forward by</th><td data-label="What it does">5, 10, 15 or 30 seconds, for keys, buttons and media keys</td><td data-label="At first">10 seconds</td></tr>
+            <tr><th scope=row data-label="Setting">Skip intros and recaps automatically</th><td data-label="What it does"><a href="../skip-intro/#let-it-happen-by-itself">Jumps past them</a> without asking</td><td data-label="At first">Off</td></tr>
+            <tr><th scope=row data-label="Setting">Play the next episode automatically</th><td data-label="What it does">Counts down at the credits</td><td data-label="At first">On</td></tr>
+            <tr><th scope=row data-label="Setting">Count down for</th><td data-label="What it does">5, 10, 15 or 20 seconds</td><td data-label="At first">10 seconds</td></tr>
+            <tr><th scope=row data-label="Setting">Find missing intros with IntroDB</th><td data-label="What it does"><a href="../skip-intro/#introdb-for-the-gaps">A free list</a> for what Tunnel can’t find itself</td><td data-label="At first">Off</td></tr>
+            <tr><th scope=row data-label="Setting">Language, for sound</th><td data-label="What it does">Which one plays when a film has several</td><td data-label="At first">The film’s own</td></tr>
+            <tr><th scope=row data-label="Setting">Dialogue Boost</th><td data-label="What it does"><a href="../sound/">Brings the talk forward</a>: Off, Medium or High</td><td data-label="At first">Off</td></tr>
+            <tr><th scope=row data-label="Setting">Night Mode</th><td data-label="What it does">Evens out loud and quiet</td><td data-label="At first">Off</td></tr>
+          </tbody>
+        </table>
+        <h2 id="subtitles"><a href="#subtitles">Subtitles</a></h2>
+        <table>
+          <thead><tr><th scope=col>Setting</th><th scope=col>What it does</th><th scope=col>At first</th></tr></thead>
+          <tbody>
+            <tr><th scope=row data-label="Setting">Show subtitles</th><td data-label="What it does">Automatic, Off, or a language. <a href="../subtitles/#which-subtitles-show-at-first">What Automatic does</a></td><td data-label="At first">Automatic</td></tr>
+            <tr><th scope=row data-label="Setting">Prefer subtitles for the deaf (SDH)</th><td data-label="What it does">They also say who’s speaking and what can be heard</td><td data-label="At first">Off</td></tr>
+            <tr><th scope=row data-label="Setting">Font and Bold</th><td data-label="What it does">Any font on your Mac</td><td data-label="At first">Helvetica Neue</td></tr>
+            <tr><th scope=row data-label="Setting">Size</th><td data-label="What it does">Small, Standard, Large, Largest</td><td data-label="At first">Standard</td></tr>
+            <tr><th scope=row data-label="Setting">Colour</th><td data-label="What it does">Six to choose from, or any other</td><td data-label="At first">White</td></tr>
+            <tr><th scope=row data-label="Setting">Edge</th><td data-label="What it does">Outline, Thick, Shadow, None</td><td data-label="At first">Outline</td></tr>
+            <tr><th scope=row data-label="Setting">Box behind</th><td data-label="What it does">None, See-through, Solid</td><td data-label="At first">None</td></tr>
+            <tr><th scope=row data-label="Setting">Height</th><td data-label="What it does">From the bottom edge to the middle</td><td data-label="At first">Near the bottom</td></tr>
+            <tr><th scope=row data-label="Setting">Tunnel’s own look</th><td data-label="What it does">Puts all of the look back</td><td data-label="At first"></td></tr>
+          </tbody>
+        </table>
+        <h2 id="folders"><a href="#folders">Folders</a></h2>
+        <p>Every folder in your library, with a ⋯ for looking through it again, showing it in Finder, changing or removing it. Removing one takes it out of Tunnel. The files stay.</p>
+        <table>
+          <thead><tr><th scope=col>Setting</th><th scope=col>What it does</th><th scope=col>At first</th></tr></thead>
+          <tbody>
+            <tr><th scope=row data-label="Setting">Add new films automatically</th><td data-label="What it does">A film you copy in turns up by itself</td><td data-label="At first">On</td></tr>
+            <tr><th scope=row data-label="Setting">Look for New Films Now</th><td data-label="What it does">Looks once, right away</td><td data-label="At first"></td></tr>
+            <tr><th scope=row data-label="Setting">Films you removed</th><td data-label="What it does">Puts back what you took out of the library</td><td data-label="At first"></td></tr>
+          </tbody>
+        </table>
+        <h2 id="posters-and-previews"><a href="#posters-and-previews">Posters and Previews</a></h2>
+        <table>
+          <thead><tr><th scope=col>Setting</th><th scope=col>What it does</th><th scope=col>At first</th></tr></thead>
+          <tbody>
+            <tr><th scope=row data-label="Setting">Open a poster when the pointer rests on it</th><td data-label="What it does">Shows the story, the score and a Play button</td><td data-label="At first">On</td></tr>
+            <tr><th scope=row data-label="Setting">Mark films that aren’t on this Mac</th><td data-label="What it does">A small icon for a drive, a network or the cloud</td><td data-label="At first">On</td></tr>
+            <tr><th scope=row data-label="Setting">Play silent previews</th><td data-label="What it does"><a href="../home/#look-before-you-choose">A few moments of the film</a>, without sound</td><td data-label="At first">On</td></tr>
+            <tr><th scope=row data-label="Setting">Also for films and shows rated for adults</th><td data-label="What it does">They stay still unless you say so</td><td data-label="At first">Off</td></tr>
+            <tr><th scope=row data-label="Setting">Also for films in Google Drive and Dropbox</th><td data-label="What it does">Fetches small pieces of a film</td><td data-label="At first">Asks you once</td></tr>
+          </tbody>
+        </table>
+        <h2 id="details-and-scores"><a href="#details-and-scores">Details and Scores</a></h2>
+        <table>
+          <thead><tr><th scope=col>Setting</th><th scope=col>What it does</th><th scope=col>At first</th></tr></thead>
+          <tbody>
+            <tr><th scope=row data-label="Setting">Fetch posters and details online</th><td data-label="What it does">Stories, cast, scores and artwork. <a href="../privacy/">What’s sent</a></td><td data-label="At first">Off, until you say yes</td></tr>
+            <tr><th scope=row data-label="Setting">Need a look</th><td data-label="What it does">Titles Tunnel <a href="../match/">couldn’t place</a></td><td data-label="At first"></td></tr>
+            <tr><th scope=row data-label="Setting">IMDb, Rotten Tomatoes, Metacritic and Letterboxd</th><td data-label="What it does">More scores, with a free key from MDBList</td><td data-label="At first">Off</td></tr>
+          </tbody>
+        </table>
+        <h2 id="updates"><a href="#updates">Updates</a></h2>
+        <table>
+          <thead><tr><th scope=col>Setting</th><th scope=col>What it does</th><th scope=col>At first</th></tr></thead>
+          <tbody>
+            <tr><th scope=row data-label="Setting">Check for updates automatically</th><td data-label="What it does">About once a day</td><td data-label="At first">Asks you once</td></tr>
+            <tr><th scope=row data-label="Setting">Download new versions automatically</th><td data-label="What it does">They go in when you relaunch or quit, never during a film</td><td data-label="At first">With the same yes</td></tr>
+          </tbody>
+        </table>
+        <h2 id="privacy"><a href="#privacy">Privacy</a></h2>
+        <p>Everything that ever goes online, each with On or Off beside it, and two buttons to forget things: <span class="ui">Clear…</span> for Continue Watching, and <span class="ui">Remove…</span> for posters and details from the internet. <a href="../privacy/">More about privacy</a>.</p>
+      <section class="asks" id="if-something-isnt-right">
+        <header><h2>If something isn’t right</h2></header>
+        <details id="i-want-everything-as-it-was-at-first"><summary><span>I want everything as it was at first.</span></summary><p>There’s no single button for that. The column “At first” on this page says how each one was.</p></details>
+        <details id="wheres-the-setting-for-hardware-decoding"><summary><span>Where’s the setting for hardware decoding?</span></summary><p>There’s none, as there’s nothing to choose: Tunnel uses your Mac’s media chip wherever it can. <a href="../how/">How it works</a>.</p></details>
+      </section>
+      <nav class="steps" aria-label="Before and after"><a href="../../help/hdr/"><small>Before</small>HDR, Dolby Vision and Atmos</a><a href="../../help/privacy/"><small>Next</small>What goes online</a></nav>
+    </main>
+
+    <nav class="toc" aria-label="On this page">
+      <div>
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#playback">Playback</a></li>
+          <li><a href="#subtitles">Subtitles</a></li>
+          <li><a href="#folders">Folders</a></li>
+          <li><a href="#posters-and-previews">Posters and Previews</a></li>
+          <li><a href="#details-and-scores">Details and Scores</a></li>
+          <li><a href="#updates">Updates</a></li>
+          <li><a href="#privacy">Privacy</a></li>
+          <li class=part><a href="#if-something-isnt-right">If something isn’t right</a></li>
+        </ul>
+      </div>
+    </nav>
+  </div>
+
+  <footer>
+    <div class="wrap">
+      <nav aria-label="More">
+        <a href="../../">Tunnel home</a>
+        <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>Source code</a>
+        <a href="../../help/">Help</a>
+        <a href="../../whats-new/">What’s new</a>
+        <a href="https://github.com/siddharthrath1999/Tunnel/blob/main/LEGAL.md">Licences</a>
+        <!--email_off--><a href="mailto:hello@tunnellabs.online">hello@tunnellabs.online</a><!--/email_off-->
+      </nav>
+      <p>Tunnel is free and open source under the Mozilla Public License 2.0. This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
+      <p>The names and icons of Google Drive, OneDrive, Dropbox, iCloud Drive, Box and Proton Drive belong to their owners. Tunnel isn’t affiliated with, certified or endorsed by any of them; they’re here only to say what Tunnel works with.</p>
+    </div>
+  </footer>
+</body>
+</html>

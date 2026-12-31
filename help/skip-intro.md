@@ -2,7 +2,9 @@ name: Skip Intro, Credits and Up Next
 group: Watching
 title: Skip Intro, Credits and Up Next
 search: Skip intros and credits in your own films and shows on a Mac
+line: Past the intro, past the credits, on to the next one.
 lede: One button takes you past the opening, on to the next episode or out of the credits. It always waits in the same corner.
+also: autoplay binge recap opening credits next episode post-credits
 about: How Tunnel skips intros, recaps and credits in your own films and shows on a Mac, how Up Next works, and how it finds the right moment by itself.
 ---
 film: skip | A map unfolds as an episode begins. The pointer clicks Skip Intro at the bottom right, and the story starts
@@ -48,7 +50,7 @@ picture: settings-episodes | Settings: Skip intros and recaps automatically, Pla
 ## Help Tunnel find them
 
 - **Keep a season together,** in one folder. Tunnel finds an intro by comparing episodes, so it needs two at least.
-- **Number the episodes,** like `Harbour Lights S01E02.mkv`. More in [How to name files](../../guides/names/).
+- **Number the episodes,** like `Harbour Lights S01E02.mkv`. More in [How to name files](../names/).
 
 That’s all. There’s no account, and nothing to switch on.
 

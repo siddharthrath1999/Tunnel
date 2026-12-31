@@ -1,0 +1,181 @@
+<!doctype html>
+<!-- Made by scripts/make-help.py from help/*.md: change those, not this page. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="canonical" href="https://tunnellabs.online/help/trouble/">
+  <script>if (location.hostname.endsWith(".github.io")) location.replace("https://tunnellabs.online/help/trouble/" + location.search + location.hash);</script>
+  <title>Fix problems with Tunnel on a Mac: films that won’t open, stutter, or play without sound · Tunnel</title>
+  <meta name="description" content="Help when a film won’t open, stops, stutters or has no sound in Tunnel for Mac, when the library is empty, or when macOS won’t open Tunnel.">
+  <meta name="theme-color" content="#0b090b">
+  <link rel="icon" href="../../assets/icon.png">
+  <meta property="og:title" content="Fix problems with Tunnel on a Mac: films that won’t open, stutter, or play without sound · Tunnel">
+  <meta property="og:description" content="Help when a film won’t open, stops, stutters or has no sound in Tunnel for Mac, when the library is empty, or when macOS won’t open Tunnel.">
+  <meta property="og:image" content="https://tunnellabs.online/assets/share.jpg">
+  <meta property="og:url" content="https://tunnellabs.online/help/trouble/">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Tunnel", "item": "https://tunnellabs.online/"}, {"@type": "ListItem", "position": 2, "name": "Help", "item": "https://tunnellabs.online/help/"}, {"@type": "ListItem", "position": 3, "name": "Something’s wrong", "item": "https://tunnellabs.online/help/trouble/"}]}</script>
+  <link rel="preload" href="../../assets/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/style.css?v=15">
+  <link rel="stylesheet" href="../../assets/help.css?v=1">
+  <script src="../../assets/main.js?v=15" defer></script>
+  <script src="../../assets/help.js?v=1" defer></script>
+</head>
+<body class="help">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-apple" viewBox="0 0 24 24"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="up" d="M4 8.5h16"/><path class="down" d="M4 15.5h16"/></g></symbol>
+  </svg>
+
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="../../" aria-label="Tunnel home"><img src="../../assets/tunnel-small.svg" alt="Tunnel" width="130" height="38"></a>
+      <nav id="menu" aria-label="Main">
+        <a href="../../#places">Your films</a>
+        <a href="../../#player">The player</a>
+        <a href="../../#evening">Comforts</a>
+        <a href="../../help/">Help</a>
+        <a href="../../whats-new/">What’s new</a>
+        <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>GitHub</a>
+      </nav>
+      <a class="download small" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.11.1/Tunnel-1.11.1.dmg"><svg aria-hidden="true"><use href="#i-apple"/></svg>Download</a>
+      <button class="menu" type="button" aria-label="Menu" aria-controls="menu" aria-expanded="false"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
+    </div>
+  </header>
+
+  <div class="desk wrap">
+    <aside>
+      <form class="search" role="search">
+        <label for="find">Search Help</label>
+        <input id="find" type="search" placeholder="Search Help" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="found" data-index="../../help/search.json" data-up="../../">
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" role="listbox" aria-label="What was found" hidden></div>
+      </form>
+      <button class="every" type="button" aria-expanded="false" aria-controls="pages">All pages</button>
+      <nav id="pages" aria-label="Help">
+          <h2>Start here</h2>
+          <ul>
+            <li><a href="../../install/">Install Tunnel</a></li>
+            <li><a href="../../help/add-films/">Add your films</a></li>
+            <li><a href="../../help/first-evening/">Your first evening</a></li>
+          </ul>
+          <h2>Watching</h2>
+          <ul>
+            <li><a href="../../help/player/">The player</a></li>
+            <li><a href="../../help/keys/">Keys and gestures</a></li>
+            <li><a href="../../help/skip-intro/">Skip Intro, Credits and Up Next</a></li>
+            <li><a href="../../help/subtitles/">Subtitles</a></li>
+            <li><a href="../../help/make-subtitles/">Make and translate subtitles</a></li>
+            <li><a href="../../help/sound/">Clearer voices, quieter nights</a></li>
+            <li><a href="../../help/lip-sync/">Lip Sync</a></li>
+            <li><a href="../../help/tv/">Watch on your TV</a></li>
+          </ul>
+          <h2>Your library</h2>
+          <ul>
+            <li><a href="../../help/home/">Home and Continue Watching</a></li>
+            <li><a href="../../help/lists/">Filters, genres and My List</a></li>
+            <li><a href="../../help/names/">How to name files</a></li>
+            <li><a href="../../help/match/">A wrong or missing title</a></li>
+            <li><a href="../../help/versions/">Versions and extras</a></li>
+            <li><a href="../../help/series/">Film series</a></li>
+            <li><a href="../../help/artwork/">Posters and artwork</a></li>
+          </ul>
+          <h2>Where films live</h2>
+          <ul>
+            <li><a href="../../help/folder/"><img src="../../assets/marks/folder.svg" width="18" height="18" alt="">On your Mac</a></li>
+            <li><a href="../../help/external-drive/"><img src="../../assets/marks/drive.svg" width="18" height="18" alt="">An external drive</a></li>
+            <li><a href="../../help/google-drive/"><img src="../../assets/marks/google-drive.png" width="18" height="18" alt="">Google Drive</a></li>
+            <li><a href="../../help/dropbox/"><img src="../../assets/marks/dropbox.png" width="18" height="18" alt="">Dropbox</a></li>
+            <li><a href="../../help/onedrive/"><img src="../../assets/marks/onedrive.png" width="18" height="18" alt="">OneDrive</a></li>
+            <li><a href="../../help/icloud-drive/"><img src="../../assets/marks/icloud-drive.png" width="18" height="18" alt="">iCloud Drive</a></li>
+            <li><a href="../../help/box/"><img src="../../assets/marks/box.png" width="18" height="18" alt="">Box</a></li>
+            <li><a href="../../help/proton-drive/"><img src="../../assets/marks/proton-drive.svg" width="18" height="18" alt="">Proton Drive</a></li>
+            <li><a href="../../help/nas/"><img src="../../assets/marks/nas.svg" width="18" height="18" alt="">A NAS or shared folder</a></li>
+            <li><a href="../../help/server/"><img src="../../assets/marks/server.svg" width="18" height="18" alt="">Your own server</a></li>
+            <li><a href="../../help/web-link/"><img src="../../assets/marks/link.svg" width="18" height="18" alt="">A web link</a></li>
+          </ul>
+          <h2>Good to know</h2>
+          <ul>
+            <li><a href="../../help/formats/">What Tunnel plays</a></li>
+            <li><a href="../../help/hdr/">HDR, Dolby Vision and Atmos</a></li>
+            <li><a href="../../help/settings/">Every setting</a></li>
+            <li><a href="../../help/privacy/">What goes online</a></li>
+            <li><a href="../../help/updates/">Updates, and removing Tunnel</a></li>
+            <li><a href="../../help/how/">How Tunnel works</a></li>
+            <li><a href="../../help/trouble/" aria-current=page>Something’s wrong</a></li>
+          </ul>
+      </nav>
+    </aside>
+
+    <main>
+      
+      <p class="eyebrow"><a href="../">Help</a> <i aria-hidden="true">›</i> Good to know</p>
+      <h1 class="display">Something’s wrong</h1>
+      <p class="lede">Find what fits, and try what it says. If that doesn’t help, we’d like to hear from you.</p>
+        <h2 id="opening-tunnel"><a href="#opening-tunnel">Opening Tunnel</a></h2>
+        <details id="macos-says-it-cant-check-tunnel-or-that-its-damaged"><summary><span>macOS says it can’t check Tunnel, or that it’s damaged.</span></summary><p>Nothing is wrong with it. It’s a question macOS asks about free apps that Apple hasn’t been paid to vouch for. <a href="../../install/">The install guide</a> shows where to click.</p></details>
+        <details id="tunnel-doesnt-open-at-all"><summary><span>Tunnel doesn’t open at all.</span></summary><p>It needs a Mac with Apple silicon and macOS 26 or later. Look under <span class="ui">Apple menu › About This Mac</span>.</p></details>
+        <h2 id="opening-a-film"><a href="#opening-a-film">Opening a film</a></h2>
+        <details id="tunnel-isnt-allowed-to-read-it"><summary><span>Tunnel isn’t allowed to read it.</span></summary><p>macOS keeps drives and some folders closed until you allow it. Open <span class="ui">System Settings › Privacy &amp; Security › Files and Folders</span> and switch on for Tunnel what the film is on: Removable Volumes, Network Volumes, or your cloud service.</p></details>
+        <details id="it-doesnt-look-like-a-film-tunnel-can-read"><summary><span>It doesn’t look like a film Tunnel can read.</span></summary><p>The file may not have finished downloading, or is damaged. If it’s smaller than it should be, copy it again. <a href="../formats/">What Tunnel plays</a> lists every format.</p></details>
+        <details id="it-isnt-there-any-more"><summary><span>It isn’t there any more.</span></summary><p>The film was moved, renamed or deleted, or its drive is unplugged. If you moved the whole folder, show Tunnel the new place: <span class="ui">Settings › Folders</span>, then ⋯ and <span class="ui">Change Folder…</span>.</p></details>
+        <details id="the-drive-isnt-connected"><summary><span>The drive isn’t connected.</span></summary><p>Plug it in. If you clicked <span class="ui">Play when it’s connected</span>, the film starts by itself.</p></details>
+        <h2 id="while-it-plays"><a href="#while-it-plays">While it plays</a></h2>
+        <details id="a-film-stops-and-waits"><summary><span>A film stops and waits.</span></summary><p>It comes from the cloud, a server or a NAS, and the connection is slower than the film. Tunnel lets it catch up and goes on. For big films, put the NAS on a cable, or keep the film on your Mac: the pages for <a href="../google-drive/">Google Drive</a>, <a href="../dropbox/">Dropbox</a> and <a href="../onedrive/">OneDrive</a> say how.</p></details>
+        <details id="a-film-from-my-own-mac-isnt-smooth"><summary><span>A film from my own Mac isn’t smooth.</span></summary><p>See whether another app is very busy, in Activity Monitor. If the film is AV1 in 4K, an M1 or M2 has a lot to do. If it’s neither, <a href="#still-stuck">tell us</a>: that’s something we want to mend.</p></details>
+        <details id="theres-no-sound"><summary><span>There’s no sound.</span></summary><p>See whether Tunnel is muted (<kbd>M</kbd>), then whether the sound goes to the right speakers, in Control Center. If the film’s sound is of a kind Tunnel doesn’t play, a line says so at the start.</p></details>
+        <details id="the-voices-are-too-quiet"><summary><span>The voices are too quiet.</span></summary><p>Set <span class="ui">Dialogue Boost</span> to Medium. <a href="../sound/">How it works</a>.</p></details>
+        <details id="sound-and-picture-dont-match"><summary><span>Sound and picture don’t match.</span></summary><p>Press <kbd>[</kbd> or <kbd>]</kbd> until they do. <a href="../lip-sync/">More about Lip Sync</a>.</p></details>
+        <details id="the-subtitles-come-too-early-or-too-late"><summary><span>The subtitles come too early or too late.</span></summary><p>Choose <span class="ui">Sync to the Speech</span> behind the speech bubble. <a href="../subtitles/#bring-them-back-in-step">More about it</a>.</p></details>
+        <h2 id="the-library"><a href="#the-library">The library</a></h2>
+        <details id="a-film-has-the-wrong-poster-or-none"><summary><span>A film has the wrong poster, or none.</span></summary><p>Control-click it and choose <span class="ui">Fix the Match…</span>. <a href="../match/">All about matches</a>.</p></details>
+        <details id="a-film-is-missing"><summary><span>A film is missing.</span></summary><p><a href="../match/#when-a-film-isnt-there-at-all">Five things to look at</a>, in order.</p></details>
+        <details id="my-films-are-dimmed"><summary><span>My films are dimmed.</span></summary><p>Their drive is away, or their cloud service isn’t open. They stay in the library, and play as soon as it’s back.</p></details>
+        <details id="tunnel-says-the-library-was-damaged"><summary><span>Tunnel says the library was damaged.</span></summary><p>It has put back the copy it made on the day before. Your films were never touched. If there was no copy yet, add your folders again. Tunnel still knows where you stopped.</p></details>
+        <h2 id="on-the-tv"><a href="#on-the-tv">On the TV</a></h2>
+        <details id="the-tv-isnt-in-the-list-or-the-film-doesnt-start-there"><summary><span>The TV isn’t in the list, or the film doesn’t start there.</span></summary><p><a href="../tv/">Watch on your TV</a> has what to look at, step by step. This part is new, and we’d be glad to hear how it goes on yours.</p></details>
+        <h2 id="still-stuck"><a href="#still-stuck">Still stuck</a></h2>
+        <p><a href="https://github.com/siddharthrath1999/Tunnel/issues/new/choose">Tell us on GitHub</a>, or write to <!--email_off--><a href="mailto:hello@tunnellabs.online">hello@tunnellabs.online</a><!--/email_off-->. These help most:</p>
+        <ul>
+          <li>What you did, and what happened instead</li>
+          <li>Tunnel’s version, from <span class="ui">Tunnel › About Tunnel</span></li>
+          <li>Your Mac and its version of macOS</li>
+          <li>What kind of film it is, and where it is</li>
+        </ul>
+        <p>Please don’t send us films. A picture of the screen is often enough.</p>
+      <nav class="steps" aria-label="Before and after"><a href="../../help/how/"><small>Before</small>How Tunnel works</a></nav>
+    </main>
+
+    <nav class="toc" aria-label="On this page">
+      <div>
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#opening-tunnel">Opening Tunnel</a></li>
+          <li><a href="#opening-a-film">Opening a film</a></li>
+          <li><a href="#while-it-plays">While it plays</a></li>
+          <li><a href="#the-library">The library</a></li>
+          <li><a href="#on-the-tv">On the TV</a></li>
+          <li><a href="#still-stuck">Still stuck</a></li>
+        </ul>
+      </div>
+    </nav>
+  </div>
+
+  <footer>
+    <div class="wrap">
+      <nav aria-label="More">
+        <a href="../../">Tunnel home</a>
+        <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>Source code</a>
+        <a href="../../help/">Help</a>
+        <a href="../../whats-new/">What’s new</a>
+        <a href="https://github.com/siddharthrath1999/Tunnel/blob/main/LEGAL.md">Licences</a>
+        <!--email_off--><a href="mailto:hello@tunnellabs.online">hello@tunnellabs.online</a><!--/email_off-->
+      </nav>
+      <p>Tunnel is free and open source under the Mozilla Public License 2.0. This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
+      <p>The names and icons of Google Drive, OneDrive, Dropbox, iCloud Drive, Box and Proton Drive belong to their owners. Tunnel isn’t affiliated with, certified or endorsed by any of them; they’re here only to say what Tunnel works with.</p>
+    </div>
+  </footer>
+</body>
+</html>

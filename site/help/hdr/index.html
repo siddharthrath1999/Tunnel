@@ -1,0 +1,200 @@
+<!doctype html>
+<!-- Made by scripts/make-help.py from help/*.md: change those, not this page. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="canonical" href="https://tunnellabs.online/help/hdr/">
+  <script>if (location.hostname.endsWith(".github.io")) location.replace("https://tunnellabs.online/help/hdr/" + location.search + location.hash);</script>
+  <title>Play HDR10, Dolby Vision and Dolby Atmos files on a Mac · Tunnel</title>
+  <meta name="description" content="How Tunnel plays HDR10, HLG, Dolby Vision profiles 5, 7 and 8, and Dolby Atmos on Apple silicon Macs, on HDR screens and ordinary ones.">
+  <meta name="theme-color" content="#0b090b">
+  <link rel="icon" href="../../assets/icon.png">
+  <meta property="og:title" content="Play HDR10, Dolby Vision and Dolby Atmos files on a Mac · Tunnel">
+  <meta property="og:description" content="How Tunnel plays HDR10, HLG, Dolby Vision profiles 5, 7 and 8, and Dolby Atmos on Apple silicon Macs, on HDR screens and ordinary ones.">
+  <meta property="og:image" content="https://tunnellabs.online/assets/share.jpg">
+  <meta property="og:url" content="https://tunnellabs.online/help/hdr/">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Tunnel", "item": "https://tunnellabs.online/"}, {"@type": "ListItem", "position": 2, "name": "Help", "item": "https://tunnellabs.online/help/"}, {"@type": "ListItem", "position": 3, "name": "HDR, Dolby Vision and Atmos", "item": "https://tunnellabs.online/help/hdr/"}]}</script>
+  <link rel="preload" href="../../assets/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/style.css?v=15">
+  <link rel="stylesheet" href="../../assets/help.css?v=1">
+  <script src="../../assets/main.js?v=15" defer></script>
+  <script src="../../assets/help.js?v=1" defer></script>
+</head>
+<body class="help">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-apple" viewBox="0 0 24 24"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="up" d="M4 8.5h16"/><path class="down" d="M4 15.5h16"/></g></symbol>
+  </svg>
+
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="../../" aria-label="Tunnel home"><img src="../../assets/tunnel-small.svg" alt="Tunnel" width="130" height="38"></a>
+      <nav id="menu" aria-label="Main">
+        <a href="../../#places">Your films</a>
+        <a href="../../#player">The player</a>
+        <a href="../../#evening">Comforts</a>
+        <a href="../../help/">Help</a>
+        <a href="../../whats-new/">What’s new</a>
+        <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>GitHub</a>
+      </nav>
+      <a class="download small" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.11.1/Tunnel-1.11.1.dmg"><svg aria-hidden="true"><use href="#i-apple"/></svg>Download</a>
+      <button class="menu" type="button" aria-label="Menu" aria-controls="menu" aria-expanded="false"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
+    </div>
+  </header>
+
+  <div class="desk wrap">
+    <aside>
+      <form class="search" role="search">
+        <label for="find">Search Help</label>
+        <input id="find" type="search" placeholder="Search Help" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="found" data-index="../../help/search.json" data-up="../../">
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" role="listbox" aria-label="What was found" hidden></div>
+      </form>
+      <button class="every" type="button" aria-expanded="false" aria-controls="pages">All pages</button>
+      <nav id="pages" aria-label="Help">
+          <h2>Start here</h2>
+          <ul>
+            <li><a href="../../install/">Install Tunnel</a></li>
+            <li><a href="../../help/add-films/">Add your films</a></li>
+            <li><a href="../../help/first-evening/">Your first evening</a></li>
+          </ul>
+          <h2>Watching</h2>
+          <ul>
+            <li><a href="../../help/player/">The player</a></li>
+            <li><a href="../../help/keys/">Keys and gestures</a></li>
+            <li><a href="../../help/skip-intro/">Skip Intro, Credits and Up Next</a></li>
+            <li><a href="../../help/subtitles/">Subtitles</a></li>
+            <li><a href="../../help/make-subtitles/">Make and translate subtitles</a></li>
+            <li><a href="../../help/sound/">Clearer voices, quieter nights</a></li>
+            <li><a href="../../help/lip-sync/">Lip Sync</a></li>
+            <li><a href="../../help/tv/">Watch on your TV</a></li>
+          </ul>
+          <h2>Your library</h2>
+          <ul>
+            <li><a href="../../help/home/">Home and Continue Watching</a></li>
+            <li><a href="../../help/lists/">Filters, genres and My List</a></li>
+            <li><a href="../../help/names/">How to name files</a></li>
+            <li><a href="../../help/match/">A wrong or missing title</a></li>
+            <li><a href="../../help/versions/">Versions and extras</a></li>
+            <li><a href="../../help/series/">Film series</a></li>
+            <li><a href="../../help/artwork/">Posters and artwork</a></li>
+          </ul>
+          <h2>Where films live</h2>
+          <ul>
+            <li><a href="../../help/folder/"><img src="../../assets/marks/folder.svg" width="18" height="18" alt="">On your Mac</a></li>
+            <li><a href="../../help/external-drive/"><img src="../../assets/marks/drive.svg" width="18" height="18" alt="">An external drive</a></li>
+            <li><a href="../../help/google-drive/"><img src="../../assets/marks/google-drive.png" width="18" height="18" alt="">Google Drive</a></li>
+            <li><a href="../../help/dropbox/"><img src="../../assets/marks/dropbox.png" width="18" height="18" alt="">Dropbox</a></li>
+            <li><a href="../../help/onedrive/"><img src="../../assets/marks/onedrive.png" width="18" height="18" alt="">OneDrive</a></li>
+            <li><a href="../../help/icloud-drive/"><img src="../../assets/marks/icloud-drive.png" width="18" height="18" alt="">iCloud Drive</a></li>
+            <li><a href="../../help/box/"><img src="../../assets/marks/box.png" width="18" height="18" alt="">Box</a></li>
+            <li><a href="../../help/proton-drive/"><img src="../../assets/marks/proton-drive.svg" width="18" height="18" alt="">Proton Drive</a></li>
+            <li><a href="../../help/nas/"><img src="../../assets/marks/nas.svg" width="18" height="18" alt="">A NAS or shared folder</a></li>
+            <li><a href="../../help/server/"><img src="../../assets/marks/server.svg" width="18" height="18" alt="">Your own server</a></li>
+            <li><a href="../../help/web-link/"><img src="../../assets/marks/link.svg" width="18" height="18" alt="">A web link</a></li>
+          </ul>
+          <h2>Good to know</h2>
+          <ul>
+            <li><a href="../../help/formats/">What Tunnel plays</a></li>
+            <li><a href="../../help/hdr/" aria-current=page>HDR, Dolby Vision and Atmos</a></li>
+            <li><a href="../../help/settings/">Every setting</a></li>
+            <li><a href="../../help/privacy/">What goes online</a></li>
+            <li><a href="../../help/updates/">Updates, and removing Tunnel</a></li>
+            <li><a href="../../help/how/">How Tunnel works</a></li>
+            <li><a href="../../help/trouble/">Something’s wrong</a></li>
+          </ul>
+      </nav>
+    </aside>
+
+    <main>
+      
+      <p class="eyebrow"><a href="../">Help</a> <i aria-hidden="true">›</i> Good to know</p>
+      <h1 class="display">HDR, Dolby Vision and Dolby Atmos</h1>
+      <p class="lede">Your best copies, shown and heard as well as your Mac can. You don’t have to set anything.</p>
+        <h2 id="on-an-hdr-screen"><a href="#on-an-hdr-screen">On an HDR screen</a></h2>
+        <p>A MacBook Pro’s screen, a Pro Display XDR or another HDR screen shows more light and more colour. HDR10, HLG and Dolby Vision films use all of it, without a switch to look for.</p>
+        <p>If macOS has a switch for it, it’s in <span class="ui">System Settings › Displays › High Dynamic Range</span>.</p>
+        <h2 id="on-any-other-screen"><a href="#on-any-other-screen">On any other screen</a></h2>
+        <p>HDR films play there too. macOS brings their light and colour into what the screen can show, so they don’t look grey and washed out, as they do in some players.</p>
+        <h2 id="is-my-film-in-hdr"><a href="#is-my-film-in-hdr">Is my film in HDR?</a></h2>
+        <p>Its page says so, under <span class="ui">Quality</span>: “4K · Dolby Vision”, for instance. To see all of them, choose <span class="ui">Quality</span> on the page Films.</p>
+        <h2 id="dolby-atmos"><a href="#dolby-atmos">Dolby Atmos</a></h2>
+        <p>Films with Dolby Digital Plus and Atmos play with Atmos, on speakers and headphones for which macOS offers it. For other surround sound, macOS offers Spatial Audio with AirPods, as in other apps.</p>
+        <p class="aside"><a href="../sound/">Dialogue Boost and Night Mode</a> turn Atmos into ordinary surround while they’re on.</p>
+      <section class="deep" id="the-details">
+        <header><h2>The details</h2><p>Profiles, layers, and what we haven’t been able to try.</p></header>
+        <h3 id="which-kinds-of-hdr"><a href="#which-kinds-of-hdr">Which kinds of HDR</a></h3>
+        <table>
+          <thead><tr><th scope=col>Kind</th><th scope=col>How it plays</th></tr></thead>
+          <tbody>
+            <tr><th scope=row data-label="Kind">HDR10</th><td data-label="How it plays">As HDR10</td></tr>
+            <tr><th scope=row data-label="Kind">HLG</th><td data-label="How it plays">As HLG</td></tr>
+            <tr><th scope=row data-label="Kind">Dolby Vision 5 (streaming services)</th><td data-label="How it plays">As Dolby Vision</td></tr>
+            <tr><th scope=row data-label="Kind">Dolby Vision 8.1 and 8.4</th><td data-label="How it plays">As Dolby Vision</td></tr>
+            <tr><th scope=row data-label="Kind">Dolby Vision 7 (Blu-ray), in one track</th><td data-label="How it plays">As Dolby Vision, turned into 8.1 while it plays</td></tr>
+            <tr><th scope=row data-label="Kind">Dolby Vision 7, in two tracks</th><td data-label="How it plays">As HDR10 for now</td></tr>
+          </tbody>
+        </table>
+        <p>Dolby Vision 7 comes in two layers. Apple’s part of macOS can’t read it, so Tunnel turns it into 8.1 as it plays: the main picture and Dolby’s notes for every scene stay, the thin second layer goes. Your file isn’t changed.</p>
+        <h3 id="what-tunnel-does-and-what-macos-does"><a href="#what-tunnel-does-and-what-macos-does">What Tunnel does, and what macOS does</a></h3>
+        <p>Tunnel reads the film, and finds out what’s in it: colours, brightness and Dolby’s notes. It hands them to Apple’s own video system, which is made for Dolby Vision and knows your screen. It’s the only public way to real Dolby Vision on a Mac.</p>
+        <p>Subtitles lie in a layer of their own above the film, in ordinary white. So they don’t glare on an HDR screen.</p>
+        <h3 id="dolby-atmos-exactly"><a href="#dolby-atmos-exactly">Dolby Atmos, exactly</a></h3>
+        <table>
+          <thead><tr><th scope=col>Where Atmos comes from</th><th scope=col>What you hear</th></tr></thead>
+          <tbody>
+            <tr><th scope=row data-label="Where Atmos comes from">Dolby Digital Plus (streaming services)</th><td data-label="What you hear">Atmos, rendered by Apple</td></tr>
+            <tr><th scope=row data-label="Where Atmos comes from">Dolby TrueHD (Blu-ray)</th><td data-label="What you hear">Its full 7.1 sound without loss, but without the extra height</td></tr>
+          </tbody>
+        </table>
+        <p>In TrueHD, only Dolby’s own decoder can render what comes from above. It isn’t open to free apps like Tunnel.</p>
+        <h3 id="what-we-havent-tried"><a href="#what-we-havent-tried">What we haven’t tried</a></h3>
+        <p>We’ve compared colours picture by picture, and by eye on a screen without HDR. We haven’t had an XDR screen, AirPods or a real set of Atmos speakers in front of us. If something looks or sounds wrong on yours, <a href="https://github.com/siddharthrath1999/Tunnel/issues/new/choose">please tell us</a>.</p>
+      </section>
+      <section class="asks" id="if-something-isnt-right">
+        <header><h2>If something isn’t right</h2></header>
+        <details id="a-dolby-vision-film-says-only-hdr10"><summary><span>A Dolby Vision film says only HDR10.</span></summary><p>Most likely it keeps Dolby’s notes in a second track. That’s <a href="https://github.com/siddharthrath1999/Tunnel/issues/5">a known gap</a>, and rare in MKV files.</p></details>
+        <details id="the-film-is-too-dark"><summary><span>The film is too dark.</span></summary><p>HDR films are made for dark rooms. On a MacBook, turn the brightness up, or draw the curtains. On an outside screen, see whether <span class="ui">High Dynamic Range</span> is on in <span class="ui">System Settings › Displays</span>.</p></details>
+        <details id="there-are-no-preview-pictures-on-the-timeline"><summary><span>There are no preview pictures on the timeline.</span></summary><p>In Dolby Vision 5 there’s no ordinary picture underneath to show, so you see the time alone.</p></details>
+      </section>
+      <nav class="steps" aria-label="Before and after"><a href="../../help/formats/"><small>Before</small>What Tunnel plays</a><a href="../../help/settings/"><small>Next</small>Every setting</a></nav>
+    </main>
+
+    <nav class="toc" aria-label="On this page">
+      <div>
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#on-an-hdr-screen">On an HDR screen</a></li>
+          <li><a href="#on-any-other-screen">On any other screen</a></li>
+          <li><a href="#is-my-film-in-hdr">Is my film in HDR?</a></li>
+          <li><a href="#dolby-atmos">Dolby Atmos</a></li>
+          <li class=part><a href="#the-details">The details</a></li>
+          <li><a href="#which-kinds-of-hdr">Which kinds of HDR</a></li>
+          <li><a href="#what-tunnel-does-and-what-macos-does">What Tunnel does, and what macOS does</a></li>
+          <li><a href="#dolby-atmos-exactly">Dolby Atmos, exactly</a></li>
+          <li><a href="#what-we-havent-tried">What we haven’t tried</a></li>
+          <li class=part><a href="#if-something-isnt-right">If something isn’t right</a></li>
+        </ul>
+      </div>
+    </nav>
+  </div>
+
+  <footer>
+    <div class="wrap">
+      <nav aria-label="More">
+        <a href="../../">Tunnel home</a>
+        <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>Source code</a>
+        <a href="../../help/">Help</a>
+        <a href="../../whats-new/">What’s new</a>
+        <a href="https://github.com/siddharthrath1999/Tunnel/blob/main/LEGAL.md">Licences</a>
+        <!--email_off--><a href="mailto:hello@tunnellabs.online">hello@tunnellabs.online</a><!--/email_off-->
+      </nav>
+      <p>Tunnel is free and open source under the Mozilla Public License 2.0. This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
+      <p>The names and icons of Google Drive, OneDrive, Dropbox, iCloud Drive, Box and Proton Drive belong to their owners. Tunnel isn’t affiliated with, certified or endorsed by any of them; they’re here only to say what Tunnel works with.</p>
+    </div>
+  </footer>
+</body>
+</html>

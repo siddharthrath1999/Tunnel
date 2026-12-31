@@ -1,0 +1,215 @@
+<!doctype html>
+<!-- Made by scripts/make-help.py from help/*.md: change those, not this page. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="canonical" href="https://tunnellabs.online/help/privacy/">
+  <script>if (location.hostname.endsWith(".github.io")) location.replace("https://tunnellabs.online/help/privacy/" + location.search + location.hash);</script>
+  <title>Privacy in Tunnel: a video player for Mac without account, ads or tracking · Tunnel</title>
+  <meta name="description" content="Exactly what Tunnel for Mac sends over the internet, to whom and when: no account, no tracking, and a switch for everything.">
+  <meta name="theme-color" content="#0b090b">
+  <link rel="icon" href="../../assets/icon.png">
+  <meta property="og:title" content="Privacy in Tunnel: a video player for Mac without account, ads or tracking · Tunnel">
+  <meta property="og:description" content="Exactly what Tunnel for Mac sends over the internet, to whom and when: no account, no tracking, and a switch for everything.">
+  <meta property="og:image" content="https://tunnellabs.online/assets/share.jpg">
+  <meta property="og:url" content="https://tunnellabs.online/help/privacy/">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Tunnel", "item": "https://tunnellabs.online/"}, {"@type": "ListItem", "position": 2, "name": "Help", "item": "https://tunnellabs.online/help/"}, {"@type": "ListItem", "position": 3, "name": "What goes online", "item": "https://tunnellabs.online/help/privacy/"}]}</script>
+  <link rel="preload" href="../../assets/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/style.css?v=15">
+  <link rel="stylesheet" href="../../assets/help.css?v=1">
+  <script src="../../assets/main.js?v=15" defer></script>
+  <script src="../../assets/help.js?v=1" defer></script>
+</head>
+<body class="help">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-apple" viewBox="0 0 24 24"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="up" d="M4 8.5h16"/><path class="down" d="M4 15.5h16"/></g></symbol>
+  </svg>
+
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="../../" aria-label="Tunnel home"><img src="../../assets/tunnel-small.svg" alt="Tunnel" width="130" height="38"></a>
+      <nav id="menu" aria-label="Main">
+        <a href="../../#places">Your films</a>
+        <a href="../../#player">The player</a>
+        <a href="../../#evening">Comforts</a>
+        <a href="../../help/">Help</a>
+        <a href="../../whats-new/">What’s new</a>
+        <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>GitHub</a>
+      </nav>
+      <a class="download small" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.11.1/Tunnel-1.11.1.dmg"><svg aria-hidden="true"><use href="#i-apple"/></svg>Download</a>
+      <button class="menu" type="button" aria-label="Menu" aria-controls="menu" aria-expanded="false"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
+    </div>
+  </header>
+
+  <div class="desk wrap">
+    <aside>
+      <form class="search" role="search">
+        <label for="find">Search Help</label>
+        <input id="find" type="search" placeholder="Search Help" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="found" data-index="../../help/search.json" data-up="../../">
+        <kbd aria-hidden="true">/</kbd>
+        <div id="found" role="listbox" aria-label="What was found" hidden></div>
+      </form>
+      <button class="every" type="button" aria-expanded="false" aria-controls="pages">All pages</button>
+      <nav id="pages" aria-label="Help">
+          <h2>Start here</h2>
+          <ul>
+            <li><a href="../../install/">Install Tunnel</a></li>
+            <li><a href="../../help/add-films/">Add your films</a></li>
+            <li><a href="../../help/first-evening/">Your first evening</a></li>
+          </ul>
+          <h2>Watching</h2>
+          <ul>
+            <li><a href="../../help/player/">The player</a></li>
+            <li><a href="../../help/keys/">Keys and gestures</a></li>
+            <li><a href="../../help/skip-intro/">Skip Intro, Credits and Up Next</a></li>
+            <li><a href="../../help/subtitles/">Subtitles</a></li>
+            <li><a href="../../help/make-subtitles/">Make and translate subtitles</a></li>
+            <li><a href="../../help/sound/">Clearer voices, quieter nights</a></li>
+            <li><a href="../../help/lip-sync/">Lip Sync</a></li>
+            <li><a href="../../help/tv/">Watch on your TV</a></li>
+          </ul>
+          <h2>Your library</h2>
+          <ul>
+            <li><a href="../../help/home/">Home and Continue Watching</a></li>
+            <li><a href="../../help/lists/">Filters, genres and My List</a></li>
+            <li><a href="../../help/names/">How to name files</a></li>
+            <li><a href="../../help/match/">A wrong or missing title</a></li>
+            <li><a href="../../help/versions/">Versions and extras</a></li>
+            <li><a href="../../help/series/">Film series</a></li>
+            <li><a href="../../help/artwork/">Posters and artwork</a></li>
+          </ul>
+          <h2>Where films live</h2>
+          <ul>
+            <li><a href="../../help/folder/"><img src="../../assets/marks/folder.svg" width="18" height="18" alt="">On your Mac</a></li>
+            <li><a href="../../help/external-drive/"><img src="../../assets/marks/drive.svg" width="18" height="18" alt="">An external drive</a></li>
+            <li><a href="../../help/google-drive/"><img src="../../assets/marks/google-drive.png" width="18" height="18" alt="">Google Drive</a></li>
+            <li><a href="../../help/dropbox/"><img src="../../assets/marks/dropbox.png" width="18" height="18" alt="">Dropbox</a></li>
+            <li><a href="../../help/onedrive/"><img src="../../assets/marks/onedrive.png" width="18" height="18" alt="">OneDrive</a></li>
+            <li><a href="../../help/icloud-drive/"><img src="../../assets/marks/icloud-drive.png" width="18" height="18" alt="">iCloud Drive</a></li>
+            <li><a href="../../help/box/"><img src="../../assets/marks/box.png" width="18" height="18" alt="">Box</a></li>
+            <li><a href="../../help/proton-drive/"><img src="../../assets/marks/proton-drive.svg" width="18" height="18" alt="">Proton Drive</a></li>
+            <li><a href="../../help/nas/"><img src="../../assets/marks/nas.svg" width="18" height="18" alt="">A NAS or shared folder</a></li>
+            <li><a href="../../help/server/"><img src="../../assets/marks/server.svg" width="18" height="18" alt="">Your own server</a></li>
+            <li><a href="../../help/web-link/"><img src="../../assets/marks/link.svg" width="18" height="18" alt="">A web link</a></li>
+          </ul>
+          <h2>Good to know</h2>
+          <ul>
+            <li><a href="../../help/formats/">What Tunnel plays</a></li>
+            <li><a href="../../help/hdr/">HDR, Dolby Vision and Atmos</a></li>
+            <li><a href="../../help/settings/">Every setting</a></li>
+            <li><a href="../../help/privacy/" aria-current=page>What goes online</a></li>
+            <li><a href="../../help/updates/">Updates, and removing Tunnel</a></li>
+            <li><a href="../../help/how/">How Tunnel works</a></li>
+            <li><a href="../../help/trouble/">Something’s wrong</a></li>
+          </ul>
+      </nav>
+    </aside>
+
+    <main>
+      
+      <p class="eyebrow"><a href="../">Help</a> <i aria-hidden="true">›</i> Good to know</p>
+      <h1 class="display">What goes online</h1>
+      <p class="lede">Tunnel works without the internet, and nobody counts what you watch. Here’s everything it ever sends, and to whom.</p>
+        <h2 id="in-one-breath"><a href="#in-one-breath">In one breath</a></h2>
+        <p>There’s no account. There are no ads. Tunnel tells nobody what you own, what you watch or how you use it, not even us.</p>
+        <p>It goes online only for what you switch on or ask for. In <span class="ui">Settings › Privacy</span> you see each of these with On or Off beside it.</p>
+        <h2 id="what-you-can-switch-on"><a href="#what-you-can-switch-on">What you can switch on</a></h2>
+        <table>
+          <thead><tr><th scope=col>For</th><th scope=col>What’s sent</th><th scope=col>To</th><th scope=col>At first</th></tr></thead>
+          <tbody>
+            <tr><th scope=row data-label="For">Posters and details</th><td data-label="What’s sent">A title, its year, and your language</td><td data-label="To">TMDB. For what it doesn’t know, TVmaze and AniList</td><td data-label="At first">Off</td></tr>
+            <tr><th scope=row data-label="For">More scores</th><td data-label="What’s sent">Your own key, and TMDB’s numbers for your titles</td><td data-label="To">MDBList</td><td data-label="At first">Off</td></tr>
+            <tr><th scope=row data-label="For">Missing intros</th><td data-label="What’s sent">Nothing about you: the whole list is fetched</td><td data-label="To">IntroDB</td><td data-label="At first">Off</td></tr>
+            <tr><th scope=row data-label="For">Updates</th><td data-label="What’s sent">Nothing about you: a list of versions is read</td><td data-label="To">Tunnel’s page on GitHub</td><td data-label="At first">Off, asks once</td></tr>
+            <tr><th scope=row data-label="For">Previews of films in the cloud</th><td data-label="What’s sent">Small pieces of your own films are fetched</td><td data-label="To">Your own cloud service</td><td data-label="At first">Off, asks once</td></tr>
+          </tbody>
+        </table>
+        <p>Never sent: a file’s name, a folder’s name, what you’ve watched, or when.</p>
+        <h2 id="what-only-happens-when-you-ask"><a href="#what-only-happens-when-you-ask">What only happens when you ask</a></h2>
+        <ul>
+          <li><strong>You open a web link or a server.</strong> Tunnel talks to that address, and to no other.</li>
+          <li><strong>You play a film from a cloud folder.</strong> The service’s own app brings it in. Tunnel never sees your password.</li>
+          <li><strong>You make subtitles in a new language.</strong> macOS may fetch that language from Apple, once. The film stays on your Mac.</li>
+          <li><strong>You send a film to your TV.</strong> It goes straight there, over your own network, and only that TV gets the address.</li>
+        </ul>
+        <h2 id="whats-kept-on-your-mac"><a href="#whats-kept-on-your-mac">What’s kept on your Mac</a></h2>
+        <p>Your library, where you stopped, what you’ve seen, My List and your settings. All of it is in folders of your own on your Mac, and you can <a href="../updates/#remove-tunnel">remove it</a>.</p>
+      <section class="deep" id="the-details">
+        <header><h2>The details</h2><p>Addresses, passwords, and what every website sees.</p></header>
+        <h3 id="the-addresses"><a href="#the-addresses">The addresses</a></h3>
+        <p>If you use a firewall that asks, these are the ones Tunnel may talk to:</p>
+        <table>
+          <thead><tr><th scope=col>Address</th><th scope=col>For</th></tr></thead>
+          <tbody>
+            <tr><th scope=row data-label="Address"><code>api.themoviedb.org</code> <code>image.tmdb.org</code></th><td data-label="For">Posters and details</td></tr>
+            <tr><th scope=row data-label="Address"><code>api.tvmaze.com</code> <code>static.tvmaze.com</code></th><td data-label="For">Shows TMDB doesn’t know</td></tr>
+            <tr><th scope=row data-label="Address"><code>graphql.anilist.co</code> <code>s4.anilist.co</code></th><td data-label="For">Anime TMDB doesn’t know</td></tr>
+            <tr><th scope=row data-label="Address"><code>api.mdblist.com</code></th><td data-label="For">More scores</td></tr>
+            <tr><th scope=row data-label="Address"><code>data.introdb.app</code></th><td data-label="For">The list of intros</td></tr>
+            <tr><th scope=row data-label="Address"><code>siddharthrath1999.github.io</code> <code>github.com</code></th><td data-label="For">The list of versions, and new versions</td></tr>
+          </tbody>
+        </table>
+        <p>As with any website you visit, the other side sees your internet address. Tunnel can’t change that, and adds nothing to it.</p>
+        <h3 id="how-long-things-are-kept"><a href="#how-long-things-are-kept">How long things are kept</a></h3>
+        <p>Nothing from TMDB is kept longer than six months: that’s in its rules, and Tunnel fetches it anew then. Switch off posters and details, and the button <span class="ui">Remove…</span> takes away all that came from the internet. Your own posters and NFO files stay.</p>
+        <h3 id="passwords-and-keys"><a href="#passwords-and-keys">Passwords and keys</a></h3>
+        <ul>
+          <li><strong>Passwords for servers</strong> are kept in your Mac’s keychain, if you let Tunnel remember them.</li>
+          <li><strong>A NAS</strong> is connected by macOS itself, in its own window. Tunnel never sees that password.</li>
+          <li><strong>Your MDBList key</strong> is in a file only your user account can read.</li>
+          <li><strong>Links</strong> are forgotten when the film closes.</li>
+        </ul>
+        <h3 id="protected-on-the-way"><a href="#protected-on-the-way">Protected on the way</a></h3>
+        <p>Everything in the table above goes over protected connections. From the web, Tunnel only plays <code>https</code> links, and plain <code>http</code> ones from your own network at home. If an FTP server can’t protect its connection, Tunnel says so and waits for your yes.</p>
+        <h3 id="you-dont-have-to-believe-us"><a href="#you-dont-have-to-believe-us">You don’t have to believe us</a></h3>
+        <p>All of Tunnel’s code <a href="https://github.com/siddharthrath1999/Tunnel">is public</a>. Anyone can read what it sends, or watch it with a tool like Little Snitch.</p>
+      </section>
+      <section class="asks" id="if-something-isnt-right">
+        <header><h2>If something isn’t right</h2></header>
+        <details id="macos-asks-whether-tunnel-may-find-devices-on-my-network"><summary><span>macOS asks whether Tunnel may find devices on my network.</span></summary><p>That’s for finding your NAS or your TV, when you open their windows. If you use neither, say no, and nothing else is missing.</p></details>
+        <details id="macos-asks-whether-tunnel-may-accept-incoming-connections"><summary><span>macOS asks whether Tunnel may accept incoming connections.</span></summary><p>That’s for watching on a TV, which fetches the film from your Mac. It only comes when you use it.</p></details>
+        <details id="does-this-website-count-me"><summary><span>Does this website count me?</span></summary><p>It has no cookies and no tracking scripts.</p></details>
+      </section>
+      <nav class="steps" aria-label="Before and after"><a href="../../help/settings/"><small>Before</small>Every setting</a><a href="../../help/updates/"><small>Next</small>Updates, and removing Tunnel</a></nav>
+    </main>
+
+    <nav class="toc" aria-label="On this page">
+      <div>
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#in-one-breath">In one breath</a></li>
+          <li><a href="#what-you-can-switch-on">What you can switch on</a></li>
+          <li><a href="#what-only-happens-when-you-ask">What only happens when you ask</a></li>
+          <li><a href="#whats-kept-on-your-mac">What’s kept on your Mac</a></li>
+          <li class=part><a href="#the-details">The details</a></li>
+          <li><a href="#the-addresses">The addresses</a></li>
+          <li><a href="#how-long-things-are-kept">How long things are kept</a></li>
+          <li><a href="#passwords-and-keys">Passwords and keys</a></li>
+          <li><a href="#protected-on-the-way">Protected on the way</a></li>
+          <li><a href="#you-dont-have-to-believe-us">You don’t have to believe us</a></li>
+          <li class=part><a href="#if-something-isnt-right">If something isn’t right</a></li>
+        </ul>
+      </div>
+    </nav>
+  </div>
+
+  <footer>
+    <div class="wrap">
+      <nav aria-label="More">
+        <a href="../../">Tunnel home</a>
+        <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>Source code</a>
+        <a href="../../help/">Help</a>
+        <a href="../../whats-new/">What’s new</a>
+        <a href="https://github.com/siddharthrath1999/Tunnel/blob/main/LEGAL.md">Licences</a>
+        <!--email_off--><a href="mailto:hello@tunnellabs.online">hello@tunnellabs.online</a><!--/email_off-->
+      </nav>
+      <p>Tunnel is free and open source under the Mozilla Public License 2.0. This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
+      <p>The names and icons of Google Drive, OneDrive, Dropbox, iCloud Drive, Box and Proton Drive belong to their owners. Tunnel isn’t affiliated with, certified or endorsed by any of them; they’re here only to say what Tunnel works with.</p>
+    </div>
+  </footer>
+</body>
+</html>

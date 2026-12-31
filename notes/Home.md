@@ -127,7 +127,9 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] 1.11 out, with all of that (31 Dec, D130)
   - [ ] AirPlay on a real TV
   - [x] One thorough check of everything, with the fixes, out as 1.11.1 (31 Dec, D131)
-  - [ ] The website: a Help section for everything Tunnel does, and a shorter home page
+  - [x] The website's Help: a page for everything Tunnel does, with a search (31 Dec, D132)
+  - [ ] The home page: fewer words, and the newest features
+  - [ ] Honest comparisons with VLC, IINA and Infuse, and being found by search engines and AI assistants
 
 ## The notes
 

@@ -2,6 +2,18 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D132 · The website's Help
+31 Dec 2026 · Website (the owner's choices: one Help section with two depths, and a finished page to look at first).
+
+- **Everything Tunnel does has a page:** 35 of them, in five groups (Start here, Watching, Your library, Where films live, Good to know), with a search that also knows the words people use elsewhere, such as "captions" or "uninstall".
+- **Two depths on every page.** Plain and guided first, with pictures. Then "The details", for those who want to know how it works. Then what to do if something isn't right.
+- **What we haven't tried is said there,** such as a real TV or a real NAS.
+- **The guides moved in.** Their old addresses lead to the new pages. An address that isn't there gets a page of its own, with the search.
+- **The words are files in `help/`,** and a script makes the pages and checks every link on the website. When the app changes, its page changes in the same piece of work.
+- **A list of all pages for search engines** (`sitemap.xml`). Nothing on the website counts or follows visitors, as before.
+
+**Next:** a shorter home page with the newest features, and honest comparisons with VLC, IINA and Infuse.
+
 ### D131 · The full check: a library that comes back
 31 Dec 2026 · App, out as 1.11.1 the same day with the owner's OK (the check was asked for in D118). All of it is in [Check after 1.11](Check%20after%201.11.md).
 

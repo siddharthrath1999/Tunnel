@@ -74,6 +74,10 @@ Every folder in your library, with a ⋯ for looking through it again, showing i
 
 Everything that ever goes online, each with On or Off beside it, and two buttons to forget things: [[Clear…]] for Continue Watching, and [[Remove…]] for posters and details from the internet. [More about privacy](../privacy/).
 
+## About
+
+Which version you have, and the way to these Help pages, the website, and the place to report a problem. The [[Help]] menu has them as well.
+
 = If something isn’t right
 
 ? I want everything as it was at first.

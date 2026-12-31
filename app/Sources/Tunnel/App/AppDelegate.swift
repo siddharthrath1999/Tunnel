@@ -219,6 +219,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         whatsNew?.showWindow(nil)
         WhatsNew.shared.settled()
     }
+    @objc func openHelp(_ sender: Any?) { browse(Links.help) }
     @objc func openWebsite(_ sender: Any?) { browse(Links.website) }
     @objc func openInstallGuide(_ sender: Any?) { browse(Links.install) }
     @objc func reportProblem(_ sender: Any?) { browse(Links.issues) }

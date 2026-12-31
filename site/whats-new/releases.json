@@ -2,6 +2,16 @@
   "about": "What each version of Tunnel brought. scripts/make-whats-new.py makes the website's page from this list, and the app shows its own version's stories from it (Help > What's New). In a story's text, [[W]] is a key; clips are in site/assets.",
   "releases": [
     {
+      "version": "1.11.2",
+      "date": "2027-01-01",
+      "summary": "Films with a year in their name find their place.",
+      "more": [
+        "Titles like Blade Runner 2049 and Wonder Woman 1984 are found by their whole name, also when the file doesn’t say when the film was made. Shows too.",
+        "Titles Tunnel missed because of this, or took for another, are looked for once more by themselves. What you chose by hand stays.",
+        "Tunnel’s Help is one click away: in the Help menu (⌘?), and in Settings under About."
+      ]
+    },
+    {
       "version": "1.11.1",
       "date": "2026-12-31",
       "summary": "Your library looks after itself.",

@@ -1411,7 +1411,7 @@ final class LibraryModel {
     /// when offline and tries again later.
     func fetchFromTMDB() {
         guard tmdbOn, tmdbAvailable, tmdbTask == nil, Date() >= askNoSooner else { return }
-        var wanted: [String: (kind: TMDB.Kind, title: String, year: Int?, seasons: [Int], anime: Bool)] = [:]
+        var wanted: [String: (kind: TMDB.Kind, title: String, year: Int?, withYear: String?, seasons: [Int], anime: Bool)] = [:]
         var again: [String: Int] = [:] // found by an older Tunnel, which asked for less (TMDB.asks): once more
         var chosen: [String: Int] = [:]
         var unsure: Set<String> = [] // found by older rules, under another title or year: looked for once more
@@ -1429,7 +1429,7 @@ final class LibraryModel {
             guard needs || entry.asksForMore || entry.isUnsure else { continue }
             if entry.isUnsure { unsure.insert(key) } else if entry.asksForMore { again[key] = entry.tmdbID }
             if wanted[key] == nil {
-                wanted[key] = (lookup.kind, lookup.title, lookup.year, seasons[key, default: []].sorted(), MediaName.parse(entry.url).looksLikeAnime)
+                wanted[key] = (lookup.kind, lookup.title, lookup.year, lookup.withYear, seasons[key, default: []].sorted(), MediaName.parse(entry.url).looksLikeAnime)
             }
         }
         guard !wanted.isEmpty else { return fetchTheRest() }
@@ -1458,7 +1458,7 @@ final class LibraryModel {
                         let answer: Online.Answer = if let id = known[key] {
                             .found(try await TMDB.details(item.kind, id: id, title: item.title, seasons: item.seasons))
                         } else {
-                            try await Online.find(item.kind, title: item.title, year: item.year, seasons: item.seasons, anime: item.anime)
+                            try await Online.find(item.kind, title: item.title, year: item.year, withYear: item.withYear, seasons: item.seasons, anime: item.anime)
                         }
                         let details: TMDB.Details??
                         var guesses: [TMDB.Candidate] = []
@@ -1668,7 +1668,7 @@ final class LibraryModel {
         let entry = self.entry(entry.id) ?? entry, key = entry.lookup.key
         guard tmdbOn, entry.match == .automatic, entry.guesses == nil else { return }
         let seasons = Set(entries.filter { $0.lookup.key == key }.compactMap { $0.episode?.season }).sorted()
-        guard case .found(let found) = try await Online.find(entry.lookup.kind, title: entry.lookup.title, year: entry.lookup.year, seasons: seasons, anime: MediaName.parse(entry.url).looksLikeAnime),
+        guard case .found(let found) = try await Online.find(entry.lookup.kind, title: entry.lookup.title, year: entry.lookup.year, withYear: entry.lookup.withYear, seasons: seasons, anime: MediaName.parse(entry.url).looksLikeAnime),
               found.source == nil else { return }
         await Self.download(found)
         await withCheckedContinuation { resume in

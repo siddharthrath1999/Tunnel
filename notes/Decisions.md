@@ -2,6 +2,14 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D137 · A year in a film's name can be part of its title
+1 Jan 2027 · The library, 1.11.2 ([#18](https://github.com/siddharthrath1999/Tunnel/issues/18)).
+
+- **A year still to come is the title's own,** as nothing was made in it yet: "Blade Runner 2049".
+- **A year that nothing sets apart may be either.** Tunnel looks for a title from that year first. Only when that isn't clearly found does it ask for the title with the year in it, and such a title wins: "Wonder Woman 1984" is a film from 2020. Ordinary names cost no extra question.
+- **A year in brackets is always when it was made.** People write it there for that.
+- **Nothing the viewer chose is lost.** Matches and pictures chosen by hand follow a title to the name it's read by now (`MediaName.version` 4).
+
 ### D136 · A change is signed by one person
 31 Dec 2026 · GitHub (the owner's choice).
 

@@ -50,7 +50,7 @@ becomes Paper Moons, 2024. More in [How to name files](../names/).
 
 ## Finding the film
 
-With posters and details from the internet switched on, Tunnel asks TMDB for that title and year. It doesn’t simply take the first answer. It compares title and year, forgives a slip of the finger or a missing apostrophe, and looks at how well known a film is.
+With posters and details from the internet switched on, Tunnel asks TMDB for that title and year. It doesn’t simply take the first answer. It compares title and year, forgives a slip of the finger or a missing apostrophe, and looks at how well known a film is. If the year may belong to the title, it [asks for both together](../names/#films) too.
 
 For shows that TMDB doesn’t know, it asks TVmaze, and AniList for anime. If nothing fits well enough, it asks you. A wrong poster is worse than none.
 

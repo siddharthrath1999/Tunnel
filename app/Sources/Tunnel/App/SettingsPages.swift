@@ -504,7 +504,8 @@ struct AboutSettings: View {
                 }
             }
             SettingsGroup {
-                SettingsLink(title: "Website and guides", outside: true) { NSWorkspace.shared.open(Links.website) }
+                SettingsLink(title: "Help and guides", outside: true) { NSWorkspace.shared.open(Links.help) }
+                SettingsLink(title: "Tunnel’s website", outside: true) { NSWorkspace.shared.open(Links.website) }
                 SettingsLink(title: "Report a problem", outside: true) { NSWorkspace.shared.open(Links.issues) }
                 SettingsLink(title: "Tunnel on GitHub", outside: true) { NSWorkspace.shared.open(Links.github) }
                 SettingsLink(title: "Licences and credits") { (NSApp.delegate as? AppDelegate)?.showAbout(nil) }

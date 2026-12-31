@@ -131,6 +131,8 @@ enum SelfTest {
             ("The Odyssey (2026).mkv", "The Odyssey", "2026"),
             ("The.Odyssey.2026.1080p.WEB-DL.DDP5.1.Atmos.H.265-GRP.mkv", "The Odyssey", "2026"),
             ("Blade.Runner.2049.2017.2160p.UHD.BluRay.x265.mkv", "Blade Runner 2049", "2017"),
+            ("blade.runner.2049.2160p.mkv", "blade runner 2049", nil), // (nothing was made in a year still to come)
+            ("Blade Runner 2049 (2017).mkv", "Blade Runner 2049", "2017"),
             ("Show.Name.S01E02.Low.Tide.1080p.mkv", "Show Name", "S1 · E2  Low Tide"),
             ("1917.mkv", "1917", nil),
             ("p1-hdr10-hevc-eac3-2160p24.mkv", "p1", nil),
@@ -152,6 +154,12 @@ enum SelfTest {
             ("/films/Big Buck Bunny (2008)/bbb_sunflower_1080p_30fps_normal.mkv", "Big Buck Bunny", "2008"),
             ("/tv/Harbour Lights (2019)/Season 2/03 - Night Ferry.mkv", "Harbour Lights", "S2 · E3  Night Ferry"),
             ("/films/Movies 2019/Inception.mkv", "Inception", nil),
+            // A year that belongs to the title, as it's still to come (issue 18).
+            ("/films/Night Tide 2071/night tide.mkv", "Night Tide 2071", nil),
+            ("/films/Night Tide 2071 (2017)/night.tide.2071.2160p.mkv", "Night Tide 2071", "2017"),
+            ("/tv/Harbour 2077/Season 1/S01E03.mkv", "Harbour 2077", "S1 · E3"),
+            ("/tv/Harbour.2077.S01E03.1080p.mkv", "Harbour 2077", "S1 · E3"),
+            ("/films/Night Tide (2071).mkv", "Night Tide", "2071"), // (in brackets it's meant as one)
             // As people really name them (D100).
             ("/tv/Night Ferry Season 6/Night Ferry-S6:E1.mkv", "Night Ferry", "S6 · E1"),
             ("/tv/The Quiet Orchard/EP.01.1080p.mp4", "The Quiet Orchard", "S1 · E1"),
@@ -177,6 +185,21 @@ enum SelfTest {
         check(MediaName.parse(URL(fileURLWithPath: "/tv/Doctor.Who.2005.S01E01.mkv")).year == 2005
               && MediaName.parse(URL(fileURLWithPath: "/anime/[SubsPlease] Frieren - 01 (1080p).mkv")).looksLikeAnime,
               "a show's year and anime naming are noticed, to look up the right show")
+        // A year that nothing sets apart may be the title's own; one in brackets never is.
+        for (path, title, year, withYear) in [
+            ("/films/Paper.Queen.1984.1080p.mkv", "Paper Queen", 1984, "Paper Queen 1984"), ("/films/Paper Queen (1984).mkv", "Paper Queen", 1984, nil),
+            ("/films/Paper.Queen.1984.2020.1080p.mkv", "Paper Queen 1984", 2020, "Paper Queen 1984 2020"), ("/films/Paper Queen 1984/film.mkv", "film", nil, nil),
+            ("/films/Paper Queen 1984/Paper Queen.mkv", "Paper Queen", 1984, "Paper Queen 1984"), ("/tv/Low Harbour 1992/Season 1/S01E01.mkv", "Low Harbour", 1992, "Low Harbour 1992"),
+            ("/tv/Low Harbour 1992/Season 1/01 - Tide.mkv", "Low Harbour", 1992, "Low Harbour 1992"), ("/tv/Low.Harbour.1992.S01E01.mkv", "Low Harbour", 1992, "Low Harbour 1992"),
+            ("/tv/Low Harbour (1992)/Season 1/S01E01.mkv", "Low Harbour", 1992, nil), ("/tv/Low Harbour 1992 (2020)/Season 1/S01E01.mkv", "Low Harbour 1992", 2020, nil),
+            ("/films/1984.mkv", "1984", nil, nil),
+        ] as [(String, String, Int?, String?)] {
+            let got = MediaName.parse(URL(fileURLWithPath: path))
+            check(got.title == title && got.year == year && got.withYear == withYear,
+                  "“\(path)” is “\(got.title)”, \(got.year.map(String.init) ?? "no year")\(got.withYear.map { ", or “\($0)”" } ?? "")")
+        }
+        let asBefore = MediaName.parse(URL(fileURLWithPath: "/films/night.tide.2071.2160p.mkv"), version: 3)
+        check(asBefore.title == "night tide" && asBefore.year == 2071 && asBefore.withYear == nil, "and a name still reads as an older Tunnel read it, to find what was chosen for it")
         let frieren = TMDB.bestMatch([["id": 2, "name": "Frieren Fan Club", "first_air_date": "2024-01-01", "vote_count": 3],
                                       ["id": 1, "name": "Frieren: Beyond Journey's End", "first_air_date": "2023-09-29", "vote_count": 900]],
                                      kind: .tv, title: "Frieren", year: nil)
@@ -1959,7 +1982,7 @@ enum SelfTest {
         let untidy = FileManager.default.temporaryDirectory.appendingPathComponent("tunnel-untidy-\(UUID().uuidString)")
         let source = testdata.appendingPathComponent("tmdb/Qzxv Lumbering Teapot (2031).mkv")
         for name in ["Big Buck Bunny (2008)/bbb_sunflower_1080p_30fps_normal.mkv", "Doctor.Who.2005.S01E01.Rose.1080p.WEB-DL.mkv",
-                     "[SubsPlease] Frieren - 01 (1080p) [A1B2C3D4].mkv"] {
+                     "[SubsPlease] Frieren - 01 (1080p) [A1B2C3D4].mkv", "Blade.Runner.2049.2160p.mkv", "Wonder.Woman.1984.1080p.mkv", "Death Race 2000.mkv", "Space 1999/Season 1/S01E01.mkv"] {
             let file = untidy.appendingPathComponent(name)
             try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             if (try? FileManager.default.linkItem(at: source, to: file)) == nil { try? FileManager.default.copyItem(at: source, to: file) }
@@ -1982,15 +2005,20 @@ enum SelfTest {
                     check(dead?.poster != nil && dead?.genres.contains("Horror") == true, "Night of the Living Dead gets its poster and genres too")
                     let madeUp = model.films.first { $0.title == "Qzxv Lumbering Teapot" }
                     check(madeUp != nil && madeUp?.plot == nil && madeUp?.poster == nil, "a made-up title gets nothing: no wrong poster")
-                    let foldered = model.films.first { $0.url.lastPathComponent.hasPrefix("bbb_sunflower") }
+                    let foldered = model.entries.first { $0.url.lastPathComponent.hasPrefix("bbb_sunflower") }
                     check(foldered?.title == "Big Buck Bunny" && foldered?.poster != nil, "a tidy “Title (Year)” folder holding an untidy file name gets the film's poster")
                     let who = model.shows.first { $0.name == "Doctor Who" }?.episodes.first
                     check(who?.showPoster != nil && who?.year == 2005, "Doctor.Who.2005.S01E01 finds the 2005 show, with its poster (\(who?.year.map(String.init) ?? "nothing"))")
                     check(bunny?.imdb == "tt1254207" && who?.imdb == "tt0436992", "and IMDb's numbers for a film and a show (\(bunny?.imdb ?? "none"), \(who?.imdb ?? "none"))")
                     let anime = model.shows.first { $0.name.hasPrefix("Frieren") }?.episodes.first // (TMDB has a longer name for it)
                     check(anime?.showPoster != nil && anime?.showPlot != nil, "an anime release name ([SubsPlease] Frieren - 01) finds its show and story")
+                    for (file, title, year) in [("Blade.Runner.2049.2160p.mkv", "Blade Runner 2049", 2017), ("Wonder.Woman.1984.1080p.mkv", "Wonder Woman 1984", 2020), ("Death Race 2000.mkv", "Death Race 2000", 1975),
+                                                ("S01E01.mkv", "Space: 1999", 1975)] {
+                        let entry = model.entries.first { $0.url.lastPathComponent == file }
+                        check(entry?.title == title && entry?.year == year && (entry?.poster ?? entry?.showPoster) != nil, "“\(file)” is \(title), from \(year) (\(entry?.title ?? "none"), \(entry?.year.map(String.init) ?? "no year"))")
+                    }
                     model.tmdbCounts { counts in
-                        check(counts.found == 4 && counts.unknown == 1, "each title was asked about once: \(counts.found) found, \(counts.unknown) unknown")
+                        check(counts.found == 8 && counts.unknown == 1, "each title was asked about once: \(counts.found) found, \(counts.unknown) unknown")
                         Task { @MainActor in
                             // The backups, asked directly (they fill in when TMDB doesn't know a title).
                             let tv = try? await TVmaze.find(title: "Doctor Who", year: 2005, seasons: [1])

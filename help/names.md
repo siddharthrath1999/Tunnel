@@ -50,6 +50,7 @@ picture: guides/names-1 | A guess on the page Needs a Look, with the pointer on 
 - **Extra words don’t matter.** Tunnel skips words like 1080p, BluRay or a group’s name in brackets.
 - **Your own poster.** Put `poster.jpg` in the film’s folder, and `fanart.jpg` for the wide picture. They come before anything from the web.
 - **NFO files.** If another app wrote `.nfo` files beside your films, Tunnel reads their titles and stories.
+- **A year in the title is fine.** Harbour 2077 finds its film, whether or not the file says when it was made.
 - **Renaming is safe.** Tunnel notices, and keeps your place in the film.
 
 = The details | Every pattern Tunnel reads.
@@ -71,6 +72,14 @@ Season folders may be called Season 1, S1, or the word for it in German, Spanish
 The title is what comes before the year. If there’s no year, it’s what comes before the first word about quality. If a tidy folder holds an untidy file, the folder wins:
 
 `Northbound (2026)/nb.x265.mkv`
+
+Some titles have a year in them. Three things help Tunnel tell which year is which:
+
+- With two years in a name, the last one is when the film was made: `Paper Queen 1984 2020`.
+- A year still to come is always part of the title: `Harbour 2077`.
+- With one year and no brackets, Tunnel looks for a film from that year first, then for one with the year in its title: `Paper Queen 1984`. Shows work the same way.
+
+Brackets settle it: a year in brackets is always when it was made.
 
 ## What’s skipped
 

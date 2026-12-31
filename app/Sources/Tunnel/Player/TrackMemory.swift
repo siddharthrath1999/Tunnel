@@ -72,12 +72,12 @@ extension ViewerMemory {
         EpisodeNumber.parse(url).map { "show|" + $0.show } ?? key(for: url)
     }
 
-    /// (Kept before 1.7.1, it may be under the name an older Tunnel read.)
+    /// (Kept by an older Tunnel, it may be under the name that one read.)
     static func tracks(for url: URL) -> KeptTracks? {
-        allTracks[tracksKey(for: url)] ?? {
-            let before = MediaName.parse(url.titled, version: 2)
+        allTracks[tracksKey(for: url)] ?? MediaName.earlier.lazy.compactMap { version in
+            let before = MediaName.parse(url.titled, version: version)
             return allTracks[before.episode == nil ? key(for: url) : "show|" + before.title.lowercased()]
-        }()
+        }.first
     }
 
     static func rememberTracks(for url: URL, _ change: (inout KeptTracks) -> Void) { keepTracks(tracksKey(for: url), change) }

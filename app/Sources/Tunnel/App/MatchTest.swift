@@ -29,10 +29,12 @@ enum MatchTest {
         let films = [film(348, "Alien", "1979-05-25", 9000), film(8077, "Alien³", "1992-05-22", 5000),
                      film(1640, "Crash", "2005-05-06", 3000), film(884, "Crash", "1996-07-17", 1000), film(55, "Tide: Part Two", "2020-01-02", 5),
                      film(61, "Grey Coast: The Making Of", "2016-03-01", 0), film(62, "Grey Coast", "2017-02-01", 9000), film(63, "Harbour Lanterns", "2014-02-01", 800),
-                     film(64, "The Keepers' Daughter: Part 2", "2011-07-07", 15000), film(65, "Copper Sky", "2011-03-04", 16000)]
+                     film(64, "The Keepers' Daughter: Part 2", "2011-07-07", 15000), film(65, "Copper Sky", "2011-03-04", 16000),
+                     film(66, "Night Tide 2071", "2017-10-04", 6000), film(67, "Paper Queen 1984", "2020-12-16", 7000), film(68, "Paper Queen", "2017-05-30", 21000)]
         let shows = [show(2316, "The Office", "2005-03-24", 4000), show(2996, "The Office (UK)", "2001-07-09", 900),
                      show(4001, "Long Pier", "2010-01-01", 300), show(4002, "Long Pier Nights", "2014-01-01", 40),
-                     show(4003, "Grand Pier Nights", "2016-01-01", 700)]
+                     show(4003, "Grand Pier Nights", "2016-01-01", 700),
+                     show(4004, "Low Harbour", "2005-01-01", 900), show(4005, "Low Harbour 1992: The Long Storm", "2020-10-09", 300)]
         let parts = path.split(separator: "/").map(String.init)
         if parts[0] == "search" {
             let wanted = TMDB.normalized(query["query"] ?? "")
@@ -355,7 +357,36 @@ enum MatchTest {
             await settle()
             SelfTest.check(more > 0 && log.paths.count == before && look("Grand Pier Stories")?.guesses.first?.id == 4003, "a title an older Tunnel missed is asked about once more, for a guess (\(more) questions, then none)")
 
-            // 10. Switched off: nothing goes out.
+            // 10. Titles with a year in them (issue 18).
+            let years = FileManager.default.temporaryDirectory.appendingPathComponent("tunnel-match-\(UUID().uuidString)")
+            for name in ["night.tide.2071.2160p.mkv", "Paper.Queen.1984.1080p.mkv", "Copper.Sky.2011.1080p.mkv", "Low Harbour 1992/Season 1/S01E01.mkv"] {
+                let file = years.appendingPathComponent(name)
+                try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try? FileManager.default.copyItem(at: testdata.appendingPathComponent("tmdb/Qzxv Lumbering Teapot (2031).mkv"), to: file)
+            }
+            before = log.paths.count
+            await withCheckedContinuation { done in model.addFolders([years]) { done.resume() } }
+            await settle()
+            let tide2071 = film("night.tide.2071.2160p.mkv"), queen = film("Paper.Queen.1984.1080p.mkv"), sky = film("Copper.Sky.2011.1080p.mkv")
+            let harbour = model.shows.first { $0.name.hasPrefix("Low Harbour") }
+            SelfTest.check(tide2071?.title == "Night Tide 2071" && tide2071?.year == 2017, "a year still to come is part of a film's name (\(tide2071?.title ?? "none"), \(tide2071?.year ?? 0))")
+            SelfTest.check(queen?.title == "Paper Queen 1984" && queen?.year == 2020, "a film with a year in its title is found by it (\(queen?.title ?? "none"), \(queen?.year ?? 0))")
+            SelfTest.check(harbour?.name == "Low Harbour 1992: The Long Storm" && harbour?.episodes.first?.tmdbID == 4005, "a show with a year in its title isn't another one without it (\(harbour?.name ?? "none"))")
+            SelfTest.check(sky?.tmdbID == 65 && !log.paths[before...].contains { $0.hasSuffix("Copper.Sky 2011") || $0.hasSuffix("Copper Sky 2011") }, "a film found by its title and year is asked about no other way")
+            // What the viewer chose under the name 1.11.1 read, and a show it took for another.
+            if let tide2071 { _ = await model.setMatch(tide2071, .chosen(61)) }
+            await withCheckedContinuation { done in
+                model.changeForTests(["UPDATE matches SET key = 'movie|night tide|2071' WHERE key = 'movie|night tide 2071|0'", "DELETE FROM tmdb WHERE key = 'movie|night tide 2071|0'",
+                                      "UPDATE tmdb SET json = json_set(json, '$.matcher', 3, '$.id', 4004, '$.title', 'Low Harbour', '$.year', 2005) WHERE key = 'tv|low harbour|1992'"]) { done.resume() }
+            }
+            await withCheckedContinuation { done in model.readNamesAfresh { done.resume() } }
+            await withCheckedContinuation { done in model.reload { done.resume() } }
+            await settle()
+            let followedFilm = film("night.tide.2071.2160p.mkv")
+            SelfTest.check(followedFilm?.match == .chosen(61) && followedFilm?.tmdbID == 61, "a match made by hand follows a film to the name it's read by now (\(followedFilm.map { "\($0.match), \($0.title)" } ?? "not there"))")
+            SelfTest.check(model.shows.contains { $0.name == "Low Harbour 1992: The Long Storm" } && !model.shows.contains { $0.name == "Low Harbour" }, "a show an older Tunnel took for another is looked for once more, and put right")
+
+            // 11. Switched off: nothing goes out.
             model.tmdbOn = false
             before = log.paths.count
             await scan()
@@ -364,6 +395,7 @@ enum MatchTest {
             SelfTest.check(log.paths.count == before, "with online details switched off, nothing is asked")
             SelfTest.check(model.needsALook.isEmpty, "and nothing waits for a look, as nothing could be placed")
             try? FileManager.default.removeItem(at: puzzling)
+            try? FileManager.default.removeItem(at: years)
             try? FileManager.default.removeItem(at: folder)
             try? FileManager.default.removeItem(at: untidy)
             SelfTest.finish()

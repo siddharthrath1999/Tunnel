@@ -12,17 +12,20 @@ enum Online {
     /// TMDB first; then TVmaze for a show and AniList for anime. `.unsure` when a backup couldn't
     /// be reached: the title is asked about again next time instead of being marked unknown.
     /// Throws only when TMDB can't be reached (the whole run stops and tries again later).
-    static func find(_ kind: TMDB.Kind, title: String, year: Int?, seasons: [Int], anime: Bool) async throws -> Answer {
+    static func find(_ kind: TMDB.Kind, title: String, year: Int?, withYear: String? = nil, seasons: [Int], anime: Bool) async throws -> Answer {
         var others: [TMDB.Candidate] = []
-        if let details = try await TMDB.find(kind, title: title, year: year, seasons: seasons, others: &others) { return .found(details) }
+        if let details = try await TMDB.find(kind, title: title, year: year, withYear: withYear, seasons: seasons, others: &others) { return .found(details) }
         if TMDB.standIn != nil { return .notFound(try await TMDB.guesses(kind, title: title, year: year, among: others)) }
         var backups: [@Sendable () async throws -> TMDB.Details?] = []
-        if kind == .tv {
-            if anime { backups.append { try await AniList.find(kind, title: title, year: year) } }
-            backups.append { try await TVmaze.find(title: title, year: year, seasons: seasons) }
-            if !anime { backups.append { try await AniList.find(kind, title: title, year: year) } }
-        } else if anime {
-            backups.append { try await AniList.find(kind, title: title, year: year) }
+        // (With its year as part of the title first, when it may be.)
+        for (title, year) in (withYear.map { [($0, nil)] } ?? []) + [(title, year)] {
+            if kind == .tv {
+                if anime { backups.append { try await AniList.find(kind, title: title, year: year) } }
+                backups.append { try await TVmaze.find(title: title, year: year, seasons: seasons) }
+                if !anime { backups.append { try await AniList.find(kind, title: title, year: year) } }
+            } else if anime {
+                backups.append { try await AniList.find(kind, title: title, year: year) }
+            }
         }
         var unsure = false
         for backup in backups {

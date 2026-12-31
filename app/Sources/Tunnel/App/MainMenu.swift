@@ -123,6 +123,7 @@ enum MainMenu {
         NSApp.windowsMenu = window
 
         let help = submenu(in: main, title: "Help")
+        help.addItem(withTitle: "Tunnel Help", action: #selector(AppDelegate.openHelp(_:)), keyEquivalent: "?")
         help.addItem(withTitle: "What’s New in Tunnel", action: #selector(AppDelegate.showWhatsNew(_:)), keyEquivalent: "")
         help.addItem(.separator())
         help.addItem(withTitle: "Tunnel Website", action: #selector(AppDelegate.openWebsite(_:)), keyEquivalent: "")

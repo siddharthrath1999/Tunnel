@@ -147,6 +147,8 @@ enum TMDB {
         let kind: Kind
         let title: String
         let year: Int?
+        /// The title with its year, when the year may be the title's own (`MediaName.withYear`).
+        var withYear: String?
         /// What it's kept under: the same film in two places is asked about once.
         var key: String { "\(kind.rawValue)|\(normalized(title))|\(year ?? 0)" }
     }
@@ -244,8 +246,10 @@ enum TMDB {
 
     /// Looks a film or show up by its title and year. Nil when nothing clearly
     /// matches: a wrong poster is worse than none. What it turned down goes to `others`.
-    static func find(_ kind: Kind, title: String, year: Int?, seasons: [Int] = [], others: inout [Candidate]) async throws -> Details? {
-        var best: (worth: Double, id: Int)?
+    /// `withYear` is the title with its year, when the year may be the title's own ("Scam 1992").
+    static func find(_ kind: Kind, title: String, year: Int?, withYear: String? = nil, seasons: [Int] = [], others: inout [Candidate]) async throws -> Details? {
+        var best: (worth: Double, id: Int, year: Int?)?
+        let dateKey = kind == .movie ? "release_date" : "first_air_date"
         /// The best known of what came: it may go by the file's title elsewhere.
         var strangers: [[String: Any]] = []
         /// Asks for `text`, and keeps the answer most like the whole title. An answer to a part of it must be
@@ -259,13 +263,25 @@ enum TMDB {
             if text == title { strangers += results.sorted { $0["vote_count"] as? Int ?? 0 > $1["vote_count"] as? Int ?? 0 }.prefix(2) }
             // (A film keeps its year check; a show's year can be a season's.)
             if let match = bestMatch(results, kind: kind, title: title, year: asked ?? (kind == .movie ? year : nil)), let id = match.result["id"] as? Int,
-               match.worth > best?.worth ?? 0, text == title || [.same, .misspelt].contains(match.likeness) { best = (match.worth, id) }
+               match.worth > best?.worth ?? 0, text == title || [.same, .misspelt].contains(match.likeness) { best = (match.worth, id, yearOf(match.result[dateKey])) }
         }
         // The viewer's language first, then English (for titles TMDB hasn't translated), then without the year
         // in the search: until nothing better can come.
         try await ask(title, year: year, language)
         if best?.worth ?? 0 < TitleMatch.certain, language != "en-US" { try await ask(title, year: year, "en-US") }
         if best?.worth ?? 0 < TitleMatch.certain, year != nil { try await ask(title, year: nil, "en-US") }
+        // A year that nothing sets apart is asked about as part of the title, unless that very title from that very
+        // year was found. A title that has the year in it is the one meant: "Scam 1992" isn't another show called "Scam".
+        if let withYear, best?.worth ?? 0 < TitleMatch.certain || best?.year != year {
+            for language in language == "en-US" ? ["en-US"] : [language, "en-US"] {
+                let results = ((try await get("search/\(kind.rawValue)", [URLQueryItem(name: "query", value: withYear), URLQueryItem(name: "include_adult", value: "false"),
+                                                                          URLQueryItem(name: "language", value: language)]))["results"] as? [[String: Any]]) ?? []
+                others += results.compactMap { Candidate($0, kind) }
+                guard let match = bestMatch(results, kind: kind, title: withYear, year: nil), let id = match.result["id"] as? Int else { continue }
+                best = (match.worth, id, yearOf(match.result[dateKey]))
+                break
+            }
+        }
         // Then without a trailing country ("The Office US") or a place in somebody's list ("01 - Iron Man").
         for bare in [withoutCountry(title), TitleMatch.withoutListNumber(title)].compactMap({ $0 }) where best == nil {
             if let details = try await find(kind, title: bare, year: year, seasons: seasons, others: &others) { return details }
@@ -278,8 +294,8 @@ enum TMDB {
             let known = try await get("\(kind.rawValue)/\(id)/alternative_titles", [])
             let names = ((known["titles"] ?? known["results"]) as? [[String: Any]] ?? []).compactMap { $0["title"] as? String }
                 .filter { TitleMatch.words($0) == TitleMatch.words(title) }
-            if let worth = TitleMatch.worth(title, names, year: kind == .movie ? year : nil, theirYear: yearOf(stranger[kind == .movie ? "release_date" : "first_air_date"]), votes: votes) {
-                best = (worth, id)
+            if let worth = TitleMatch.worth(title, names, year: kind == .movie ? year : nil, theirYear: yearOf(stranger[dateKey]), votes: votes) {
+                best = (worth, id, yearOf(stranger[dateKey]))
             }
         }
         for part in TitleMatch.parts(of: title) where best == nil { try await ask(part, year: nil, "en-US") }

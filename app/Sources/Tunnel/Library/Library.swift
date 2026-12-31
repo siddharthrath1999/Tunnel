@@ -1118,8 +1118,8 @@ extension Library {
 
     /// What a file is looked up as: by its own NFO's title, or its name's.
     private static func lookup(_ name: MediaName, title: String?, year: Int?, show: String?) -> TMDB.Lookup {
-        name.episode == nil ? TMDB.Lookup(kind: .movie, title: title ?? name.title, year: year ?? name.year)
-            : TMDB.Lookup(kind: .tv, title: show ?? name.title, year: name.year)
+        name.episode == nil ? TMDB.Lookup(kind: .movie, title: title ?? name.title, year: year ?? name.year, withYear: title == nil && year == nil ? name.withYear : nil)
+            : TMDB.Lookup(kind: .tv, title: show ?? name.title, year: name.year, withYear: show == nil ? name.withYear : nil)
     }
 
     /// When Tunnel reads names better than it did, what the viewer chose for a title follows it to its new
@@ -1140,9 +1140,13 @@ extension Library {
             func lookup(_ version: Int) -> TMDB.Lookup {
                 Self.lookup(MediaName.parse(place, version: version), title: r[4] as? String, year: (r[5] as? Int64).map(Int.init), show: r[6] as? String)
             }
-            let before = lookup(2), now = lookup(MediaName.version)
-            guard before.key != now.key, before.kind == now.kind, chosen[before.key] != nil || art[before.key] != nil else { continue }
-            moves[now.key, default: [:]][before.key, default: 0] += 1
+            let now = lookup(MediaName.version)
+            for version in MediaName.earlier {
+                let before = lookup(version)
+                guard before.key != now.key, before.kind == now.kind, chosen[before.key] != nil || art[before.key] != nil else { continue }
+                moves[now.key, default: [:]][before.key, default: 0] += 1
+                break
+            }
         }
         for (new, olds) in moves {
             func most(_ has: (String) -> Bool) -> String? { has(new) ? nil : olds.filter { has($0.key) }.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key }

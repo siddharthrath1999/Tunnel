@@ -76,6 +76,7 @@ Press an arrow key, and an amber ring shows where you are.
 | {⇧ ⌘ O} | Add a folder to the library |
 | {⌘ K} | Connect to a NAS or shared folder |
 | {⌘ ,} | Settings |
+| {⌘ ?} | These Help pages |
 
 = The details | Keys outside Tunnel’s window.
 

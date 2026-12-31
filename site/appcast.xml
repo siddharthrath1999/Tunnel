@@ -8,6 +8,20 @@
     <language>en</language>
     <!-- versions -->
     <item>
+      <title>Tunnel 1.11.1</title>
+      <pubDate>Thu, 31 Dec 2026 13:41:54 +0000</pubDate>
+      <sparkle:version>31</sparkle:version>
+      <sparkle:shortVersionString>1.11.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p><b>Tunnel 1.11.1</b>: your library looks after itself.</p>
+<ul>
+<li>Tunnel keeps a spare copy of your library on your Mac, made once a day. Should the library’s file ever be damaged, the copy takes its place by itself, and Tunnel tells you.</li>
+<li>Adding a very big library takes about a third less time.</li>
+<li>“Fix the Match…” and “Change Artwork…” fit the rest of the app, and every button has a name that VoiceOver can say.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.11.1/Tunnel-1.11.1.dmg" length="13004902" type="application/x-apple-diskimage" sparkle:edSignature="iX1GORe3/DLdhu9QvOMvS+idbdvBTcvt/cMkuzp0c+4NgbaGMe4tbYI5Wt9D83A2ZolDkPFKo5nTfd6iR3zJCQ=="/>
+    </item>
+    <item>
       <title>Tunnel 1.11</title>
       <pubDate>Thu, 31 Dec 2026 13:03:32 +0000</pubDate>
       <sparkle:version>30</sparkle:version>

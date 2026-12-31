@@ -2,7 +2,7 @@
 
 A free, open-source video player for Apple silicon Macs: a great player plus your own library, built from folders on your Mac, external drives and network drives.
 
-**Latest: 1.11 · 31 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.11.0), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
+**Latest: 1.11.1 · 31 December 2026**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.11.1), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
 
 ## Where we are
 
@@ -126,7 +126,7 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] AirPlay in the app (31 Dec, D129)
   - [x] 1.11 out, with all of that (31 Dec, D130)
   - [ ] AirPlay on a real TV
-  - [ ] One thorough check of everything, with the fixes: done but for the last full run of the self-tests (D131)
+  - [x] One thorough check of everything, with the fixes, out as 1.11.1 (31 Dec, D131)
   - [ ] The website: a Help section for everything Tunnel does, and a shorter home page
 
 ## The notes

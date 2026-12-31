@@ -3,7 +3,7 @@
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
 ### D131 · The full check: a library that comes back
-31 Dec 2026 · App, for the version after 1.11 (the owner asked for this check in D118). All of it is in [Check after 1.11](Check%20after%201.11.md).
+31 Dec 2026 · App, out as 1.11.1 the same day with the owner's OK (the check was asked for in D118). All of it is in [Check after 1.11](Check%20after%201.11.md).
 
 - **A spare copy of the library,** beside it, made once a day and only from one that's whole. A damaged library is replaced by it, with a plain message. The damaged file is kept beside it.
 - **Only macOS's own database does the work,** so nothing new is built in, and nothing leaves the Mac.

@@ -1,6 +1,6 @@
 # The full check after 1.11
 
-One thorough look at everything: does it work, look and feel right, run fast and stay safe (D118, D131). The [check for 1.0](Check%20for%201.0.md) is the one before it. What was found is fixed for the version after 1.11, except where 1.11 is named.
+One thorough look at everything: does it work, look and feel right, run fast and stay safe (D118, D131). The [check for 1.0](Check%20for%201.0.md) is the one before it. What was found is fixed in 1.11.1, except where 1.11 is named.
 
 ## Does it work?
 
@@ -8,7 +8,7 @@ One thorough look at everything: does it work, look and feel right, run fast and
 - [x] **The arrow keys** reached "Change Artwork…" at the foot of a film's page without the page always following. It does now.
 - [x] **Crash reports on this Mac:** all of Tunnel's came from its own test copies, none from the installed app.
 - [x] The whole self-test suite on 1.11, on the build that went out or the same code one build earlier.
-- [ ] The whole suite again, with this check's fixes.
+- [x] The whole suite again, with this check's fixes, on the build that went out as 1.11.1. One check failed, of a preview on a film's page: it looked a moment before the preview was on the page. Shown to be the check's own fault, and mended.
 
 ## Does it look right?
 

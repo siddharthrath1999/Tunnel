@@ -2,6 +2,12 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D136 · A change is signed by one person
+31 Dec 2026 · GitHub (the owner's choice).
+
+- **Every change carries its sign-off and nothing more:** no co-author lines.
+- **The history was written again once to match.** Files, dates, versions and downloads are the same, but every change has a new number since that day. An older copy of the project has to be cloned again.
+
 ### D135 · Tunnel's page on GitHub, and one line that installs it
 31 Dec 2026 · GitHub (the owner's choices: count only the app, a picture for shared links, Discussions, and a one-line install).
 

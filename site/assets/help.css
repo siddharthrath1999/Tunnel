@@ -1,0 +1,98 @@
+/* Tunnel's Help (scripts/make-help.py): every page beside the list of all pages, plain words first and the details further in. */
+.help .top { background: var(--night); }
+.desk { display: grid; grid-template-columns: 236px minmax(0, 1fr) 176px; gap: 0 60px; align-items: start; padding: 112px 0 100px; }
+.help main { min-width: 0; padding-top: 10px; }
+.help :is(aside, .toc > div) { position: sticky; top: 88px; max-height: calc(100vh - 104px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.help aside { padding: 4px 12px 40px; margin: 0 -12px; }
+.help .toc { align-self: stretch; } /* (as tall as the page, so that it can come along) */
+.help main .eyebrow { color: var(--lamp); }
+.help [id] { scroll-margin-top: 96px; }
+
+/* ---------- Finding a page ---------- */
+.search { position: sticky; top: 0; z-index: 3; padding-bottom: 10px; background: var(--night); }
+.search label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.search input {
+  width: 100%; height: 44px; padding: 0 40px 0 14px; border: 0; border-radius: 12px; appearance: none;
+  background: #1f1712; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font: 16px var(--text);
+}
+.search input::placeholder { color: var(--quiet); } .search input::-webkit-search-cancel-button { display: none; }
+.search input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--lamp); }
+.search > kbd { position: absolute; right: 10px; top: 10px; pointer-events: none; } .search:focus-within > kbd { opacity: 0; }
+#found { position: absolute; top: 52px; left: 0; width: min(460px, calc(100vw - 48px)); max-height: min(520px, calc(100vh - 190px)); overflow-y: auto; padding: 8px; border-radius: 16px; background: #1f1712; box-shadow: 0 0 0 1px var(--line), 0 30px 80px rgba(0, 0, 0, 0.7); }
+#found a { display: block; padding: 10px 12px; border-radius: 10px; text-decoration: none; }
+#found :is(a:hover, [aria-selected=true]) { background: rgba(246, 239, 228, 0.09); }
+#found b { display: block; font-weight: 600; line-height: 1.3; } #found small { display: block; margin-top: 2px; font-size: 14px; line-height: 1.4; color: var(--quiet); }
+#found mark { background: none; color: var(--lamp); } #found p { margin: 0; padding: 12px; font-size: 16px; color: var(--soft); }
+.help aside:has(#found:not([hidden])) { overflow: visible; }
+
+.every { display: none; }
+#pages h2 { margin: 22px 0 6px; font: 600 14px/1.3 var(--text); color: var(--quiet); }
+#pages ul, .toc ul { list-style: none; margin: 0; padding: 0; }
+#pages :is(a, span) { display: block; margin: 0 -10px; padding: 6px 10px; border-radius: 9px; font-size: 15.500px; line-height: 1.35; text-decoration: none; color: var(--soft); }
+#pages a:hover { background: rgba(246, 239, 228, 0.06); color: var(--ink); }
+#pages [aria-current] { background: rgba(255, 181, 74, 0.13); color: var(--lamp); font-weight: 600; }
+#pages span { opacity: 0.45; }
+
+.toc h2 { margin: 14px 0 10px; font: 600 14px/1.3 var(--text); color: var(--quiet); }
+.toc a { display: block; padding: 5px 0 5px 14px; border-left: 2px solid var(--line); font-size: 14.500px; line-height: 1.35; color: var(--quiet); text-decoration: none; }
+.toc a:hover { color: var(--ink); } .toc a.on { color: var(--lamp); border-color: var(--lamp); }
+.toc .part { margin-top: 12px; } .toc .part a { color: var(--ink); font-weight: 600; } .toc .part a.on { color: var(--lamp); }
+
+/* ---------- The page ---------- */
+.help h1.display { font-size: clamp(38px, 4.3vw, 60px); line-height: 1.02; }
+.help .lede { margin-top: 20px; }
+.help main > h2, .deep > header h2, .asks > header h2 { margin: 68px 0 14px; font: 580 clamp(28px, 2.6vw, 36px)/1.08 var(--head); letter-spacing: -0.022em; text-wrap: balance; }
+.help main h3 { margin: 52px 0 12px; font-size: 25px; }
+.help main :is(h2, h3) a { text-decoration: none; }
+.help main :is(h2, h3) a:hover::after { content: " #"; color: var(--lamp); }
+.help main :is(p, li, td, summary) a, .help .aside a { color: var(--lamp); text-underline-offset: 3px; }
+.help main :is(p, li) { color: var(--soft); } .help main strong { color: var(--ink); font-weight: 600; }
+.help main > p, .deep > p { margin: 0 0 16px; }
+.help main :is(ul, ol) { margin: 6px 0 20px; padding-left: 20px; } .help main li { padding: 5px 0; } .help main li::marker { color: var(--lamp); }
+kbd { display: inline-block; min-width: 24px; padding: 1px 8px 2px; border-radius: 7px; background: #2b211a; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.45), 0 0 0 1px var(--line); color: var(--ink); font: 600 0.84em/1.5 var(--text); text-align: center; }
+td code { padding: 1px 6px; border-radius: 6px; background: rgba(246, 239, 228, 0.1); font: 0.88em ui-monospace, "SF Mono", Menlo, monospace; }
+.help .aside { margin: 22px 0; padding: 16px 20px; border-left: 3px solid var(--lamp); border-radius: 4px 14px 14px 4px; background: #1a1410; }
+.help main figure { margin: 26px 0 30px; }
+.help figcaption { margin-top: 12px; font-size: 15px; color: var(--quiet); } .help figcaption a { text-underline-offset: 3px; }
+.help .lede + figure { margin-top: 40px; }
+.help .stage { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 40px 80px -34px rgba(0, 0, 0, 0.9); }
+.help .picture img { width: 100%; border-radius: 16px; box-shadow: 0 0 0 1px var(--line); }
+.help table { width: 100%; margin: 22px 0 26px; border-collapse: collapse; font-size: 16.500px; line-height: 1.45; }
+.help thead th { padding: 0 18px 10px 0; font-size: 14px; font-weight: 600; text-align: left; color: var(--quiet); }
+.help tbody :is(th, td) { padding: 13px 18px 13px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; color: var(--soft); }
+.help tbody th { width: 34%; font-weight: 600; color: var(--ink); }
+
+/* ---------- Further in: the details ---------- */
+.deep { position: relative; margin: 104px -36px 0; padding: 0 36px 44px; border-radius: 0 0 28px 28px; background: linear-gradient(#1c140f 0, #14100d 520px); border-top-left-radius: 28px; border-top-right-radius: 28px; }
+.deep > header { padding-top: 46px; } .deep > header h2 { margin: 0; font-size: clamp(34px, 3.4vw, 46px); }
+.deep > header p { margin: 10px 0 0; font-size: 19px; }
+.deep > header::before { content: ""; display: block; width: 46px; height: 52px; margin: 0 0 22px 10px; border-radius: 23px 23px 3px 3px; background: radial-gradient(circle at 50% 76%, #ffd48e 0 5px, rgba(255, 181, 74, 0.55) 9px, transparent 26px), #0b090b; box-shadow: 0 0 0 5px #3a2d22, 0 0 0 10px rgba(58, 45, 34, 0.5); }
+.tune { display: grid; gap: 14px; }
+.tune > div { display: grid; grid-template-columns: 86px minmax(0, 1fr) 84px; gap: 16px; align-items: center; font-size: 15px; }
+.tune b { font-weight: 600; } .tune span { color: var(--lamp); }
+.tune svg { width: 100%; height: 44px; } .tune rect { fill: rgba(246, 239, 228, 0.26); } .tune .on { fill: var(--lamp); }
+.tune figcaption { margin-top: 6px; font-size: 15.500px; color: var(--quiet); }
+
+.help .asks { margin-top: 84px; } .help .asks > header h2 { margin-top: 0; }
+.help .asks > details:last-of-type { border-bottom: 1px solid var(--line); }
+.help .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 84px; }
+.help .steps > * { padding: 18px 22px; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); font: 600 19px/1.25 var(--head); text-decoration: none; }
+.help .steps > :last-child { text-align: right; } .help .steps a:hover { background: rgba(246, 239, 228, 0.05); } .help .steps span { opacity: 0.5; }
+.help .steps small { display: block; margin-bottom: 4px; font: 500 14px var(--text); color: var(--quiet); }
+
+@media (max-width: 1180px) { .desk { grid-template-columns: 220px minmax(0, 1fr); gap: 0 48px; } .help .toc { display: none; } .deep { margin-inline: -24px; padding-inline: 24px; } }
+@media (max-width: 900px) {
+  .desk { display: block; padding: 88px 0 60px; }
+  .help :is(aside, .toc > div) { position: static; max-height: none; overflow: visible; }
+  .help aside { margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; padding-bottom: 26px; }
+  .search { position: relative; padding: 0; } .search > kbd { display: none; } #found { width: calc(100vw - 48px); }
+  .every { display: block; height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #1f1712; box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font: 600 16px var(--text); }
+  #pages { grid-column: 1 / -1; } .js #pages:not(.open) { display: none; } #pages :is(a, span) { padding: 10px; font-size: 17px; }
+  .help h1.display { font-size: clamp(36px, 10.4vw, 48px); } .help main > h2 { margin-top: 54px; }
+  .deep { margin: 76px -24px 0; padding: 0 24px 32px; border-radius: 28px; }
+  .tune > div { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; } .tune svg { grid-column: 1 / -1; grid-row: 2; }
+  .help .steps { grid-template-columns: 1fr; } .help .steps > :last-child { text-align: left; }
+  .help table, .help tbody, .help tr, .help tbody :is(th, td) { display: block; width: auto; } .help thead { display: none; }
+  .help tr { padding: 14px 0; border-top: 1px solid var(--line); } .help tbody :is(th, td) { padding: 2px 0; border: 0; }
+  .help tbody td::before { content: attr(data-label) ": "; color: var(--quiet); }
+}

@@ -6,8 +6,8 @@
   <link rel="canonical" href="https://tunnellabs.online/">
   <!-- The old address, on GitHub Pages, sends people here. Its list of versions stays put: Tunnel reads it there (D55). -->
   <script>if (location.hostname.endsWith(".github.io")) location.replace("https://tunnellabs.online/" + location.search + location.hash);</script>
-  <title>Tunnel: a free video player for Mac</title>
-  <meta name="description" content="Tunnel is a free video player for Mac. It gathers the films and shows on your drives, in your cloud and on your network, and plays them beautifully. No account, no ads, no tracking.">
+  <title>Tunnel: the free video player for Mac with Apple silicon</title>
+  <meta name="description" content="Play MKV, 4K, HDR and Dolby Vision on your Mac, with all your films on one shelf of posters. Free and open source, for M1 and later. No account, no ads.">
   <meta name="theme-color" content="#0b090b">
   <link rel="icon" href="assets/icon.png">
   <link rel="apple-touch-icon" href="assets/icon.png">
@@ -16,10 +16,12 @@
   <meta property="og:image" content="https://tunnellabs.online/assets/share.jpg">
   <meta property="og:url" content="https://tunnellabs.online/">
   <meta name="twitter:card" content="summary_large_image">
+  <!-- What search engines and assistants are told. The version here goes up with each release (scripts/make-help.py checks it). -->
+  <script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "WebSite", "@id": "https://tunnellabs.online/#site", "name": "Tunnel", "alternateName": ["Tunnel video player", "Tunnel for Mac"], "url": "https://tunnellabs.online/"}, {"@type": "SoftwareApplication", "@id": "https://tunnellabs.online/#app", "name": "Tunnel", "url": "https://tunnellabs.online/", "description": "A free, open-source video player for Macs with Apple silicon. It gathers the films and shows on your drives, in your cloud and on your network in one library, and plays them.", "applicationCategory": "MultimediaApplication", "applicationSubCategory": "Video player", "operatingSystem": "macOS 26 or later", "processorRequirements": "Apple silicon (M1 or later)", "softwareVersion": "1.11.1", "fileSize": "13 MB", "downloadUrl": "https://github.com/siddharthrath1999/Tunnel/releases/download/v1.11.1/Tunnel-1.11.1.dmg", "installUrl": "https://tunnellabs.online/install/", "releaseNotes": "https://tunnellabs.online/whats-new/", "softwareHelp": {"@type": "WebPage", "url": "https://tunnellabs.online/help/"}, "license": "https://www.mozilla.org/MPL/2.0/", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "inLanguage": "en", "image": "https://tunnellabs.online/assets/share.jpg", "screenshot": ["https://tunnellabs.online/assets/shots/library-home.jpg", "https://tunnellabs.online/assets/shots/film-page.jpg", "https://tunnellabs.online/assets/shots/player-panel.jpg"], "sameAs": "https://github.com/siddharthrath1999/Tunnel", "featureList": ["Plays MKV, MP4, MOV, AVI, WebM and M2TS", "4K, HDR10, HLG and Dolby Vision", "Dolby Atmos, Dolby TrueHD, DTS-HD and FLAC", "A library with posters, stories and cast", "Films from Google Drive, Dropbox, OneDrive, iCloud Drive, a NAS, SFTP or FTP, and web links", "Skip Intro, Skip Credits and Up Next", "Subtitles made, translated and synced on the Mac", "Dialogue Boost, Night Mode and Lip Sync", "AirPlay to a TV"]}]}</script>
   <link rel="preload" href="assets/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="assets/style.css?v=15">
+  <link rel="stylesheet" href="assets/style.css?v=16">
   <script>document.documentElement.classList.add("js"); setTimeout(() => { if (!window.tunnelReady) document.documentElement.classList.remove("js"); }, 2500);</script>
-  <script src="assets/main.js?v=15" defer></script>
+  <script src="assets/main.js?v=16" defer></script>
 </head>
 <body id="top">
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -70,9 +72,9 @@
             <h2 class="display reveal">Where do you keep your films?</h2>
             <p class="lede reveal d1">On this Mac, on a drive in a drawer, in the cloud. Show Tunnel once, and they all sit on one shelf.</p>
             <ol class="arches">
-              <li class="reveal d1"><span class="arch" aria-hidden="true">1</span><div><h3>Pick a place</h3><p>They’re all on one page, with what each one needs.</p></div></li>
-              <li class="reveal d2"><span class="arch" aria-hidden="true">2</span><div><h3>Choose the folder</h3><p>Your films stay where they are. Nothing is moved.</p></div></li>
-              <li class="reveal d3"><span class="arch" aria-hidden="true">3</span><div><h3>Press play</h3><p>Films you add later turn up by themselves.</p></div></li>
+              <li class="reveal d1"><span class="arch" aria-hidden="true">1</span><div><h3>Pick a place</h3></div></li>
+              <li class="reveal d2"><span class="arch" aria-hidden="true">2</span><div><h3>Choose the folder</h3><p>Nothing is moved or copied.</p></div></li>
+              <li class="reveal d3"><span class="arch" aria-hidden="true">3</span><div><h3>Press play</h3><p>New films turn up by themselves.</p></div></li>
             </ol>
           </div>
           <div class="side reveal d2"><div class="win"><picture><source media="(max-width: 900px)" srcset="assets/home/add-phone.jpg" width="1550" height="396"><img src="assets/home/add.jpg" width="1640" height="1122" fetchpriority="low" alt="Tunnel’s page Add Films and Shows, with a folder on this Mac, an external drive, Google Drive, OneDrive, Dropbox, iCloud Drive, Box, Proton Drive, a NAS or shared folder, a server and a web link"></picture></div></div>
@@ -80,29 +82,29 @@
         <div class="all" id="drives">
           <div class="reveal"><h3>On your Mac</h3>
             <ul>
-              <li><a href="help/folder/"><img src="assets/marks/folder.svg" width="44" height="44" alt=""><span><b>Folders</b>Movies, Downloads, wherever they are.</span></a></li>
-              <li><a href="help/external-drive/"><img src="assets/marks/drive.svg" width="44" height="44" alt=""><span><b>External drives</b>Unplug one, and its films wait for it.</span></a></li>
+              <li><a href="help/folder/"><img src="assets/marks/folder.svg" width="44" height="44" alt=""><b>Folders</b></a></li>
+              <li><a href="help/external-drive/"><img src="assets/marks/drive.svg" width="44" height="44" alt=""><b>External drives</b></a></li>
             </ul>
           </div>
           <div class="reveal d1"><h3>In the cloud</h3>
             <ul class="two">
-              <li><a href="help/google-drive/"><img src="assets/marks/google-drive.png" width="44" height="44" alt=""><span><b>Google Drive</b>Starts in moments. The rest comes in as you watch.</span></a></li>
-              <li><a href="help/dropbox/"><img src="assets/marks/dropbox.png" width="44" height="44" alt=""><span><b>Dropbox</b>Starts in moments too.</span></a></li>
-              <li><a href="help/onedrive/"><img src="assets/marks/onedrive.png" width="44" height="44" alt=""><span><b>OneDrive</b>Brings in the whole film first, then plays it.</span></a></li>
-              <li><a href="help/icloud-drive/"><img src="assets/marks/icloud-drive.png" width="44" height="44" alt=""><span><b>iCloud Drive</b>Already part of your Mac.</span></a></li>
-              <li><a href="help/box/"><img src="assets/marks/box.png" width="44" height="44" alt=""><span><b>Box</b>Through Box’s own Mac app.</span></a></li>
-              <li><a href="help/proton-drive/"><img src="assets/marks/proton-drive.svg" width="44" height="44" alt=""><span><b>Proton Drive</b>Through Proton’s own Mac app.</span></a></li>
+              <li><a href="help/google-drive/"><img src="assets/marks/google-drive.png" width="44" height="44" alt=""><b>Google Drive</b></a></li>
+              <li><a href="help/dropbox/"><img src="assets/marks/dropbox.png" width="44" height="44" alt=""><b>Dropbox</b></a></li>
+              <li><a href="help/onedrive/"><img src="assets/marks/onedrive.png" width="44" height="44" alt=""><b>OneDrive</b></a></li>
+              <li><a href="help/icloud-drive/"><img src="assets/marks/icloud-drive.png" width="44" height="44" alt=""><b>iCloud Drive</b></a></li>
+              <li><a href="help/box/"><img src="assets/marks/box.png" width="44" height="44" alt=""><b>Box</b></a></li>
+              <li><a href="help/proton-drive/"><img src="assets/marks/proton-drive.svg" width="44" height="44" alt=""><b>Proton Drive</b></a></li>
             </ul>
           </div>
           <div class="reveal d2"><h3>On your network and the web</h3>
             <ul>
-              <li><a href="help/nas/"><img src="assets/marks/nas.svg" width="44" height="44" alt=""><span><b>NAS or shared folder</b>Found for you. macOS signs you in.</span></a></li>
-              <li><a href="help/server/"><img src="assets/marks/server.svg" width="44" height="44" alt=""><span><b>SFTP or FTP server</b>Browse and play from where it is.</span></a></li>
-              <li><a href="help/web-link/"><img src="assets/marks/link.svg" width="44" height="44" alt=""><span><b>Web link</b>Paste a link to a film’s file, and watch.</span></a></li>
+              <li><a href="help/nas/"><img src="assets/marks/nas.svg" width="44" height="44" alt=""><b>NAS or shared folder</b></a></li>
+              <li><a href="help/server/"><img src="assets/marks/server.svg" width="44" height="44" alt=""><b>SFTP or FTP server</b></a></li>
+              <li><a href="help/web-link/"><img src="assets/marks/link.svg" width="44" height="44" alt=""><b>Web link</b></a></li>
             </ul>
           </div>
         </div>
-        <p class="new reveal">New to any of this? <a href="help/#where-films-live">Every place has its own page in Help, with pictures.</a> Box and Proton Drive are new here: if something isn’t right, <a href="https://github.com/siddharthrath1999/Tunnel/issues/new/choose">tell us</a>.</p>
+        <p class="new reveal"><a href="help/#where-films-live">Each has its own page in Help, with pictures.</a> Box and Proton Drive are new: <a href="https://github.com/siddharthrath1999/Tunnel/issues/new/choose">tell us</a> how they do.</p>
       </div>
     </section>
 
@@ -119,16 +121,19 @@
               <li>salt.and.copper.23.remux.m2ts</li>
               <li>the last lighthouse (1).mkv</li>
             </ul>
-            <p class="say">Tunnel reads the name, finds the film, and brings in its poster, story and cast. Seasons line up in order. The few it isn’t sure of, it asks you about. Artwork you keep beside your films is used first, and it looks online only if you say yes.</p>
+            <p class="say">Tunnel reads the name, finds the film, and brings in its poster, story and cast. It looks online only if you say yes, and asks when it isn’t sure.</p>
           </div>
           <div class="shelf reveal d2"><div class="win"><div class="shot" data-film="assets/home/library.mp4" data-phone="assets/home/library-phone.mp4"><picture><source media="(max-width: 900px) and (prefers-reduced-motion: reduce)" srcset="assets/home/library-phone-still.jpg"><source media="(max-width: 900px)" srcset="assets/home/library-phone.jpg"><source media="(prefers-reduced-motion: reduce)" srcset="assets/home/library-still.jpg"><img src="assets/home/library.jpg" width="1600" height="988" fetchpriority="low" alt="Tunnel’s Films page, a wall of posters: one after another opens under the pointer, with its story and a Play button"></picture></div></div></div>
         </div>
       </div>
       <div class="under">
         <div class="wrap">
-          <div class="reveal"><h3>A look before you choose</h3><p>Rest the pointer on a poster. It opens, and a moment of the film plays, silently.</p></div>
-          <div class="reveal d1"><h3>The right one for tonight</h3><p>Narrow your films down by genre, year or length, and sort them by score. My List keeps the rest for later.</p></div>
-          <div class="reveal d2"><h3>Your place, kept</h3><p>Every film and episode carries on where you stopped, even from a drive that has been away.</p></div>
+          <div class="shelf reveal"><div class="win"><div class="shot" data-film="assets/player/library-series.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/player/library-series-still.jpg"><img src="assets/player/library-series.jpg" width="1600" height="1030" fetchpriority="low" alt="A film’s page in Tunnel. A click on the name of its series opens a page with all its films, in order"></picture></div></div></div>
+          <div class="good">
+            <div class="reveal"><h3>Film series, in order</h3><p>Each has a page of its own, and the next film waits for you on Home.</p></div>
+            <div class="reveal d1"><h3>A look before you choose</h3><p>Rest the pointer on a poster, and a moment of the film plays, silently.</p></div>
+            <div class="reveal d2"><h3>Your place, kept</h3><p>Even on a drive that has been away.</p></div>
+          </div>
         </div>
       </div>
     </section>
@@ -139,13 +144,13 @@
         <p class="lede reveal d1">Move the mouse, and one bar of glass appears. Stop, and there’s only the film.</p>
       </div>
       <div class="band reveal"><div class="shot" data-film="assets/home/chapters.mp4" data-phone="assets/home/chapters-phone.mp4"><picture><source media="(max-width: 900px) and (prefers-reduced-motion: reduce)" srcset="assets/home/chapters-phone-still.jpg"><source media="(max-width: 900px)" srcset="assets/home/chapters-phone.jpg"><source media="(prefers-reduced-motion: reduce)" srcset="assets/home/chapters-still.jpg"><img src="assets/home/chapters.jpg" width="1600" height="670" fetchpriority="low" alt="Sprite Fright playing in Tunnel: the pointer glides along the timeline, and a preview of each scene comes up with its chapter’s name"></picture></div></div>
-      <div class="wrap quote reveal"><span><b>Sprite Fright</b>Blender Studio, 2021</span><span>Glide along the timeline to see every scene before you jump, and each chapter by name.</span></div>
+      <div class="wrap quote reveal"><span><b>Sprite Fright</b>Blender Studio, 2021</span><span>Glide along the timeline to see each scene before you jump.</span></div>
     </section>
 
     <section class="reel" id="films">
       <div class="wrap">
         <h2 class="display reveal">Your best copies, at their best.</h2>
-        <p class="lede reveal d1">4K, HDR and surround sound, with nothing to convert and nothing to set up. And when the talk is hard to make out, Dialogue Boost brings it forward.</p>
+        <p class="lede reveal d1">4K, HDR and surround sound. Nothing to convert, nothing to set up.</p>
       </div>
       <div class="strip reveal" data-reel>
         <div class="film" data-pos="-2" data-title="Caminandes: Llamigos" data-credit="Blender Studio, 2016" data-film="assets/clips/reel-llamigos.mp4"><img src="assets/clips/reel-llamigos.jpg" width="1680" height="700" fetchpriority="low" alt="A scene from Caminandes: Llamigos: a guanaco on the ice"></div>
@@ -176,20 +181,12 @@
           <li><img src="assets/marks/dts.svg" alt="DTS"></li>
         </ul>
         <dl class="rows">
-          <div class="reveal"><dt>Picture</dt><dd>4K, Dolby Vision, HDR10, HEVC, AV1, VP9, H.264, ProRes <span>and the old ones: MPEG-2, Xvid, DivX, Windows Media</span></dd></div>
-          <div class="reveal"><dt>Sound</dt><dd>Dolby Atmos, Dolby TrueHD, <b>DTS-HD</b>, Dolby Digital Plus, FLAC, Apple Lossless <span>and AAC, Opus, MP3</span></dd></div>
-          <div class="reveal"><dt>Files</dt><dd>MKV, MP4, MOV, AVI, WebM, TS, M2TS <span>and WMV, FLV, MPG, VOB</span></dd></div>
-          <div class="reveal"><dt>Subtitles</dt><dd>SRT, ASS, WebVTT, Blu-ray, DVD <span>in the film or in a file beside it, styled as made</span></dd></div>
+          <div class="reveal"><dt>Picture</dt><dd>4K, Dolby Vision, HDR10, HEVC, AV1, ProRes <span>and the old ones, like DivX and MPEG-2</span></dd></div>
+          <div class="reveal"><dt>Sound</dt><dd>Dolby Atmos, Dolby TrueHD, <b>DTS-HD</b>, FLAC <span>and AAC, Opus, MP3</span></dd></div>
+          <div class="reveal"><dt>Files</dt><dd>MKV, MP4, MOV, AVI, WebM, M2TS <span>and WMV, FLV, MPG</span></dd></div>
+          <div class="reveal"><dt>Subtitles</dt><dd>SRT, ASS, Blu-ray, DVD <span>in the film or in a file beside it</span></dd></div>
         </dl>
-        <details class="every">
-          <summary>Every format, in detail</summary>
-          <dl>
-            <dt>Files</dt><dd>MKV, MP4, MOV, M4V, WebM, AVI and DivX, WMV, MPG and VOB, FLV, and TS and M2TS</dd>
-            <dt>Picture</dt><dd>H.264, HEVC, VP9 and AV1, up to 4K. HDR10. Dolby Vision profiles 5, 8.1 and 8.4, and 7 from a single track. VP8, MPEG-2, Xvid and DivX, Windows Media, ProRes and Flash. TV recordings and DVDs play without the comb-like stripes.</dd>
-            <dt>Sound</dt><dd>AAC and HE-AAC, Dolby Digital, Dolby Digital Plus with Dolby Atmos, Dolby TrueHD (Atmos as its 7.1 bed), DTS and DTS-HD, FLAC, Apple Lossless, Opus, Vorbis, MP3, MP2, Windows Media, and uncompressed sound from Blu-rays and DVDs</dd>
-            <dt>Subtitles</dt><dd>SRT, ASS, SSA and WebVTT, in the film or beside it, styled exactly as made. Blu-ray, DVD and TV subtitles. And subtitles made on your Mac.</dd>
-          </dl>
-        </details>
+        <a class="every" href="help/formats/">Every format, in detail</a>
       </div>
     </section>
 
@@ -197,16 +194,30 @@
       <div class="wrap">
         <div class="head">
           <h2 class="display reveal">From the first minute to the last.</h2>
-          <p class="lede reveal d1">The comforts you know from streaming, now for the films and shows you own.</p>
+          <p class="lede reveal d1">The comforts of streaming, for the films and shows you own.</p>
         </div>
         <ol class="moments" data-turns>
           <li class="bar" role="presentation" aria-hidden="true"><i></i></li>
-          <li class="moment up reveal"><div><h3>Skip the intro</h3><p>Tunnel finds it by listening to the season.</p></div><div class="shot" data-film="assets/home/skip.mp4"><img src="assets/home/skip-still.jpg" width="900" height="506" fetchpriority="low" alt="The Skip Intro button, over an episode of The Cartographers"></div><span class="at">0:41</span></li>
-          <li class="moment down reveal"><div><h3>“What did they say?”</h3><p>Press W for the last ten seconds again, with subtitles.</p></div><div class="shot" data-film="assets/home/said.mp4"><img src="assets/home/said-still.jpg" width="1100" height="618" fetchpriority="low" alt="Tears of Steel goes ten seconds back, with its subtitles on"></div><span class="at">22:08</span></li>
-          <li class="moment up reveal"><div><h3>Pause, and see who’s who</h3><p>The story, the cast, and when it will end.</p></div><div class="shot" data-film="assets/home/pause.mp4"><img src="assets/home/pause-still.jpg" width="1100" height="618" fetchpriority="low" alt="Tunnel’s pause screen for Paper Moons, with its story and cast"></div><span class="at">47:30</span></li>
-          <li class="moment down reveal"><div><h3>Wait, there’s one more scene</h3><p>Skip the credits without missing what comes after them.</p></div><div class="shot" data-film="assets/home/credits.mp4"><img src="assets/home/credits-still.jpg" width="900" height="506" fetchpriority="low" alt="Credits, with There’s one more scene to come and a Skip to Scene button"></div><span class="at">1:32:15</span></li>
-          <li class="moment up reveal"><div><h3>Next episode</h3><p>Ready as the credits roll, if you want it.</p></div><div class="shot" data-film="assets/home/next.mp4"><img src="assets/home/next-still.jpg" width="900" height="506" fetchpriority="low" alt="Credits, with Watch credits and Next episode"></div><span class="at">1:36:40</span></li>
+          <li class="moment up reveal"><div><h3>Skip the intro</h3><p>Tunnel finds it by listening.</p></div><div class="shot" data-film="assets/home/skip.mp4"><img src="assets/home/skip-still.jpg" width="900" height="506" fetchpriority="low" alt="The Skip Intro button, over an episode of The Cartographers"></div><span class="at">0:41</span></li>
+          <li class="moment down reveal"><div><h3>“What did they say?”</h3><p>Press W: ten seconds back, with subtitles.</p></div><div class="shot" data-film="assets/home/said.mp4"><img src="assets/home/said-still.jpg" width="1100" height="618" fetchpriority="low" alt="Tears of Steel goes ten seconds back, with its subtitles on"></div><span class="at">22:08</span></li>
+          <li class="moment up reveal"><div><h3>Pause, and see who’s who</h3><p>The story, the cast, and when it ends.</p></div><div class="shot" data-film="assets/home/pause.mp4"><img src="assets/home/pause-still.jpg" width="1100" height="618" fetchpriority="low" alt="Tunnel’s pause screen for Paper Moons, with its story and cast"></div><span class="at">47:30</span></li>
+          <li class="moment down reveal"><div><h3>Wait, there’s one more scene</h3><p>Skip the credits, not what comes after.</p></div><div class="shot" data-film="assets/home/credits.mp4"><img src="assets/home/credits-still.jpg" width="900" height="506" fetchpriority="low" alt="Credits, with There’s one more scene to come and a Skip to Scene button"></div><span class="at">1:32:15</span></li>
+          <li class="moment up reveal"><div><h3>Next episode</h3><p>Ready as the credits roll.</p></div><div class="shot" data-film="assets/home/next.mp4"><img src="assets/home/next-still.jpg" width="900" height="506" fetchpriority="low" alt="Credits, with Watch credits and Next episode"></div><span class="at">1:36:40</span></li>
         </ol>
+      </div>
+    </section>
+
+    <section class="sound" id="sound">
+      <div class="wrap pair">
+        <div>
+          <h2 class="display reveal">Hear every word. Wake nobody.</h2>
+          <ul class="reveal d1">
+            <li><b>Dialogue Boost</b> brings the voices forward.</li>
+            <li><b>Night Mode</b> evens out whispers and bangs.</li>
+            <li><b>Lip Sync</b> puts lips and voices back together.</li>
+          </ul>
+        </div>
+        <div class="pic reveal"><div class="shot" data-film="assets/player/sound.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/player/sound-still.jpg"><img src="assets/player/sound.jpg" width="1600" height="900" fetchpriority="low" alt="Golden Hour Diner in Tunnel: Dialogue Boost goes to High, and Night Mode is switched on"></picture></div></div>
       </div>
     </section>
 
@@ -220,23 +231,33 @@
             <li><b>Written by listening,</b> when it has none.</li>
             <li><b>Back in step</b> with the voices, in one click.</li>
           </ul>
-          <p class="fine reveal d2">With Apple’s own models, on your Mac. Your films are never sent anywhere.</p>
+          <p class="fine reveal d2">With Apple’s own models. Nothing is sent anywhere.</p>
         </div>
       </div>
+    </section>
+
+    <section class="tv" id="tv">
+      <div class="wrap">
+        <h2 class="display reveal">Now, the big screen.</h2>
+        <p class="lede reveal d1">Send the film to an Apple TV, or a TV with AirPlay. Your Mac becomes the remote control.</p>
+      </div>
+      <figure class="screen reveal d2">
+        <div class="win"><div class="shot" data-film="assets/home/tv.mp4"><picture><source media="(prefers-reduced-motion: reduce)" srcset="assets/home/tv-still.jpg"><img src="assets/home/tv.jpg" width="1600" height="670" fetchpriority="low" alt="Charge plays in Tunnel. A click on the TV button sends it to the TV, and Tunnel’s window becomes the remote control"></picture></div></div>
+        <figcaption class="quote"><b>Charge</b>Blender Studio, 2022. <a href="help/tv/">How it works, and what’s still untested</a></figcaption>
+      </figure>
     </section>
 
     <section class="yours" id="private">
       <div class="wrap pair">
         <h2 class="display reveal">No account.<br>No ads.<br>No tracking.</h2>
         <div class="reveal d1">
-          <p class="lede">Tunnel collects nothing about you or what you watch. It asks before it looks up a poster or checks for a new version.</p>
-          <details><summary>Is it really free?</summary><p>Yes, for good. No subscription and nothing to buy. It’s open source: every line of it is public, under the Mozilla Public License.</p></details>
-          <details><summary>Why does macOS ask before opening it?</summary><p>Apple vouches for apps whose makers pay it $99 a year. Tunnel makes no money, so macOS asks you once. <a href="install/">The install guide</a> shows where to click.</p></details>
-          <details><summary>Is it safe?</summary><p>Every line of Tunnel is public on <a href="https://github.com/siddharthrath1999/Tunnel">GitHub</a>, and each release lists its checksum so you can check your download. Tunnel goes online for posters, to check for updates, and for IntroDB’s list of intros if you want it, and asks you first each time; to play a film from a web link, when you open one; and to reach a server you added, for its list of films and the ones you play. Films in a cloud folder are brought in by that service’s own app. The first time you make subtitles in a language, macOS may download that language from Apple. Your films leave your Mac only when you send one to your own TV, and then only over your own network.</p></details>
-          <details><summary>Can I watch on my TV?</summary><p>Yes, on an Apple TV or a TV with AirPlay. Click the TV button while a film plays, and your Mac becomes the remote control. <a href="help/tv/">How it works</a>.</p></details>
-          <details><summary>Does it move or copy my films?</summary><p>No. They stay exactly where they are. Tunnel keeps a small library of their details, and your place in each, on your Mac.</p></details>
+          <p class="lede">Tunnel collects nothing about you or what you watch. It asks before it goes online.</p>
+          <details><summary>Is it really free?</summary><p>Yes, for good. No subscription and nothing to buy. It’s open source, under the Mozilla Public License.</p></details>
+          <details><summary>How is it different from VLC, IINA or Infuse?</summary><p>Tunnel is a film library and a player in one, free, and made only for the newer Macs. The others do things it doesn’t. <a href="compare/">Here they are, side by side.</a></p></details>
           <details><summary>Which Macs does it run on?</summary><p>Any with Apple silicon (M1 or later), on macOS 26 Tahoe or later.</p></details>
-          <details><summary>How do I get help?</summary><p>Found a bug or have an idea? <a href="https://github.com/siddharthrath1999/Tunnel/issues/new/choose">Tell us on GitHub</a>. For anything else, write to <!--email_off--><a href="mailto:hello@tunnellabs.online">hello@tunnellabs.online</a><!--/email_off-->.</p></details>
+          <details><summary>Why does macOS ask before opening it?</summary><p>Apple vouches for apps whose makers pay it $99 a year. Tunnel makes no money, so macOS asks you once. <a href="install/">The install guide</a> shows where to click.</p></details>
+          <details><summary>Is it safe?</summary><p>Every line of it is public on <a href="https://github.com/siddharthrath1999/Tunnel">GitHub</a>, and you can check each download. Your films leave your Mac only when you send one to your own TV. <a href="help/privacy/">All that goes online, and when.</a></p></details>
+          <details><summary>How do I get help?</summary><p><a href="help/">Help</a> has a page for everything. Found a bug? <a href="https://github.com/siddharthrath1999/Tunnel/issues/new/choose">Tell us on GitHub</a>, or write to <!--email_off--><a href="mailto:hello@tunnellabs.online">hello@tunnellabs.online</a><!--/email_off-->.</p></details>
         </div>
       </div>
     </section>
@@ -263,6 +284,7 @@
         <a href="help/">Help</a>
         <a href="whats-new/">What’s new</a>
         <a href="install/">Install guide</a>
+        <a href="compare/">Compare</a>
         <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>Source code</a>
         <a href="https://github.com/siddharthrath1999/Tunnel/issues/new/choose">Report a problem</a>
         <a href="https://github.com/siddharthrath1999/Tunnel/blob/main/LEGAL.md">Licences</a>

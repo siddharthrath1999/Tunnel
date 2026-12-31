@@ -14,6 +14,8 @@ A page's words are in help/<page>.md, in a small part of Markdown, with a few li
   + A step's title                        what to do under it, then a picture, a table, or "tree:" and folders as they lie
   art: tune | caption                     something drawn here
   = The details | a line under it         the second depth begins; "= If something isn’t right" or "= Questions" holds questions (? …)
+  pick: / choose:                         who each player is for, on the pages that compare Tunnel with others
+Those pages (site/compare) have their words in help/compare. Look at the others' own pages again before changing their date.
 The bar at the top, the footer and the icons come from the install guide's page, so there's one of each to keep.
 """
 import html, json, pathlib, posixpath, random, re, sys
@@ -31,6 +33,8 @@ GROUPS = [
     ("Where films live", ["folder", "external-drive", "google-drive", "dropbox", "onedrive", "icloud-drive", "box", "proton-drive", "nas", "server", "web-link"]),
     ("Good to know", ["formats", "hdr", "settings", "privacy", "updates", "how", "trouble"]),
 ]
+# Tunnel beside other players (help/compare), each on a page of its own in site/compare.
+COMPARED = ["index", "vlc", "iina", "infuse"]
 MARKS = "      <p>The names and icons of Google Drive, OneDrive, Dropbox, iCloud Drive, Box and Proton Drive belong to their owners. Tunnel isn’t affiliated with, certified or endorsed by any of them; they’re here only to say what Tunnel works with.</p>\n"
 
 
@@ -141,11 +145,29 @@ def table(lines):
     return f'\n        <table>\n          <thead><tr>{"".join(f"<th scope=col>{cell}</th>" for cell in rows[0])}</tr></thead>\n          <tbody>{body}\n          </tbody>\n        </table>'
 
 
-def read(path):
+def pick(lines):
+    """Two cards: who each player is for."""
+    cards, card = [], None
+    for line in lines:
+        if line.startswith("# "):
+            card = (line[2:], [])
+            cards.append(card)
+        else:
+            card[1].append(line[2:])
+    return '\n        <div class="pick">' + "".join(f'\n          <div><h2>{title}</h2><ul>{"".join(f"<li>{inline(says)}</li>" for says in list)}</ul></div>' for title, list in cards) + "\n        </div>"
+
+
+def choose(lines):
+    """What somebody might say, and the page for them."""
+    return '\n        <div class="choose">' + "".join(f'\n          <a href="{to}/"><q>{said}</q><span>{then}</span></a>' for to, said, then in (line[2:].split(" | ") for line in lines)) + "\n        </div>"
+
+
+def read(path, base="help/"):
     top, body = path.read_text().split("\n---\n", 1)
+    base += "" if path.stem == "index" else f"{path.stem}/"
     page = dict(line.split(": ", 1) for line in top.splitlines() if line.strip()) | {"slug": path.stem}
     out, heads, found = "", [], []  # the page, its headings, and what the search can find
-    section = {"h": "", "u": f"help/{path.stem}/", "t": page["lede"], "w": page["also"]}
+    section = {"h": "", "u": base, "t": page["lede"], "w": page["also"]}
     found.append(section)
     opened = None
     walking = False
@@ -172,7 +194,7 @@ def read(path):
             here = slug(title)
             heads.append((1, title, here))
             out += f'\n      <section class="{opened}" id="{here}">\n        <header><h2>{title}</h2>{f"<p>{inline(under)}</p>" if under else ""}</header>'
-            section = {"h": title, "u": f"help/{path.stem}/#{here}", "t": plain(inline(under))}
+            section = {"h": title, "u": f"{base}#{here}", "t": plain(inline(under))}
             found.append(section)
             continue
         if first.startswith("`") and all(re.fullmatch(r"`[^`]+`", line) for line in lines):  # names of files, one below the other
@@ -184,13 +206,15 @@ def read(path):
             heads.append((2, title, here))
             tag = "h3" if opened else "h2"
             made = f'\n        <{tag} id="{here}"><a href="#{here}">{title}</a></{tag}>'
-            section = {"h": title, "u": f"help/{path.stem}/#{here}", "t": ""}
+            section = {"h": title, "u": f"{base}#{here}", "t": ""}
             found.append(section)
         elif first.startswith("? "):
             here = slug(first[2:])
             made = f'\n        <details id="{here}"><summary><span>{inline(first[2:])}</span></summary><p>{inline(" ".join(lines[1:]))}</p></details>'
-            section = {"h": first[2:], "u": f"help/{path.stem}/#{here}", "t": ""}
+            section = {"h": first[2:], "u": f"{base}#{here}", "t": ""}
             found.append(section)
+        elif first in ("pick:", "choose:"):
+            made = {"pick:": pick, "choose:": choose}[first](lines[1:])
         elif first.startswith("film: "):
             made = film(first[6:])
         elif first.startswith("picture: "):
@@ -228,7 +252,7 @@ def part(start, end, up):
     return re.search(re.escape(start) + ".*?" + re.escape(end), install, re.S).group(0).replace('"../', f'"{up}')
 
 
-def head(title, about, path, up, crumbs=""):
+def head(title, about, path, up, crumbs="", search=True):
     title, about = html.escape(title), html.escape(about)
     return f"""<!doctype html>
 <!-- Made by scripts/make-help.py from help/*.md: change those, not this page. -->
@@ -249,10 +273,9 @@ def head(title, about, path, up, crumbs=""):
   <meta name="twitter:card" content="summary_large_image">{crumbs}
   <link rel="preload" href="{up}assets/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{up}assets/{re.search(r'style[.]css[?]v=[0-9]+', install).group(0)}">
-  <link rel="stylesheet" href="{up}assets/help.css?v=1">
+  <link rel="stylesheet" href="{up}assets/help.css?v=2">
   <script src="{up}assets/{re.search(r'main[.]js[?]v=[0-9]+', install).group(0)}" defer></script>
-  <script src="{up}assets/help.js?v=1" defer></script>
-</head>
+{f'  <script src="{up}assets/help.js?v=1" defer></script>{chr(10)}' if search else f'  <script>document.documentElement.classList.add("js");</script>{chr(10)}'}</head>
 <body class="help">
   {part('<svg width="0"', '</svg>' + chr(10) + chr(10), up)}  {part('<header class="top">', '</header>', up)}
 """
@@ -325,6 +348,25 @@ def write(page):
 """ + foot(UP)
 
 
+def versus(page):
+    """Tunnel beside another player, or beside them all."""
+    here = "" if page["slug"] == "index" else f"{page['slug']}/"
+    up = UP if here else "../"
+    trail = [("Tunnel", ""), ("Compare", "compare/")] + ([(page["name"], f"compare/{here}")] if here else [])
+    crumbs = json.dumps({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": name, "item": f"https://tunnellabs.online/{at}"} for i, (name, at) in enumerate(trail)]}, ensure_ascii=False)
+    others = "\n    <nav class=\"steps\" aria-label=\"Other comparisons\">" + "".join(f'<a href="{"../" if here else ""}{name}/">{compared[name]["name"]}</a>' for name in COMPARED[1:] if name != page["slug"]) + "</nav>" if here else ""
+    theirs = " ".join(other["whose"] for other in compared.values() if "whose" in other and (not here or other is page))
+    return head(page["search"], page["about"], f"compare/{here}", up, f'\n  <script type="application/ld+json">{crumbs}</script>', search=False) + f"""
+  <main class="versus wrap">
+    <p class="eyebrow">{'<a href="../">Compare</a>' if here else "Compare"}</p>
+    <h1 class="display">{page['title']}</h1>
+    <p class="lede">{inline(page['lede'])}</p>{page['body']}
+    <p class="whose">{theirs} Tunnel isn’t affiliated with or endorsed by {"its makers" if here else "any of them"}. Is something wrong here, or out of date? <a href="https://github.com/siddharthrath1999/Tunnel/issues/new/choose">Tell us</a>, and we’ll put it right.</p>{others}
+    <div class="try"><p>Tunnel is free. You’ll know in five minutes whether it’s for you.</p>{part('<a class="download small"', '</a>', up).replace("download small", "download")}</div>
+  </main>
+""" + foot(up)
+
+
 # ---------- The page that leads to them ----------
 
 STARTS = [("install", "shots/disk-image", "The disk image: Tunnel, and the Applications folder"), ("add-films", "guides/folder-still", "Tunnel’s library, with the films of a folder"), ("first-evening", "home/first-still", "A film plays in Tunnel, with its controls")]
@@ -392,7 +434,7 @@ def front():
 
 def sitemap():
     """Every page there is, for search engines (site/robots.txt says where this list is)."""
-    pages = ["", "install/", "whats-new/", "help/"] + [f"help/{name}/" for name in named if name != "install"]
+    pages = ["", "install/", "whats-new/", "compare/"] + [f"compare/{name}/" for name in COMPARED[1:]] + ["help/"] + [f"help/{name}/" for name in named if name != "install"]
     return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"  <url><loc>https://tunnellabs.online/{page}</loc></url>\n" for page in pages) + "</urlset>\n"
 
 
@@ -414,13 +456,20 @@ def lost():
 
 ready = {path.stem: read(path) for path in sorted(WORDS.glob("*.md"))} | {"install": {"name": "Install Tunnel", "line": "Three steps, about a minute.", "found": list(guide())}}
 named = [name for _, names in GROUPS for name in names]
+compared = {name: read(WORDS / "compare" / f"{name}.md", "compare/") for name in COMPARED}
 if sorted(named) != sorted(ready):
     sys.exit(f"in help/ and not in GROUPS, or the other way round: {sorted(set(named) ^ set(ready))}")
-index = [{"p": ready[name]["name"]} | entry for name in named for entry in ready[name]["found"]] + [{"p": "Help", "h": q, "u": f"help/#{slug(q)}", "t": plain(inline(a))} for q, a in ASKED]
-files = {f"help/{name}/index.html": write(page) for name, page in ready.items() if name != "install"} | {"help/index.html": front(), "404.html": lost(), "sitemap.xml": sitemap(), "help/search.json": json.dumps(index, ensure_ascii=False, separators=(",", ":"))}
+index = [{"p": ready[name]["name"]} | entry for name in named for entry in ready[name]["found"]] + [{"p": "Help", "h": q, "u": f"help/#{slug(q)}", "t": plain(inline(a))} for q, a in ASKED] + [{"p": page["name"]} | entry for page in compared.values() for entry in page["found"]]
+files = {f"help/{name}/index.html": write(page) for name, page in ready.items() if name != "install"} | {f"compare/{name}/index.html".replace("index/", ""): versus(page) for name, page in compared.items()} | {"help/index.html": front(), "404.html": lost(), "sitemap.xml": sitemap(), "help/search.json": json.dumps(index, ensure_ascii=False, separators=(",", ":"))}
+
+# The home page names the newest version, in its links and in what it tells search engines.
+newest = json.loads((SITE / "whats-new" / "releases.json").read_text())["releases"][0]["version"]
+home = (SITE / "index.html").read_text()
+if set(re.findall(r'/v([0-9.]+)/Tunnel-|"softwareVersion": "([0-9.]+)"|Version ([0-9.]+),', home)) != {(newest, "", ""), ("", newest, ""), ("", "", newest)}:
+    sys.exit(f"the home page doesn't say {newest} everywhere it names a version")
 
 # Every link on the website leads somewhere: to a page that's there, and a place in Help that's there.
-places = {f"help/{name}/": set(re.findall(r' id="([^"]+)"', files[f"help/{name}/index.html"])) for name in named if name != "install"} | {"help/": set(re.findall(r' id="([^"]+)"', files["help/index.html"]))}
+places = {f"help/{name}/": set(re.findall(r' id="([^"]+)"', files[f"help/{name}/index.html"])) for name in named if name != "install"} | {"help/": set(re.findall(r' id="([^"]+)"', files["help/index.html"]))} | {name.removesuffix("index.html"): set(re.findall(r' id="([^"]+)"', text)) for name, text in files.items() if name.startswith("compare/")}
 for file, text in (files | {name: (SITE / name).read_text() for name in ("index.html", "install/index.html", "whats-new/index.html")}).items():
     for to in re.findall(r'<a href="([^"]+)"', text) if file.endswith(".html") else []:
         if re.match(r"[a-z]+:", to):
@@ -440,4 +489,4 @@ else:
     for name, text in files.items():
         (SITE / name).parent.mkdir(parents=True, exist_ok=True)
         (SITE / name).write_text(text)
-    print(f"wrote {len(files) - 3} pages in site/help, and {len(index)} things to find")
+    print(f"wrote {len(files) - 3 - len(compared)} pages in site/help and {len(compared)} in site/compare, and {len(index)} things to find")

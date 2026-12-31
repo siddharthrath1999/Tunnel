@@ -128,8 +128,8 @@ h3 { margin: 0; font-family: var(--head); font-weight: 600; font-size: 25px; let
 .all h3 { margin-bottom: 18px; font: 600 16px/1.4 var(--text); letter-spacing: 0; color: var(--lamp); }
 .all ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; align-content: start; }
 .all ul.two { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 44px; }
-.all a { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 15px; text-decoration: none; color: var(--soft); font-size: 16px; line-height: 1.42; text-wrap: pretty; }
-.all b { display: block; margin-bottom: 3px; color: var(--ink); font: 600 20px/1.25 var(--head); letter-spacing: -0.012em; }
+.all a { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 15px; align-items: center; text-decoration: none; }
+.all b { color: var(--ink); font: 600 20px/1.25 var(--head); letter-spacing: -0.012em; }
 .all b::after { content: "›"; margin-left: 7px; color: var(--lamp); opacity: 0; transition: opacity 0.25s; }
 .all img { width: 44px; height: 44px; transition: transform 0.35s var(--ease); }
 @media (hover: hover) { .all a:hover b::after { opacity: 1; } .all a:hover img { transform: translateY(-2px); } }
@@ -146,8 +146,10 @@ h3 { margin: 0; font-family: var(--head); font-weight: 600; font-size: 25px; let
 .library .shelf { margin-right: var(--edge); }
 .library .win { border-radius: 16px 0 0 0; }
 .library .shot { aspect-ratio: 1600 / 988; }
-.under { position: relative; background: #1d1011; padding: 46px 0 96px; }
-.under .wrap { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px; }
+.under { position: relative; background: #1d1011; padding: 96px 0 120px; }
+.under .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 360px); gap: 72px; align-items: center; }
+.library .under .shelf { margin: 0 0 0 var(--edge); } .library .under .win { border-radius: 0 16px 16px 0; } .library .under .shot { aspect-ratio: 1600 / 1030; }
+.good { display: grid; gap: 34px; }
 .under p { margin: 9px 0 0; color: rgba(255, 236, 222, 0.8); font-size: 17px; }
 
 /* ---------- 4. The player: one film, edge to edge ---------- */
@@ -195,6 +197,8 @@ summary::-webkit-details-marker { display: none; }
 summary::after { content: "+"; flex: none; width: 18px; text-align: center; font: 500 28px/1 var(--head); color: var(--lamp); }
 details[open] > summary::after { content: "−"; }
 .every { border-block: 1px solid var(--line); }
+a.every { display: flex; justify-content: space-between; align-items: center; min-height: 68px; font-weight: 600; text-decoration: none; } a.every::after { content: "›"; width: 18px; text-align: center; font: 500 28px/1 var(--head); color: var(--lamp); transition: translate 0.25s var(--ease); }
+@media (hover: hover) { a.every:hover::after { translate: 5px; } }
 .every summary { min-height: 68px; font-weight: 600; }
 .every dl { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 14px 40px; padding: 6px 0 34px; font-size: 16px; }
 .every dt { color: var(--quiet); }
@@ -221,18 +225,25 @@ details[open] > summary::after { content: "−"; }
 .playing .at { background: #c87c12; color: #1d1611; }
 .up .at { bottom: -52px; } .down .at { top: -52px; }
 
-/* ---------- 7. Subtitles ---------- */
-.subs { background: #0b1236; padding: 120px 0; }
+/* ---------- 7. Sound at dusk, and subtitles at night ---------- */
+.sound { --on: #dccbe6; --rule: rgba(236, 208, 255, 0.2); background: #2a1136; padding: 120px 0; }
+.subs { --on: #d3daf5; --rule: rgba(200, 212, 255, 0.2); background: #0b1236; padding: 120px 0; }
 .subs .pair { display: grid; grid-template-columns: minmax(0, 7.4fr) minmax(0, 4.6fr); gap: 72px; align-items: center; }
-.subs .pic { margin-left: var(--edge); }
-.subs .shot { aspect-ratio: 16 / 9; border-radius: 0 16px 16px 0; }
-.subs h2.display { font-size: clamp(40px, 4.5vw, 64px); }
-.subs ul { list-style: none; margin: 34px 0 0; padding: 0; }
-.subs li { padding: 16px 0; border-top: 1px solid rgba(200, 212, 255, 0.2); color: #d3daf5; }
-.subs li b { color: #fff; font-weight: 600; }
+.sound .pair { display: grid; grid-template-columns: minmax(0, 4.6fr) minmax(0, 7.4fr); gap: 72px; align-items: center; }
+.subs .pic { margin-left: var(--edge); } .sound .pic { margin-right: var(--edge); }
+:is(.sound, .subs) .shot { aspect-ratio: 16 / 9; border-radius: 0 16px 16px 0; } .sound .shot { border-radius: 16px 0 0 16px; }
+:is(.sound, .subs) h2.display { font-size: clamp(40px, 4.5vw, 64px); }
+:is(.sound, .subs) ul { list-style: none; margin: 34px 0 0; padding: 0; }
+:is(.sound, .subs) li { padding: 16px 0; border-top: 1px solid var(--rule); color: var(--on); }
+:is(.sound, .subs) li b { color: #fff; font-weight: 600; }
 .subs .fine { margin-top: 18px; color: #aab4dc; }
 
-/* ---------- 8. Yours alone ---------- */
+/* ---------- 8. On the TV: a dark room, and the film's light in it ---------- */
+.tv { padding: 128px 0 110px; text-align: center; background: radial-gradient(ellipse 60% 46% at 50% 66%, #4a2510, transparent), #130b07; }
+.tv .lede { margin: 22px auto 0; text-wrap: balance; }
+.tv .quote a { margin-left: 8px; color: var(--lamp); text-underline-offset: 3px; }
+
+/* ---------- 9. Yours alone ---------- */
 .yours { padding: 140px 0 120px; }
 .yours .pair { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 64px; align-items: start; }
 .yours h2.display { font-size: clamp(64px, 8.6vw, 124px); line-height: 0.92; }
@@ -242,7 +253,7 @@ details[open] > summary::after { content: "−"; }
 .yours summary { min-height: 58px; padding: 12px 0; font-weight: 600; line-height: 1.35; }
 .yours details p { margin: 0; padding: 0 0 20px; color: var(--soft); font-size: 17px; }
 
-/* ---------- 9. Out into the light ---------- */
+/* ---------- 10. Out into the light ---------- */
 .out { position: relative; max-width: 1600px; min-height: max(1000px, min(69.4vw, 1111px)); margin: 0 auto; color: var(--dark); text-align: center; }
 .out .walls, .out .walls img { height: 100%; }
 .out::before { content: ""; position: absolute; z-index: 1; inset: -1px 0; background: linear-gradient(var(--night), transparent 13%, transparent 84%, var(--night) 99%); }
@@ -336,10 +347,11 @@ p code, li code { padding: 1px 6px; border-radius: 6px; background: rgba(246, 23
 
 /* ---------- Tablets and small windows ---------- */
 @media (max-width: 1100px) {
-  .places .head, .library .pair, .subs .pair { grid-template-columns: minmax(0, 1fr); gap: 44px; }
+  .places .head, .library .pair, .under .wrap, :is(.sound, .subs) .pair { grid-template-columns: minmax(0, 1fr); gap: 44px; }
   .places .side { margin-right: 0; } .places .win { border-radius: 16px; }
   .library .shelf { margin-right: 0; } .library .win { border-radius: 16px 16px 0 0; }
-  .subs .pic { margin-left: 0; } .subs .shot { border-radius: 16px; }
+  .library .under .shelf { margin: 0; } .library .under .win { border-radius: 16px; } .good { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  :is(.sound, .subs) .pic { margin-inline: 0; } :is(.sound, .subs) .shot { border-radius: 16px; } .sound .pic { order: -1; }
   .all { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .all > :nth-child(2) { grid-row: span 2; } .all ul.two { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -356,8 +368,7 @@ p code, li code { padding: 1px 6px; border-radius: 6px; background: rgba(246, 23
   .top.open nav { display: block; position: absolute; inset: 62px 0 auto; margin: 0; padding: 6px 24px 22px; background: var(--night); border-bottom: 1px solid var(--line); }
   .top.open nav a { display: flex; min-height: 54px; padding: 0; border-top: 1px solid var(--line); font: 580 23px/1 var(--head); letter-spacing: -0.016em; }
   .top.open nav a:first-child { border-top: 0; }
-  .player .head, .evening .head, .yours .pair, .under .wrap { grid-template-columns: minmax(0, 1fr); gap: 26px; }
-  .under .wrap { gap: 34px; }
+  .player .head, .evening .head, .yours .pair { grid-template-columns: minmax(0, 1fr); gap: 26px; }
 
   .hero { padding-top: 158px; }
   .hero .walls, .hero .walls img { height: 700px; } .hero .walls video { display: none; }
@@ -368,10 +379,11 @@ p code, li code { padding: 1px 6px; border-radius: 6px; background: rgba(246, 23
   .places { padding: 110px 0 84px; }
   .places .side { margin-right: -24px; overflow: hidden; }
   .places .win { width: max(640px, 100%); border-radius: 14px 0 0 14px; }
-  .all { margin-top: 48px; gap: 40px; grid-template-columns: minmax(0, 1fr); }
+  .all { margin-top: 48px; gap: 40px; grid-template-columns: minmax(0, 1fr); } .all ul, .all ul.two { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; } .all a { gap: 12px; } .all b { font-size: 18px; }
   .library { padding-top: 84px; } .library .pair { margin-top: 34px; } .names { font-size: 13.5px; }
   .library .shelf { margin-right: -24px; } .library .win { border-radius: 14px 0 0 0; } .library .shot { aspect-ratio: 101 / 90; }
-  .under { padding: 40px 0 76px; }
+  .under { padding: 64px 0 76px; } .good { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .library .under .shelf { margin: 0 -24px; } .library .under .win { border-radius: 0; } .library .under .shot { aspect-ratio: 101 / 90; } .library .under .shot :is(img, video) { object-position: 22% 50%; }
 
   .player { padding: 88px 0 80px; } .player .band { margin-top: 36px; } .player .band .shot { aspect-ratio: 840 / 620; }
   .player .quote { flex-direction: column; gap: 8px; }
@@ -388,7 +400,8 @@ p code, li code { padding: 1px 6px; border-radius: 6px; background: rgba(246, 23
   .moment > div:first-child, .moment.down > div:first-child { padding: 0 0 16px; }
   .at { position: static; order: -1; align-self: flex-start; margin: 0 0 14px -30px; }
 
-  .subs { padding: 0 0 84px; } .subs .pic { margin: 0 -24px; } .subs .shot { border-radius: 0; }
+  :is(.sound, .subs) { padding: 0 0 84px; } :is(.sound, .subs) .pic { margin: 0 -24px; } :is(.sound, .subs) .shot { border-radius: 0; }
+  .tv { padding: 88px 0 72px; } .tv .screen { margin-top: 44px; }
   .yours { padding: 88px 0 76px; }
   .out { min-height: 0; background: #fdecd0; }
   .out .walls img { height: 640px; }
@@ -402,8 +415,10 @@ p code, li code { padding: 1px 6px; border-radius: 6px; background: rgba(246, 23
   pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
   .guide-steps { margin-top: 48px; } .guide-steps > li { grid-template-columns: minmax(0, 1fr); gap: 18px; }
 }
-@media (min-width: 560px) and (max-width: 900px) { /* the arch is a phone's: beside it, only light */
-  .out .walls img { object-fit: contain; } .out .walls { background: var(--night); }
+@media (min-width: 560px) and (max-width: 900px) { /* the arch is a phone's: as wide as the page, so the words stay in its light */
+  .out .walls img { height: auto; } .out .walls { height: 100vw; }
+  .out .inside { height: 100vw; padding-top: 51vw; }
+  .out ol { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-top: 24px; }
 }
 
 /* Less motion for people who ask for it */

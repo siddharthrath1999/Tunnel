@@ -6,6 +6,9 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 
 - New: Help. Everything Tunnel does has a page: how to, in plain words with pictures, and the details further down. Search finds the page and the paragraph.
 - The picture guides are part of it. Their old addresses still work.
+- New: which video player for your Mac? Tunnel beside VLC, IINA and Infuse, starting with who should pick the others.
+- The home page says it in fewer words, and shows the newest features: film series, Dialogue Boost, Night Mode, Lip Sync and watching on a TV.
+- Fixed: on tablets, the last words of the home page spilled over their light.
 
 ## 1.11.1 · 31 December 2026
 

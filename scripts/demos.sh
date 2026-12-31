@@ -1,5 +1,5 @@
 # The demos themselves, for scripts/make-demos.sh: what each shows, where the camera goes and what the pointer does.
-DEMOS="skip said pause credits next first chapters chapters_phone make library library_phone sound lips sync speed library_home library_lists library_mine library_series library_artwork"
+DEMOS="skip said pause credits next first chapters chapters_phone make library library_phone sound lips sync speed library_home library_lists library_mine library_series library_artwork fireside"
 GUIDES="folder external_drive google_drive dropbox onedrive icloud_drive box proton_drive nas server web_link names shelf versions tv"
 
 # ---------- The moments of an evening: small on the page, so the camera goes close ----------
@@ -252,9 +252,11 @@ versions() {
 }
 
 # The TV button, and the Mac as the remote control. (The TV is a pretend one: what's on this window is what a real one gives.) What's New shows it too.
-tv() {
-  demo $GUIDE/tv 1600 670 26 0 5.2 yes '{ "fps": 30, "points": 1280, "width": 2560, "height": 1072, "size": 0.8, "length": 12.4,
+# A film goes to the TV and comes back: with Spring for Help and What's New, with Charge's fireside for the home page.
+fireside() { to_tv $HOMEPAGE/tv story-fireside; }
+tv() { to_tv $GUIDE/tv story-tv; steps tv 1.5 5.2; }
+to_tv() {
+  demo "$1" 1600 670 26 0 5.2 yes '{ "fps": 30, "points": 1280, "width": 2560, "height": 1072, "size": 0.8, "length": 12.4,
     "camera": [[0.6, 640, 268, 1.0], [1.8, 860, 370, 1.5], [2.5, 860, 370, 1.5], [3.6, 480, 220, 1.35], [6.4, 480, 220, 1.35], [7.6, 640, 268, 1.0]],
-    "pointer": [[0.5, 760, 300], [1.75, 1017, 474], [2.6, 1017, 474], [4.6, 420, 330], [6.9, 420, 330], [7.9, 175, 297], [8.8, 175, 297], [10.4, 760, 300]], "clicks": [2.33, 8.4] }' build/demos/window/story-tv.mp4
-  steps tv 1.5 5.2
+    "pointer": [[0.5, 760, 300], [1.75, 1017, 474], [2.6, 1017, 474], [4.6, 420, 330], [6.9, 420, 330], [7.9, 175, 297], [8.8, 175, 297], [10.4, 760, 300]], "clicks": [2.33, 8.4] }' "build/demos/window/$2.mp4"
 }

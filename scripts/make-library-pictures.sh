@@ -8,7 +8,7 @@
 # folder on a pretend one), unprotected (an FTP server that can't protect its connections), sources (the page with
 # every place films can come from) and look (titles that wait for a look). And for Help's pages about places (help/), as big as
 # the window really is, in build/demos/window: guide-<service> for the six cloud services, guide-folder, guide-cloud, guide-nas and guide-server;
-# and for What's New and the home page, story-posters, story-home, story-lists, story-mine, story-series, story-versions, story-artwork and story-tv;
+# and for What's New and the home page, story-posters, story-home, story-lists, story-mine, story-series, story-versions, story-artwork, story-tv and story-fireside;
 # scripts/make-demos.sh adds the pointer and the camera. Those work behind other windows: TUNNEL_BEHIND=1 TUNNEL_SLOT=0.
 #
 #   scripts/build-app.sh && scripts/make-demo-library.sh && scripts/make-library-pictures.sh [name...]
@@ -28,7 +28,7 @@ ff() { "$FFMPEG" -nostdin -hide_banner -loglevel error -y "$@"; }
 ONLY=" $* "
 want() { [ "$ONLY" = "  " ] || [[ "$ONLY" == *" $1 "* ]]; }
 [ "$ONLY" != " guides " ] || ONLY=" guide-folder guide-google-drive guide-onedrive guide-dropbox guide-icloud-drive guide-box guide-proton-drive guide-cloud guide-nas guide-server guide-link guide-names "
-[ "$ONLY" != " stories " ] || ONLY=" story-posters story-home story-lists story-mine story-series story-versions story-artwork story-tv "
+[ "$ONLY" != " stories " ] || ONLY=" story-posters story-home story-lists story-mine story-series story-versions story-artwork story-tv story-fireside "
 [ -d testdata/demo/Films ] || { echo "Run scripts/make-demo-library.sh first." >&2; exit 1; }
 mkdir -p "$WORK" "$FILMED" "$SHOTS" "$CLIPS"
 WORK="$(cd "$WORK" && pwd -P)" # (written the one way: the pretend cloud is known by its path)
@@ -120,7 +120,7 @@ fi
 clip updates 6 home 4 "wait:1.8 news wait:5" "960:618:0:902"
 
 # Blender Studio's films join the made-up ones, or stand alone; their ratings and genres are made up for the picture.
-if want posters || want story-posters || want previews || want opening || want story-tv; then
+if want posters || want story-posters || want previews || want opening || want story-tv || want story-fireside; then
   [ -d testdata/open-films ] || { echo "Run scripts/fetch-open-films.sh first." >&2; exit 1; }
   open() { # open <library> <file> <title> <year> <rating> <genres> <story>
     local to="$WORK/$1/Films/$3 ($4)"
@@ -134,6 +134,7 @@ if want posters || want story-posters || want previews || want opening || want s
     (open $library "Spring (2019).mp4" "Spring" 2019 PG "Animation,Fantasy" "A shepherd girl and her dog face ancient spirits to bring the spring, high in the mountains where winter has gone on for too long.")
     (open $library "Sprite Fright (2021).mp4" "Sprite Fright" 2021 PG "Animation,Comedy" "Rowdy teenagers trek into an isolated forest, and find peaceful mushroom creatures that turn out to be a force of nature.")
   done
+  (open DemoFilms "Charge (2022).mp4" "Charge" 2022 PG "Animation,Science Fiction" "Power has run out for most. An old man breaks into a guarded battery factory, for someone who waits for him by the fire.")
 fi
 # A poster opens up, then one with a preview, then a third, whose own page opens and is left again.
 DEMO="$WORK/DemoOpen" clip posters 13 movies 5.6 "preview:Sprite_Fright | wait:0.7 open:Paper_Moons wait:2 leave wait:0.35 open:Sprite_Fright wait:4 leave wait:0.35 open:Northbound wait:1.4 info wait:2.4 back wait:3"
@@ -156,6 +157,7 @@ if want story-versions; then
 fi
 if want story-artwork; then mkdir -p "$WORK/Demo/art" && cp -R testdata/demo/art/ "$WORK/Demo/art/"; TUNNEL_DEMO_ART=1 guide story-artwork 13 "previews:off | wait:1.4 click:Poster_3_from_TMDB wait:1.6 click:Wide_Picture wait:1.6 click:Wide_picture_2_from_TMDB wait:1.6 click:Done wait:4" "artwork:Northbound"; fi
 DEMO="$WORK/DemoFilms" guide story-tv 13 "play:Spring seek:58 wait:4 touch | wait:0.4 touch wait:1.8 tv wait:6 here wait:6"
+DEMO="$WORK/DemoFilms" guide story-fireside 13 "play:Charge seek:160 wait:4 touch | wait:0.4 touch wait:1.8 tv wait:6 here wait:6" # (the same for the home page, with another film)
 # Home's banner starts to move.
 DEMO="$WORK/DemoFilms" clip previews 11 home 3.4 "preview:Sprite_Fright section:movies | section:home wait:12"
 # A film starts, with its card.

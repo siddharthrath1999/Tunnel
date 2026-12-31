@@ -1,0 +1,139 @@
+<!doctype html>
+<!-- Made by scripts/make-help.py from help/*.md: change those, not this page. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="canonical" href="https://tunnellabs.online/compare/vlc/">
+  <script>if (location.hostname.endsWith(".github.io")) location.replace("https://tunnellabs.online/compare/vlc/" + location.search + location.hash);</script>
+  <title>Tunnel or VLC on a Mac? An honest comparison</title>
+  <meta name="description" content="Tunnel and VLC for Mac compared by Tunnel’s makers: what VLC does better, what Tunnel does better, measured speed and power, with sources and a date.">
+  <meta name="theme-color" content="#0b090b">
+  <link rel="icon" href="../../assets/icon.png">
+  <meta property="og:title" content="Tunnel or VLC on a Mac? An honest comparison">
+  <meta property="og:description" content="Tunnel and VLC for Mac compared by Tunnel’s makers: what VLC does better, what Tunnel does better, measured speed and power, with sources and a date.">
+  <meta property="og:image" content="https://tunnellabs.online/assets/share.jpg">
+  <meta property="og:url" content="https://tunnellabs.online/compare/vlc/">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Tunnel", "item": "https://tunnellabs.online/"}, {"@type": "ListItem", "position": 2, "name": "Compare", "item": "https://tunnellabs.online/compare/"}, {"@type": "ListItem", "position": 3, "name": "Tunnel or VLC?", "item": "https://tunnellabs.online/compare/vlc/"}]}</script>
+  <link rel="preload" href="../../assets/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/style.css?v=16">
+  <link rel="stylesheet" href="../../assets/help.css?v=2">
+  <script src="../../assets/main.js?v=16" defer></script>
+  <script>document.documentElement.classList.add("js");</script>
+</head>
+<body class="help">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-apple" viewBox="0 0 24 24"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path class="up" d="M4 8.5h16"/><path class="down" d="M4 15.5h16"/></g></symbol>
+  </svg>
+
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="../../" aria-label="Tunnel home"><img src="../../assets/tunnel-small.svg" alt="Tunnel" width="130" height="38"></a>
+      <nav id="menu" aria-label="Main">
+        <a href="../../#places">Your films</a>
+        <a href="../../#player">The player</a>
+        <a href="../../#evening">Comforts</a>
+        <a href="../../help/">Help</a>
+        <a href="../../whats-new/">What’s new</a>
+        <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>GitHub</a>
+      </nav>
+      <a class="download small" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.11.1/Tunnel-1.11.1.dmg"><svg aria-hidden="true"><use href="#i-apple"/></svg>Download</a>
+      <button class="menu" type="button" aria-label="Menu" aria-controls="menu" aria-expanded="false"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
+    </div>
+  </header>
+
+  <main class="versus wrap">
+    <p class="eyebrow"><a href="../">Compare</a></p>
+    <h1 class="display">Tunnel or VLC?</h1>
+    <p class="lede">VLC opens nearly anything, on nearly any computer. Tunnel makes a library of the films you own, on a newer Mac.</p>
+        <div class="pick">
+          <div><h2>Pick VLC if</h2><ul><li>your Mac is older, or has an Intel chip, or it’s a PC</li><li>you play discs, live streams or a webcam</li><li>you convert films, or send them to a Chromecast</li></ul></div>
+          <div><h2>Pick Tunnel if</h2><ul><li>your Mac has Apple silicon, and macOS 26 or later</li><li>you own films and shows, and want to see them as posters</li><li>you want intros skipped and subtitles made for you</li></ul></div>
+        </div>
+        <p class="aside">We make Tunnel. Checked on 31 December 2026: VLC 3.0.24 and Tunnel 1.11.1. “Not listed” means we didn’t find it on VLC’s own pages. It may still be possible.</p>
+        <h2 id="side-by-side"><a href="#side-by-side">Side by side</a></h2>
+        <table>
+          <thead><tr><th scope=col></th><th scope=col>VLC</th><th scope=col>Tunnel</th></tr></thead>
+          <tbody>
+            <tr><th scope=row data-label="">Price</th><td data-label="VLC">Free</td><td data-label="Tunnel">Free</td></tr>
+            <tr><th scope=row data-label="">Open source</th><td data-label="VLC">Yes (GPL)</td><td data-label="Tunnel">Yes (MPL 2.0)</td></tr>
+            <tr><th scope=row data-label="">Runs on</th><td data-label="VLC">Mac OS X 10.7.5 or later, Intel and Apple silicon. Windows, Linux, iPhone, Apple TV, Android</td><td data-label="Tunnel">macOS 26 or later, on Apple silicon</td></tr>
+            <tr><th scope=row data-label="">Opens</th><td data-label="VLC">Files, discs, webcams, devices and streams</td><td data-label="Tunnel"><a href="../../help/formats/">Files of every usual kind</a></td></tr>
+            <tr><th scope=row data-label="">Library with posters and stories</th><td data-label="VLC">Not listed</td><td data-label="Tunnel">Yes</td></tr>
+            <tr><th scope=row data-label="">Dolby Vision</th><td data-label="VLC">Not listed</td><td data-label="Tunnel">Profiles 5 and 8, and 7 in one track</td></tr>
+            <tr><th scope=row data-label="">Skip Intro, Skip Credits</th><td data-label="VLC">Not listed</td><td data-label="Tunnel">Yes</td></tr>
+            <tr><th scope=row data-label="">Subtitles from the internet</th><td data-label="VLC">Yes, from OpenSubtitles</td><td data-label="Tunnel">No</td></tr>
+            <tr><th scope=row data-label="">Subtitles made or translated on your Mac</th><td data-label="VLC">Not listed</td><td data-label="Tunnel">Yes</td></tr>
+            <tr><th scope=row data-label="">To a TV</th><td data-label="VLC">Chromecast</td><td data-label="Tunnel">AirPlay. It’s new, and we haven’t tried a real TV yet</td></tr>
+            <tr><th scope=row data-label="">Converts films</th><td data-label="VLC">Yes</td><td data-label="Tunnel">No</td></tr>
+            <tr><th scope=row data-label="">Languages</th><td data-label="VLC">Dozens</td><td data-label="Tunnel">English</td></tr>
+            <tr><th scope=row data-label="">Opening it the first time</th><td data-label="VLC">Like any app</td><td data-label="Tunnel">macOS asks you once, because <a href="../../install/">Tunnel isn’t notarized</a></td></tr>
+          </tbody>
+        </table>
+        <h2 id="what-vlc-does-better"><a href="#what-vlc-does-better">What VLC does better</a></h2>
+        <ul>
+          <li><strong>It runs almost everywhere.</strong> An Intel Mac from years ago, a PC, a phone.</li>
+          <li><strong>It opens more.</strong> Discs, live streams, a webcam. Tunnel plays files.</li>
+          <li><strong>It has proved itself.</strong> VLC has been around for more than twenty years. Tunnel came out in December 2026.</li>
+          <li><strong>It speaks your language.</strong> Tunnel’s own buttons are in English only.</li>
+          <li><strong>It finds subtitles online.</strong> Tunnel makes them on your Mac, which takes a few minutes and isn’t always as good.</li>
+        </ul>
+        <h2 id="what-tunnel-does-better"><a href="#what-tunnel-does-better">What Tunnel does better</a></h2>
+        <figure><div class="stage" style="--shape: 1600 / 988"><div class="shot" data-film="../../assets/home/library.mp4"><img src="../../assets/home/library-still.jpg" width="1600" height="988" alt="Tunnel’s Films page, a wall of posters: one after another opens under the pointer, with its story and a Play button"></div></div><figcaption>Sprite Fright is an open film by <a href="https://studio.blender.org">Blender Studio</a>. The others are made up, with art made for them.</figcaption></figure>
+        <ul>
+          <li><strong>Your films, on one shelf.</strong> With posters, stories and cast, from drives, the cloud and a NAS. <a href="../../help/home/">How the library works</a></li>
+          <li><strong>The comforts of streaming.</strong> Skip Intro, Skip Credits, the next episode, and who’s who when you pause.</li>
+          <li><strong>Subtitles that aren’t there yet.</strong> Written by listening, translated, or put back in step with the voices. All on your Mac. <a href="../../help/make-subtitles/">How it works</a></li>
+          <li><strong>Clear voices, quiet nights.</strong> <a href="../../help/sound/">One switch each</a>, and nothing to set up.</li>
+          <li><strong>Dolby Vision</strong> as Dolby Vision, through Apple’s own video system.</li>
+        </ul>
+        <h2 id="measured-on-one-mac"><a href="#measured-on-one-mac">Measured on one Mac</a></h2>
+        <p>We ran both on a MacBook Air with M1, in full screen, on 26 December 2026: VLC 3.0.24, and Tunnel 1.3 as it was then.</p>
+        <table>
+          <thead><tr><th scope=col></th><th scope=col>VLC</th><th scope=col>Tunnel</th></tr></thead>
+          <tbody>
+            <tr><th scope=row data-label="">A film opens, from a closed app</th><td data-label="VLC">1.8 s</td><td data-label="Tunnel">0.46 s</td></tr>
+            <tr><th scope=row data-label="">Ten seconds on or back, 1080p</th><td data-label="VLC">0.17 to 0.18 s</td><td data-label="Tunnel">0.20 to 0.24 s</td></tr>
+            <tr><th scope=row data-label="">Ten seconds on or back, heavy 4K</th><td data-label="VLC">0.6 to 1.0 s</td><td data-label="Tunnel">0.7 to 1.1 s</td></tr>
+            <tr><th scope=row data-label="">Power, 1080p</th><td data-label="VLC">5.3 to 6.5 W</td><td data-label="Tunnel">4.1 to 5.0 W</td></tr>
+            <tr><th scope=row data-label="">Power, 4K HDR</th><td data-label="VLC">5.3 to 5.4 W</td><td data-label="Tunnel">5.6 W</td></tr>
+            <tr><th scope=row data-label="">Power, an old TV recording (1080i)</th><td data-label="VLC">6.1 to 6.2 W</td><td data-label="Tunnel">7.5 to 7.6 W</td></tr>
+          </tbody>
+        </table>
+        <p>Tunnel opens a film about four times as fast. VLC jumps a touch quicker, and takes less for TV recordings. Power is what the whole Mac took. It’s one Mac and a few rounds, so half a watt means nothing. <a href="https://github.com/siddharthrath1999/Tunnel/blob/main/scripts/compare-vlc.py">The script we used is public.</a></p>
+        <h2 id="where-this-comes-from"><a href="#where-this-comes-from">Where this comes from</a></h2>
+        <ul>
+          <li>VLC: <a href="https://www.videolan.org/vlc/">its home page</a>, <a href="https://www.videolan.org/vlc/features.html">features</a>, <a href="https://www.videolan.org/vlc/download-macosx.html">download page for Mac</a>, and the notes for <a href="https://www.videolan.org/vlc/releases/3.0.0.html">3.0.0</a> (Chromecast) and <a href="https://www.videolan.org/vlc/releases/3.0.24.html">3.0.24</a>. The subtitles search and the languages are in the app itself.</li>
+          <li>Tunnel: <a href="../../help/">Help</a>, and <a href="https://github.com/siddharthrath1999/Tunnel/blob/main/notes/Decisions.md">our notes on the measurement</a>.</li>
+        </ul>
+      <section class="asks" id="questions">
+        <header><h2>Questions</h2></header>
+        <details id="can-i-have-both"><summary><span>Can I have both?</span></summary><p>Yes, and it’s a good idea. They don’t get in each other’s way. Watch your films in Tunnel, and keep VLC for a disc or a stream.</p></details>
+        <details id="is-tunnel-made-from-vlc"><summary><span>Is Tunnel made from VLC?</span></summary><p>No. Tunnel has an engine of its own. Both use FFmpeg, a free toolbox for reading film files, as many players do.</p></details>
+        <details id="will-tunnel-come-to-windows-or-intel-macs"><summary><span>Will Tunnel come to Windows or Intel Macs?</span></summary><p>There are no plans for it. Tunnel leans on what Apple silicon and the newest macOS can do.</p></details>
+      </section>
+    <p class="whose">VLC is a trademark of VideoLAN. Tunnel isn’t affiliated with or endorsed by its makers. Is something wrong here, or out of date? <a href="https://github.com/siddharthrath1999/Tunnel/issues/new/choose">Tell us</a>, and we’ll put it right.</p>
+    <nav class="steps" aria-label="Other comparisons"><a href="../iina/">Tunnel or IINA?</a><a href="../infuse/">Tunnel or Infuse?</a></nav>
+    <div class="try"><p>Tunnel is free. You’ll know in five minutes whether it’s for you.</p><a class="download" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.11.1/Tunnel-1.11.1.dmg"><svg aria-hidden="true"><use href="#i-apple"/></svg>Download</a></div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <nav aria-label="More">
+        <a href="../../">Tunnel home</a>
+        <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>Source code</a>
+        <a href="../../help/">Help</a>
+        <a href="../../whats-new/">What’s new</a>
+        <a href="../../compare/">Compare</a>
+        <a href="https://github.com/siddharthrath1999/Tunnel/blob/main/LEGAL.md">Licences</a>
+        <!--email_off--><a href="mailto:hello@tunnellabs.online">hello@tunnellabs.online</a><!--/email_off-->
+      </nav>
+      <p>Tunnel is free and open source under the Mozilla Public License 2.0. This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
+      <p>The names and icons of Google Drive, OneDrive, Dropbox, iCloud Drive, Box and Proton Drive belong to their owners. Tunnel isn’t affiliated with, certified or endorsed by any of them; they’re here only to say what Tunnel works with.</p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -2,6 +2,18 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D133 · A shorter home page, and honest comparisons
+31 Dec 2026 · Website (the owner's choices: the same design with fewer words, and one honest page for each player people know).
+
+- **The home page says it in a third fewer words.** The design stays. Details moved to Help, one click away.
+- **The newest features are on it:** film series, Dialogue Boost, Night Mode and Lip Sync, and watching on a TV. The caption under the TV says it's still untested on a real one.
+- **Four pages that compare:** [which player for your Mac](https://tunnellabs.online/compare/), and Tunnel beside VLC, IINA and Infuse. Each starts with who should pick the other one, and lists what the other does better before what Tunnel does.
+- **The rules for them.** Facts come from the other players' own pages, with links and the day they were checked. "Not listed" means not found there, not that it can't. The only speeds given are those we measured ourselves (D71), those that favour VLC included. No logos of theirs. Anyone may write in, and a mistake is put right.
+- **For search engines and AI assistants:** the home page tells them in their own format what Tunnel is, what it costs and which Macs it runs on. No ratings are given, as there are none yet. Every page is on the list for search engines.
+- **Fixed on the way:** on tablets, the last words of the home page spilled over their light.
+
+**To keep up:** look at the comparisons again when one of the players has a big new version, and change the date on them.
+
 ### D132 · The website's Help
 31 Dec 2026 · Website (the owner's choices: one Help section with two depths, and a finished page to look at first).
 

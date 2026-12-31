@@ -131,6 +131,10 @@ extension LibraryWindowController {
 
     /// True when the key was for the pages, and nobody else should have it.
     func pressed(_ event: NSEvent) -> Bool {
+        if let artwork = model.artwork, let sheet = window?.attachedSheet, event.window === sheet, event.modifierFlags.isDisjoint(with: [.command, .option, .control]) {
+            NSCursor.setHiddenUntilMouseMoves(true)
+            return artwork.pressed(event.keyCode)
+        }
         guard let window, event.window === window, window.isKeyWindow || SelfTest.inCorner, window.attachedSheet == nil, !model.isEmpty,
               event.modifierFlags.isDisjoint(with: [.command, .option, .control]) else { return false }
         if model.live.open != nil { // (Escape only closes an opened poster)

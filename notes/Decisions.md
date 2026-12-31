@@ -2,6 +2,32 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D128 · AirPlay to a TV: a trial says it can be done well
+31 Dec 2026 · A trial, not in the app (`docs/prototypes.md`, prototype 9). The owner asked for a small trial before deciding how to build it (D119).
+
+- **How it has to work.** On a Mac only Apple's own simple film player may send a film to a TV, and Tunnel shows films another way. So the TV doesn't get Tunnel's picture: it fetches the film itself, as a stream that the Mac makes from the file while it plays.
+- **Most films go over as they are,** without losing anything: H.264 and HEVC pictures, with HDR10, HLG and Dolby Vision, and Dolby Digital, Dolby Digital Plus and AAC sound. Of 17 real films, all kept their picture and 16 their sound.
+- **The rest is converted while it plays.** DTS, TrueHD and the like become Dolby Digital Plus 5.1, or stay lossless as Apple Lossless. Old pictures (DVDs, DivX, Windows Media) and AV1 and VP9 become H.264 or HEVC. On this M1 that's about six times as fast as watching in 1080p, and twice as fast in 4K.
+- **Subtitles** go over when they're text; styled ones lose their style. Subtitles kept as pictures, from Blu-rays and DVDs, would have to be drawn into the film.
+- **What a viewer will meet:** a Mac with its firewall on asks once whether Tunnel may be reached, as the TV has to fetch the film. While a film is on the TV, Tunnel's window is its remote control.
+
+**Recommended: build it into the app after the next version,** with Tunnel's own engine making the stream piece by piece, so that it starts at once, a jump lands anywhere, and nothing is written to disk.
+
+**Not tried: a real TV.** Everything was played in the same Apple player, on this Mac. `scripts/make-airplay-trial.sh` makes a small app for trying it.
+
+### D127 · Change Artwork
+31 Dec 2026 · App, for the next version. The last of three parts (D119, D125, D126). The owner chose one page for both the poster and the wide picture, and one click to put the original back.
+
+- **The page** opens from "Change Artwork…" at the foot of a film's or a show's page, or by right-clicking it. It has two halves, Poster and Wide Picture. First the original, then other pictures in the film's own folder, then "Choose a Picture…" for any on the Mac (or drop one there), and below them TMDB's. A click chooses, a tick shows which is in use, and the first picture is always the original.
+- **It changes the title everywhere:** Home, the lists, its page and the page's colour; all versions of a film, and all episodes of a show.
+- **Nothing in the viewer's folders is touched.** Tunnel keeps a copy of a picture of theirs, so it stays when the drive is away or the file is gone.
+- **TMDB's** come only with posters and details from the internet switched on: in the viewer's language first, and for the wide ones those without words. As with everything from TMDB, a picture is fetched again after six months, and goes when TMDB is switched off and its data removed; the viewer's own stay. If a title is matched with another film, TMDB's pictures for the old one no longer count.
+- **Not covered:** the lettering of a title, and single episodes' pictures.
+
+**Checked:** the rules; the page by mouse and by keyboard with a made-up library, offline and online, with a file that's no picture, one TMDB has lost, two files of a film, two films in one folder, and a show; that no file of the viewer's changed; and once with the real TMDB.
+
+**Not tried:** the owner's own library.
+
 ### D126 · A page for every film series
 31 Dec 2026 · App, for the next version. The second of three parts (D119, D125). The owner chose: each film stays on its own in the list, a series gets a page, and what's missing is one quiet line.
 

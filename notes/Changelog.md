@@ -8,6 +8,7 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 - New: trailers, deleted scenes, interviews and other extras have a row on their film's or show's page, instead of turning up as films.
 - New: every film series has a page: its films in order, which you've watched, and Play Next. Under them, in one line, the films you don't have. It opens from any of its films and from search.
 - New: when you finish a film, Home offers the next one of its series.
+- New: Change Artwork, at the foot of a film's or a show's page. Pick another poster or wide picture from TMDB, from the film's folder or from anywhere on your Mac. One click puts the original back, and your own files stay as they are.
 - Fixed: an episode that's there twice was offered as its own next episode.
 - Fixed: a folder's `poster.jpg` was left out when two versions of its film lay there.
 

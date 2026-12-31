@@ -71,13 +71,7 @@ struct LocalDetails: Equatable, Sendable {
         func holdsOneFilm(_ folder: URL) -> Bool {
             if let known = ofOneFilm[folder.path] { return known }
             let films = names(in: folder).values.filter { !$0.hasPrefix(".") && Episodes.videoExtensions.contains(($0 as NSString).pathExtension.lowercased()) }
-            var first: (title: String, year: Int?)?
-            let isOne = films.count == 1 || !films.isEmpty && films.allSatisfy { name in
-                let film = URL(filePath: "/" + folder.lastPathComponent + "/" + name, directoryHint: .notDirectory)
-                guard let own = Extras.ownTitle(of: film) else { return true }
-                defer { first = first ?? own }
-                return !own.title.isEmpty && first.map { $0.title == own.title && ($0.year == nil || own.year == nil || $0.year == own.year) } ?? true
-            }
+            let isOne = LocalDetails.areOneFilm(films, in: folder.lastPathComponent)
             ofOneFilm[folder.path] = isOne
             return isOne
         }
@@ -85,6 +79,16 @@ struct LocalDetails: Equatable, Sendable {
         /// The file with this name, if the folder has it.
         func file(_ name: String, in folder: URL) -> URL? {
             names(in: folder)[name.lowercased().precomposedStringWithCanonicalMapping].map { folder.appendingPathComponent($0) }
+        }
+    }
+
+    /// Whether a folder's video files are all one film.
+    static func areOneFilm(_ films: [String], in folder: String) -> Bool {
+        var first: (title: String, year: Int?)?
+        return films.count == 1 || !films.isEmpty && films.allSatisfy { name in
+            guard let own = Extras.ownTitle(of: URL(filePath: "/" + folder + "/" + name, directoryHint: .notDirectory)) else { return true }
+            defer { first = first ?? own }
+            return !own.title.isEmpty && first.map { $0.title == own.title && ($0.year == nil || own.year == nil || $0.year == own.year) } ?? true
         }
     }
 

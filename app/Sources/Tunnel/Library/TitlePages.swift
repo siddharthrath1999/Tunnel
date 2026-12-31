@@ -182,14 +182,14 @@ struct FilmView: View {
             Text("\(entry.place) · \(entry.path)\(entry.size > 0 ? " · \(sizeText(entry.size))" : "")")
                 .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
             if !entry.connected { NotConnected(entry: entry) }
-            FixMatchButton(model: model, entry: entry).padding(.top, 6)
+            FootButtons(model: model, entry: entry).padding(.top, 6)
         }
         .versionMenu(model, entry, on: page)
         .toned(model, by: entry)
         .keyboardPage(model, page) {
             if model.menus.opened(on: page) == .version { return model.versionStops() }
             return [model.buttonStops(entry, withTick: true), CloudQuestion.stops(model, entry), model.personStops(Array(entry.info.directors.prefix(3)), "maker"), model.genreStops(on: entry), model.seriesStops(on: entry),
-                    model.extraStops(extras), model.personStops(entry.info.cast, "cast"), model.posterStops(series)]
+                    model.extraStops(extras), model.personStops(entry.info.cast, "cast"), model.posterStops(series), FootButtons.stops(model, entry)]
         }
         .onAppear { model.lookAtFacts(entry) }
     }
@@ -241,7 +241,7 @@ struct ShowView: View {
             PeopleShelf(model: model, title: "Cast", people: first.info.cast)
         } foot: {
             Text(whereItIs).font(.callout).foregroundStyle(.secondary)
-            FixMatchButton(model: model, entry: first).padding(.top, 6)
+            FootButtons(model: model, entry: first).padding(.top, 6)
         }
         .versionMenu(model, next, on: page)
         .toned(model, by: first)
@@ -250,7 +250,7 @@ struct ShowView: View {
             var rows = [next.map { model.buttonStops($0) } ?? [], model.previews.asksAboutCloud(model.previewed(first)) ? CloudQuestion.stops(model, model.previewed(first)) : IntroQuestion.stops(first), model.personStops(Array(first.info.directors.prefix(3)), "maker"), model.genreStops(on: first)]
             if show.seasons.count > 1 { rows.append(show.seasons.map { number in Stop(id: "season-\(number)") { season = number } }) }
             rows += episodes.map { episode in [Stop(id: "episode-\(episode.id)") { model.play(episode) }] }
-            return rows + [model.extraStops(extras), model.personStops(first.info.cast, "cast")]
+            return rows + [model.extraStops(extras), model.personStops(first.info.cast, "cast"), FootButtons.stops(model, first)]
         }
         .onAppear { model.lookAtFacts(next ?? first) }
     }

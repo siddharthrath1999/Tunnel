@@ -164,6 +164,8 @@ final class Library {
                 key TEXT PRIMARY KEY, json TEXT, fetched REAL NOT NULL);
             CREATE TABLE IF NOT EXISTS matches (    -- the viewer's own choice ("Fix the Match…"): TMDB's number, or 0 for none
                 key TEXT PRIMARY KEY, id INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS artwork (    -- the viewer's own choice ("Change Artwork…", Artwork.swift): TMDB's path and number, or a copy in Tunnel's folder
+                key TEXT NOT NULL, kind TEXT NOT NULL, picture TEXT NOT NULL, tmdb INTEGER, origin TEXT, PRIMARY KEY (key, kind));
             CREATE TABLE IF NOT EXISTS scans (
                 id INTEGER PRIMARY KEY, folder_id INTEGER, started REAL, finished REAL, outcome TEXT);
             CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, at REAL, text TEXT);
@@ -926,7 +928,11 @@ struct LibraryEntry: Identifiable, Equatable, Sendable {
     var thumb: URL?
     /// TMDB's picture for it, still to be fetched: only for an episode that can't have one of its own yet.
     var still: Still?
-    struct Still: Hashable, Sendable { let path, name: String }
+    struct Still: Hashable, Sendable { let path, name: String; var width = "w780" }
+    /// The pictures the viewer chose instead, what was there before, and those of TMDB's still to be fetched (Artwork.swift).
+    var chosenArt: [ArtKind: ArtChoice] = [:]
+    var originalArt: [ArtKind: URL] = [:]
+    var artToFetch: [Still] = []
     var showPlot: String?
     var showPoster: URL?
     var showBackdrop: URL?
@@ -1082,7 +1088,8 @@ extension Library {
             }
             return entry
         }
-        return Versions.grouped(Extras.apart(Self.withoutSamples(entries)))
+        let own = Set((try? FileManager.default.contentsOfDirectory(atPath: Artwork.folder.path)) ?? [])
+        return Artwork.applied(try chosenArt(), to: Versions.grouped(Extras.apart(Self.withoutSamples(entries))), tmdb: pictures, own: own)
     }
 
     /// Without the "Sample.mkv" that comes beside some films: a minute of the film, not another one.
@@ -1118,7 +1125,8 @@ extension Library {
     /// name ("Show Season 1" is "Show" now). A choice made for the new one already stays.
     func matchesFollowNames() throws {
         let chosen = try store.rows("SELECT key, id FROM matches").reduce(into: [String: Int64]()) { $0[$1[0] as! String] = $1[1] as? Int64 ?? 0 }
-        guard !chosen.isEmpty else { return }
+        let art = try chosenArt()
+        guard !chosen.isEmpty || !art.isEmpty else { return }
         let mounted = Dictionary(Volume.all().map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
         var moves: [String: [String: Int]] = [:] // new key: old keys, and how many files had each
         for r in try store.rows("""
@@ -1132,11 +1140,13 @@ extension Library {
                 Self.lookup(MediaName.parse(place, version: version), title: r[4] as? String, year: (r[5] as? Int64).map(Int.init), show: r[6] as? String)
             }
             let before = lookup(2), now = lookup(MediaName.version)
-            guard before.key != now.key, before.kind == now.kind, chosen[before.key] != nil, chosen[now.key] == nil else { continue }
+            guard before.key != now.key, before.kind == now.kind, chosen[before.key] != nil || art[before.key] != nil else { continue }
             moves[now.key, default: [:]][before.key, default: 0] += 1
         }
         for (new, olds) in moves {
-            guard let old = olds.max(by: { ($0.value, $1.key) < ($1.value, $0.key) })?.key, let id = chosen[old] else { continue }
+            func most(_ has: (String) -> Bool) -> String? { has(new) ? nil : olds.filter { has($0.key) }.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key }
+            for (kind, choice) in most({ art[$0] != nil }).flatMap({ art[$0] }) ?? [:] { try chooseArt(kind, choice, for: [new]) }
+            guard let old = most({ chosen[$0] != nil }), let id = chosen[old] else { continue }
             try store.run("INSERT OR REPLACE INTO matches (key, id) VALUES (?, ?)", new, id)
             try store.run("INSERT OR REPLACE INTO tmdb (key, found, json, fetched) SELECT ?, found, json, fetched FROM tmdb WHERE key = ?", new, old)
         }
@@ -1311,9 +1321,10 @@ extension Library {
                 TMDB.removePictures(of: details)
             }
         }
-        // People's photos belong to no one title: they go by their own age (each new title they're in renews them).
+        // People's photos belong to no one title: they go by their own age (each new title they're in renews them). So do
+        // the pictures the viewer chose, which are fetched again.
         for photo in (try? FileManager.default.contentsOfDirectory(at: TMDB.pictures, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-        where photo.lastPathComponent.hasPrefix("person-") {
+        where photo.lastPathComponent.hasPrefix("person-") || photo.lastPathComponent.hasPrefix("chosen-") {
             let made = (try? photo.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate?.timeIntervalSince1970 ?? 0
             if made < before ?? .greatestFiniteMagnitude { try? FileManager.default.removeItem(at: photo) }
         }

@@ -89,6 +89,7 @@ struct LibraryView: View {
         }
         .sheet(item: $model.away) { item in AwayView(model: model, item: item) }
         .sheet(item: $model.fixing) { entry in FixMatchView(model: model, entry: entry) }
+        .sheet(item: $model.artwork, onDismiss: { (model.fixing, model.fixNext) = (model.fixNext, nil) }) { page in ArtworkView(model: model, page: page) }
         .sheet(isPresented: $model.askingForServer) { ConnectView(model: model) }
         .sheet(item: $model.visiting) { visit in ServerView(visit: visit) { model.visiting = nil } }
         .sheet(item: $model.addingService) { service in AddServiceView(model: model, service: service) }
@@ -324,6 +325,7 @@ struct EntryMenu: View {
         if entry.kind != .server { Button("Show in Finder") { model.showInFinder(entry) }.disabled(!entry.connected || entry.missing) }
         if let series = model.series(with: entry), model.pages.last != .series(series.id) { Button("Show All of “\(series.name)”") { model.open(.series(series.id)) } }
         if entry.episode == nil, model.tmdbAvailable { Button("Fix the Match…") { model.fixing = entry } }
+        if entry.episode == nil { Button("Change Artwork…") { model.artwork = ArtworkPage(model: model, entry: entry) } }
         if inContinueWatching { Button("Remove from Continue Watching") { model.forgetPlace(entry) } }
         Button("Remove from Library") { model.hide([entry]) }
     }
@@ -350,6 +352,7 @@ struct ShowMenu: View {
         if watched < show.episodes.count { Button("Mark All as Watched") { model.setWatched(show.episodes, true) } }
         if watched > 0 { Button("Mark All as Unwatched") { model.setWatched(show.episodes, false) } }
         if model.tmdbAvailable { Button("Fix the Match…") { model.fixing = show.episodes[0] } }
+        Button("Change Artwork…") { model.artwork = ArtworkPage(model: model, entry: show.episodes[0]) }
         Button("Remove “\(show.name)” from Library") { model.hide(show.episodes) }
     }
 }

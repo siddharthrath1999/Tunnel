@@ -126,7 +126,7 @@ struct FixMatchView: View {
     private var footer: some View {
         VStack(alignment: .leading, spacing: 14) {
             if hasOwnPoster {
-                Text("The poster in this \(isShow ? "show" : "film")’s folder stays, as your own pictures always come first.")
+                Text(entry.chosenArt[.poster] != nil ? "The poster you chose stays." : "The poster in this \(isShow ? "show" : "film")’s folder stays, as your own pictures always come first.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             TMDBCredit(withBackups: false)

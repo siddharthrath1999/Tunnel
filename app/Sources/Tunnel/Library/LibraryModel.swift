@@ -142,6 +142,9 @@ final class LibraryModel {
     }
     /// The film, or a show's episode, whose match the viewer is putting right.
     var fixing: LibraryEntry?
+    /// The page for choosing its poster and wide picture (ArtworkView.swift), and a title to go on to Fix the Match with.
+    var artwork: ArtworkPage?
+    @ObservationIgnored var fixNext: LibraryEntry?
     /// What the search field at the top of the sidebar holds.
     var searchText = "" {
         didSet {
@@ -1425,10 +1428,10 @@ final class LibraryModel {
     @ObservationIgnored private var stillsMissed: Set<LibraryEntry.Still> = []
 
     /// Pictures for episodes that can't have a frame of their own yet, as they're in the cloud or on a server (D113):
-    /// TMDB's, kept with its posters, four at a time.
+    /// TMDB's, kept with its posters, four at a time. And the pictures the viewer chose that are due again (Artwork.swift).
     private func fetchStills() {
         guard tmdbOn, tmdbAvailable, stillsTask == nil else { return }
-        let todo = Set(entries.filter { $0.connected && !$0.missing }.compactMap(\.still)).subtracting(stillsMissed)
+        let todo = Set(entries.filter { $0.connected && !$0.missing }.compactMap(\.still) + entries.flatMap(\.artToFetch)).subtracting(stillsMissed)
         guard !todo.isEmpty else { return }
         stillsTask = Task { [weak self] in
             try? FileManager.default.createDirectory(at: TMDB.pictures, withIntermediateDirectories: true)
@@ -1437,7 +1440,7 @@ final class LibraryModel {
                 func fetchNext() {
                     guard !Task.isCancelled, let still = left.next() else { return }
                     group.addTask {
-                        guard let data = try? await TMDB.image(still.path, width: "w780"), !Task.isCancelled else { return still }
+                        guard let data = try? await TMDB.image(still.path, width: still.width), !Task.isCancelled else { return still }
                         return (try? data.write(to: TMDB.pictures.appendingPathComponent(still.name), options: .atomic)) == nil ? still : nil
                     }
                 }
@@ -1575,6 +1578,30 @@ final class LibraryModel {
                     resume.resume(returning: true)
                 }
             }
+        }
+    }
+
+    /// Finds a title online that nothing was asked about yet, as its own files say all there is: for its pictures (Artwork.swift).
+    func askAbout(_ entry: LibraryEntry) async throws {
+        let entry = self.entry(entry.id) ?? entry, key = entry.lookup.key
+        guard tmdbOn, entry.match == .automatic, entry.guesses == nil else { return }
+        let seasons = Set(entries.filter { $0.lookup.key == key }.compactMap { $0.episode?.season }).sorted()
+        guard case .found(let found) = try await Online.find(entry.lookup.kind, title: entry.lookup.title, year: entry.lookup.year, seasons: seasons, anime: MediaName.parse(entry.url).looksLikeAnime),
+              found.source == nil else { return }
+        await Self.download(found)
+        await withCheckedContinuation { resume in
+            box.run({ library in try library.keepTMDB(key, found) }) { [weak self] _ in
+                guard let self else { return resume.resume() }
+                reload { resume.resume() }
+            }
+        }
+    }
+
+    /// Keeps the viewer's choice of a picture for a title, under each of the names it goes by (Artwork.swift).
+    func chooseArt(_ kind: ArtKind, _ choice: ArtChoice?, _ keys: [String], then done: @escaping @MainActor (Bool) -> Void) {
+        box.run({ library in try library.chooseArt(kind, choice, for: keys) }) { [weak self] kept in
+            guard let self, kept != nil else { return done(false) }
+            reload { done(true) }
         }
     }
 
@@ -1851,8 +1878,8 @@ final class CardPictures {
     func art(_ key: String, from source: URL?, longestSide: Int) async -> NSImage? {
         let cacheKey = Self.artKey(key, source)
         if let image = arts.object(forKey: cacheKey) { return image }
-        // TMDB's pictures live in its own six-month store; only the viewer's own art gets a kept copy.
-        let keepCopy = !(source?.path.hasPrefix(TMDB.pictures.path) ?? false)
+        // TMDB's pictures live in its own six-month store, and chosen ones beside the library; only the viewer's own art gets a kept copy.
+        let keepCopy = !Artwork.isKept(source)
         let kept = Self.folder.appendingPathComponent(key.replacingOccurrences(of: "/", with: "-") + ".jpg")
         guard let image = await Self.readArt(source, kept: kept, keepCopy: keepCopy, longestSide: longestSide) else { return nil }
         arts.setObject(image, forKey: cacheKey, cost: Self.cost(image))
@@ -1880,7 +1907,7 @@ final class CardPictures {
         return NSImage(cgImage: picture, size: .zero)
     }
 
-    private nonisolated static func readArt(_ source: URL?, kept: URL, keepCopy: Bool, longestSide: Int) async -> NSImage? {
+    nonisolated static func readArt(_ source: URL?, kept: URL, keepCopy: Bool, longestSide: Int) async -> NSImage? {
         var picture: CGImage?, found: CGImageSource?
         // (Only in the cloud: the kept copy is as good; without one it's brought in, being small.)
         var away = source.map { $0.isFileURL && CloudFile.isAway($0.path) } ?? false

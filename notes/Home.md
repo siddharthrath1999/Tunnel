@@ -120,9 +120,10 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [ ] Film series, versions, extras and posters, in three parts:
     - [x] Several files as one title, with a menu beside Play, and a row for extras (31 Dec, D125)
     - [x] A page for every film series, with Play Next, and the next film on Home (31 Dec, D126)
-    - [ ] Change Artwork: the poster and the wide picture
+    - [x] Change Artwork: the poster and the wide picture (31 Dec, D127)
     - [ ] With the release: What's New, and the guide about naming files
-  - [ ] AirPlay to a TV, a small trial first
+  - [x] AirPlay to a TV, a small trial first (31 Dec, D128)
+  - [ ] That trial on a real TV, and then AirPlay in the app
   - [ ] One thorough check of everything, with the fixes
 
 ## The notes

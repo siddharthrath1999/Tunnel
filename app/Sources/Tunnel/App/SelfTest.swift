@@ -120,6 +120,7 @@ enum SelfTest {
         IntroListTest.rules()
         VersionTest.rules()
         SeriesTest.rules()
+        ArtworkTest.rules()
         // Asking to keep Tunnel up to date (D73): what they said about looking, opened before, asked before, downloads already on.
         for (looks, before, asked, on, wanted) in [(true, false, false, false, true), (nil, false, false, false, false), (nil, true, false, false, true),
                                                    (false, true, false, false, false), (true, true, true, false, false), (true, true, false, true, false)] as [(Bool?, Bool, Bool, Bool, Bool)] {
@@ -1779,6 +1780,8 @@ enum SelfTest {
         ViewerMemory.remember(1130, duration: 3000, for: episode)
         if ProcessInfo.processInfo.environment["TUNNEL_DEMO_ONLINE"] == "1" { model.tmdbOn = true } // real titles, real answers
         if ProcessInfo.processInfo.environment["TUNNEL_DEMO_SERIES"] == "1" { SeriesTest.standIn(); model.tmdbOn = true } // testdata/series, with what TMDB would say
+        if ProcessInfo.processInfo.environment["TUNNEL_DEMO_ART"] == "1" { ArtworkTest.standIn(); model.tmdbOn = true } // testdata/artwork, with TMDB's pictures
+        if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "artwork" { ArtworkTest.standIn(); model.tmdbOn = false } // (a run cut short may have left it on)
         if ProcessInfo.processInfo.environment["TUNNEL_DEMO_SCORES"] == "1" { // made-up scores, to see how they sit on a page
             MDBList.standIn = { _, body, _ in
                 (body?["ids"] as? [Int] ?? []).map { ["id": $0, "ids": ["tmdb": $0], "ratings": [["source": "imdb", "score": 81], ["source": "tomatoes", "score": 88], ["source": "metacritic", "score": 77], ["source": "letterboxd", "score": 84]]] as [String: Any] }
@@ -1798,6 +1801,7 @@ enum SelfTest {
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "lists" { after(1) { Task { await ListTest.run(controller) } } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "shelves" { after(1) { Task { await ShelfTest.run(controller) } } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "series" { after(1) { Task { await SeriesTest.run(controller) } } }
+            if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "artwork" { after(1) { Task { await ArtworkTest.run(controller) } } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "versions" { after(1) { Task { await VersionTest.run(controller) } } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "intro-list" { after(1) { Task { await IntroListTest.run(controller) } } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "settings" { after(1) { Task { await SettingsTest.run(controller) } } }
@@ -1883,6 +1887,12 @@ enum SelfTest {
             case "search": model.searchText = parts[1]
             case "film": if let film = model.films.first(where: { $0.title == parts[1] }) { model.section = .films; model.pages = [.film(film.titleID)] }
             case "show": model.section = .shows; model.pages = [.show(parts[1])]
+            case "artwork", "wide":
+                guard let film = model.films.first(where: { $0.title == parts[1] }) ?? model.show(named: parts[1])?.episodes.first else { break }
+                (model.section, model.pages) = film.episode == nil ? (.films, [.film(film.titleID)]) : (.shows, [.show(film.title)])
+                let page = ArtworkPage(model: model, entry: film)
+                if parts[0] == "wide" { page.kind = .wide }
+                after(1) { model.artwork = page }
             case "fix": model.fixing = model.entries.first { $0.title == parts[1] }
             case "away": model.away = model.entries.first { $0.title == parts[1] }.map {
                 AwayItem(entry: $0, headline: "Connect “Films 2026” to play “\($0.title)”.", facts: "Last connected on 12 December · 2 TB drive · Movies/\($0.title)")

@@ -404,6 +404,9 @@ enum TMDB {
         return keywords.contains { ["aftercreditsstinger", "duringcreditsstinger"].contains(($0["name"] as? String)?.lowercased()) }
     }
 
+    /// Every picture of a title (Artwork.swift).
+    static func images(_ kind: Kind, id: Int) async throws -> [String: Any] { try await get("\(kind.rawValue)/\(id)/images", []) }
+
     /// A poster or backdrop, at a width TMDB offers ("w500", "w1280").
     static func image(_ path: String, width: String) async throws -> Data {
         if standIn != nil {

@@ -36,6 +36,8 @@ extension LibraryEntry {
         lend(Self.words + [\.info.series])
         lend([\.info.wholeSeries])
         lend(Self.pictures + [\.info.logo])
+        // (The viewer's own picture beside another file goes before TMDB's for this one.)
+        for field in Self.pictures where self[keyPath: field].map(Artwork.isKept) == true && other[keyPath: field].map(Artwork.isKept) == false { self[keyPath: field] = other[keyPath: field] }
         lend([\.year])
         lend([\.runtime])
         lend([\.adultsElsewhere])

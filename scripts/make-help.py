@@ -15,7 +15,9 @@ A page's words are in help/<page>.md, in a small part of Markdown, with a few li
   art: tune | caption                     something drawn here
   = The details | a line under it         the second depth begins; "= If something isn’t right" or "= Questions" holds questions (? …)
   pick: / choose:                         who each player is for, on the pages that compare Tunnel with others
+  tmdb:                                   TMDB's logo and the sentence it asks for
 Those pages (site/compare) have their words in help/compare. Look at the others' own pages again before changing their date.
+Sources and Credits (site/credits) is made from help/pages/credits.md: every film and show seen on the website is named there.
 The bar at the top, the footer and the icons come from the install guide's page, so there's one of each to keep.
 """
 import html, json, pathlib, posixpath, random, re, sys
@@ -35,6 +37,8 @@ GROUPS = [
 ]
 # Tunnel beside other players (help/compare), each on a page of its own in site/compare.
 COMPARED = ["index", "vlc", "iina", "infuse"]
+# Pages that stand by themselves (help/pages): whose films, shows and pictures are on the website (site/credits, D134).
+ALONE = ["credits"]
 MARKS = "      <p>The names and icons of Google Drive, OneDrive, Dropbox, iCloud Drive, Box and Proton Drive belong to their owners. Tunnel isn’t affiliated with, certified or endorsed by any of them; they’re here only to say what Tunnel works with.</p>\n"
 
 
@@ -215,6 +219,8 @@ def read(path, base="help/"):
             found.append(section)
         elif first in ("pick:", "choose:"):
             made = {"pick:": pick, "choose:": choose}[first](lines[1:])
+        elif first == "tmdb:":
+            made = '\n        <p class="tmdb"><img src="../assets/marks/tmdb.svg" width="154" height="20" alt="TMDB"><span>This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</span></p>'
         elif first.startswith("film: "):
             made = film(first[6:])
         elif first.startswith("picture: "):
@@ -273,7 +279,7 @@ def head(title, about, path, up, crumbs="", search=True):
   <meta name="twitter:card" content="summary_large_image">{crumbs}
   <link rel="preload" href="{up}assets/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{up}assets/{re.search(r'style[.]css[?]v=[0-9]+', install).group(0)}">
-  <link rel="stylesheet" href="{up}assets/help.css?v=2">
+  <link rel="stylesheet" href="{up}assets/help.css?v=3">
   <script src="{up}assets/{re.search(r'main[.]js[?]v=[0-9]+', install).group(0)}" defer></script>
 {f'  <script src="{up}assets/help.js?v=1" defer></script>{chr(10)}' if search else f'  <script>document.documentElement.classList.add("js");</script>{chr(10)}'}</head>
 <body class="help">
@@ -283,7 +289,7 @@ def head(title, about, path, up, crumbs="", search=True):
 
 def foot(up):
     return f"""
-  {part('<footer>', '</footer>', up).replace('    </div>' + chr(10) + '  </footer>', MARKS + '    </div>' + chr(10) + '  </footer>')}
+  {part('<footer>', '</footer>', up).replace('      <p class="maker">', MARKS + '      <p class="maker">')}
 </body>
 </html>
 """
@@ -367,6 +373,16 @@ def versus(page):
 """ + foot(up)
 
 
+def alone(page):
+    """A page by itself, like Sources and Credits."""
+    return head(f"{page['search']} · Tunnel", page["about"], f"{page['slug']}/", "../", search=False) + f"""
+  <main class="versus alone wrap">
+    <h1 class="display">{page['title']}</h1>
+    <p class="lede">{inline(page['lede'])}</p>{page['body']}
+  </main>
+""" + foot("../")
+
+
 # ---------- The page that leads to them ----------
 
 STARTS = [("install", "shots/disk-image", "The disk image: Tunnel, and the Applications folder"), ("add-films", "guides/folder-still", "Tunnel’s library, with the films of a folder"), ("first-evening", "home/first-still", "A film plays in Tunnel, with its controls")]
@@ -378,6 +394,7 @@ ASKED = [("Is it really free?", "Yes. There’s nothing to buy, no account and n
          ("Can I mix places?", "Yes, all of them. Films from a drive, Google Drive and a NAS stand on one shelf, and a small mark on the poster says where each one lives."),
          ("Which place plays best?", "A film on your Mac or on a drive starts at once and needs no connection. From far away, the film’s size and your connection decide. Tunnel always plays it at its own quality."),
          ("What happens to my films when a place is away?", "They stay in your library, in grey, with your place in each. Bring it back, and they play."),
+         ("Who makes Tunnel?", "[Caracal Labs](https://caracallabs.xyz/tunnel), a small independent software lab in India. It thinks up, designs and builds its own products, and Tunnel is the one for films. The code is [open to everyone](https://github.com/siddharthrath1999/Tunnel), and so are the plans and the list of known problems. Whose films and pictures you see on this website is on [Sources and credits](../credits/)."),
          ("How do I take a place out again?", "Control-click it in Tunnel’s sidebar and choose [[Remove from Library…]]. Only Tunnel forgets it. The films stay where they are.")]
 WORDS_MET = [("NAS", "Network-attached storage: a small box with drives in it, plugged into your router. Everyone at home can reach the files on it."),
              ("HDR", "High dynamic range: brighter lights, deeper colours. Dolby Vision and HDR10 are two kinds of it."),
@@ -434,7 +451,7 @@ def front():
 
 def sitemap():
     """Every page there is, for search engines (site/robots.txt says where this list is)."""
-    pages = ["", "install/", "whats-new/", "compare/"] + [f"compare/{name}/" for name in COMPARED[1:]] + ["help/"] + [f"help/{name}/" for name in named if name != "install"]
+    pages = ["", "install/", "whats-new/", "compare/"] + [f"compare/{name}/" for name in COMPARED[1:]] + [f"{name}/" for name in ALONE] + ["help/"] + [f"help/{name}/" for name in named if name != "install"]
     return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(f"  <url><loc>https://tunnellabs.online/{page}</loc></url>\n" for page in pages) + "</urlset>\n"
 
 
@@ -457,10 +474,11 @@ def lost():
 ready = {path.stem: read(path) for path in sorted(WORDS.glob("*.md"))} | {"install": {"name": "Install Tunnel", "line": "Three steps, about a minute.", "found": list(guide())}}
 named = [name for _, names in GROUPS for name in names]
 compared = {name: read(WORDS / "compare" / f"{name}.md", "compare/") for name in COMPARED}
+lone = {name: read(WORDS / "pages" / f"{name}.md", "") for name in ALONE}
 if sorted(named) != sorted(ready):
     sys.exit(f"in help/ and not in GROUPS, or the other way round: {sorted(set(named) ^ set(ready))}")
-index = [{"p": ready[name]["name"]} | entry for name in named for entry in ready[name]["found"]] + [{"p": "Help", "h": q, "u": f"help/#{slug(q)}", "t": plain(inline(a))} for q, a in ASKED] + [{"p": page["name"]} | entry for page in compared.values() for entry in page["found"]]
-files = {f"help/{name}/index.html": write(page) for name, page in ready.items() if name != "install"} | {f"compare/{name}/index.html".replace("index/", ""): versus(page) for name, page in compared.items()} | {"help/index.html": front(), "404.html": lost(), "sitemap.xml": sitemap(), "help/search.json": json.dumps(index, ensure_ascii=False, separators=(",", ":"))}
+index = [{"p": ready[name]["name"]} | entry for name in named for entry in ready[name]["found"]] + [{"p": "Help", "h": q, "u": f"help/#{slug(q)}", "t": plain(inline(a))} for q, a in ASKED] + [{"p": page["name"]} | entry for page in [*compared.values(), *lone.values()] for entry in page["found"]]
+files = {f"help/{name}/index.html": write(page) for name, page in ready.items() if name != "install"} | {f"compare/{name}/index.html".replace("index/", ""): versus(page) for name, page in compared.items()} | {f"{name}/index.html": alone(page) for name, page in lone.items()} | {"help/index.html": front(), "404.html": lost(), "sitemap.xml": sitemap(), "help/search.json": json.dumps(index, ensure_ascii=False, separators=(",", ":"))}
 
 # The home page names the newest version, in its links and in what it tells search engines.
 newest = json.loads((SITE / "whats-new" / "releases.json").read_text())["releases"][0]["version"]
@@ -468,8 +486,18 @@ home = (SITE / "index.html").read_text()
 if set(re.findall(r'/v([0-9.]+)/Tunnel-|"softwareVersion": "([0-9.]+)"|Version ([0-9.]+),', home)) != {(newest, "", ""), ("", newest, ""), ("", "", newest)}:
     sys.exit(f"the home page doesn't say {newest} everywhere it names a version")
 
+# Every film and show in the library made for the website's pictures is credited (D134).
+def bare(title):
+    return re.sub(r"[^a-z0-9]", "", title.lower().replace("é", "e"))
+
+
+credited = {bare(plain(name)) for name in re.findall(r'<th scope=row data-label="(?:Film|Show)">(.*?)</th>', files["credits/index.html"])}
+shown = re.findall(r'^(?:film|season) \S+ \d+ "(.+?)(?: \(\d{4}\))?"', (ROOT / "scripts" / "make-famous-library.sh").read_text(), re.M)
+if missing := [title for title in shown if bare(title) not in credited]:
+    sys.exit(f"not named on Sources and Credits (help/pages/credits.md): {', '.join(missing)}")
+
 # Every link on the website leads somewhere: to a page that's there, and a place in Help that's there.
-places = {f"help/{name}/": set(re.findall(r' id="([^"]+)"', files[f"help/{name}/index.html"])) for name in named if name != "install"} | {"help/": set(re.findall(r' id="([^"]+)"', files["help/index.html"]))} | {name.removesuffix("index.html"): set(re.findall(r' id="([^"]+)"', text)) for name, text in files.items() if name.startswith("compare/")}
+places = {f"help/{name}/": set(re.findall(r' id="([^"]+)"', files[f"help/{name}/index.html"])) for name in named if name != "install"} | {"help/": set(re.findall(r' id="([^"]+)"', files["help/index.html"]))} | {name.removesuffix("index.html"): set(re.findall(r' id="([^"]+)"', text)) for name, text in files.items() if name.startswith(("compare/", *(f"{name}/" for name in ALONE)))}
 for file, text in (files | {name: (SITE / name).read_text() for name in ("index.html", "install/index.html", "whats-new/index.html")}).items():
     for to in re.findall(r'<a href="([^"]+)"', text) if file.endswith(".html") else []:
         if re.match(r"[a-z]+:", to):
@@ -489,4 +517,4 @@ else:
     for name, text in files.items():
         (SITE / name).parent.mkdir(parents=True, exist_ok=True)
         (SITE / name).write_text(text)
-    print(f"wrote {len(files) - 3 - len(compared)} pages in site/help and {len(compared)} in site/compare, and {len(index)} things to find")
+    print(f"wrote {len(files) - 3 - len(compared) - len(lone)} pages in site/help and {len(compared)} in site/compare, and {len(index)} things to find")

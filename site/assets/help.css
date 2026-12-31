@@ -165,6 +165,8 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 8px 2px; border-radiu
 .help .versus .asks > details:first-of-type { margin-top: 18px; }
 .help .versus .whose { margin-top: 56px; font-size: 15px; color: var(--quiet); }
 .help .versus .steps { margin-top: 44px; }
+.help .alone tbody th { width: 36%; } .alone > ul { margin-top: 44px; } .help .alone > h2 { margin-top: 84px; }
+.help .tmdb { display: flex; align-items: center; gap: 24px; padding: 22px 26px; border-radius: 16px; background: #1f1712; font-size: 16px; } .tmdb img { flex: none; width: 154px; height: 20px; }
 .try { display: flex; align-items: center; justify-content: space-between; gap: 30px; margin-top: 64px; padding: 30px 34px; border-radius: 22px; background: radial-gradient(ellipse at 50% 130%, rgba(255, 181, 74, 0.3), transparent 70%), #1f1712; box-shadow: inset 0 0 0 1px var(--line); }
 .help .try p { margin: 0; font: 580 23px/1.3 var(--head); letter-spacing: -0.012em; color: var(--ink); text-wrap: balance; }
 
@@ -191,5 +193,5 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 8px 2px; border-radiu
   .help tr { padding: 14px 0; border-top: 1px solid var(--line); } .help tbody :is(th, td) { padding: 2px 0; border: 0; }
   .help tbody td:empty { display: none; } .help tbody td::before { content: attr(data-label) ": "; color: var(--quiet); }
   .help .versus { padding: 116px 0 64px; } .pick { grid-template-columns: 1fr; margin-top: 34px; } .pick > div { padding: 22px 22px 16px; } .versus .choose { margin-top: 34px; } .versus .choose a { grid-template-columns: 1fr; }
-  .help .versus table tbody th:first-child { width: auto; font-size: 18px; } .try { flex-direction: column; align-items: flex-start; gap: 18px; padding: 24px; }
+  .help .versus table tbody th:first-child { width: auto; font-size: 18px; } .try, .help .tmdb { flex-direction: column; align-items: flex-start; gap: 18px; padding: 24px; }
 }

@@ -1,5 +1,6 @@
 # The demos themselves, for scripts/make-demos.sh: what each shows, where the camera goes and what the pointer does.
 DEMOS="skip said pause credits next first chapters chapters_phone make library library_phone sound lips sync speed library_home library_lists library_mine library_series library_artwork fireside"
+FAMOUS="famous_library famous_library_phone famous_shelf famous_colours famous_lists famous_mine famous_stills"
 GUIDES="folder external_drive google_drive dropbox onedrive icloud_drive box proton_drive nas server web_link names shelf versions tv"
 
 # ---------- The moments of an evening: small on the page, so the camera goes close ----------
@@ -259,4 +260,57 @@ to_tv() {
   demo "$1" 1600 670 26 0 5.2 yes '{ "fps": 30, "points": 1280, "width": 2560, "height": 1072, "size": 0.8, "length": 12.4,
     "camera": [[0.6, 640, 268, 1.0], [1.8, 860, 370, 1.5], [2.5, 860, 370, 1.5], [3.6, 480, 220, 1.35], [6.4, 480, 220, 1.35], [7.6, 640, 268, 1.0]],
     "pointer": [[0.5, 760, 300], [1.75, 1017, 474], [2.6, 1017, 474], [4.6, 420, 330], [6.9, 420, 330], [7.9, 175, 297], [8.8, 175, 297], [10.4, 760, 300]], "clicks": [2.33, 8.4] }' "build/demos/window/$2.mp4"
+}
+
+# ---------- With real films' posters: for tunnellabs.online alone, never for GitHub (D134) ----------
+
+# Out of the recordings scripts/make-library-pictures.sh famous makes. Each takes the place of a made-up one with the same name when
+# the website is published (scripts/publish-site.sh), so both must show the same thing in the same order of size.
+REAL=site-films/assets
+POSTERS='"fps": 30, "points": 1180, "width": 2360, "height": 1520, "size": 0.75, "length": 13.2,
+    "focus": [[0.9, 3.2, 764, 82, 403, 362, 14, 0.42], [3.95, 6.75, 378, 385, 403, 362, 14, 0.42]],
+    "pointer": [[0.2, 760, 470], [0.7, 1044, 300], [3.1, 1044, 300], [3.65, 579, 590], [5.4, 579, 590], [6.3, 743, 709], [7.6, 743, 709], [9.7, 236, 27], [10.5, 236, 27], [12.4, 760, 470]],
+    "clicks": [6.82, 10.2]'
+famous_library() {
+  demo $REAL/home/library 1600 988 28 0 2.6 yes "{ $POSTERS,
+    \"camera\": [[0.2, 590, 366, 1.0], [1.4, 850, 300, 1.3], [3.0, 850, 300, 1.3], [4.3, 590, 510, 1.3], [6.8, 590, 510, 1.3], [8.0, 590, 366, 1.0]] }" build/demos/window/famous-posters.mp4
+}
+famous_library_phone() {
+  demo $REAL/home/library-phone 1010 900 28 0 2.6 yes "{ $POSTERS,
+    \"camera\": [[0.2, 808, 391, 1.5], [1.4, 960, 265, 1.95], [3.0, 960, 265, 1.95], [4.3, 579, 566, 1.95], [6.8, 579, 566, 1.95], [8.0, 520, 330, 1.42], [11.0, 520, 330, 1.42], [12.6, 808, 391, 1.5]] }" build/demos/window/famous-posters.mp4
+}
+
+# Home, a film's page, and its series.
+famous_shelf() {
+  demo $REAL/home/shelf 1600 1030 28 0 0.6 yes "{ $STORY, \"length\": 17.4,
+    \"time\": [[0, 0.1], [4.0, 4.1], [4.01, 5.2], [12.6, 13.8], [12.61, 15.2], [17.4, 20.0]],
+    \"camera\": [[6.2, 590, 380, 1.0]],
+    \"pointer\": [[0.4, 800, 560], [1.6, 1087, 400], [2.6, 1087, 400], [4.4, 700, 470], [5.4, 380, 508], [7.2, 380, 508], [8.4, 905, 543], [10.9, 905, 543], [12.4, 760, 430], [16.6, 800, 560]], \"clicks\": [1.76, 6.8, 10.1] }" build/demos/window/famous-home.mp4
+}
+
+# For What's New and Help: Home in its films' colours, filters and orders, My List and Genres.
+famous_colours() {
+  demo $REAL/player/library-home 1600 1030 28 0 6.4 yes "{ $STORY, \"length\": 14.6,
+    \"camera\": [[7.6, 590, 380, 1.0], [9.4, 640, 440, 1.32], [11.8, 640, 440, 1.32], [13.2, 590, 380, 1.0]],
+    \"focus\": [[9.4, 12.1, 454, 243, 450, 402, 14, 0.4]],
+    \"pointer\": [[0.5, 640, 500], [1.5, 927, 403], [3.4, 927, 403], [4.3, 1075, 397], [7.2, 1075, 397], [8.9, 678, 445], [12.0, 678, 445], [13.3, 640, 500]], \"clicks\": [1.78, 4.75] }" build/demos/window/famous-colours.mp4
+}
+famous_lists() {
+  demo $REAL/player/library-lists 1600 1030 28 0 3.4 yes "{ $STORY, \"length\": 11.6,
+    \"camera\": [[0.4, 590, 380, 1.0], [1.7, 560, 250, 1.4], [4.7, 560, 250, 1.4], [5.9, 800, 250, 1.4], [8.0, 800, 250, 1.4], [9.3, 590, 380, 1.0]],
+    \"focus\": [[1.7, 4.8, 323, 54, 404, 322, 14, 0.4], [6.05, 8.0, 883, 54, 268, 248, 14, 0.4]],
+    \"pointer\": [[0.5, 640, 480], [1.4, 366, 72], [2.0, 366, 72], [2.75, 392, 119], [3.15, 392, 119], [3.72, 392, 284], [4.1, 392, 284], [4.7, 800, 430], [4.9, 800, 430], [5.7, 1110, 72], [6.2, 1110, 72], [6.95, 945, 184], [7.35, 945, 184], [7.95, 800, 430], [8.4, 800, 430], [10.2, 640, 480]],
+    \"clicks\": [1.5, 2.88, 3.82, 4.78, 5.8, 7.06, 8.02] }" build/demos/window/famous-lists.mp4
+}
+famous_mine() {
+  demo $REAL/player/library-mine 1600 1030 28 0 2.6 yes "{ $STORY, \"length\": 12,
+    \"camera\": [[0.2, 590, 380, 1.0], [1.4, 560, 390, 1.4], [2.4, 560, 390, 1.4], [3.5, 590, 380, 1.0]],
+    \"pointer\": [[0.3, 820, 560], [1.55, 612, 422], [2.4, 612, 422], [3.2, 80, 243], [4.0, 80, 243], [5.2, 385, 184], [6.4, 385, 184], [7.5, 80, 210], [8.5, 80, 210], [10.4, 820, 560]], \"clicks\": [1.66, 3.32, 5.4, 7.68] }" build/demos/window/famous-mine.mp4
+}
+# The pictures search engines are shown: Home, the Films page and a film's own.
+famous_stills() {
+  local shot
+  for shot in library-home:2 library-films:4.6 film-page:7; do
+    ff -ss "${shot#*:}" -i build/demos/window/famous-pages.mp4 -frames:v 1 -vf scale=1770:-2:flags=lanczos:in_color_matrix=bt709:in_range=tv:out_color_matrix=bt601:out_range=pc,format=yuvj420p -q:v 3 "$REAL/shots/${shot%:*}.jpg"
+  done
 }

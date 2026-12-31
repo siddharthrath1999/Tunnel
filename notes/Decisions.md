@@ -2,6 +2,25 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D135 · Tunnel's page on GitHub, and one line that installs it
+31 Dec 2026 · GitHub (the owner's choices: count only the app, a picture for shared links, Discussions, and a one-line install).
+
+- **The front page shows before it tells.** Pictures of Tunnel at work, a short list of what it does, how to install it, and who should pick another player. Made after a look at seventeen of the most starred apps' pages. How to build it is folded away at the end.
+- **Moving pictures from films that are free to show,** or made up. No studio's picture is in this project (D134).
+- **One line installs it:** `brew install --cask siddharthrath1999/tap/tunnel`. Homebrew reads it from a small project of its own, [homebrew-tap](https://github.com/siddharthrath1999/homebrew-tap), which `scripts/publish-tap.sh` keeps up to date after each release. macOS still asks the first time, as with a download.
+- **Discussions are open** for questions and ideas. Bugs stay in Issues.
+- **The languages GitHub shows count only the app:** about 84% Swift and 16% Rust. Before, it also counted the scripts that build, test and film it. The engine is Rust and has nearly tripled since the first beta; the app around it, in Swift, has grown even faster.
+
+### D134 · Famous films in the website's library, and who made Tunnel
+31 Dec 2026 · Website (the owner's choices: a real library, films that play stay free ones; favourites from around the world, India too; a quiet line for Caracal Labs).
+
+- **Pictures of Tunnel's library on tunnellabs.online show famous films and shows** with their own posters, as other players' websites do. They're recordings of the real app with a folder of empty, silent files, named the way people name them.
+- **Everything that plays there stays free to show:** Blender Studio's open films and our made-up ones. No trailers and no scenes from famous films.
+- **[Sources and credits](https://tunnellabs.online/credits/)** names who made each title, and has an address for anyone who wants a picture gone. Naming somebody isn't the same as having their permission, so a request is simply followed. The made-up pictures are ready to take their place.
+- **Those pictures never go into this project, a release or the app.** They're added only when the website is published.
+- **Made again before June 2027,** since TMDB lets nothing be kept longer than six months.
+- **"Made by Caracal Labs"** stands at the foot of every page, with a link, and in Help. On Caracal Labs' own website Tunnel comes first, and its page has the newest features.
+
 ### D133 · A shorter home page, and honest comparisons
 31 Dec 2026 · Website (the owner's choices: the same design with fewer words, and one honest page for each player people know).
 

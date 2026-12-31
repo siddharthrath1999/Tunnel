@@ -274,6 +274,11 @@ footer nav a { display: inline-flex; align-items: center; min-height: 44px; padd
 footer nav a:hover { color: var(--lamp); }
 footer p { margin: 0; max-width: 78em; }
 footer p + p { margin-top: 10px; }
+footer .maker { margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 15px; }
+.maker a { display: inline-flex; align-items: center; gap: 0.36em; min-height: 44px; color: var(--soft); text-decoration: none; }
+.maker svg { width: 21px; height: 17px; margin-right: 5px; color: var(--quiet); transition: color 0.25s; }
+.maker b { font-weight: 620; color: var(--ink); }
+.maker a:hover svg, .maker a:hover b { color: var(--lamp); }
 
 /* ---------- The install guide ---------- */
 .guide { padding: 170px 0 90px; }
@@ -298,6 +303,7 @@ footer p + p { margin-top: 10px; }
 .prose a { color: var(--lamp); }
 pre { margin: 0; padding: 16px 18px; border-radius: 12px; overflow-x: auto; background: #1f1712; font: 15px/1.55 ui-monospace, "SF Mono", Menlo, monospace; }
 p code, li code { padding: 1px 6px; border-radius: 6px; background: rgba(246, 239, 228, 0.1); font: 0.88em ui-monospace, "SF Mono", Menlo, monospace; overflow-wrap: anywhere; }
+p code.line { display: inline-block; padding: 3px 8px; margin-top: 4px; } /* a command stays in one piece where there's room */
 
 /* ---------- The way on, at the foot of the install guide ---------- */
 .nextup { max-width: 900px; display: flex; align-items: center; gap: 22px; margin-top: 28px; padding: 20px 26px; border: 1px solid var(--line); border-radius: 18px; color: inherit; text-decoration: none; }

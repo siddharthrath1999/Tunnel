@@ -42,6 +42,8 @@ def day(date):
 
 
 def credit(story):
+    if story.get("posters"):  # real films' (D134): the app's own small picture of it has the made-up ones, and says so
+        return '<a href="../credits/">Whose posters these are</a>'
     note = f" · {html.escape(story['note'], quote=False)}" if "note" in story else ""
     if "credit" in story:
         return f"<i>{html.escape(story['credit'], quote=False)}</i> · Blender Studio{note}"

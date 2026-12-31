@@ -3,3 +3,7 @@ design/** linguist-documentation
 site/** linguist-documentation
 docs/** linguist-documentation
 *.dc.html linguist-documentation
+# Nor the scripts that build, test and film it, the trials that came before it, or the words of Help.
+scripts/** linguist-documentation
+prototypes/** linguist-documentation
+help/** linguist-documentation

@@ -3,3 +3,9 @@ contact_links:
   - name: Tunnel won't open the first time
     url: https://tunnellabs.online/install/
     about: macOS asks before opening apps that aren't notarized by Apple. The install guide shows what to do.
+  - name: A question, or a thought to talk over
+    url: https://github.com/siddharthrath1999/Tunnel/discussions
+    about: For everything that isn't a problem to fix.
+  - name: Help
+    url: https://tunnellabs.online/help/
+    about: How everything in Tunnel works, step by step, with pictures.

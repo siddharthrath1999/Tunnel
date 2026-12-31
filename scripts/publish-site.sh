@@ -9,16 +9,32 @@
 #
 # Needs Node and `npx wrangler login`, once, by whoever owns the Cloudflare account. It publishes
 # what's committed and on GitHub, never half-finished work.
+#
+# The pictures of the library with real films' posters aren't on GitHub (D134): they're in site-films, which git leaves
+# out, under the same names as the made-up ones in site, and take their place here. scripts/make-library-pictures.sh
+# famous and scripts/make-demos.sh famous make them. Without that folder the website shows the made-up ones, as GitHub
+# Pages does, and this script stops unless told that it's meant (MADE_UP=1).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 out="$PWD/build/site-publish"
+films="$PWD/site-films"
 mkdir -p "$out"
+if [ ! -d "$films/assets" ] && [ -z "${MADE_UP:-}" ]; then
+  echo "site-films isn't here: make it with scripts/make-library-pictures.sh famous, or say MADE_UP=1." >&2; exit 1
+fi
 git archive HEAD site wrangler.jsonc | tar -x -C "$out"
 # Files that have left the website since the last time
 (cd "$out" && find site -type f) | while read -r file; do
   git cat-file -e "HEAD:$file" 2>/dev/null || rm "$out/$file"
 done
+# The real films' pictures, each in the place of a made-up one: never a file that GitHub's website doesn't have.
+if [ -d "$films/assets" ] && [ -z "${MADE_UP:-}" ]; then
+  (cd "$films" && find assets -type f ! -name '.*') | while read -r file; do
+    [ -f "$out/site/$file" ] || { echo "site-films/$file has nothing to take the place of in site." >&2; exit 1; }
+    cp "$films/$file" "$out/site/$file"
+  done
+fi
 
 if [ "${1:-}" != "--check" ]; then
   # (Their Download buttons come from the install guide: after a release they must be made again.)

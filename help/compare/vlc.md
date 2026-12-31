@@ -45,7 +45,7 @@ pick:
 
 ## What Tunnel does better
 
-film: home/library | Tunnel’s Films page, a wall of posters: one after another opens under the pointer, with its story and a Play button | Sprite Fright is an open film by [Blender Studio](https://studio.blender.org). The others are made up, with art made for them.
+film: home/library | Tunnel’s Films page, a wall of posters: one after another opens under the pointer, with its story and a Play button | Posters belong to the makers of these films. [Sources and credits](../../credits/)
 
 - **Your films, on one shelf.** With posters, stories and cast, from drives, the cloud and a NAS. [How the library works](../../help/home/)
 - **The comforts of streaming.** Skip Intro, Skip Credits, the next episode, and who’s who when you pause.

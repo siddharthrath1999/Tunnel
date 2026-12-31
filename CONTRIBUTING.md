@@ -1,6 +1,6 @@
 # Contributing to Tunnel
 
-Thank you for your interest. Tunnel is in beta, and the most useful help right now is [an issue](https://github.com/siddharthrath1999/Tunnel/issues/new/choose): something that went wrong, a file that won't play, or an idea. If you'd like to write code, open an issue first so we can talk it through. These are the rules for code.
+Thank you for your interest. The most useful help is [an issue](https://github.com/siddharthrath1999/Tunnel/issues/new/choose): something that went wrong, or a file that won't play. Questions and ideas have a place of their own, [Discussions](https://github.com/siddharthrath1999/Tunnel/discussions). If you'd like to write code, open an issue first so we can talk it through. These are the rules for code.
 
 ## Ground rules
 

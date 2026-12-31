@@ -131,6 +131,8 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] The home page: a third fewer words, and the newest features (31 Dec, D133)
   - [x] Honest comparisons with VLC, IINA and Infuse, and what search engines and AI assistants are told (31 Dec, D133)
   - [x] Google and Bing know the website (Search Console, Bing Webmaster Tools): Google's line in the head of `site/index.html` has to stay
+  - [x] The website's library with famous films and shows, Sources and credits, and the line about Caracal Labs (31 Dec, D134)
+  - [x] GitHub: a new front page, a picture for shared links, Discussions, and a one-line install with Homebrew (31 Dec, D135)
   - [ ] Being found: app lists and reviewers
 
 ## The notes

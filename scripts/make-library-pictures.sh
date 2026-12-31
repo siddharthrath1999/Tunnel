@@ -10,6 +10,8 @@
 # the window really is, in build/demos/window: guide-<service> for the six cloud services, guide-folder, guide-cloud, guide-nas and guide-server;
 # and for What's New and the home page, story-posters, story-home, story-lists, story-mine, story-series, story-versions, story-artwork, story-tv and story-fireside;
 # scripts/make-demos.sh adds the pointer and the camera. Those work behind other windows: TUNNEL_BEHIND=1 TUNNEL_SLOT=0.
+# famous-posters, -home, -pages, -colours, -lists, -mine and -names (or famous, for them all; one after another) are of testdata/famous, the library of
+# famous films (scripts/make-famous-library.sh, D134), which has TMDB's real posters: those pictures never go into git.
 #
 #   scripts/build-app.sh && scripts/make-demo-library.sh && scripts/make-library-pictures.sh [name...]
 #
@@ -29,6 +31,7 @@ ONLY=" $* "
 want() { [ "$ONLY" = "  " ] || [[ "$ONLY" == *" $1 "* ]]; }
 [ "$ONLY" != " guides " ] || ONLY=" guide-folder guide-google-drive guide-onedrive guide-dropbox guide-icloud-drive guide-box guide-proton-drive guide-cloud guide-nas guide-server guide-link guide-names "
 [ "$ONLY" != " stories " ] || ONLY=" story-posters story-home story-lists story-mine story-series story-versions story-artwork story-tv story-fireside "
+[ "$ONLY" != " famous " ] || ONLY=" famous-posters famous-home famous-pages famous-colours famous-lists famous-mine famous-names "
 [ -d testdata/demo/Films ] || { echo "Run scripts/make-demo-library.sh first." >&2; exit 1; }
 mkdir -p "$WORK" "$FILMED" "$SHOTS" "$CLIPS"
 WORK="$(cd "$WORK" && pwd -P)" # (written the one way: the pretend cloud is known by its path)
@@ -46,7 +49,7 @@ JOBS=()
 film() { # film <name> <seconds> <page> <tour>: the window, from the tour's start, in $FILMED/<name>.mov
   for _ in 1 2 3; do
     take "$@"
-    [[ " nas link server unprotected sources " != *" $1 "* && "$1" != guide-* && "$1" != story-* ]] || return 0
+    [[ " nas link server unprotected sources " != *" $1 "* && "$1" != guide-* && "$1" != story-* && "$1" != famous-* ]] || return 0
     [ -z "${TUNNEL_BEHIND:-}" ] || return 0 # (a rehearsal, behind the other windows)
     grep -q "took the keyboard" "$WORK/$1.log" || return 0
     echo "$1: another window came in front, so it's filmed again" >&2
@@ -235,6 +238,24 @@ if want look || want guide-names; then
   for n in 1 2 3 4; do cp "$WORK/Demo/Shows/The Cartographers/Season 1/The Cartographers S01E0$n.mkv" "$WORK/DemoLook/Shows/cartogrphr sisters/cartogrphr sisters S01E0$n.mkv"; done
   TUNNEL_DEMO_ART="$ROOT/testdata/demo/art" DEMO="$WORK/DemoLook" clip look 13 home 4.6 "guesses | wait:1.2 section:look wait:3 yes:cartogrphr_sisters wait:1.7 yes:nrthbd_fnl_cut wait:2.6 section:movies wait:5"
   TUNNEL_DEMO_ART="$ROOT/testdata/demo/art" DEMO="$WORK/DemoLook" guide guide-names 13 "guesses | wait:1.2 section:look wait:3 yes:cartogrphr_sisters wait:1.7 yes:nrthbd_fnl_cut wait:2.6 section:movies wait:5"
+fi
+# The library of famous films, with their real posters and stories: TMDB is asked, by title.
+if [[ "$ONLY" == *" famous-"* ]]; then
+  [ -d testdata/famous/Films ] || { echo "Run scripts/make-famous-library.sh first." >&2; exit 1; }
+  rsync -a --delete testdata/famous/Films testdata/famous/Shows "$WORK/Famous/"
+  export TUNNEL_DEMO_ONLINE=1 TUNNEL_DEMO_PARTLY="${FAMOUS_PARTLY:-Interstellar|Severance|RRR|Planet Earth II}" DEMO="$WORK/Famous"
+  guide famous-posters 14 "previews:off | wait:0.7 open:Blade_Runner_2049 wait:2.4 leave wait:0.35 open:Dune:_Part_Two wait:3 info wait:3.2 back wait:4" movies
+  guide famous-home 19 "previews:off | wait:1.8 banner:Breaking_Bad wait:2.4 scroll:560 wait:2.6 film:Dune:_Part_Two wait:3 click:Dune wait:3.4 scroll:260 wait:2 scroll:0 wait:4"
+  guide famous-pages 13 "previews:off | wait:2.4 section:movies wait:2.6 film:Interstellar wait:2.6 show:Severance wait:3.4"
+  guide famous-colours 15 "previews:off | wait:1.8 banner:Chernobyl wait:1.8 banner:Breaking_Bad wait:1.9 scroll:400 wait:1.5 open:Planet_Earth_II wait:3 leave wait:0.8 scroll:0 wait:4"
+  guide famous-lists 14 "previews:off | wait:1.5 menu:genre wait:1.3 pick:Drama wait:0.9 pick:Thriller wait:0.9 shut wait:1 menu:order wait:1.2 sort:year wait:0.9 shut wait:4" movies
+  guide famous-mine 13 "previews:off list:Parasite list:Oppenheimer list:Spirited_Away | wait:1.6 list:Dune:_Part_Two wait:1.6 section:genres wait:2 genre:Drama wait:2.2 section:mine wait:5" "film:Dune: Part Two"
+  if want famous-names; then # six untidy names, as the home page lists them: does Tunnel find every one?
+    rm -rf "${WORK:?}/FamousNames"; mkdir -p "$WORK/FamousNames/Films"
+    while IFS= read -r name; do cp "$WORK/Famous/Films/Arrival (2016)/Arrival (2016).mkv" "$WORK/FamousNames/Films/$name"; done < <(sed -n '/<ul class="names"/,/<\/ul>/s/.*<li>\(.*\)<\/li>.*/\1/p' site/index.html)
+    DEMO="$WORK/FamousNames" guide famous-names 5 "previews:off | wait:5" movies
+  fi
+  unset TUNNEL_DEMO_ONLINE TUNNEL_DEMO_PARTLY DEMO
 fi
 for job in ${JOBS[@]+"${JOBS[@]}"}; do wait "$job"; done
 rm -f "${FILMED:?}"/*.mov; rmdir "$FILMED"

@@ -125,8 +125,9 @@
           "clip": "player/library-home",
           "still": 6.4,
           "shape": "1600 / 1030",
-          "alt": "Tunnel’s Home page. The banner changes from a map to a diner at sunset and a green glass garden, and the page takes on their colours. Further down, a card opens with its story and a Play button",
-          "made": "Our own made-up films"
+          "alt": "Tunnel’s Home page. The banner changes from one title to the next, and the page takes on their colours. Further down, a card opens with its story and a Play button",
+          "made": "Our own made-up films",
+          "posters": true
         },
         {
           "title": "Find the one for tonight.",
@@ -135,7 +136,8 @@
           "still": 3.4,
           "shape": "1600 / 1030",
           "alt": "The Films page. A menu of genres opens, Drama and Thriller are chosen, and fewer posters are left. Another menu sorts them by year",
-          "made": "Our own made-up films"
+          "made": "Our own made-up films",
+          "posters": true
         },
         {
           "title": "Keep it for later.",
@@ -144,7 +146,8 @@
           "still": 2.6,
           "shape": "1600 / 1030",
           "alt": "A film’s bookmark is clicked and turns amber. The Genres page opens, then its drama films and shows, and at last My List with four posters",
-          "made": "Our own made-up films"
+          "made": "Our own made-up films",
+          "posters": true
         }
       ],
       "more": [

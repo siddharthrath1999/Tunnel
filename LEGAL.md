@@ -69,4 +69,14 @@ Credit: **(CC) Blender Foundation | [studio.blender.org](https://studio.blender.
 | Caminandes 2: Gran Dillama | 2013 | Creative Commons Attribution, as its end credits say |
 | Caminandes 3: Llamigos | 2016 | Creative Commons Attribution, as its end credits say |
 
-The Cartographers, the subtitle scenes and the library's films on the website are made up, with art made for them.
+The Cartographers, the subtitle scenes and the library's films in this repository are made up, with art made for them.
+
+## Posters of real films, on tunnellabs.online alone
+
+By the owner's choice of 31 December 2026 (decision D134), the pictures of Tunnel's library on tunnellabs.online show famous films and shows with their real posters, as the app shows them after looking a title up at TMDB. The posters, wide pictures and title lettering belong to the studios and broadcasters behind them. What we hold to:
+
+- **They're only ever part of a picture of Tunnel's own window**, small, to show what the library does. Nothing of those films plays: whatever moves is an open film or made up.
+- **Everyone is named** on [Sources and credits](https://tunnellabs.online/credits/), which every page's footer leads to. It says that Tunnel offers no films, that nobody named there endorses it, and where to write to have a picture taken down. A request is honoured, not argued with.
+- **Naming isn't a licence.** Credit doesn't replace permission, and whether a use like this is fair is decided case by case (17 U.S.C. § 107 in the United States, other rules elsewhere). *Open question,* for the same lawyer's review as the patents.
+- **None of them are in this repository**, its README, its releases, the app or the pictures shown when a link is shared. The files take the place of the made-up ones only when the website is published (`scripts/publish-site.sh`), so a complaint about one can't touch the source code or the list of versions the app reads here.
+- **TMDB:** the same free key and terms as the app's, with its logo and notice on the credits page. Its terms are for non-commercial use, and let nothing be kept longer than six months: the pictures are made again before then (next by June 2027), and come down first if TMDB asks.

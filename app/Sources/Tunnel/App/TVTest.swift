@@ -321,6 +321,16 @@ extension TVTest {
             return (moves && model.isPlaying && at < place + within && model.time > at + 0.25, String(format: "at %.1f s, then %.1f", at, model.time))
         }
         guard let window = player.window else { return }
+        // TUNNEL_TV_LIST=real only opens macOS's own list once, which looks for TVs on the network at home: ask first.
+        if TVPlayer.mayLook {
+            first.touch()
+            await wait(1)
+            first.chooseTV()
+            let opens = await until(5) { first.tv.isChoosing }
+            await wait(4)
+            check(opens && first.tv.isChoosing && !first.onTV && first.isPlaying, "macOS's list of TVs opens, and the film goes on meanwhile (\(first.tv.saying))")
+            return
+        }
         TVPlayer.pretends = true
         NSApp.accessibilitySetValue(true as NSNumber, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))
         func thing(_ label: String) -> MouseTest.Thing? { MouseTest.things(in: window).first { $0.label == label && $0.role == "AXButton" } }

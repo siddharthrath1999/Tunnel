@@ -886,7 +886,7 @@ enum SelfTest {
             // screen, picture in picture, the TV, audio and subtitles, speed.
             let barWidth = min(size.width - 56, 1040), x0 = (size.width - barWidth) / 2, cy = 26.0 + 35
             enum Expect { case carriesOn, jumps(Double), opensMenu, opensSpeed }
-            let hasSpeed = barWidth >= 820 // a smaller window's bar leaves the speed out
+            let hasSpeed = barWidth >= 874 // a smaller window's bar leaves the speed out
             var steps: [(String, NSPoint, Expect)] = [
                 ("the bar's left end", NSPoint(x: x0 + 8, y: cy), .carriesOn),
                 ("the bar's right end", NSPoint(x: x0 + barWidth - 8, y: cy), .carriesOn),
@@ -956,7 +956,7 @@ enum SelfTest {
                                                context: nil, eventNumber: testEventNumber, clickCount: 0, pressure: 0)!
                 NSApp.postEvent(event, atStart: false) // through the app's queue, like a real pointer move
             }
-            let speaker = NSPoint(x: x0 + barWidth - 10 - (hasSpeed ? 4 : 3) * 54 - 25, y: cy)
+            let speaker = NSPoint(x: x0 + barWidth - 10 - (hasSpeed ? 5 : 4) * 54 - 25, y: cy)
             // Waits until `condition` holds or `within` seconds pass, then says which: a busy Mac can
             // take a while to deliver the pointer's moves, so no fixed wait decides a check.
             @MainActor func waitFor(_ condition: @escaping @MainActor () -> Bool, within: Double,

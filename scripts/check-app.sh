@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs the app's self-tests (app/Sources/Tunnel/App/SelfTest.swift) in test copies of
-# build/Tunnel.app, muted, and prints a line for each. The screen has to be unlocked.
+# build/Tunnel.app (or TUNNEL_APP), muted, and prints a line for each. The screen has to be unlocked.
 #   scripts/check-app.sh           all of them
 #   scripts/check-app.sh player    the player and its controls, two at a time
 #   scripts/check-app.sh others    posters, previews, lists, My List and genres, subtitles, intros and credits, sound formats, Dialogue Boost and Night Mode, damaged films, speeds, frame steps, chapters
@@ -38,7 +38,7 @@ trap 'rm -rf "$copies"' EXIT
 mkdir -p "$logs"
 ln -s "$PWD/testdata" "$copies/testdata" # the library's checks look for it two folders up
 copy() { # a number
-  ditto build/Tunnel.app "$copies/$1/Tunnel.app"
+  ditto "${TUNNEL_APP:-build/Tunnel.app}" "$copies/$1/Tunnel.app"
   /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier app.tunnel.Tunnel.check$1" "$copies/$1/Tunnel.app/Contents/Info.plist"
   codesign --force --deep --options runtime --entitlements app/Tunnel.entitlements --sign - "$copies/$1/Tunnel.app" 2> /dev/null
 }

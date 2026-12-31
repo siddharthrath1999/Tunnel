@@ -237,11 +237,11 @@ struct FootButtons: View {
 
     var body: some View {
         HStack(spacing: 18) {
-            FixMatchButton(model: model, entry: entry).ring("foot-match", in: RoundedRectangle(cornerRadius: 5))
+            FixMatchButton(model: model, entry: entry).ring("foot-match", in: RoundedRectangle(cornerRadius: 5)).id("foot-match")
             Button("Change Artwork…") { model.artwork = ArtworkPage(model: model, entry: entry) }
-                .buttonStyle(.link)
+                .buttonStyle(QuietWords())
                 .help("Choose another poster or wide picture")
-                .ring("foot-artwork", in: RoundedRectangle(cornerRadius: 5))
+                .ring("foot-artwork", in: RoundedRectangle(cornerRadius: 5)).id("foot-artwork")
         }
     }
 
@@ -343,12 +343,12 @@ struct ArtworkView: View {
         case .unknown:
             VStack(alignment: .leading, spacing: 6) {
                 Text("TMDB doesn’t know which \(page.isShow ? "show" : "film") this is.").font(.callout).foregroundStyle(.secondary)
-                Button("Fix the Match…") { page.goOnline() }.buttonStyle(.link).ring("art-online", in: RoundedRectangle(cornerRadius: 5))
+                Button("Fix the Match…") { page.goOnline() }.buttonStyle(QuietWords()).ring("art-online", in: RoundedRectangle(cornerRadius: 5))
             }
         case .unreachable:
             VStack(alignment: .leading, spacing: 6) {
                 Text("TMDB can’t be reached. Is this Mac online?").font(.callout).foregroundStyle(.secondary)
-                Button("Try Again") { page.goOnline() }.buttonStyle(.link).ring("art-online", in: RoundedRectangle(cornerRadius: 5))
+                Button("Try Again") { page.goOnline() }.buttonStyle(QuietWords()).ring("art-online", in: RoundedRectangle(cornerRadius: 5))
             }
         case .here:
             if tiles.isEmpty { Text("TMDB has no \(page.kind == .poster ? "posters" : "wide pictures") for this one.").font(.callout).foregroundStyle(.secondary) } else { grid(tiles) }

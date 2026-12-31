@@ -8,11 +8,30 @@ import UniformTypeIdentifiers
 
 /// The library and its queue: everything it touches happens on `queue`.
 final class LibraryBox: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "app.tunnel.library", qos: .userInitiated)
-    private var library: Library?
+    /// What went wrong with the library's file, to tell the viewer.
+    enum Trouble: Equatable, Sendable {
+        /// It was damaged. It's back as it was that day, or, without a spare copy, there's a new, empty one. And the
+        /// number of its last film.
+        case damaged(back: Date?, last: Int64)
+        /// It can't be opened at all: no room on the disk, or macOS won't let Tunnel write there.
+        case shut
+    }
 
-    init(path: String) {
-        queue.async { self.library = try? Library(path: path) }
+    private let queue = DispatchQueue(label: "app.tunnel.library", qos: .userInitiated)
+    private let path: String
+    private var library: Library? // on `queue`
+    private var wasMended = false // (once is enough: a disk that damages it again needs more than this)
+    @MainActor var onTrouble: ((Trouble) -> Void)?
+
+    init(path: String, spareAfter: Double = 25) {
+        self.path = path
+        queue.async {
+            do { self.library = try Library(path: path) } catch {
+                print("library: can't be opened: \(error)")
+                if !self.mend(after: error) { self.tell(.shut) }
+            }
+        }
+        keepSpare(after: spareAfter)
     }
 
     func run<T: Sendable>(_ work: @escaping @Sendable (Library) throws -> T, then: @escaping @MainActor (T?) -> Void) {
@@ -20,11 +39,51 @@ final class LibraryBox: @unchecked Sendable {
             let value: T? = self.library.flatMap { library in
                 do { return try work(library) } catch {
                     print("library: \(error)") // a failing read must never pass for an empty library
-                    return nil
+                    guard self.mend(after: error) else { return nil }
+                    return self.library.flatMap { try? work($0) }
                 }
             }
             DispatchQueue.main.async { MainActor.assumeIsolated { then(value) } }
         }
+    }
+
+    /// Looks every few hours whether the spare copy has got old (LibrarySpare.swift).
+    private func keepSpare(after seconds: Double) {
+        queue.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            guard let self else { return }
+            spare()
+            keepSpare(after: 6 * 3600)
+        }
+    }
+
+    /// The viewer had something forgotten: the spare copy forgets it too.
+    func forgetInSpare() { queue.async { self.spare(afresh: true) } }
+
+    private func spare(afresh: Bool = false) {
+        guard let library else { return }
+        do { try LibrarySpare.keep(library.store, path, afresh: afresh) } catch {
+            print("library: no spare copy: \(error)")
+            _ = mend(after: error)
+        }
+    }
+
+    /// Puts the spare copy in the place of a library that's damaged; false when that isn't what went wrong.
+    private func mend(after error: any Error) -> Bool {
+        guard Store.isDamage(error), !wasMended else { return false }
+        wasMended = true
+        library?.store.close()
+        library = nil
+        let back = LibrarySpare.putBack(path)
+        library = try? Library(path: path)
+        guard let library else { tell(.shut); return true }
+        let last = (try? library.store.rows("SELECT MAX(id) FROM items").first?.first as? Int64) ?? 0
+        LibrarySpare.clearPictures(after: last)
+        tell(.damaged(back: back, last: last))
+        return true
+    }
+
+    private func tell(_ trouble: Trouble) {
+        DispatchQueue.main.async { MainActor.assumeIsolated { self.onTrouble?(trouble) } }
     }
 }
 
@@ -33,6 +92,19 @@ struct LibraryMessage: Identifiable {
     let id = UUID()
     let title: String
     let detail: String
+}
+
+extension LibraryMessage {
+    init(_ trouble: LibraryBox.Trouble) {
+        switch trouble {
+        case .damaged(let back?, _):
+            self.init(title: "Your library was damaged, and is back", detail: "Its file couldn’t be read any more, so Tunnel uses the copy it made on \(back.formatted(.dateTime.day().month(.wide))). What came since is looked for in your folders now. Your films were never touched.")
+        case .damaged(nil, _):
+            self.init(title: "Your library was damaged", detail: "Its file couldn’t be read any more, and there was no copy yet, so Tunnel has started a new one. Add your folders again and your films are back. They were never touched, and Tunnel still knows where you stopped in them.")
+        case .shut:
+            self.init(title: "Tunnel can’t open its library", detail: "Your Mac’s disk may be full, or Tunnel may not be allowed to write in its own folder. Your films are safe. Make some room, then quit Tunnel and open it again.")
+        }
+    }
 }
 
 /// Someone in the library's credits, with their films and shows, newest first.
@@ -242,6 +314,13 @@ final class LibraryModel {
 
     init() {
         box = LibraryBox(path: Self.databaseURL.path)
+        box.onTrouble = { [weak self] trouble in
+            guard let self else { return }
+            message = LibraryMessage(trouble)
+            guard case .damaged(_, let last) = trouble else { return }
+            previews.forget(after: last)
+            refresh() // (what came since the spare copy was made)
+        }
         PlayerModel.chosenTitle = { [weak self] url in
             guard let entry = self?.entry(at: url) else { return nil }
             if let extra = entry.extra { // "The Making of", and whose it is
@@ -1188,6 +1267,7 @@ final class LibraryModel {
             guard let self else { return }
             Trace.note("library: removed a folder, with \(gone?.count ?? 0) items")
             forgetPictures(gone ?? [])
+            box.forgetInSpare()
             reload(then: done)
         }
     }
@@ -1197,6 +1277,7 @@ final class LibraryModel {
             guard let self else { return }
             Trace.note("library: removed a drive, with \(gone?.count ?? 0) items")
             forgetPictures(gone ?? [])
+            box.forgetInSpare()
             reload(then: done)
         }
     }
@@ -1483,6 +1564,7 @@ final class LibraryModel {
         scoresTask?.cancel()
         scoresTask = nil
         box.run({ library in try library.forgetScores() }) { [weak self] _ in self?.reload() }
+        box.forgetInSpare()
     }
 
     /// Asks MDBList about the titles whose scores are missing or a week old, 200 at a time.
@@ -1747,6 +1829,7 @@ final class LibraryModel {
             self?.pictures.forgetArt()
             self?.reload(then: done)
         }
+        box.forgetInSpare()
     }
 
     /// For the self-test: makes everything from TMDB look `seconds` older.

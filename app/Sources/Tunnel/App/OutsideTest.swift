@@ -40,6 +40,7 @@ extension SelfTest {
         window.setContentSize(NSSize(width: 1120, height: 630))
         if !model.isPlaying { model.togglePlay() }
         await pause(0.8)
+        NSApp.accessibilitySetValue(true as NSNumber, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))
         let size = content.bounds.size
         let picture = NSPoint(x: 120, y: size.height - 120) // away from both panels
         let bar = (left: (size.width - min(size.width - 56, 1040)) / 2, width: min(size.width - 56, 1040), middle: CGFloat(26 + 35))
@@ -58,6 +59,10 @@ extension SelfTest {
                 model.touch()
                 model[keyPath: panel] = true
                 await pause(0.8)
+                if playing {
+                    let nameless = LayoutTest.nameless(in: window)
+                    check(nameless.isEmpty, "\(name) and the controls: everything that can be pressed has a name to say\(nameless.isEmpty ? "" : ", but not " + nameless.joined(separator: "; "))")
+                }
                 await click(picture)
                 check(!model[keyPath: panel], "\(name), \(state): a click on the picture closes it")
                 check(model.isPlaying == playing, "and the film is still \(state)")

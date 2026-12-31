@@ -11,10 +11,27 @@ struct FixMatchButton: View {
     var body: some View {
         if model.tmdbAvailable {
             Button("Fix the Match…") { model.fixing = entry }
-                .buttonStyle(.link)
+                .buttonStyle(QuietWords())
                 .help("Wrong poster or story? Choose the right \(entry.episode == nil ? "film" : "show").")
         }
     }
+}
+
+/// A few quiet words that can be clicked, for what's rarely needed: grey, and white under the pointer. (macOS's own
+/// `.link` is bright blue, the only blue there would be in Tunnel.)
+struct QuietWords: ButtonStyle {
+    private struct Words: View {
+        let configuration: Configuration
+        @State private var isOver = false
+
+        var body: some View {
+            configuration.label.foregroundStyle(.white.opacity(configuration.isPressed ? 0.5 : isOver ? 1 : 0.68))
+                .contentShape(.rect)
+                .onHover { isOver = $0 }
+        }
+    }
+
+    func makeBody(configuration: Configuration) -> some View { Words(configuration: configuration) }
 }
 
 struct FixMatchView: View {

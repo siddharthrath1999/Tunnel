@@ -2,6 +2,12 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
+## After 1.11 (being built)
+
+- New: Tunnel keeps a spare copy of your library. Should its file ever be damaged, the library is back by itself, and Tunnel tells you. Until now it would have opened empty, without a word.
+- Faster: a very big library is added a third sooner. 4,800 films and episodes take 13 seconds on an M1, where they took 19.
+- Better: "Fix the Match…" and "Change Artwork…" fit the rest of the app, and the arrow keys always bring them into sight.
+
 ## Next (built, not out yet)
 
 - New: several files of one film are one title, on however many drives. Play starts the one you were watching, else the best picture it can reach. A small menu beside Play has the others, and Tunnel remembers your choice. Episodes too.

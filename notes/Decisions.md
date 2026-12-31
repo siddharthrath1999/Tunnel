@@ -2,6 +2,14 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D131 · The full check: a library that comes back
+31 Dec 2026 · App, for the version after 1.11 (the owner asked for this check in D118). All of it is in [Check after 1.11](Check%20after%201.11.md).
+
+- **A spare copy of the library,** beside it, made once a day and only from one that's whole. A damaged library is replaced by it, with a plain message. The damaged file is kept beside it.
+- **Only macOS's own database does the work,** so nothing new is built in, and nothing leaves the Mac.
+- **Very big libraries** are added a third sooner: a new film is no longer compared with every other one.
+- **Every button has a name for VoiceOver,** and the self-tests now look for one that hasn't.
+
 ### D129 · AirPlay to a TV, in the app
 31 Dec 2026 · App, for 1.11 (the owner's choice, after D128's trial).
 

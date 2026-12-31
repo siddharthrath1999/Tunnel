@@ -1296,10 +1296,13 @@ enum SelfTest {
     /// Before the library opens for TUNNEL_SELFTEST=library: its own database and pictures, empty.
     static func emptyLibrary() {
         let database = LibraryModel.databaseURL.path
-        for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: database + suffix) }
+        for file in [database] + ["spare", "damaged"].map({ LibrarySpare.place(database, $0) }) {
+            for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: file + suffix) }
+        }
         try? FileManager.default.removeItem(at: CardPictures.folder)
         try? FileManager.default.removeItem(at: Previews.folder)
         try? FileManager.default.removeItem(at: ServerFiles.kept)
+        if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "spare" { SpareTest.prepare() }
     }
 
     /// TUNNEL_SELFTEST=library, with no film: the first-run screen; adding testdata/library/Films and
@@ -1309,6 +1312,7 @@ enum SelfTest {
     static func library(_ controller: LibraryWindowController) {
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "tmdb" { return libraryTMDB(controller) }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "match" { return MatchTest.run(controller) }
+        if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "spare" { return SpareTest.run(controller) }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "titles" { return TitleTest.run() }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "new-files" { return NewFilesTest.run(controller) }
         if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "network-library" { return NetworkTest.library(controller) }
@@ -1628,6 +1632,7 @@ enum SelfTest {
     /// episodes, APFS clones of one test film, so they take no space; 60 part-watched), then how long
     /// adding it takes, the longest the window freezes while moving between Home, Films, Shows and a
     /// search and while scrolling, and how long Play waits while every folder is looked through again.
+    /// TUNNEL_BIG=8 makes eight times as many.
     static func librarySmooth(_ controller: LibraryWindowController) {
         let model = controller.model
         let testdata = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("testdata")
@@ -1643,17 +1648,27 @@ enum SelfTest {
         let nouns = ["Orchard", "Lights", "Road", "Ferry", "Garden", "Signal", "House", "Island", "Letters", "Summer",
                      "Tide", "Season", "Station", "Bridge", "Kingdom", "Machine", "Voices", "Coast", "Hours", "Dream"]
         var made = 0
-        for i in 0..<400 where (try? files.copyItem(at: source, to: films.appendingPathComponent("\(words[i % 20]) \(nouns[i / 20]) (\(1960 + i % 60)).mkv"))) != nil {
+        // (Every film is another size, as real ones are: Tunnel tells a film that moved by its size.)
+        func film(_ place: URL) -> Bool {
+            guard (try? files.copyItem(at: source, to: place)) != nil, let file = try? FileHandle(forWritingTo: place) else { return false }
             made += 1
+            _ = try? file.seekToEnd()
+            try? file.write(contentsOf: Data(count: made))
+            return (try? file.close()) != nil
         }
-        for show in ["Alpha", "Bravo", "Charlie", "Delta"] {
+        let places = ["", " of Ash", " in Lisbon", " by Moonlight", " for Two", " Below Zero", " at Noon", " and After", " Without Sleep", " on Fire"]
+        let times = min(places.count, max(1, Int(ProcessInfo.processInfo.environment["TUNNEL_BIG"] ?? "") ?? 1))
+        for place in places.prefix(times) {
+            for i in 0..<400 { _ = film(films.appendingPathComponent("\(words[i % 20]) \(nouns[i / 20])\(place) (\(1960 + i % 60)).mkv")) }
+        }
+        for show in places.prefix(times).flatMap({ place in ["Alpha", "Bravo", "Charlie", "Delta"].map { $0 + place } }) {
             for episode in 0..<50 {
                 let name = String(format: "Show %@ S%02dE%02d.mkv", show, episode / 10 + 1, episode % 10 + 1)
-                if (try? files.copyItem(at: source, to: shows.appendingPathComponent(name))) != nil { made += 1 }
+                _ = film(shows.appendingPathComponent(name))
             }
         }
-        guard made == 600, let view = controller.window?.contentView else {
-            check(false, "the big library is made (\(made) of 600 files)")
+        guard made == 600 * times, let view = controller.window?.contentView else {
+            check(false, "the big library is made (\(made) of \(600 * times) files)")
             return finish()
         }
         let clock = FrameClock(view)
@@ -1840,7 +1855,8 @@ enum SelfTest {
             func guess(_ id: Int, _ title: String, _ year: Int, _ story: String, _ kind: TMDB.Kind) -> TMDB.Candidate? {
                 TMDB.Candidate(["id": id, "title": title, "name": title, "release_date": "\(year)-02-03", "first_air_date": "\(year)-02-03", "overview": story, "vote_count": 900], kind)
             }
-            let films = entries.filter { $0.episode == nil && !$0.missing }.sorted { $0.id < $1.id }.prefix(3), show = Dictionary(grouping: entries.filter { $0.episode != nil }, by: \.title).values.first
+            var asked = Set<String>() // (two files of one film are one question)
+            let films = entries.filter { $0.episode == nil && !$0.missing }.sorted { $0.id < $1.id }.filter { asked.insert($0.lookup.key).inserted }.prefix(3), show = Dictionary(grouping: entries.filter { $0.episode != nil }, by: \.title).values.first
             let guesses = [guess(1, "A Rather Long Name for a Film That Nobody Would Ever Put in a File's Name: Part Two", 1987, "A keeper, a storm and a letter that comes forty years late. What was only a rumour in the harbour turns out to be true, and the whole town has to choose between the light and the sea.", .movie),
                            guess(2, "Saltwater", 2019, "", .movie)]
             return films.enumerated().map { place, film in Unplaced(id: film.lookup.key, entries: [film], guesses: place < 2 ? [guesses[place]].compactMap { $0 } : []) }

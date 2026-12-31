@@ -350,6 +350,8 @@ extension TVTest {
         check(goes, "chosen, the film goes on on the TV where it was (\(before) s; \(how); \(first.tv.saying))")
         check(!first.session.isPlaying, "and waits here")
         check(thing("Speed") == nil && thing("Picture in picture") == nil && thing("Audio and subtitles") != nil && thing("Play on This Mac") != nil, "the page says so, with a way back; speed and picture in picture aren't there")
+        let nameless = LayoutTest.nameless(in: window)
+        check(nameless.isEmpty, "everything on it that can be pressed has a name to say\(nameless.isEmpty ? "" : ", but not " + nameless.joined(separator: "; "))")
         await NetworkTest.photograph(window, "tv-page")
         first.setSpeed(2)
         first.stepFrame(forward: true)

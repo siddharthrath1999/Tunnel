@@ -37,6 +37,32 @@ enum LayoutTest {
         return found
     }
 
+    /// Whatever can be pressed and has no name to say, or only its symbol's ("xmark", "chevron.left"): VoiceOver would say
+    /// "button", or nonsense (D131).
+    static func nameless(in window: NSWindow) -> [String] {
+        var found: [String] = []
+        let macOSs = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { window.standardWindowButton($0) }.map { $0.convert($0.bounds, to: nil) }
+        func look(_ element: AnyObject, _ depth: Int) {
+            guard depth < 90 else { return }
+            let role = (element.accessibilityRole?() ?? nil)?.rawValue ?? "", frame = window.convertFromScreen(element.accessibilityFrame?() ?? .zero)
+            var said = MouseTest.name(of: element)
+            for other in ["accessibilityHelp", "accessibilityPlaceholderValue"] where said.isEmpty {
+                if let object = element as? NSObject, object.responds(to: Selector((other))) { said = object.value(forKey: other) as? String ?? "" }
+            }
+            // (The window's own three buttons are macOS's.)
+            let isOurs = !macOSs.contains { abs($0.midX - frame.midX) < 3 && abs($0.midY - frame.midY) < 3 }
+            if ["AXButton", "AXMenuButton", "AXPopUpButton", "AXCheckBox", "AXSlider", "AXTextField", "AXRadioButton", "AXLink"].contains(role), isOurs, frame.width > 1, frame.height > 1,
+               said.trimmingCharacters(in: .whitespaces).isEmpty || said.wholeMatch(of: #/[a-z0-9]+(\.[a-z0-9]+)+/#) != nil || ["xmark", "play", "pause", "plus", "minus", "gear", "ellipsis", "checkmark"].contains(said) {
+                found.append("\(role.dropFirst(2)) “\(said)” at \(Int(frame.midX)),\(Int(frame.midY)) (\(Int(frame.width)) × \(Int(frame.height)))")
+            }
+            var children = (element.accessibilityChildren?() ?? nil) ?? []
+            if children.isEmpty, let view = element as? NSView { children = view.subviews }
+            for child in children where !(child is NSScroller) { look(child as AnyObject, depth + 1) }
+        }
+        if let content = window.contentView?.superview { look(content, 0) }
+        return found
+    }
+
     private static func split(in window: NSWindow) -> NSSplitView? {
         func look(_ view: NSView) -> NSSplitView? { (view as? NSSplitView) ?? view.subviews.lazy.compactMap(look).first }
         return window.contentView.flatMap(look)
@@ -102,8 +128,10 @@ enum LayoutTest {
                 if wrong == before { break }
             }
             SelfTest.check(measured > 0 && wrong.isEmpty, "\(size): \(page), \(measured) things in their places" + (wrong.isEmpty ? "" : ", but \(wrong.count) not: \(wrong.prefix(4).joined(separator: "; "))"))
+            for one in nameless(in: window) where !unnamed.contains("\(page): \(one)") { unnamed.append("\(page): \(one)") }
             await picture(page, size)
         }
+        var unnamed: [String] = []
         Task { @MainActor in
             NSApp.accessibilitySetValue(true as NSNumber, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))
             for entry in model.films + model.shows.prefix(1).flatMap({ $0.episodes.prefix(1) }) {
@@ -209,6 +237,8 @@ enum LayoutTest {
                 model.section = .films
                 await wait(0.3)
                 for film in model.films where size != "big" || film.title.count > 30 {
+                    model.pages = [] // (the app never swaps one page for another in place either: it would stay scrolled)
+                    await wait(0.4)
                     model.pages = [.film(film.id)]
                     await wait(1)
                     await look("the page of \(film.url.deletingPathExtension().lastPathComponent)", size)
@@ -249,6 +279,7 @@ enum LayoutTest {
                     await look("a person", size)
                 }
             }
+            SelfTest.check(unnamed.isEmpty, "everything that can be pressed has a name to say" + (unnamed.isEmpty ? "" : ", but \(unnamed.count) haven't: \(unnamed.prefix(12).joined(separator: "; "))"))
             SelfTest.finish()
         }
     }

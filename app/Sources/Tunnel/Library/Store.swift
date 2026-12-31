@@ -23,12 +23,19 @@ final class Store {
         try open()
     }
 
-    deinit { sqlite3_close(db) }
+    deinit { close() }
+
+    /// Lets go of the file, before it's moved: nothing may be asked of this afterwards.
+    func close() {
+        sqlite3_close(db)
+        db = nil
+    }
 
     private func open() throws {
         guard sqlite3_open(path, &db) == SQLITE_OK else {
-            throw StoreError(description: "can't open \(path)")
+            throw StoreError(description: "can't open \(path)", code: sqlite3_extended_errcode(db))
         }
+        sqlite3_busy_timeout(db, 4000) // (a film opened from Finder reads the library too: wait for each other)
         // NORMAL with WAL: safe from corruption, and a write no longer waits for the disk to confirm it.
         try exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;")
     }
@@ -49,6 +56,12 @@ final class Store {
         }
         fatalError("unreachable")
     }
+
+    /// Whether that's SQLite saying the file itself is damaged, or no library at all.
+    static func isDamage(_ error: any Error) -> Bool { [SQLITE_CORRUPT, SQLITE_NOTADB].contains(((error as? StoreError)?.code ?? 0) & 0xff) }
+
+    /// Reads through the whole file to see that everything in it holds together.
+    func isWhole() throws -> Bool { try rows("PRAGMA quick_check(1)").first?.first as? String == "ok" }
 
     func exec(_ sql: String) throws {
         guard sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK else { throw error() }

@@ -139,6 +139,7 @@ enum ArtworkTest {
         await press(right)
         check(model.keys.ring(on: model.pages.last) == "foot-artwork", "the arrow keys reach Change Artwork (\(model.keys.ring(on: model.pages.last) ?? "nothing"))")
         await pause(0.4)
+        check(thing("Change Artwork…").map { $0.frame.minY > 0 } == true, "and the page brings it into sight")
         await click("Change Artwork…")
         await until { model.artwork?.beside.count == 4 }
         await pause(0.8)

@@ -110,6 +110,7 @@ windows() {
   run 0 odd-files 120 library odd-files
   run 0 match 90 library match
   run 0 titles 60 library titles
+  run 0 spare 60 library spare
   # (Kept behind another app, the library takes no keys, its sidebar no clicks, and What's New's picture stands still: these
   # have to come in front. The mouse's two clicks on a drive in the sidebar are left out here, with the demo on the startup disk.)
   ditto testdata/demo "$copies/demo"

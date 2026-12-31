@@ -97,6 +97,7 @@ final class Previews {
     /// Films that gave none (this time the app runs), and those stopped midway a few times.
     @ObservationIgnored private var failures: [Int64: Int] = [:]
     @ObservationIgnored private var loaded = false
+    @ObservationIgnored private var last = Int64.max
     @ObservationIgnored private var next: DispatchWorkItem?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var wasOn = Preferences.shared.previews
@@ -133,7 +134,7 @@ final class Previews {
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self else { return }
-                    self.kept = there
+                    self.kept = there.filter { $0.key <= self.last }
                     self.loaded = true
                     if self.wanted != nil { self.goOn(after: 0) } else { self.goOn(after: 8) }
                 }
@@ -319,6 +320,11 @@ final class Previews {
             try? FileManager.default.removeItem(at: Self.file(id))
         }
         save()
+    }
+
+    /// The library was put back as it was, and gives out the numbers after this one again.
+    func forget(after last: Int64) {
+        if loaded { forget(kept.keys.filter { $0 > last }) } else { self.last = last }
     }
 
     private func save() {

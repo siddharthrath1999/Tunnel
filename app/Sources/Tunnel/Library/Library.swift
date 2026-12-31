@@ -169,6 +169,7 @@ final class Library {
             CREATE TABLE IF NOT EXISTS scans (
                 id INTEGER PRIMARY KEY, folder_id INTEGER, started REAL, finished REAL, outcome TEXT);
             CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, at REAL, text TEXT);
+            CREATE INDEX IF NOT EXISTS items_size ON items (drive_id, size);   -- "the same file elsewhere?", asked of every new one
             """)
         // (1.3) How to connect to a network drive again.
         if !(try store.rows("PRAGMA table_info(drives)").contains { $0[1] as? String == "link" }) {

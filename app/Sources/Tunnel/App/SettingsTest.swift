@@ -56,7 +56,7 @@ enum SettingsTest {
                 await pause(0.45)
                 let top = LayoutTest.faults(in: window, atTop: true, titleBar: 32)
                 if top.measured < 4 { faults.append("\(one.rawValue): only \(top.measured) things to see") }
-                faults += top.faults.map { "\(one.rawValue): \($0)" }
+                faults += top.faults.map { "\(one.rawValue): \($0)" } + LayoutTest.nameless(in: window).map { "\(one.rawValue): no name to say for \($0)" }
                 await NetworkTest.photograph(window, "\(name)-\(one.rawValue.replacingOccurrences(of: " ", with: ""))")
                 scroll(to: .greatestFiniteMagnitude)
                 await pause(0.3)

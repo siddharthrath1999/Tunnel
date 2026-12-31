@@ -103,4 +103,4 @@ Tunnel is a free, open-source (MPL-2.0) video player for Apple Silicon Macs. A R
 
 ## Commits
 
-Small, focused commits with a clear message. Sign off for the Developer Certificate of Origin (`git commit -s`).
+Small, focused commits with a clear message. Sign off for the Developer Certificate of Origin (`git commit -s`). No co-author lines, and no "generated with" lines in pull requests.

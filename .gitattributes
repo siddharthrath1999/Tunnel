@@ -7,3 +7,6 @@ docs/** linguist-documentation
 scripts/** linguist-documentation
 prototypes/** linguist-documentation
 help/** linguist-documentation
+# Nor the few headers that join the two halves of the app, and its page of credits: Swift and Rust are what's left.
+*.h -linguist-detectable
+app/Resources/Credits.html linguist-documentation

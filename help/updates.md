@@ -4,7 +4,7 @@ title: Updates, and removing Tunnel
 search: Update Tunnel on a Mac, go back to an older version, or remove it completely
 line: New versions, older ones, and leaving no trace.
 lede: New versions come by themselves, if you like. And if you leave, you can take everything with you.
-also: uninstall delete upgrade version sparkle downgrade changelog reset
+also: homebrew brew uninstall delete upgrade version sparkle downgrade changelog reset
 about: How Tunnel for Mac updates itself, how updates are checked, how to get an older version, and how to remove Tunnel with everything it keeps.
 ---
 ## New versions, by themselves
@@ -29,6 +29,8 @@ Choose [[Tunnel › Check for Updates…]]. What each version brought is in [Wha
 
 Your films and shows aren’t in there. They’re where they always were.
 
+Installed it with Homebrew? For step 1, `brew uninstall --cask tunnel` in Terminal does the same.
+
 > Only want to start again? Quit Tunnel, and remove the two folders but not the app.
 
 = The details | How updates are checked, and what’s in those folders.
@@ -50,6 +52,10 @@ Settings, places and My List are kept where macOS keeps every app’s settings: 
 ## The spare copy of your library
 
 Once a day Tunnel keeps a copy of its library beside it. If the library’s file is ever damaged, by a full disk for instance, Tunnel puts the copy in its place and tells you.
+
+## If you use Homebrew
+
+[One line](../../install/#homebrew) installs Tunnel. After that Tunnel updates itself, as it does for everybody. There’s nothing to upgrade by hand.
 
 ## Older versions
 

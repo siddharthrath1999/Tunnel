@@ -27,6 +27,40 @@ document.addEventListener("keydown", (e) => {
   menu.focus();
 });
 
+/* ---------- Two ways to install: the file, or a line for Homebrew ---------- */
+const get = document.querySelector(".get");
+if (get) {
+  const ways = [...get.querySelectorAll(".ways button")];
+  const choose = (way) => {
+    get.dataset.on = way;
+    ways.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.way === way)));
+  };
+  ways.forEach((b) => b.addEventListener("click", () => choose(b.dataset.way)));
+  const fromLink = () => { if (location.hash === "#homebrew") choose("homebrew"); };
+  addEventListener("hashchange", fromLink);
+  document.addEventListener("click", (e) => { if (e.target.closest('a[href="#homebrew"]')) choose("homebrew"); }); // a second click on it, too
+  fromLink();
+
+  get.querySelectorAll(".copy").forEach((button) => {
+    const says = button.querySelector("span");
+    const line = button.previousElementSibling;
+    let back;
+    button.addEventListener("click", async () => {
+      let copied = true;
+      try {
+        await navigator.clipboard.writeText(line.textContent);
+      } catch { // the older way; and if that's shut too, the line is marked, ready for Command-C
+        getSelection().selectAllChildren(line);
+        copied = document.execCommand("copy");
+      }
+      says.textContent = copied ? "Copied" : "Press ⌘C";
+      button.classList.toggle("done", copied);
+      clearTimeout(back);
+      back = setTimeout(() => { says.textContent = "Copy"; button.classList.remove("done"); }, 2400);
+    });
+  });
+}
+
 /* ---------- Coming in ---------- */
 const reveal = new IntersectionObserver((entries) => {
   for (const { target, isIntersecting } of entries) {

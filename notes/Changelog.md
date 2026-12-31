@@ -5,7 +5,7 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 ## The website · 31 December 2026
 
 - New: pictures of the library with films and shows everybody knows, and Sources and credits, which names who made them.
-- New: install Tunnel with one line of Homebrew: `brew install --cask siddharthrath1999/tap/tunnel`.
+- New: install Tunnel with one line of Homebrew: `brew install --cask siddharthrath1999/tap/tunnel`. The home page and the install guide show it beside Download, with its three steps and a button that copies the line.
 - New: a place for questions and ideas, [Discussions](https://github.com/siddharthrath1999/Tunnel/discussions), and a new front page on GitHub.
 - New: Help. Everything Tunnel does has a page: how to, in plain words with pictures, and the details further down. Search finds the page and the paragraph.
 - The picture guides are part of it. Their old addresses still work.

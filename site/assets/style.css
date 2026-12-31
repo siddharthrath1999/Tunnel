@@ -85,6 +85,9 @@ h3 { margin: 0; font-family: var(--head); font-weight: 600; font-size: 25px; let
 .download svg { width: 23px; height: 23px; }
 .download.small { min-height: 44px; padding: 0 19px 1px 16px; font-size: 15.5px; gap: 8px; }
 .download.small svg { width: 18px; height: 18px; }
+.download.line { background: rgba(11, 9, 11, 0.62); color: var(--ink); box-shadow: inset 0 0 0 1.5px rgba(246, 239, 228, 0.36); }
+.download.line:hover { background: rgba(38, 29, 24, 0.9); }
+.both { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
 .download.dark { background: var(--dark); color: #fdf2dc; }
 .download.dark:hover { background: #33271d; }
 
@@ -253,6 +256,34 @@ a.every { display: flex; justify-content: space-between; align-items: center; mi
 .yours summary { min-height: 58px; padding: 12px 0; font-weight: 600; line-height: 1.35; }
 .yours details p { margin: 0; padding: 0 0 20px; color: var(--soft); font-size: 17px; }
 
+/* ---------- Two ways to install: the file, or a line for Homebrew (main.js switches; without it, both show) ---------- */
+.js .get[data-on="download"] .by-brew, .js .get[data-on="homebrew"] .by-file { display: none; }
+.ways { display: none; }
+.js .ways { display: inline-flex; gap: 4px; padding: 4px; border-radius: 99px; background: rgba(246, 239, 228, 0.1); scroll-margin-top: 150px; }
+.ways button {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 20px 1px 16px; border: 0; border-radius: 99px;
+  background: none; color: var(--soft); font: 600 16px/1 var(--text); cursor: pointer; transition: background 0.25s, color 0.25s;
+}
+.ways svg { width: 18px; height: 18px; }
+.ways button:hover { color: var(--ink); }
+.ways button[aria-pressed="true"] { background: var(--ink); color: #17120e; }
+.cmd {
+  display: inline-flex; align-items: center; gap: 16px; max-width: 100%; min-height: 58px; padding: 7px 7px 7px 24px; border-radius: 29px;
+  background: var(--dark); color: #fdf2dc; text-align: left;
+}
+.cmd code { padding: 0; background: none; overflow-wrap: normal; font: 14.5px/1.5 ui-monospace, "SF Mono", Menlo, monospace; -webkit-user-select: all; user-select: all; }
+.copy { display: none; }
+.js .copy {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 7px; min-width: 102px; min-height: 44px; padding: 0 16px 1px 13px; border: 0; border-radius: 99px;
+  background: #fdf2dc; color: #17120e; font: 650 15px/1 var(--text); cursor: pointer; transition: background 0.25s, transform 0.25s var(--ease);
+}
+.copy svg { width: 17px; height: 17px; }
+.copy:hover { background: #fff; } .copy:active { transform: scale(0.97); } .copy.done { background: var(--lamp); }
+@media (max-width: 560px) { /* the line in two halves, and the button under it */
+  .cmd { display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 16px 8px 8px; border-radius: 26px; text-align: center; }
+  .cmd code { font-size: 14px; }
+}
+
 /* ---------- 10. Out into the light ---------- */
 .out { position: relative; max-width: 1600px; min-height: max(1000px, min(69.4vw, 1111px)); margin: 0 auto; color: var(--dark); text-align: center; }
 .out .walls, .out .walls img { height: 100%; }
@@ -260,11 +291,14 @@ a.every { display: flex; justify-content: space-between; align-items: center; mi
 @media (min-width: 1601px) { .out::before { background: linear-gradient(var(--night), transparent 13%, transparent 84%, var(--night) 99%), linear-gradient(90deg, var(--night), transparent 16%, transparent 84%, var(--night)); } }
 .out .inside { position: relative; z-index: 2; width: min(660px, 100% - 64px); margin: auto; padding-top: 262px; }
 .out h2.display { font-size: clamp(54px, 7vw, 100px); }
-.out .lede { margin: 20px auto 28px; font-size: 20px; color: #5a4937; }
+.out .lede { margin: 20px auto 22px; font-size: 20px; color: #5a4937; }
 .out .fine { color: #5a4937; }
 .out ol { list-style: none; position: relative; z-index: 2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; width: min(660px, 100% - 64px); margin: 46px auto 0; padding: 26px 0 0; border-top: 1.5px solid rgba(29, 22, 17, 0.16); text-align: left; font-size: 16px; line-height: 1.38; color: #5a4937; }
 .out ol b { display: block; color: var(--dark); font: 620 19px/1.25 var(--head); }
+.out ol svg { display: block; width: 28px; height: 28px; margin: 0 0 10px -3px; color: #9a5d10; }
 .out a:not(.download) { text-underline-offset: 3px; }
+.out .ways { margin-bottom: 20px; background: rgba(29, 22, 17, 0.09); scroll-margin-top: 440px; }
+.out .ways button { color: #5a4937; } .out .ways button:hover { color: var(--dark); } .out .ways button[aria-pressed="true"] { background: #fffaf0; color: var(--dark); box-shadow: 0 1px 5px rgba(29, 22, 17, 0.18); }
 .out :focus-visible { outline-color: var(--dark); }
 
 /* ---------- Foot ---------- */
@@ -285,6 +319,9 @@ footer .maker { margin-top: 26px; padding-top: 14px; border-top: 1px solid var(-
 .guide .head, .news-page > .head { max-width: 860px; }
 .guide h1.display, .news-page h1.display { font-size: clamp(46px, 6.2vw, 88px); }
 .guide .lede, .news-page > .head .lede { margin-top: 24px; max-width: 31em; }
+.guide .ways { margin-top: 48px; } .guide .ways + .guide-steps { margin-top: 32px; }
+.guide .cmd { margin-top: 8px; background: #2a201a; }
+pre.said { margin: 18px 0 20px; line-height: 1.75; font-size: 14px; color: var(--soft); } .said code { padding: 0; background: none; font: inherit; } .said i { font-style: normal; color: var(--lamp); } .said b { font-weight: 500; color: var(--ink); }
 .guide-steps { list-style: none; margin: 72px 0 0; padding: 0; max-width: 900px; }
 .guide-steps > li { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 32px; padding: 36px 0 40px; border-top: 1px solid var(--line); }
 .guide-steps .arch { width: 60px; height: 68px; border-radius: 30px 30px 0 0; font-size: 27px; }
@@ -303,7 +340,6 @@ footer .maker { margin-top: 26px; padding-top: 14px; border-top: 1px solid var(-
 .prose a { color: var(--lamp); }
 pre { margin: 0; padding: 16px 18px; border-radius: 12px; overflow-x: auto; background: #1f1712; font: 15px/1.55 ui-monospace, "SF Mono", Menlo, monospace; }
 p code, li code { padding: 1px 6px; border-radius: 6px; background: rgba(246, 239, 228, 0.1); font: 0.88em ui-monospace, "SF Mono", Menlo, monospace; overflow-wrap: anywhere; }
-p code.line { display: inline-block; padding: 3px 8px; margin-top: 4px; } /* a command stays in one piece where there's room */
 
 /* ---------- The way on, at the foot of the install guide ---------- */
 .nextup { max-width: 900px; display: flex; align-items: center; gap: 22px; margin-top: 28px; padding: 20px 26px; border: 1px solid var(--line); border-radius: 18px; color: inherit; text-decoration: none; }
@@ -413,7 +449,7 @@ p code.line { display: inline-block; padding: 3px 8px; margin-top: 4px; } /* a c
   .out .walls img { height: 640px; }
   .out .walls { height: 535px; overflow: hidden; }
   .out::before { inset: -1px 0 auto; height: 90px; background: linear-gradient(var(--night), transparent); }
-  .out .inside { height: 534px; padding-top: 236px; }
+  .out .inside { min-height: 534px; padding-top: 236px; }
   .out .lede { font-size: 17.5px; margin: 12px auto 20px; }
   .out ol { grid-template-columns: minmax(0, 1fr); gap: 18px; width: auto; margin: 0; padding: 10px 24px 48px; border: 0; }
 
@@ -423,7 +459,7 @@ p code.line { display: inline-block; padding: 3px 8px; margin-top: 4px; } /* a c
 }
 @media (min-width: 560px) and (max-width: 900px) { /* the arch is a phone's: as wide as the page, so the words stay in its light */
   .out .walls img { height: auto; } .out .walls { height: 100vw; }
-  .out .inside { height: 100vw; padding-top: 51vw; }
+  .out .inside { min-height: 100vw; padding-top: 51vw; }
   .out ol { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-top: 24px; }
 }
 

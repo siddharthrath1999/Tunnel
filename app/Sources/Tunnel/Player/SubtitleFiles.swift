@@ -141,7 +141,9 @@ enum SubtitleFiles {
 
     /// A subtitle file's text, whatever encoding it was saved in.
     static func read(_ url: URL) -> String? {
-        guard let data = try? Data(contentsOf: url), !data.isEmpty, data.count < 20_000_000 else { return nil }
+        // (Its size first: a huge file with a subtitle's name isn't read into memory to find that out.)
+        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size < 20_000_000,
+              let data = try? Data(contentsOf: url), !data.isEmpty, data.count < 20_000_000 else { return nil }
         if data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF]) { return String(data: data, encoding: .utf16) }
         for encoding in [String.Encoding.utf8, .windowsCP1252, .isoLatin1] {
             if let text = String(data: data, encoding: encoding) { return text }

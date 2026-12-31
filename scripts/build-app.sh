@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 # (Panics name the source they come from: without the folders of the Mac that built it.)
 CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$HOME="$'\x1f'"--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=cargo"$'\x1f'"--remap-path-prefix=$PWD=tunnel" \
   cargo build --release -p tunnel-capi
-swift build -c release --package-path app
+swift build -c release --package-path app --disable-keychain # (Sparkle is a public download: no password to look for)
 
 app=build/Tunnel.app
 rm -rf "$app"

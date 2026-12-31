@@ -1087,6 +1087,9 @@ impl Demuxer {
             let p = unsafe { &*self.packet };
             let raw = unsafe { packet_data(p) };
             let index = p.stream_index as usize;
+            if index >= self.streams.len() {
+                continue; // (a stream that turned up after the film was opened: nobody knows of it)
+            }
             let mut unchanged = Conversion::default();
             let conversion = self.conversions.get_mut(index).unwrap_or(&mut unchanged);
             if let Some(pictures) = &mut conversion.pictures {

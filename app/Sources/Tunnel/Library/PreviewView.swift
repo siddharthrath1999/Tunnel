@@ -166,13 +166,24 @@ final class PreviewPlayer {
     /// For the self-test: whether the shades (the only masked layers of its size) really lie over the film.
     var isShaded: Bool {
         guard let surface, var layer = surface.layer else { return false }
-        let own = surface.convert(surface.bounds, to: nil).size
+        let own = surface.convert(surface.bounds, to: nil).size // (Home's is drawn a little larger than its frame)
         func hasMask(_ layer: CALayer) -> Bool { layer.mask != nil || (layer.sublayers ?? []).contains(where: hasMask) }
         while let up = layer.superlayer, let place = up.sublayers?.firstIndex(where: { $0 === layer }) {
-            if (up.sublayers ?? []).dropFirst(place + 1).contains(where: { abs($0.bounds.width - own.width) < 60 && abs($0.bounds.height - own.height) < 60 && hasMask($0) }) { return true }
+            if (up.sublayers ?? []).dropFirst(place + 1).contains(where: { 0.9...1.1 ~= $0.bounds.width / own.width && 0.9...1.1 ~= $0.bounds.height / own.height && hasMask($0) }) { return true }
             layer = up
         }
         return false
+    }
+
+    /// What lies over it, for a self-test that says it's bare.
+    var around: String {
+        guard let surface, var layer = surface.layer else { return "no surface" }
+        var said = "\(surface.convert(surface.bounds, to: nil).size)"
+        while let up = layer.superlayer, let place = up.sublayers?.firstIndex(where: { $0 === layer }) {
+            for over in (up.sublayers ?? []).dropFirst(place + 1) { said += " · \(Int(over.bounds.width)) × \(Int(over.bounds.height))" }
+            layer = up
+        }
+        return said
     }
 
     func stop() {

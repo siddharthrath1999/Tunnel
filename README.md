@@ -39,7 +39,7 @@
 
 **Your best copies, as they were made.** MKV, MP4, MOV, AVI, WebM, TS and WMV files, with HEVC, H.264, VP9, AV1, MPEG-2 or Xvid picture; HDR10 and Dolby Vision; Dolby Atmos, TrueHD and DTS; anime subtitles styled exactly as they were made, and the subtitles of Blu-rays and DVDs. TV recordings and DVDs show without comb-like stripes. Your Mac's own media chips decode HEVC and H.264; Tunnel decodes the rest.
 
-**On your TV, too.** Click the TV button and the film goes on where it was, on an Apple TV or a TV with AirPlay. Your Mac becomes the remote control. (New in 1.11, and not yet tried on every kind of TV: tell us how it goes on yours.)
+**On your TV, too.** Click the TV button and the film goes on where it was, on an Apple TV or a TV with AirPlay. Your Mac becomes the remote control. (New in 1.11. We’ve tried it in Apple’s own player on a Mac, but not yet on a real TV: tell us how it goes on yours.)
 
 **Yours alone.** No account, no ads, no tracking. Tunnel goes online only for what you switch on or ask for, and a film leaves your Mac only when you send it to your own TV.
 

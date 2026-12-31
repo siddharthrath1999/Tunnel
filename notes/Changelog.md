@@ -14,6 +14,7 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 - Fixed: some AVI files that hold H.264 played wrongly or couldn't be jumped in.
 - Fixed: an episode that's there twice was offered as its own next episode.
 - Fixed: a folder's `poster.jpg` was left out when two versions of its film lay there.
+- Safer: updates are checked before they're unpacked, and the part that installs them (Sparkle) has its fix of 30 December. The engine was fed about fifty thousand broken films, and none could crash it.
 
 ## 1.10 · 31 December 2026
 

@@ -161,7 +161,7 @@ others() {
       TUNNEL_TV="${part#* }" run 3 "${part%% *}" 150 tv "" "" &
     done
     wait
-    run 3 tv-player 100 qa tv-player "$episode"
+    TUNNEL_SLOT_WIDTH=1120 run 3 tv-player 100 qa tv-player "$episode" # (its button is only there in a window as big as people have)
     # Dialogue Boost and Night Mode: every speaker of every format, then a film they're switched on and off in, by both ways of feeding Apple.
     TUNNEL_SHAPED=1 run 3 shaped-formats 150 shaped "" ""
     run 3 shaped 110 qa shaped "open-films/Charge (2022).mp4"

@@ -427,11 +427,18 @@ extension TVTest {
         (goes, how) = await goesOn(second, from: held)
         check(goes, "and plays from there (\(how))")
         if let button = thing("Play on This Mac") {
-            let from = second.time
+            // (Where the TV was when it was let go of: a busy Mac may take the click late.)
+            var left = second.time
+            let clicked = Date()
             await MouseTest.click(NSPoint(x: button.frame.midX, y: button.frame.midY), in: window)
-            let here = await until(4) { !second.onTV && second.session.isPlaying }
+            let here = await until(8) {
+                if second.onTV { left = second.time }
+                return !second.onTV && second.session.isPlaying
+            }
+            let took = Date().timeIntervalSince(clicked), back = second.session.currentTime
             await wait(1)
-            check(here && second.isPlaying && second.time > from && second.time < from + 5, String(format: "“Play on This Mac” brings it back, playing (%.1f and %.1f s)", from, second.time))
+            check(here && second.isPlaying && abs(back - left) < 1 && second.time > back + 0.3,
+                  String(format: "“Play on This Mac” brings it back where it was, playing (left at %.1f, back at %.1f s, then %.1f; %.1f s after the click)", left, back, second.time, took))
         } else { check(false, "“Play on This Mac” is on the page") }
 
         // By macOS's list: this Mac chosen again.

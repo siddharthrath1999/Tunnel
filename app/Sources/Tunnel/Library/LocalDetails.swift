@@ -172,7 +172,8 @@ struct NFO {
     var extra = LocalDetails.Extra()
 
     static func read(_ url: URL) -> NFO? {
-        guard let data = try? Data(contentsOf: url), data.count < 2_000_000 else { return nil }
+        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size < 2_000_000, // (before it is read into memory)
+              let data = try? Data(contentsOf: url), data.count < 2_000_000 else { return nil }
         let reader = Reader()
         let parser = XMLParser(data: data)
         parser.delegate = reader

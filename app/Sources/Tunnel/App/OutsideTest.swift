@@ -43,7 +43,7 @@ extension SelfTest {
         let size = content.bounds.size
         let picture = NSPoint(x: 120, y: size.height - 120) // away from both panels
         let bar = (left: (size.width - min(size.width - 56, 1040)) / 2, width: min(size.width - 56, 1040), middle: CGFloat(26 + 35))
-        let buttons = ["the Audio and Subtitles panel": bar.left + bar.width - 10 - 50 - 4 - 50 - 4 - 25, "the speed panel": bar.left + bar.width - 10 - 3 * 50 - 3 * 4 - 25]
+        let buttons = ["the Audio and Subtitles panel": bar.left + bar.width - 10 - 3 * 50 - 3 * 4 - 25, "the speed panel": bar.left + bar.width - 10 - 4 * 50 - 4 * 4 - 25]
         await click(picture)
         guard !model.isPlaying else {
             print("qa: skip clicks outside a panel: the window can't take a click here")

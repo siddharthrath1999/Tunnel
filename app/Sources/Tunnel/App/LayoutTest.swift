@@ -94,7 +94,13 @@ enum LayoutTest {
         }
         @MainActor func look(_ page: String, _ size: String, atTop: Bool = true) async {
             var (measured, wrong) = faults(in: window, atTop: atTop)
-            if !wrong.isEmpty { await wait(0.8); (measured, wrong) = faults(in: window, atTop: atTop) } // (something may still have been moving)
+            // (Something may still have been moving, on a busy Mac for longer: what's wrong has to be wrong twice, in the same place.)
+            for _ in 0..<8 where !wrong.isEmpty {
+                let before = wrong
+                await wait(0.8)
+                (measured, wrong) = faults(in: window, atTop: atTop)
+                if wrong == before { break }
+            }
             SelfTest.check(measured > 0 && wrong.isEmpty, "\(size): \(page), \(measured) things in their places" + (wrong.isEmpty ? "" : ", but \(wrong.count) not: \(wrong.prefix(4).joined(separator: "; "))"))
             await picture(page, size)
         }

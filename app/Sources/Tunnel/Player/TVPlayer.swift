@@ -30,6 +30,8 @@ final class TVPlayer {
     @ObservationIgnored var showList: (() -> Void)?
     /// The self-tests' TV: this Mac, without a sound, told apart by nothing but this.
     @ObservationIgnored static var pretends = false
+    /// Opening macOS's list looks for TVs on the home network: no test copy does, wherever it clicks, unless told to.
+    static let mayLook = ProcessInfo.processInfo.environment["TUNNEL_SELFTEST"] == nil || ProcessInfo.processInfo.environment["TUNNEL_TV_LIST"] == "real"
 
     @ObservationIgnored private var stream: TVStream?
     @ObservationIgnored private var server: TVServer?
@@ -422,10 +424,16 @@ private struct TVList: NSViewRepresentable {
         func routePickerViewDidEndPresentingRoutes(_ view: AVRoutePickerView) { tv.menuClosed() }
     }
 
+    /// In a test copy: takes the click, and opens nothing.
+    private final class Still: AVRoutePickerView {
+        override func hitTest(_ point: NSPoint) -> NSView? { frame.contains(point) ? self : nil }
+        override func mouseDown(with event: NSEvent) {}
+    }
+
     func makeCoordinator() -> Ear { Ear(tv) }
 
     func makeNSView(context: Context) -> AVRoutePickerView {
-        let view = AVRoutePickerView()
+        let view = TVPlayer.mayLook ? AVRoutePickerView() : Still()
         view.isRoutePickerButtonBordered = false
         for state in [AVRoutePickerView.ButtonState.normal, .normalHighlighted, .active, .activeHighlighted] { view.setRoutePickerButtonColor(.clear, for: state) }
         view.delegate = context.coordinator
@@ -438,6 +446,6 @@ private struct TVList: NSViewRepresentable {
     private func update(_ view: AVRoutePickerView, _ ear: Ear) {
         ear.tv = tv
         if view.player !== player { view.player = player }
-        tv.showList = { [weak view] in _ = view?.accessibilityPerformPress() }
+        tv.showList = { [weak view] in if TVPlayer.mayLook { _ = view?.accessibilityPerformPress() } }
     }
 }

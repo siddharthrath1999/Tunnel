@@ -882,7 +882,8 @@ enum SelfTest {
             // Real clicks: the bar's empty parts and edges, and buttons at their edges, where the old click
             // areas (measured 32 pt too high, the height of the title bar) had a dead strip.
             // Where things are, from the layout: the bar is 70 pt tall, 26 pt up, at most 1040 pt wide, with
-            // 10 pt inside each end and 4 pt between items; play 58 pt, the skips 52, the rest 50.
+            // 10 pt inside each end and 4 pt between items; play 58 pt, the skips 52, the rest 50. From the right: full
+            // screen, picture in picture, the TV, audio and subtitles, speed.
             let barWidth = min(size.width - 56, 1040), x0 = (size.width - barWidth) / 2, cy = 26.0 + 35
             enum Expect { case carriesOn, jumps(Double), opensMenu, opensSpeed }
             let hasSpeed = barWidth >= 820 // a smaller window's bar leaves the speed out
@@ -896,8 +897,8 @@ enum SelfTest {
             let buttons: [(String, CGFloat, CGFloat, Expect)] = [ // name, centre, radius, what it does
                 ("Back 10 seconds", x0 + 10 + 58 + 4 + 26, 26, .jumps(-10)),
                 ("Forward 10 seconds", x0 + 10 + 58 + 4 + 52 + 4 + 26, 26, .jumps(10)),
-                ("Audio and subtitles", x0 + barWidth - 10 - 50 - 4 - 50 - 4 - 25, 25, .opensMenu),
-            ] + (hasSpeed ? [("Speed", x0 + barWidth - 10 - 3 * 50 - 3 * 4 - 25, 25, .opensSpeed)] : [])
+                ("Audio and subtitles", x0 + barWidth - 10 - 3 * 50 - 3 * 4 - 25, 25, .opensMenu),
+            ] + (hasSpeed ? [("Speed", x0 + barWidth - 10 - 4 * 50 - 4 * 4 - 25, 25, .opensSpeed)] : [])
             for (name, x, r, expect) in buttons {
                 steps.append(("\(name), its bottom edge", NSPoint(x: x, y: cy - r + 2), expect))
                 steps.append(("\(name), its bottom-left corner", NSPoint(x: x - r + 3, y: cy - r + 3), expect))

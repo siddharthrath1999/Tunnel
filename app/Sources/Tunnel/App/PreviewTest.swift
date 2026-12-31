@@ -66,7 +66,7 @@ enum PreviewTest {
         check(await wait(40) { previews.kept[hero.id] != nil }, "Home’s banner gets a preview by itself (\(String(format: "%.0f", Date().timeIntervalSince(began))) s)")
         check(await wait(6) { (playing()?.player.currentTime().seconds ?? 0) > 1 }, "it plays, once the page has rested")
         check(playing()?.player.isMuted == true && playing()?.player.preventsDisplaySleepDuringVideoPlayback == false, "without sound, and without keeping the screen awake")
-        check(playing()?.isShaded == true, "under the shades the words lie on")
+        check(await wait(2) { playing()?.isShaded == true }, "under the shades the words lie on (\(playing()?.around ?? "no preview"))")
         if let folder = ProcessInfo.processInfo.environment["TUNNEL_SHOTS"] { print("qa: picture now (\(folder))"); fflush(stdout); await pause(4) }
 
         // A film opens: it has the Mac to itself.

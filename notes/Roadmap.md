@@ -1,6 +1,6 @@
 # Roadmap
 
-Tunnel 1.11.1 is out (31 December 2026): what it does, and what's coming. Bugs and requests live in [GitHub Issues](https://github.com/siddharthrath1999/Tunnel/issues).
+Tunnel 1.11.2 is out (1 January 2027): what it does, and what's coming. Bugs and requests live in [GitHub Issues](https://github.com/siddharthrath1999/Tunnel/issues).
 
 ## In Tunnel 1.0
 
@@ -69,7 +69,7 @@ Tunnel 1.11.1 is out (31 December 2026): what it does, and what's coming. Bugs a
 18. **After it**: several versions of a film as one title, and extras (both built, D125); a page for every film series (built, D126); choosing artwork (built, D127); and AirPlay to a TV (tried in D128, built in D129). All of it is 1.11. Out (D130).
 19. **One thorough check** of everything: does it work, look and feel right, run fast and stay safe, with the fixes (D118, D131). Its fixes are 1.11.1. Out.
 20. **The website's Help**: everything Tunnel does, guided and with pictures, each page with the details at its end. Live since 31 Dec (D132). With it, a home page with fewer words and the newest features, and honest comparisons with VLC, IINA and Infuse (D133). Famous films in the library's pictures, with a page of credits (D134).
-21. **1.11.2**: titles with a year in them, and Help inside the app (built, D137).
+21. **1.11.2**: titles with a year in them, and Help inside the app (D137). Out.
 22. **Being found**: search engines know the website; GitHub has a new front page, Discussions and a one-line install with Homebrew (D135). Next: app lists and reviewers.
 
 ## Later in 1.x

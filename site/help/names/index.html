@@ -43,7 +43,7 @@
         <a href="../../whats-new/">What’s new</a>
         <a class="gh" href="https://github.com/siddharthrath1999/Tunnel"><svg aria-hidden="true"><use href="#i-github"/></svg>GitHub</a>
       </nav>
-      <a class="download small" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.11.1/Tunnel-1.11.1.dmg"><svg aria-hidden="true"><use href="#i-apple"/></svg>Download</a>
+      <a class="download small" href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.11.2/Tunnel-1.11.2.dmg"><svg aria-hidden="true"><use href="#i-apple"/></svg>Download</a>
       <button class="menu" type="button" aria-label="Menu" aria-controls="menu" aria-expanded="false"><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
     </div>
   </header>
@@ -135,6 +135,7 @@
           <li><strong>Extra words don’t matter.</strong> Tunnel skips words like 1080p, BluRay or a group’s name in brackets.</li>
           <li><strong>Your own poster.</strong> Put <code>poster.jpg</code> in the film’s folder, and <code>fanart.jpg</code> for the wide picture. They come before anything from the web.</li>
           <li><strong>NFO files.</strong> If another app wrote <code>.nfo</code> files beside your films, Tunnel reads their titles and stories.</li>
+          <li><strong>A year in the title is fine.</strong> Harbour 2077 finds its film, whether or not the file says when it was made.</li>
           <li><strong>Renaming is safe.</strong> Tunnel notices, and keeps your place in the film.</li>
         </ul>
       <section class="deep" id="the-details">
@@ -155,6 +156,13 @@
         <h3 id="films"><a href="#films">Films</a></h3>
         <p>The title is what comes before the year. If there’s no year, it’s what comes before the first word about quality. If a tidy folder holds an untidy file, the folder wins:</p>
         <p class="files"><code>Northbound (2026)/nb.x265.mkv</code></p>
+        <p>Some titles have a year in them. Three things help Tunnel tell which year is which:</p>
+        <ul>
+          <li>With two years in a name, the last one is when the film was made: <code>Paper Queen 1984 2020</code>.</li>
+          <li>A year still to come is always part of the title: <code>Harbour 2077</code>.</li>
+          <li>With one year and no brackets, Tunnel looks for a film from that year first, then for one with the year in its title: <code>Paper Queen 1984</code>. Shows work the same way.</li>
+        </ul>
+        <p>Brackets settle it: a year in brackets is always when it was made.</p>
         <h3 id="whats-skipped"><a href="#whats-skipped">What’s skipped</a></h3>
         <p>Quality, source and sound (<code>2160p</code>, <code>BluRay</code>, <code>DTS</code>), editions, languages, a group’s name in brackets, web addresses, and names of services at the end.</p>
         <h3 id="subtitles"><a href="#subtitles">Subtitles</a></h3>

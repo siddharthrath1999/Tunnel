@@ -2,7 +2,7 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
-## 1.11.2 · ready, not out yet
+## 1.11.2 · 1 January 2027
 
 - Fixed: films and shows with a year in their title are found by their whole name ([#18](https://github.com/siddharthrath1999/Tunnel/issues/18)). "blade.runner.2049.2160p" was read as a film called Blade Runner made in 2049, and a show's folder with a year in its title could find another show without it. Titles that were missed or mistaken are looked for once more by themselves; what you chose by hand stays.
 - New: Tunnel Help in the Help menu (⌘?), and Help and guides in Settings, under About.

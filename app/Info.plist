@@ -27,7 +27,7 @@
 	<key>NSNetworkVolumesUsageDescription</key>
 	<string>Tunnel plays the films on your network drives, and lists them in your library when you add a folder.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Tunnel finds and plays films on computers and drives on your own network.</string>
+	<string>Tunnel plays films from computers and drives on your own network, and sends them to your TV.</string>
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_smb._tcp</string>

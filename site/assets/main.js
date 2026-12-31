@@ -69,6 +69,7 @@ const rest = (shot) => { wanted.delete(shot); shot.querySelector("video")?.pause
 const waiting = new Set(shots);
 const fetchFilm = async (shot) => {
   if (!waiting.delete(shot)) return;
+  await shot.querySelector("img")?.decode().catch(() => {}); // its picture first: on a slow line the film would hold it up
   const answer = await fetch(((phone && shot.dataset.phone) || shot.dataset.film) + version).catch(() => null);
   if (!answer?.ok) return;
   const film = document.createElement("video");

@@ -130,7 +130,8 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] The website's Help: a page for everything Tunnel does, with a search (31 Dec, D132)
   - [x] The home page: a third fewer words, and the newest features (31 Dec, D133)
   - [x] Honest comparisons with VLC, IINA and Infuse, and what search engines and AI assistants are told (31 Dec, D133)
-  - [ ] Being found: Google and Bing told of the website, app lists and reviewers
+  - [x] Google knows the website (Search Console): its line in the head of `site/index.html` has to stay
+  - [ ] Being found: Bing, app lists and reviewers
 
 ## The notes
 

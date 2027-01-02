@@ -43,6 +43,7 @@ final class LibraryWindowController: NSWindowController, NSWindowDelegate {
             if event.type == .scrollWheel { return event.window === self.window && self.scrolled(event) ? nil : event }
             if event.window === self.window {
                 if self.clickedBesideMenu(event) { return nil }
+                self.comeForward(for: event)
                 self.clicked()
                 self.clickedSidebar(event)
             }
@@ -53,6 +54,15 @@ final class LibraryWindowController: NSWindowController, NSWindowDelegate {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     /// Back from a film, or from another app: what Home suggests may be something else by now.
+    /// A click in the sidebar counts also while a film's window is in front (D138): its list would only come forward with
+    /// the first. (Everything on a page takes it by itself.)
+    private func comeForward(for event: NSEvent) {
+        guard let window, event.window === window, !window.isKeyWindow, window.attachedSheet == nil, let content = window.contentView else { return }
+        var view = content.hitTest(content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow)
+        while let here = view, !(here is NSTableView) { view = here.superview }
+        if view != nil { window.makeKeyAndOrderFront(nil) }
+    }
+
     func windowDidBecomeKey(_ notification: Notification) { model.suggest() }
 
     /// (Not the window's own `minSize`: its pages set that back to nothing whenever they're laid out.)

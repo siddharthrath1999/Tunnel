@@ -7,6 +7,7 @@ What each beta brought. Downloads are on [GitHub Releases](https://github.com/si
 - New: a film's window opens the moment you click Play, with the film's artwork and a soft light, while the film is opened. Before, a drive that was asleep kept the whole app waiting, and nothing said that the click had counted. Clicking again changes nothing.
 - New: buttons answer. They lift and glow under the pointer and give a little when pressed.
 - Fixed: "More Info" and "Start Over" missed clicks on parts of their icons. All of a button takes the click now.
+- Fixed: with a film's window in front, the library's sidebar needed two clicks.
 - Fixed: with Bluetooth headphones, the first seconds after a pause could be silent, as macOS had let the headphones fall asleep. Tunnel keeps them awake for two minutes after a pause.
 - Fixed: the player's controls stayed for good when the pointer rested on them, in full screen most of all. They fade after three seconds.
 

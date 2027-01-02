@@ -118,6 +118,8 @@ enum MouseTest {
             NSApp.accessibilitySetValue(true as NSNumber, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface")) // (SwiftUI only says what's on screen when asked to)
             await wait(1.5)
             model.onPlay = { url, _ in played.append(url) }
+            let asked = model.onAsked
+            model.onAsked = nil // (nor the film's window, which would stay in front: there's nothing to come)
 
             /// What more than one page has.
             func back(_ thing: Thing) -> Bool { thing.label == "Back" || thing.label == "Go Back" }
@@ -195,6 +197,17 @@ enum MouseTest {
                 await check("Back to them all", back) { model.pages.isEmpty && model.section == .genres }
             } else { print("mouse: no genres here") }
 
+            // With another window in front, as a film's is: the first click counts, in the sidebar too (D138).
+            let other = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 240, height: 120), styleMask: [.titled], backing: .buffered, defer: false)
+            other.isReleasedWhenClosed = false
+            for (name, section) in [("Films", LibraryModel.Section.films), ("Shows", .shows), ("Films", .films)] {
+                other.makeKeyAndOrderFront(nil)
+                await wait(0.4)
+                let behind = other.isKeyWindow
+                await check("the first click on \(name) in the sidebar, with another window in front", row(name)) { behind && model.section == section && model.pages.isEmpty }
+            }
+            other.close()
+
             // A drive or a folder, and a film from there.
             if let drive = model.drives.first(where: { !$0.isThisMac && !$0.folders.isEmpty }) {
                 await check("a drive in the sidebar", row(drive.name)) { model.section == .drive(drive.id) && model.pages.isEmpty }
@@ -267,7 +280,7 @@ enum MouseTest {
             }
 
             // And for real: a click on Play opens the player, and the film moves.
-            model.onPlay = real
+            (model.onPlay, model.onAsked) = (real, asked)
             model.choose(.films)
             await wait(0.8) // (Home has a poster of it too, somewhere else)
             if let one = model.films.first {

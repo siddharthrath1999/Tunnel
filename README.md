@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.11.2/Tunnel-1.11.2.dmg"><b>Download</b></a> ·
+  <a href="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.11.3/Tunnel-1.11.3.dmg"><b>Download</b></a> ·
   <a href="https://tunnellabs.online/">Website</a> ·
   <a href="https://tunnellabs.online/help/">Help</a> ·
   <a href="https://tunnellabs.online/whats-new/">What’s new</a> ·
@@ -66,7 +66,7 @@ brew install --cask siddharthrath1999/tap/tunnel
 
 ## Install
 
-With [Homebrew](https://brew.sh), use the line at the top. Or [download the disk image](https://github.com/siddharthrath1999/Tunnel/releases/download/v1.11.2/Tunnel-1.11.2.dmg) and drag Tunnel into Applications.
+With [Homebrew](https://brew.sh), use the line at the top. Or [download the disk image](https://github.com/siddharthrath1999/Tunnel/releases/download/v1.11.3/Tunnel-1.11.3.dmg) and drag Tunnel into Applications.
 
 **The first time, macOS asks before opening it.** Go to **System Settings › Privacy & Security** and click **Open Anyway**. That’s because Tunnel isn’t notarized by Apple, which takes a paid membership of $99 a year, and Tunnel makes no money. The [install guide](https://tunnellabs.online/install/) shows each step, and how to check your download. After that, Tunnel updates itself.
 

@@ -8,6 +8,21 @@
     <language>en</language>
     <!-- versions -->
     <item>
+      <title>Tunnel 1.11.3</title>
+      <pubDate>Sat, 02 Jan 2027 18:16:37 +0000</pubDate>
+      <sparkle:version>33</sparkle:version>
+      <sparkle:shortVersionString>1.11.3</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p><b>Tunnel 1.11.3</b>: one click, and the film is on its way.</p>
+<ul>
+<li>A film’s window opens the moment you click Play, with the film’s artwork and a soft light while its drive wakes up. Clicking again changes nothing.</li>
+<li>Buttons answer: they lift and glow under the pointer, and give a little when you press them. All of a button takes the click, and so does the sidebar when a film is in front.</li>
+<li>Bluetooth headphones stay awake for two minutes after you pause, so the sound is there again when you play on.</li>
+<li>The player’s controls fade after three seconds also when the pointer rests on them, in full screen and out of it.</li>
+</ul>]]></description>
+      <enclosure url="https://github.com/siddharthrath1999/Tunnel/releases/download/v1.11.3/Tunnel-1.11.3.dmg" length="13134843" type="application/x-apple-diskimage" sparkle:edSignature="rnyVlGeZA0LwhftYY+j3oZbLge2j67rQ5NtTOBVCotCX++fkdKDWi+EYOshcMoRGHgH8FuC0i/5689Xpg025BQ=="/>
+    </item>
+    <item>
       <title>Tunnel 1.11.2</title>
       <pubDate>Thu, 31 Dec 2026 18:55:13 +0000</pubDate>
       <sparkle:version>32</sparkle:version>

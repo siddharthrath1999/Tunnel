@@ -2,7 +2,7 @@
 
 A free, open-source video player for Apple silicon Macs: a great player plus your own library, built from folders on your Mac, external drives and network drives.
 
-**Latest: 1.11.2 · 1 January 2027**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.11.2), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
+**Latest: 1.11.3 · 2 January 2027**: [download](https://github.com/siddharthrath1999/Tunnel/releases/tag/v1.11.3), or Tunnel > Check for Updates on Beta 6 or later · [website](https://tunnellabs.online) · [code](https://github.com/siddharthrath1999/Tunnel) · [bugs and ideas](https://github.com/siddharthrath1999/Tunnel/issues)
 
 ## Where we are
 
@@ -134,7 +134,7 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] The website's library with famous films and shows, Sources and credits, and the line about Caracal Labs (31 Dec, D134)
   - [x] GitHub: a new front page, a picture for shared links, Discussions, and a one-line install with Homebrew, shown beside Download on the website (31 Dec, D135)
   - [x] 1.11.2 out: titles with a year in them, and Help in the menu and Settings (1 Jan, D137)
-  - [x] 1.11.3 built: a film's window comes with the click, buttons that answer, headphones kept awake through a pause, and controls that always fade (2 Jan, D138)
+  - [x] 1.11.3 out: a film's window comes with the click, buttons that answer, headphones kept awake through a pause, and controls that always fade (2 Jan, D138)
   - [ ] Being found: app lists and reviewers
 
 ## The notes

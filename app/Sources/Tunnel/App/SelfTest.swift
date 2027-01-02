@@ -734,6 +734,7 @@ enum SelfTest {
             return
         }
         if environment["TUNNEL_PROBE"] == "clicks" { return probeClicks(player) }
+        if environment["TUNNEL_PROBE"] == "rested" { return after(0.1) { Task { await OneClickTest.rested(player) } } }
         if environment["TUNNEL_PROBE"] == "titlebar" { return probeTitlebar(player) }
         if environment["TUNNEL_PROBE"] == "loading" { return probeLoading(player) }
         if environment["TUNNEL_PROBE"] == "episodes" { return probeEpisodes(player) }
@@ -1838,6 +1839,7 @@ enum SelfTest {
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "layout" { LayoutTest.run(controller) }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "previews" { Task { await PreviewTest.run(controller) } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "mouse" { MouseTest.run(controller) }
+            if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "one-click" { Task { await OneClickTest.library(controller) } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "lists" { after(1) { Task { await ListTest.run(controller) } } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "shelves" { after(1) { Task { await ShelfTest.run(controller) } } }
             if ProcessInfo.processInfo.environment["TUNNEL_PROBE"] == "series" { after(1) { Task { await SeriesTest.run(controller) } } }

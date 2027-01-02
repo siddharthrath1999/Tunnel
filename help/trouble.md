@@ -4,7 +4,7 @@ title: Something’s wrong
 search: Fix problems with Tunnel on a Mac: films that won’t open, stutter, or play without sound
 line: Find what fits, and try what it says.
 lede: Find what fits, and try what it says. If that doesn’t help, we’d like to hear from you.
-also: bug crash freeze frozen lag laggy stutter stuttering choppy judder buffering slow black screen 4k no sound silent error contact support email damaged broken hang
+also: earbuds bluetooth bug crash freeze frozen lag laggy stutter stuttering choppy judder buffering slow black screen 4k no sound silent error contact support email damaged broken hang
 about: Help when a film won’t open, stops, stutters or has no sound in Tunnel for Mac, when the library is empty, or when macOS won’t open Tunnel.
 ---
 ## Opening Tunnel
@@ -39,6 +39,9 @@ See whether another app is very busy, in Activity Monitor. If the film is AV1 in
 
 ? There’s no sound.
 See whether Tunnel is muted ({M}), then whether the sound goes to the right speakers, in Control Center. If the film’s sound is of a kind Tunnel doesn’t play, a line says so at the start.
+
+? After a pause, the first seconds are silent on my Bluetooth headphones.
+They fall asleep when they hear nothing. Tunnel keeps them awake for two minutes after you pause. After a longer break, move the pointer a moment before you press play: that wakes them.
 
 ? The voices are too quiet.
 Set [[Dialogue Boost]] to Medium. [How it works](../sound/).

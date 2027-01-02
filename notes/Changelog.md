@@ -2,6 +2,14 @@
 
 What each beta brought. Downloads are on [GitHub Releases](https://github.com/siddharthrath1999/Tunnel/releases).
 
+## 1.11.3 · 2 January 2027
+
+- New: a film's window opens the moment you click Play, with the film's artwork and a soft light, while the film is opened. Before, a drive that was asleep kept the whole app waiting, and nothing said that the click had counted. Clicking again changes nothing.
+- New: buttons answer. They lift and glow under the pointer and give a little when pressed.
+- Fixed: "More Info" and "Start Over" missed clicks on parts of their icons. All of a button takes the click now.
+- Fixed: with Bluetooth headphones, the first seconds after a pause could be silent, as macOS had let the headphones fall asleep. Tunnel keeps them awake for two minutes after a pause.
+- Fixed: the player's controls stayed for good when the pointer rested on them, in full screen most of all. They fade after three seconds.
+
 ## 1.11.2 · 1 January 2027
 
 - Fixed: films and shows with a year in their title are found by their whole name ([#18](https://github.com/siddharthrath1999/Tunnel/issues/18)). "blade.runner.2049.2160p" was read as a film called Blade Runner made in 2049, and a show's folder with a year in its title could find another show without it. Titles that were missed or mistaken are looked for once more by themselves; what you chose by hand stays.

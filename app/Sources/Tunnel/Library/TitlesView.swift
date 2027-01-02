@@ -152,7 +152,7 @@ private struct TitlesBar: View {
             }
             if list.offersNotWatched { NotWatchedButton(list: list) }
             if list.filtersInUse > 1 {
-                Button("Clear All") { list.clear() }.buttonStyle(.plain).font(.system(size: 14, weight: .medium)).foregroundStyle(.white.opacity(0.75))
+                Button("Clear All") { list.clear() }.buttonStyle(QuietWords()).font(.system(size: 14, weight: .medium))
                     .lineLimit(1).fixedSize().padding(.horizontal, 8).frame(height: BarButton.height).contentShape(Rectangle())
                     .ring("line-clear", in: Capsule(), gap: 1)
             }

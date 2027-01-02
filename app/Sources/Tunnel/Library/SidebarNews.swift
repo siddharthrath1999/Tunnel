@@ -113,8 +113,6 @@ private struct SmallButton: ButtonStyle {
             .foregroundStyle(prominent ? Color.black.opacity(0.85) : .white)
             .padding(.horizontal, 12)
             .padding(.vertical, 4)
-            .background(prominent ? Color.lamp : .white.opacity(0.12), in: Capsule())
-            .opacity(configuration.isPressed ? 0.7 : 1)
-            .contentShape(Capsule())
+            .modifier(Answers(shape: Capsule(), pressed: configuration.isPressed, plain: prominent ? .lamp : .white.opacity(0.12)))
     }
 }

@@ -70,6 +70,7 @@ Tunnel 1.11.2 is out (1 January 2027): what it does, and what's coming. Bugs and
 19. **One thorough check** of everything: does it work, look and feel right, run fast and stay safe, with the fixes (D118, D131). Its fixes are 1.11.1. Out.
 20. **The website's Help**: everything Tunnel does, guided and with pictures, each page with the details at its end. Live since 31 Dec (D132). With it, a home page with fewer words and the newest features, and honest comparisons with VLC, IINA and Infuse (D133). Famous films in the library's pictures, with a page of credits (D134).
 21. **1.11.2**: titles with a year in them, and Help inside the app (D137). Out.
+    - **1.11.3**: one click is enough, buttons that answer, and headphones kept awake through a pause (D138).
 22. **Being found**: search engines know the website; GitHub has a new front page, Discussions and a one-line install with Homebrew (D135). Next: app lists and reviewers.
 
 ## Later in 1.x

@@ -286,12 +286,9 @@ struct ArtworkView: View {
                 ForEach(ArtKind.allCases, id: \.self) { kind in
                     let chosen = page.kind == kind
                     Button { page.kind = kind } label: {
-                        Text(kind.name).font(.body.weight(chosen ? .semibold : .regular)).foregroundStyle(chosen ? .white : .white.opacity(0.66))
-                            .padding(.horizontal, 14).padding(.vertical, 7)
-                            .background(Capsule().fill(.white.opacity(chosen ? 0.16 : 0)))
-                            .contentShape(Capsule())
+                        Text(kind.name).font(.body.weight(chosen ? .semibold : .regular))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(ChoiceButtonStyle(chosen: chosen))
                     .ring("art-" + kind.rawValue, in: Capsule(), gap: 2)
                     .accessibilityAddTraits(chosen ? .isSelected : [])
                 }

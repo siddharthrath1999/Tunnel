@@ -330,10 +330,10 @@ private struct LiveCard: View {
             if entry.episode == nil { WatchedButton(model: model, entry: entry, size: 37) }
             MyListButton(model: model, entry: entry, size: 37)
             if progress != nil {
-                Button { play(.beginning) } label: { RoundSymbol(name: "arrow.counterclockwise") }.buttonStyle(.plain)
+                Button { play(.beginning) } label: { RoundSymbol(name: "arrow.counterclockwise") }.buttonStyle(RoundButtonStyle())
                     .help("Start Over").accessibilityLabel("Start Over")
             }
-            Button { openPage() } label: { RoundSymbol(name: "info") }.buttonStyle(.plain)
+            Button { openPage() } label: { RoundSymbol(name: "info") }.buttonStyle(RoundButtonStyle())
                 .help("More Info").accessibilityLabel("More Info")
         }
     }
@@ -348,15 +348,13 @@ private struct LiveCard: View {
     }
 }
 
-/// A small round button's picture, in glass.
+/// A small round button's picture (RoundButtonStyle puts the glass around it).
 struct RoundSymbol: View {
     let name: String
     var size: CGFloat = 37
 
     var body: some View {
         Image(systemName: name).font(.system(size: size * 0.4, weight: .semibold)).frame(width: size, height: size)
-            .tunnelGlass(.regular, interactive: true, in: Circle())
-            .contentShape(Circle())
     }
 }
 

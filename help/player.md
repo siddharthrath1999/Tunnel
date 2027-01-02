@@ -26,6 +26,8 @@ picture: player-bar | The player’s bar, from play on the left to full screen o
 
 Above the bar is the film’s name, and when it will end.
 
+Everything fades three seconds after the pointer last moved, also when it rests on the bar. Move it, and the controls are back.
+
 ## Look before you jump
 
 film: chapters | The pointer runs along a timeline with chapters. Each chapter’s name and picture show above it | Sprite Fright · [Blender Studio](https://studio.blender.org)

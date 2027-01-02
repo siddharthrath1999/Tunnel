@@ -88,6 +88,7 @@ extension SelfTest {
         let half = (0..<3).reduce(model.url) { url, _ in url.deletingLastPathComponent() }.appendingPathComponent("credits/The Night Ferry (2024).mkv")
         ViewerMemory.remember(40, duration: 240, for: half)
         delegate.open(half, start: .resume)
+        for _ in 0..<50 where delegate.players.last === player { try? await Task.sleep(for: .seconds(0.1)) } // (its window is there first, D138)
         if let second = delegate.players.last, second !== player {
             second.model.setMuted(true)
             let resumed = second.model.resumedFrom, card = await watch(second, for: 6)

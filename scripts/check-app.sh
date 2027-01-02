@@ -3,7 +3,7 @@
 # build/Tunnel.app (or TUNNEL_APP), muted, and prints a line for each. The screen has to be unlocked.
 #   scripts/check-app.sh           all of them
 #   scripts/check-app.sh player    the player and its controls, two at a time
-#   scripts/check-app.sh others    posters, previews, lists, My List and genres, subtitles, intros and credits, sound formats, Dialogue Boost and Night Mode, damaged films, speeds, frame steps, chapters
+#   scripts/check-app.sh others    posters, previews, lists, My List and genres, subtitles, intros and credits, sound formats, Dialogue Boost and Night Mode, damaged films, speeds, frame steps, chapters, one click on every button
 #   scripts/check-app.sh windows   the library, and the player's clicks and hovers again in front, one after another:
 #                                  nothing may cover their windows, so leave the Mac alone for these six minutes
 #   scripts/check-app.sh clicks library ...   only those with one of these words in their name
@@ -60,7 +60,7 @@ run() { # copy, name, seconds at most, mode, probe, film
     # and writes has to be on the startup disk then: macOS asks about removable drives, and won't start it with its log on one.)
     [[ -n "${6:-}" ]] && cp -n "testdata/$6" "$copies/" && film=(--args "$copies/$(basename "$6")")
     perl -e 'alarm shift; exec @ARGV' "$3" open -W -n --env TUNNEL_SELFTEST="$4" --env TUNNEL_PROBE="$5" --env TUNNEL_TEST_VOLUME0=1 \
-      --env TUNNEL_DEMO="${TUNNEL_DEMO:-}" --env TUNNEL_NEWS="${TUNNEL_NEWS:-}" --stdout "$copies/log" --stderr "$copies/log" -a "$copies/$1/Tunnel.app" ${film[@]+"${film[@]}"} || code=$?
+      --env TUNNEL_DEMO="${TUNNEL_DEMO:-}" --env TUNNEL_NEWS="${TUNNEL_NEWS:-}" --env TUNNEL_PART="${TUNNEL_PART:-}" --stdout "$copies/log" --stderr "$copies/log" -a "$copies/$1/Tunnel.app" ${film[@]+"${film[@]}"} || code=$?
     [[ -e "$copies/log" ]] && mv "$copies/log" "$log" || echo "it never started" > "$log"
     pkill -f "$copies/$1/Tunnel.app" || true
     (( code != 0 )) || grep -qE '(all passed|[0-9]+ failed)$' "$log" || code=1 # it ended before its last check
@@ -97,6 +97,7 @@ player() { # (more than two at a time, and a busy Mac's late clock fails Up Next
     run 5 credits 120 qa credits "credits/The Night Ferry (2024).mkv"
     run 5 menu 180 qa menu "tracks/Many Tracks.mkv"
     run 5 sound-panel 100 qa sound-panel app-multi-track.mkv
+    run 5 rested 100 qa rested "open-films/Charge (2022).mp4"
     run 5 subtitle-place 60 qa subtitle-place p3-sdr-srt.mkv
     run 5 subtitle-look 40 qa subtitle-look p3-sdr-srt.mkv
     run 5 subtitle-seek-srt 120 qa subtitle-seek p3-sdr-srt.mkv
@@ -118,6 +119,7 @@ windows() {
   FRONT=1 TUNNEL_DEMO="$copies/demo" run 0 keys 60 library-demo keys
   FRONT=1 TUNNEL_DEMO="$copies/demo" run 0 settings-in-front 120 library-demo settings
   TUNNEL_DEMO="$copies/demo" TUNNEL_NEWS=new FRONT=1 run 0 mouse 100 library-demo mouse
+  FRONT=1 TUNNEL_DEMO="$copies/demo" TUNNEL_PART=hover run 0 hover 40 library-demo one-click
   run 0 new-files 150 library new-files
   FRONT=1 run 0 clicks 200 qa clicks "$episode"
   run 0 full-screen 60 qa subtitle-place p3-sdr-srt.mkv
@@ -135,7 +137,8 @@ others() {
     TUNNEL_PAUSED=1 run 1 closes-paused 30 qa closes "library/Films/Saltwater (2019).mkv"
     run 1 chapters 40 qa chapters "episodes/Harbour Lights S01E01.mkv"
     run 1 steps 60 qa steps "formats/plays - Blu-ray M2TS.m2ts"
-    run 1 speeds-decoded-here 40 qa speeds "formats/plays - VP9 WebM.webm" ) &
+    run 1 speeds-decoded-here 40 qa speeds "formats/plays - VP9 WebM.webm"
+    TUNNEL_TEST_SPACE=one-click TUNNEL_DEMO="$PWD/testdata/demo" run 1 one-click 200 library-demo one-click ) &
   ( export TUNNEL_SLOT=1
     TUNNEL_TEST_SPACE=previews TUNNEL_DEMO="$PWD/testdata/previews" run 2 previews 200 library-demo previews
     TUNNEL_TEST_SPACE=posters TUNNEL_DEMO="$PWD/testdata/demo" run 2 posters 90 library-demo posters

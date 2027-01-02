@@ -228,6 +228,11 @@ enum NetworkTest {
             await expect("a drive that's asleep: a small window says what Tunnel waits for", within: 4) { NSApp.windows.contains { $0.isVisible && $0 is NSPanel && $0.styleMask.contains(.utilityWindow) } }
             await pause(3)
             picture(of: NSApp.windows.first { $0.isVisible && $0 is NSPanel && $0.styleMask.contains(.utilityWindow) }, "waiting")
+            if let way = (NSApp.delegate as? AppDelegate)?.windowOnTheWay, let panel = NetworkOpening.saying(film.url)?.window {
+                await photograph(way, "opening")
+                SelfTest.check(panel.parent === way && abs(panel.frame.midX - way.frame.midX) < 2 && panel.frame.maxY < way.frame.midY - 10,
+                               "it lies in the film's window, under the light (\(Int(panel.frame.maxY - way.frame.minY)) of \(Int(way.frame.height)) points up)")
+            } else { SelfTest.check(false, "the film's window is there meanwhile") }
             SelfTest.check(films().isEmpty && stoodStill() < 0.35, "and the library still works meanwhile")
             await nas.tell("go")
             await expect("it wakes up: the film plays", within: 15) { !films().isEmpty }

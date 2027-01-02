@@ -414,6 +414,7 @@ final class PlayerModel {
         rememberPlace()
         timer?.invalidate()
         timer = nil
+        WirelessSpeakers.shared.film(self, needs: false)
         tv.stop()
         session.close()
         NowPlaying.shared.clear(self)
@@ -1025,10 +1026,25 @@ final class PlayerModel {
         }
         // Not while macOS asks the viewer for translation languages: hiding the controls
         // (and the pointer) closes its question.
-        if controlsVisible, isPlaying || stepping, !onTV, !tv.isChoosing, !hoveringControls, !panelOpen, scrubbing == nil, resumedFrom == nil, languageRequest == nil, idle > 3 {
+        // (A pointer that only rests on them doesn't keep them: it's still there after a click on Play, and they stayed
+        // for good, D138. One that holds something does.)
+        if controlsVisible, isPlaying || stepping, !onTV, !tv.isChoosing, !panelOpen, scrubbing == nil, resumedFrom == nil, languageRequest == nil, idle > 3,
+           SelfTest.ownsPointer || NSEvent.pressedMouseButtons == 0 {
+            if volumeOpen { volumeOpen = false }
             setControls(false, "3 s without movement")
         }
+        keepSpeakersAwake(idle: idle)
     }
+
+    /// Bluetooth headphones sleep a few seconds after the sound stops, and miss the start of what comes next (D138). So
+    /// they're kept awake through a pause, for a while after the viewer last did something, and until the film's own
+    /// sound is back.
+    private func keepSpeakersAwake(idle: TimeInterval) {
+        let now = Date(), hasSound = session.audio != nil && !onTV && !muted
+        if !isPlaying, idle < WirelessSpeakers.patience { awakeUntil = now.addingTimeInterval(4) }
+        WirelessSpeakers.shared.film(self, needs: hasSound && now < awakeUntil)
+    }
+    @ObservationIgnored private var awakeUntil = Date.distantPast
 
     private func rememberPlace() {
         guard !ended else { return }

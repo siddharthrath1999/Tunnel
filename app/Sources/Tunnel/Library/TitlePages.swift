@@ -279,12 +279,8 @@ private struct SeasonPicker: View {
                     let chosen = number == season
                     Button { season = number } label: {
                         Text(number == 0 ? "Specials" : "Season \(number)").font(.body.weight(chosen ? .semibold : .regular))
-                            .foregroundStyle(chosen ? .white : .white.opacity(0.66))
-                            .padding(.horizontal, 14).padding(.vertical, 7)
-                            .background(Capsule().fill(.white.opacity(chosen ? 0.16 : 0)))
-                            .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(ChoiceButtonStyle(chosen: chosen))
                     .ring("season-\(number)", in: Capsule(), gap: 2)
                     .id("season-\(number)")
                     .accessibilityAddTraits(chosen ? .isSelected : [])

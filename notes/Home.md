@@ -134,6 +134,7 @@ A free, open-source video player for Apple silicon Macs: a great player plus you
   - [x] The website's library with famous films and shows, Sources and credits, and the line about Caracal Labs (31 Dec, D134)
   - [x] GitHub: a new front page, a picture for shared links, Discussions, and a one-line install with Homebrew, shown beside Download on the website (31 Dec, D135)
   - [x] 1.11.2 out: titles with a year in them, and Help in the menu and Settings (1 Jan, D137)
+  - [x] 1.11.3 built: a film's window comes with the click, buttons that answer, headphones kept awake through a pause, and controls that always fade (2 Jan, D138)
   - [ ] Being found: app lists and reviewers
 
 ## The notes

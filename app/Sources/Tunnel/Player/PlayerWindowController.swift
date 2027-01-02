@@ -57,25 +57,19 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         let over = overlay?.owns(screenPoint: location) ?? false
         if model.hoveringControls != over { model.hoveringControls = over }
     }
+    /// How long the window has been there, in seconds: a second click on Play isn't a second film.
+    var age: TimeInterval { Date().timeIntervalSince(made) }
+    private let made = Date()
     var onClose: (() -> Void)?
     /// Another episode took over the window (Up Next).
     var onNextFilm: ((PlayerModel) -> Void)?
 
-    init(url: URL, opened: OpenedFilm? = nil, start: PlayStart = .usual) throws {
+    /// `way`: the film's window, when it's there already (OpeningFilm.swift): the player moves in.
+    init(url: URL, opened: OpenedFilm? = nil, start: PlayStart = .usual, way: OpeningFilm? = nil) throws {
         model = try PlayerModel(url: url, opened: opened)
         model.startChoice = start
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 720),
-                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
-                              backing: .buffered, defer: false)
-        window.title = url.filmName
-        window.titleVisibility = .hidden
-        window.titlebarAppearsTransparent = true
-        window.titlebarSeparatorStyle = .none // no strip behind the window buttons
-        window.backgroundColor = .black
-        window.appearance = NSAppearance(named: .darkAqua)
+        let window = way?.window ?? Self.makeWindow(named: url.filmName)
         window.collectionBehavior = [.fullScreenPrimary]
-        window.isReleasedWhenClosed = false
-        window.minSize = NSSize(width: 480, height: 270)
         super.init(window: window)
         window.delegate = self
 
@@ -87,19 +81,19 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
         self.overlay = overlay
         overlay.autoresizingMask = [.width, .height]
         container.addSubview(overlay)
+        container.frame = window.contentView?.bounds ?? .zero
         window.contentView = container
         videoView.frame = container.bounds
         overlay.frame = container.bounds
-
-        // Sized to the film, at most most of the screen, and keeping its shape.
-        let videoSize = model.videoSize ?? CGSize(width: 16, height: 9)
-        let area = (NSScreen.main?.visibleFrame.size ?? CGSize(width: 1440, height: 900))
-        let scale = min(1, area.width * 0.8 / videoSize.width, area.height * 0.8 / videoSize.height)
-        var size = CGSize(width: (videoSize.width * scale).rounded(), height: (videoSize.height * scale).rounded())
-        if size.width < 640 { size = CGSize(width: 640, height: (640 * videoSize.height / videoSize.width).rounded()) }
-        window.setContentSize(size)
-        window.contentAspectRatio = videoSize
-        window.center()
+        if let way {
+            way.onGiveUp = nil
+            way.curtain.frame = container.bounds
+            container.addSubview(way.curtain, positioned: .below, relativeTo: overlay)
+            liftCurtain(way.curtain)
+        }
+        let middle = NSPoint(x: window.frame.midX, y: window.frame.midY)
+        Self.size(window, for: model.videoSize)
+        if way == nil { window.center() } else { Self.centre(window, on: middle) }
 
         videoView.attach(model.session, videoSize: model.videoSize)
         videoView.onClick = { [weak self] in self?.model.togglePlay(from: "a click on the picture") }
@@ -149,6 +143,57 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
+
+    static func makeWindow(named name: String) -> NSWindow {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 720),
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                              backing: .buffered, defer: false)
+        window.title = name
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.titlebarSeparatorStyle = .none // no strip behind the window buttons
+        window.backgroundColor = .black
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.isReleasedWhenClosed = false
+        window.minSize = NSSize(width: 480, height: 270)
+        return window
+    }
+
+    /// Sized to the film, at most most of the screen, and keeping its shape.
+    static func size(_ window: NSWindow, for shape: CGSize?) {
+        let videoSize = shape ?? CGSize(width: 16, height: 9)
+        let area = (NSScreen.main?.visibleFrame.size ?? CGSize(width: 1440, height: 900))
+        let scale = min(1, area.width * 0.8 / videoSize.width, area.height * 0.8 / videoSize.height)
+        var size = CGSize(width: (videoSize.width * scale).rounded(), height: (videoSize.height * scale).rounded())
+        if size.width < 640 { size = CGSize(width: 640, height: (640 * videoSize.height / videoSize.width).rounded()) }
+        window.setContentSize(size)
+        window.contentAspectRatio = videoSize
+    }
+
+    /// Around the same middle as before (the viewer may have moved it meanwhile), and wholly on its screen.
+    private static func centre(_ window: NSWindow, on middle: NSPoint) {
+        var place = NSPoint(x: middle.x - window.frame.width / 2, y: middle.y - window.frame.height / 2)
+        if let area = window.screen?.visibleFrame {
+            place.x = min(max(place.x, area.minX), max(area.minX, area.maxX - window.frame.width))
+            place.y = min(max(place.y, area.minY), max(area.minY, area.maxY - window.frame.height))
+        }
+        window.setFrameOrigin(NSPoint(x: place.x.rounded(), y: place.y.rounded()))
+    }
+
+    /// The artwork goes as the first picture comes (or when there won't be one soon: a notice says why).
+    private func liftCurtain(_ curtain: Curtain) {
+        let since = Date()
+        curtainTimer = Timer.scheduledTimer(withTimeInterval: 1 / 30, repeats: true) { [weak self, weak curtain] timer in
+            MainActor.assumeIsolated {
+                guard let self, let curtain else { return timer.invalidate() }
+                if self.model.loading { curtain.dimLight() }
+                guard self.model.session.isShowingPicture || self.model.notice != nil || self.model.onTV || Date().timeIntervalSince(since) > 8 else { return }
+                timer.invalidate()
+                curtain.lift()
+            }
+        }
+    }
+    private var curtainTimer: Timer?
 
     /// Connects a film's model to this window (again for each episode Up Next plays).
     private func wire(_ model: PlayerModel) {
@@ -224,8 +269,9 @@ final class PlayerWindowController: NSWindowController, NSWindowDelegate, NSMenu
     /// strip is hidden and only the buttons remain, fading with the controls.
     /// AppKit can rebuild the titlebar, so this runs again after window changes.
     /// Hides the title bar's decoration and frosted blur; returns how many were showing.
-    @discardableResult private func hideTitlebarStrip() -> Int {
-        guard let titlebar = window?.standardWindowButton(.closeButton)?.superview,
+    @discardableResult private func hideTitlebarStrip() -> Int { window.map { Self.hideStrip(of: $0) } ?? 0 }
+    @discardableResult static func hideStrip(of window: NSWindow) -> Int {
+        guard let titlebar = window.standardWindowButton(.closeButton)?.superview,
               let container = titlebar.superview else { return 0 }
         var hid = 0
         for view in container.subviews where !view.isHidden && String(describing: type(of: view)).contains("TitlebarDecoration") {

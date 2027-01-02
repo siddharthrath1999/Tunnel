@@ -138,8 +138,10 @@ enum FilmSizes {
 /// A film's file, opened and its headers read.
 final class OpenedFilm: @unchecked Sendable {
     private var handle: OpaquePointer?
-    /// What's in it: news to the library when the film was only in the cloud.
-    let contents: Library.Contents
+    /// For tests: a drive that takes this long to wake.
+    nonisolated(unsafe) static var sleepyDrive: Double?
+    /// What's in it: news to the library when the film was only in the cloud. (Nil for one on a drive of this Mac's.)
+    let contents: Library.Contents?
 
     /// Reads on a network drive are far apart, so a good start is read at once.
     static let firstAhead: Int64 = 48 << 20
@@ -147,6 +149,19 @@ final class OpenedFilm: @unchecked Sendable {
     /// How long opening a film may take: a network drive that was asleep needs ten seconds or so; a cloud
     /// service may have to bring down a good part of it first, or all of it. (The viewer can press Cancel.)
     static func patience(for path: String) -> Double { CloudFile.isAway(path) ? 12 * 3600 : 25 }
+
+    /// A film on this Mac or a drive plugged into it: opened like any file, which still takes a while when the drive
+    /// was asleep (D138).
+    init(here path: String) throws {
+        contents = nil
+        if let wait = Self.sleepyDrive { Thread.sleep(forTimeInterval: wait) }
+        // (A pipe named like a film would never answer.)
+        guard Library.isFile(URL(filePath: path, directoryHint: .notDirectory)) else {
+            throw PlayerError.open(access(path, F_OK) == 0 ? -0x4144_4E49 : -ENOENT) // AVERROR_INVALIDDATA
+        }
+        let rc = tn_demuxer_open(path, &handle)
+        guard rc == 0, handle != nil else { throw PlayerError.open(rc) }
+    }
 
     init(path: String) throws {
         if WebLink.isLink(path) {
@@ -213,7 +228,7 @@ enum NetworkOpening {
     private static var under: Set<URL> = []
 
     static var isBusy: Bool { !under.isEmpty }
-    static func isNeeded(_ url: URL) -> Bool { !url.isFileURL || NetworkDrive.holding(url.path) != nil || CloudFile.isAway(url.path) }
+    nonisolated static func isNeeded(_ url: URL) -> Bool { !url.isFileURL || NetworkDrive.holding(url.path) != nil || CloudFile.isAway(url.path) }
 
     /// Called off by the viewer: nothing more comes of it.
     static func giveUp(_ url: URL) {
@@ -233,8 +248,9 @@ enum NetworkOpening {
     }
 
     /// Calls back once: with the film, or why it can't be opened. After a second a small window
-    /// says what Tunnel is waiting for; closed, nothing more happens.
-    static func open(_ url: URL, quietly: Bool = false, then done: @escaping @MainActor (Result<OpenedFilm, any Error>) -> Void) {
+    /// says what Tunnel is waiting for; closed, nothing more happens. It lies over the film's own window (`over`), when
+    /// that's there already (D138), and goes where it goes.
+    static func open(_ url: URL, quietly: Bool = false, over film: NSWindow? = nil, then done: @escaping @MainActor (Result<OpenedFilm, any Error>) -> Void, calledOff: (@MainActor () -> Void)? = nil) {
         guard under.insert(url).inserted else { return } // asked again while it's opening
         let path = url.filmPath, isWeb = !url.isFileURL, cloud = isWeb ? nil : CloudFile.cloud(of: path)
         let name = isWeb ? url.host() ?? "the server" : cloud?.name ?? NetworkDrive.holding(path)?.name ?? "The drive"
@@ -243,7 +259,7 @@ enum NetworkOpening {
         let finish: @MainActor (Result<OpenedFilm, any Error>?) -> Void = { result in
             guard under.remove(url) != nil else { return } // too late, or called off
             close(url)
-            if let result { done(result) }
+            if let result { done(result) } else { calledOff?() }
         }
         if let trouble = CloudFile.trouble(bringing: size, with: service) { return DispatchQueue.main.async { finish(.failure(trouble)) } }
         if cloud != nil, service?.brings != .pieces {
@@ -271,11 +287,11 @@ enum NetworkOpening {
         guard !quietly else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
             guard under.contains(url) else { return }
-            waiting[url] = panel(words) { finish(nil) }
+            waiting[url] = panel(words, over: film) { finish(nil) }
         }
     }
 
-    private static func panel(_ words: OpeningWords, cancel: @escaping @MainActor () -> Void) -> NSPanel {
+    private static func panel(_ words: OpeningWords, over film: NSWindow?, cancel: @escaping @MainActor () -> Void) -> NSPanel {
         let panel = NSPanel(contentRect: .zero, styleMask: [.titled, .fullSizeContentView, .utilityWindow], backing: .buffered, defer: false)
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
@@ -283,17 +299,22 @@ enum NetworkOpening {
         let content = NSHostingView(rootView: OpeningView(words: words, cancel: cancel))
         content.safeAreaRegions = [] // (no room kept for a title bar that doesn't show)
         panel.contentView = content
+        if let film, film.isVisible {
+            film.addChildWindow(panel, ordered: .above)
+            if SelfTest.inCorner { (panel.alphaValue, panel.ignoresMouseEvents) = (film.alphaValue, true) }
+        }
         fit(panel)
         panel.orderFront(nil)
         return panel
     }
 
-    /// As big as its words, in the middle of the screen.
+    /// As big as its words: low in the film's window, under the light in its middle, or in the middle of the screen.
     private static func fit(_ panel: NSPanel) {
         guard let content = panel.contentView else { return }
         content.layoutSubtreeIfNeeded()
         panel.setContentSize(content.fittingSize)
-        panel.center()
+        guard let film = panel.parent?.frame else { return panel.center() }
+        panel.setFrameOrigin(NSPoint(x: (film.midX - panel.frame.width / 2).rounded(), y: (film.minY + film.height * 0.22 - panel.frame.height / 2).rounded()))
     }
 }
 

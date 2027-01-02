@@ -94,6 +94,7 @@ struct MyListButton: View {
     let model: LibraryModel
     let entry: LibraryEntry
     var size: CGFloat = 42
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let isIn = model.isInMyList(entry)
@@ -102,11 +103,10 @@ struct MyListButton: View {
                 .font(.system(size: size * 0.4, weight: .semibold))
                 .foregroundStyle(isIn ? Color.lamp : .white)
                 .contentTransition(.symbolEffect(.replace))
+                .symbolEffect(.bounce.up, options: .speed(1.3), value: isIn && !reduceMotion)
                 .frame(width: size, height: size)
-                .tunnelGlass(.regular, interactive: true, in: Circle())
-                .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RoundButtonStyle())
         .animation(.snappy(duration: 0.25), value: isIn)
         .help(isIn ? "On My List. Click to take it off." : "Add to My List")
         .accessibilityLabel(isIn ? "On My List" : "Add to My List")

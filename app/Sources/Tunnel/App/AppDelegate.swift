@@ -33,7 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             open(URL(fileURLWithPath: path))
         }
         DispatchQueue.main.async { [self] in
-            if players.isEmpty, !NetworkOpening.isBusy { showLibrary() }
+            if players.isEmpty, onTheWay.isEmpty, !NetworkOpening.isBusy { showLibrary() }
             if !SelfTest.inCorner { NSApp.activate() }
             if SelfTest.mode == "library", let library { SelfTest.library(library) }
             if SelfTest.mode == "library-demo", let library { SelfTest.libraryDemo(library) }
@@ -53,22 +53,83 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         return true
     }
 
+    /// Films on their way. Their windows are there already.
+    private var onTheWay: [URL: OpeningFilm] = [:]
+
+    /// The film's window comes at once (D138), and everything that may have to wait for a drive happens away from the
+    /// main thread. Asked again meanwhile, or right after: it's the same film, and the same window.
     func open(_ url: URL, start: PlayStart = .usual) {
-        guard NetworkOpening.isNeeded(url) else { return open(url, opened: nil, start: start) }
-        NetworkOpening.open(url) { [weak self] result in self?.open(url, opened: result, start: start) }
+        guard expect(url, toOpen: true) else { return }
+        Thread.detachNewThread {
+            // (A film in the cloud or on a network drive takes longer, and says what it's waiting for.)
+            let far = NetworkOpening.isNeeded(url)
+            let result = far ? nil : Result<OpenedFilm, any Error> { try OpenedFilm(here: url.filmPath) }
+            DispatchQueue.main.async { MainActor.assumeIsolated { [weak self] in
+                guard let self, let way = onTheWay[url] else { return } // the viewer closed its window
+                if let result { return open(url, opened: result, start: start) }
+                NetworkOpening.open(url, over: way.window) { [weak self] result in
+                    if self?.onTheWay[url] != nil { self?.open(url, opened: result, start: start) }
+                } calledOff: { [weak self] in self?.dontExpect(url) }
+            } }
+        }
+    }
+
+    /// Shows a film's window before the film is open. False: it's opening already, or has just opened.
+    @discardableResult private func expect(_ url: URL, toOpen: Bool = false) -> Bool {
+        if let there = onTheWay[url] {
+            there.window.makeKeyAndOrderFront(nil)
+            return toOpen && opening.insert(url).inserted
+        }
+        if let player = players.last(where: { $0.model.url == url && $0.age < 3 }) {
+            player.window?.makeKeyAndOrderFront(nil)
+            return false
+        }
+        let entry = library?.model.entry(at: url)
+        let way = OpeningFilm(url, picture: entry.flatMap { library?.model.pictures.cachedWide($0) }, shape: entry.flatMap(\.shape))
+        way.onGiveUp = { [weak self] in
+            guard let self else { return }
+            onTheWay[url] = nil
+            opening.remove(url)
+            library?.model.previews.filmOpen = !players.isEmpty || !onTheWay.isEmpty
+            NetworkOpening.giveUp(url)
+            if players.isEmpty, onTheWay.isEmpty { showLibrary() }
+        }
+        onTheWay[url] = way
+        if toOpen { opening.insert(url) }
+        library?.model.previews.filmOpen = true
+        WirelessSpeakers.shared.wake()
+        way.show()
+        return true
+    }
+    /// The window of a film that isn't open yet (for tests).
+    var windowOnTheWay: NSWindow? { onTheWay.values.first?.window }
+    /// Those of them whose files are being opened.
+    private var opening: Set<URL> = []
+
+    /// It isn't there, or the viewer called it off: its window goes again.
+    private func dontExpect(_ url: URL) {
+        guard let way = onTheWay.removeValue(forKey: url) else { return }
+        opening.remove(url)
+        way.close()
+        library?.model.previews.filmOpen = !players.isEmpty || !onTheWay.isEmpty
+        if players.isEmpty, onTheWay.isEmpty { showLibrary() }
     }
 
     private func open(_ url: URL, opened: Result<OpenedFilm, any Error>?, start: PlayStart) {
-        if case .success(let film)? = opened { library?.model.learn(film.contents, at: url) }
+        let way = onTheWay.removeValue(forKey: url)
+        opening.remove(url)
+        if case .success(let film)? = opened, let contents = film.contents { library?.model.learn(contents, at: url) }
         // A film on a server that wants to hear something from the viewer first: a password, or that it's theirs.
         if case .failure(let error)? = opened, case .web(let why)? = error as? PlayerError, why.needsViewer, let server = ServerAddress(url),
            library != nil || !SelfTest.enabled {
+            way?.close()
+            library?.model.previews.filmOpen = !players.isEmpty
             showLibrary()
             library?.model.signIn(to: server, because: why) { [weak self] in self?.open(url, start: start) }
             return
         }
         do {
-            let player = try PlayerWindowController(url: url, opened: opened?.get(), start: start)
+            let player = try PlayerWindowController(url: url, opened: opened?.get(), start: start, way: way)
             player.onClose = { [weak self, weak player] in
                 guard let self else { return }
                 players.removeAll { $0 === player }
@@ -88,6 +149,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             if checkingPlayer { SelfTest.run(player) }
             if url.isFileURL { NSDocumentController.shared.noteNewRecentDocumentURL(url) } // (a link may hold somebody's key)
         } catch {
+            way?.close()
+            library?.model.previews.filmOpen = !players.isEmpty || !onTheWay.isEmpty
             var message = (error as? PlayerError)?.forViewer ?? "\(error)"
             switch error as? PlayerError {
             case .notAnswering, .cloudNotAnswering, .noRoom, .web: break
@@ -174,6 +237,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             if SelfTest.mode == "library" || SelfTest.mode == "library-demo" { SelfTest.emptyLibrary() } // they start from nothing
             let model = LibraryModel()
             model.onPlay = { [weak self] url, start in self?.open(url, start: start) }
+            model.onAsked = { [weak self] url in self?.expect(url) }
+            model.onNotThere = { [weak self] url in self?.dontExpect(url) }
             model.previews.filmOpen = !players.isEmpty
             library = LibraryWindowController(model: model)
         }

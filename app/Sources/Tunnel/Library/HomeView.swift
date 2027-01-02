@@ -218,7 +218,7 @@ private struct HomeBanner: View {
                 .buttonStyle(PillButtonStyle()).ring("button-info", in: Capsule())
             MyListButton(model: model, entry: entry).ring("button-list", in: Circle())
             if started {
-                Button { model.play(entry, start: .beginning) } label: { RoundSymbol(name: "arrow.counterclockwise", size: 42) }.buttonStyle(.plain)
+                Button { model.play(entry, start: .beginning) } label: { RoundSymbol(name: "arrow.counterclockwise", size: 42) }.buttonStyle(RoundButtonStyle())
                     .ring("button-over", in: Circle())
                     .help("Play\(episode) from the beginning").accessibilityLabel("Start Over")
             }

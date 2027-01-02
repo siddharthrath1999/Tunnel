@@ -1006,17 +1006,18 @@ struct WatchedButton: View {
     let model: LibraryModel
     let entry: LibraryEntry
     var size: CGFloat = 42
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let watched = model.isWatched(entry)
         Button { withAnimation(.snappy(duration: 0.25)) { model.setWatched([entry], !watched) } } label: {
             Image(systemName: "checkmark")
                 .font(.system(size: size * 0.38, weight: .bold))
+                .symbolEffect(.bounce.up, options: .speed(1.3), value: watched && !reduceMotion)
                 .foregroundStyle(watched ? Color.black.opacity(0.85) : .white)
                 .frame(width: size, height: size)
-                .tunnelGlass(.regular, interactive: true, tint: watched ? .lamp : nil, in: Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(RoundButtonStyle(tint: watched ? .lamp : nil))
         .help(watched ? "Watched. Click to mark it unwatched." : "Mark as Watched")
         .accessibilityLabel(watched ? "Watched" : "Mark as Watched")
         .accessibilityHint(watched ? "Marks it unwatched" : "")

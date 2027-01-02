@@ -61,7 +61,7 @@ struct PlayerOverlay: View {
 
 /// While the picture is on its way: Tunnel's mark in the middle, its light
 /// breathing (still in the self-test's pictures).
-private struct LoadingLight: View {
+struct LoadingLight: View {
     let still: Bool
 
     var body: some View {

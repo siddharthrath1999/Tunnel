@@ -96,7 +96,7 @@ private struct TunnelGlass<S: Shape>: ViewModifier {
     private var glass: Glass {
         var glass = kind == .regular ? Glass.regular : Glass.clear
         if let tint { glass = glass.tint(tint) }
-        return glass.interactive(interactive)
+        return glass.interactive(interactive && tint == nil) // (macOS lights a tinted one up in a harsh yellow)
     }
 }
 
@@ -210,6 +210,81 @@ struct ControlButton: View {
     }
 }
 
+/// For self-tests: every button as under the pointer, and how many were since.
+@MainActor enum ButtonLight {
+    static var all = false
+    static var count = 0
+}
+
+/// How the buttons on Tunnel's pages answer (D138): under the pointer a button brightens, glows a little and grows very
+/// slightly, and it gives like a spring when it's pressed. All of its shape takes the click, its icon, its words and
+/// what's between them, and keeps its size while the button shrinks under the pointer.
+struct Answers<S: Shape>: ViewModifier {
+    let shape: S
+    let pressed: Bool
+    /// Glass of this colour; nil for plain glass.
+    var tint: Color?
+    /// Its background, where it isn't glass.
+    var plain: Color?
+    @State private var isOver = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.overlayPreview) private var preview
+
+    func body(content: Content) -> some View {
+        let lit = (isOver || preview.hover || ButtonLight.all) && isEnabled
+        content
+            .background { // (under the words, which stay as they are)
+                if let plain { shape.fill(plain) }
+                shape.fill(.white.opacity(pressed ? 0.05 : lit ? (tint ?? plain == nil ? 0.15 : 0.16) : 0))
+            }
+            .tunnelGlass(.regular, interactive: true, tint: tint, in: shape, enabled: plain == nil)
+            .shadow(color: (tint ?? .white).opacity(lit && !pressed ? 0.3 : 0), radius: 13)
+            .scaleEffect(reduceMotion ? 1 : pressed ? 0.94 : lit ? 1.04 : 1)
+            .animation(.spring(response: 0.26, dampingFraction: 0.58), value: pressed)
+            .animation(.spring(response: 0.3, dampingFraction: 0.8), value: lit)
+            .onChange(of: isOver) { _, now in if now { ButtonLight.count += 1 } }
+            .contentShape(shape)
+            .hovers($isOver)
+    }
+}
+
+/// A round glass button: the tick, the bookmark, Start Over and More Info on a card.
+struct RoundButtonStyle: ButtonStyle {
+    var tint: Color?
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.modifier(Answers(shape: Circle(), pressed: configuration.isPressed, tint: tint))
+    }
+}
+
+/// One of a few words to choose from, like a show's seasons: its background says which one is chosen, and lights up
+/// under the pointer.
+struct ChoiceButtonStyle: ButtonStyle {
+    let chosen: Bool
+
+    private struct Face: View {
+        let configuration: Configuration
+        let chosen: Bool
+        @State private var isOver = false
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        var body: some View {
+            configuration.label
+                .foregroundStyle(.white.opacity(chosen || isOver ? 1 : 0.66))
+                .padding(.horizontal, 14).padding(.vertical, 7)
+                .background(Capsule().fill(.white.opacity(chosen ? (isOver ? 0.22 : 0.16) : isOver ? 0.09 : 0)))
+                .scaleEffect(configuration.isPressed && !reduceMotion ? 0.95 : 1)
+                .animation(.spring(response: 0.26, dampingFraction: 0.6), value: configuration.isPressed)
+                .animation(.easeOut(duration: 0.16), value: isOver)
+                .contentShape(Capsule())
+                .hovers($isOver)
+        }
+    }
+
+    func makeBody(configuration: Configuration) -> some View { Face(configuration: configuration, chosen: chosen) }
+}
+
 /// A capsule button with words: the warm main action, or plain glass.
 struct PillButtonStyle: ButtonStyle {
     var prominent = false
@@ -221,9 +296,7 @@ struct PillButtonStyle: ButtonStyle {
             .foregroundStyle(prominent ? Color.black.opacity(0.85) : .white)
             .padding(.horizontal, small ? 15 : 22)
             .padding(.vertical, small ? 8 : 11)
-            .tunnelGlass(.regular, interactive: true, tint: prominent ? .lamp : nil, in: Capsule())
-            .scaleEffect(configuration.isPressed ? 0.95 : 1)
-            .animation(.spring(response: 0.22, dampingFraction: 0.65), value: configuration.isPressed)
+            .modifier(Answers(shape: Capsule(), pressed: configuration.isPressed, tint: prominent ? .lamp : nil))
     }
 }
 
@@ -260,6 +333,8 @@ struct VolumeControl: View {
             }
         }
         .animation(.spring(response: 0.28, dampingFraction: 0.85), value: showing)
+        // The bar faded under a pointer that rested here (D138).
+        .onChange(of: active) { _, now in if !now { (overButton, overLevel) = (false, false); closing?.cancel() } }
     }
 
     private func update() {

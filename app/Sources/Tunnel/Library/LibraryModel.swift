@@ -295,6 +295,10 @@ final class LibraryModel {
     @ObservationIgnored private var tmdbTask: Task<Void, Never>?
 
     @ObservationIgnored var onPlay: ((URL, PlayStart) -> Void)?
+    /// Play was clicked: the film's window can come while the film is looked for (D138). And it wasn't there after all.
+    @ObservationIgnored var onAsked: ((URL) -> Void)?
+    @ObservationIgnored var onNotThere: ((URL) -> Void)?
+    @ObservationIgnored private var asked: Set<Int64> = []
     @ObservationIgnored private let box: LibraryBox
     @ObservationIgnored private var watcher: DriveWatcher?
     /// Films copied into the library's folders, noticed by themselves.
@@ -867,12 +871,26 @@ final class LibraryModel {
         // The usual case: its drive is here and the file is where it was. Play at once, without
         // waiting for the library (which may be busy looking through a drive).
         // (A network drive is only asked away from the main thread, as the film opens.)
-        if entry.connected, entry.kind != .server || !entry.missing, NetworkOpening.isNeeded(entry.url) || FileManager.default.fileExists(atPath: entry.url.path) {
-            onPlay?(entry.url, start)
-            return
+        // (Nor is any drive, D138: one that was asleep kept everything waiting. The film's window is there meanwhile.)
+        guard entry.connected, entry.kind != .server || !entry.missing else { return look(for: entry, start: start) }
+        guard asked.insert(entry.id).inserted else { return } // a second click, while it's being looked for
+        let url = entry.url
+        onAsked?(url)
+        DispatchQueue.global(qos: .userInitiated).async {
+            let isThere = NetworkOpening.isNeeded(url) || FileManager.default.fileExists(atPath: url.path)
+            DispatchQueue.main.async { MainActor.assumeIsolated { [weak self] in
+                self?.asked.remove(entry.id)
+                if isThere { self?.onPlay?(url, start) } else { self?.look(for: entry, start: start) }
+            } }
         }
+    }
+
+    /// A film that isn't where it was: where it is now, or what the viewer can do about it.
+    private func look(for entry: LibraryEntry, start: PlayStart) {
         box.run({ library in try library.locate(entry.id) }) { [weak self] location in
-            guard let self, let location else { return }
+            guard let self else { return }
+            if case .ready(entry.url)? = location {} else { onNotThere?(entry.url) }
+            guard let location else { return }
             switch location {
             case .ready(let url):
                 onPlay?(url, start)
@@ -1952,6 +1970,12 @@ final class CardPictures {
     }
 
     func cachedLogo(_ key: String, from source: URL?) -> NSImage? { arts.object(forKey: Self.artKey(key + "-logo", source)) }
+
+    /// The widest picture of a film that's in memory, for its window while it opens (OpeningFilm.swift).
+    func cachedWide(_ entry: LibraryEntry) -> NSImage? {
+        let (key, source) = Backdrop.art(for: entry)
+        return cachedArt(key + "-backdrop", from: source) ?? cachedArt(key + "-wide", from: source) ?? cachedArt("\(entry.id)-thumb", from: entry.thumb) ?? cachedFrame(entry.id)
+    }
 
     /// The art already in memory, so a card shows it at once.
     func cachedArt(_ key: String, from source: URL?) -> NSImage? { arts.object(forKey: Self.artKey(key, source)) }

@@ -18,6 +18,24 @@ enum Speakers {
         return uid?.takeRetainedValue() as String?
     }
 
+    /// Whether they're on Bluetooth, and so go to sleep between sounds (WirelessSpeakers.swift). Asks the Mac's sound:
+    /// not on the main thread.
+    static var areWireless: Bool {
+        if let pretendWireless { return pretendWireless }
+        guard let device else { return false }
+        var kind: UInt32 = 0, size = UInt32(MemoryLayout<UInt32>.size), address = property(kAudioDevicePropertyTransportType)
+        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &kind) == noErr else { return false }
+        return kind == kAudioDeviceTransportTypeBluetooth || kind == kAudioDeviceTransportTypeBluetoothLE
+    }
+    nonisolated(unsafe) static var pretendWireless: Bool?
+
+    /// Whether this app has the speakers running right now (for tests).
+    static var areRunning: Bool {
+        var runs: UInt32 = 0, size = UInt32(MemoryLayout<UInt32>.size), address = property(kAudioDevicePropertyDeviceIsRunning)
+        guard let device, AudioObjectGetPropertyData(device, &address, 0, nil, &size, &runs) == noErr else { return false }
+        return runs != 0
+    }
+
     /// How much later than macOS hands it over the sound comes out, in seconds, as they say themselves:
     /// macOS makes up for that by using up the sound so much earlier. Wireless ones take their time, and
     /// AirPlay two seconds. (0 until `watch` has asked them.)

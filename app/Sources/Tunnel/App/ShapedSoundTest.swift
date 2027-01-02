@@ -410,6 +410,13 @@ enum ShapedSoundTest {
                 return works ? item.title + (item.state == .on ? " ✓" : "") : "(\(item.title))"
             }.joined(separator: ", ")
         }
+        NotificationCenter.default.addObserver(forName: NSPopover.willCloseNotification, object: nil, queue: nil) { _ in
+            MainActor.assumeIsolated {
+                let click = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown)
+                print(String(format: "the panel closes: menuOpen %@, the real mouse clicked %.1f s ago, app active %@", "\(model.menuOpen)", click, "\(NSApp.isActive)"))
+                print(Thread.callStackSymbols.dropFirst(3).prefix(24).map { String($0.dropFirst(4).prefix(150)) }.joined(separator: "\n"))
+            }
+        }
         if SelfTest.inCorner {
             for name in [NSPopover.willShowNotification, NSPopover.didShowNotification] {
                 NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { note in

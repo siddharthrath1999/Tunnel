@@ -2,6 +2,16 @@
 
 Settled choices, newest first. Each has a number so it can be referred to; to change one, a new decision replaces it.
 
+### D138 · One click is enough, and the film's window comes first
+2 Jan 2027 · Player and library, 1.11.3 (the owner's own evening with it: Play that seemed to need several clicks, no sound for a few seconds after a pause, controls that stayed, buttons that didn't answer). The owner chose the window at once, and a soft lift and glow.
+
+- **The film's window opens with the click,** with the film's artwork and Tunnel's light in the middle, while the film is opened away from the main thread. Before, the app stood still until the film was open: 1.3 seconds once that evening, with nothing to say that the click had counted. Other clicks meanwhile, or in the three seconds after, are for the same film. What Tunnel waits for, with a film in the cloud or on a network drive, is said low in that same window.
+- **Every button answers,** in the same way: it brightens, glows and grows a little under the pointer, and gives when it's pressed. All of it takes the click: "More Info" and "Start Over" had dead spots on their icons. With Reduce Motion it only brightens.
+- **Bluetooth headphones are kept awake** for two minutes after a pause, and woken as a film opens or the pointer moves. macOS lets go of them three to eight seconds after the sound stops, and they need a moment to come back. They're given noise nobody can hear (about 90 dB below the loudest sound). Not for longer than two minutes: they have a battery, and a phone may share them. Other speakers are let go of as ever.
+- **The controls fade after three seconds, also under a pointer that rests on them.** It rested there after every click on Play, and they stayed for good. Not while a panel is open or something is held.
+- **A lesson:** SwiftUI's setting that lets a first click through to a window behind (`allowsWindowActivationEvents`), put on a whole window, eats every click in it. The new test, which clicks every button all over, caught it. The first click counted without it.
+- **Checked** by `OneClickTest.swift`: every button edge to edge, taps as short as a trackpad's, a drive that takes a while to wake, and the sound device through a pause with a pretend Bluetooth one. Whether real earbuds miss nothing, only ears can tell.
+
 ### D137 · A year in a film's name can be part of its title
 1 Jan 2027 · The library, 1.11.2 ([#18](https://github.com/siddharthrath1999/Tunnel/issues/18)).
 
